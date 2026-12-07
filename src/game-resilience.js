@@ -25,14 +25,16 @@ export function createGameResilience({win=window,doc=document,screen=createLoadi
   if(stopped)return false;
   stopped=true;kind=source;
   const detail=String(error?.message||error||'Unknown error');
+  const frame=String(error?.stack||'').split('\n').map(l=>l.trim()).find(l=>/:\d+:\d+\)?$/.test(l))||'';
+  const report=`${error?.name&&!detail.startsWith(error.name)?`${error.name}: `:''}${detail}${frame?` · ${frame.replace(/^at /,'')}`:''}`.slice(0,400);
   win.worldhoodFailure={kind,message:detail};
   doc.body.classList.add('game-failed');
   for(const dialog of doc.querySelectorAll('dialog[open]'))dialog.close();
   for(const stop of stopListeners){try{stop();}catch(e){log('Could not stop a game subsystem:',e);}}
-  if(source==='graphics-lost')screen.error('The browser lost its graphics connection. Close other graphics-heavy tabs, then reload to restart.',{title:'Graphics connection lost'});
-  else if(/webgl|graphics context/i.test(detail))screen.error('This browser could not start 3D graphics. Enable hardware acceleration or try another browser, then reload.',{title:'3D graphics unavailable'});
-  else if(source==='startup')screen.error('The game could not finish loading. Check your connection, then reload to try again.');
-  else screen.error('The game stopped unexpectedly. Reload to restart from your chosen city.',{title:'The game stopped'});
+  if(source==='graphics-lost')screen.error('The browser lost its graphics connection. Close other graphics-heavy tabs, then reload to restart.',{title:'Graphics connection lost',detail:report});
+  else if(/webgl|graphics context/i.test(detail))screen.error('This browser could not start 3D graphics. Enable hardware acceleration or try another browser, then reload.',{title:'3D graphics unavailable',detail:report});
+  else if(source==='startup')screen.error('The game could not finish loading. Check your connection, then reload to try again.',{detail:report});
+  else screen.error('The game stopped unexpectedly. Reload to restart from your chosen city.',{title:'The game stopped',detail:report});
   log(`Worldhood ${source} failure:`,error);
   button?.focus();
   return true;

@@ -11,7 +11,7 @@ class Element extends EventTarget{
  focus(){this.focused=true;}
 }
 function setup(){
- const elements=new Map(['world','intro','start-btn','load-fill','load-percent','load-detail','boot-title','boot-loader','boot-launch','start-label'].map(id=>[id,new Element()]));
+ const elements=new Map(['world','intro','start-btn','load-fill','load-percent','load-detail','boot-title','boot-loader','boot-launch','start-label','load-error-detail'].map(id=>[id,new Element()]));
  const progress=new Element(),enter=new Element(),dialog={close(){this.closed=true;}},body=new Element();
  elements.get('intro').querySelector=selector=>selector==='[role="progressbar"]'?progress:enter;
  const doc={getElementById:id=>elements.get(id),body,querySelectorAll:()=>[dialog]},win=new EventTarget();let reloads=0;
@@ -35,7 +35,7 @@ test('graphics loss reveals an entered loading screen, stops once, and waits for
 
 test('unsupported WebGL has clear recovery and no automatic retry loop',()=>{
  const s=setup();assert.equal(s.guard.fail(new Error('Error creating WebGL context.'),'startup'),true);
- assert.match(s.elements.get('load-detail').textContent,/hardware acceleration/);assert.equal(s.elements.get('boot-title').textContent,'3D graphics unavailable');assert.equal(s.reloads(),0);
+ assert.match(s.elements.get('load-detail').textContent,/hardware acceleration/);assert.equal(s.elements.get('boot-title').textContent,'3D graphics unavailable');assert.match(s.elements.get('load-error-detail').textContent,/Error creating WebGL context/);assert.equal(s.elements.get('load-error-detail').hidden,false);assert.equal(s.reloads(),0);
  assert.equal(s.guard.fail(new Error('Repeated renderer failure')),false);assert.equal(s.reloads(),0);
  s.emit(s.win,'keydown',{code:'Enter',repeat:true});assert.equal(s.reloads(),0);
  s.emit(s.win,'keydown',{code:'Enter',repeat:false});assert.equal(s.reloads(),1);s.guard.dispose();
