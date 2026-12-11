@@ -109,8 +109,8 @@ npm run build     # static build in dist/, deployable to any static host
 | <a href="https://worldhood.org/?city=helsinki"><img src="docs/media/cities/helsinki.jpg" width="160" alt="Helsinki"></a> | Helsinki, Finland | [`?city=helsinki`](https://worldhood.org/?city=helsinki) | playable | City of Helsinki 3D city model + open data, HSL | [@vedvekkuli](https://github.com/vedvekkuli) |
 | <a href="https://worldhood.org/?city=tampere"><img src="docs/media/cities/tampere.jpg" width="160" alt="Tampere"></a> | Tampere, Finland | [`?city=tampere`](https://worldhood.org/?city=tampere) | draft | OpenStreetMap | [@vedvekkuli](https://github.com/vedvekkuli) |
 | <a href="https://worldhood.org/?city=oulu"><img src="docs/media/cities/oulu.jpg" width="160" alt="Oulu"></a> | Oulu, Finland | [`?city=oulu`](https://worldhood.org/?city=oulu) | draft · [help wanted → #68](https://github.com/worldhood/worldhood/issues/68) | OpenStreetMap | [@zaw-ye-tun](https://github.com/zaw-ye-tun) |
-|  | Copenhagen, Denmark | [`?city=copenhagen`](https://worldhood.org/?city=copenhagen) | draft | OpenStreetMap | [@babaliba-oss](https://github.com/babaliba-oss) |
-|  | Copenhagen 1760, Denmark | [`?city=copenhagen-1760`](https://worldhood.org/?city=copenhagen-1760) | draft | OpenStreetMap | [@babaliba-oss](https://github.com/babaliba-oss) |
+| <a href="https://worldhood.org/?city=copenhagen"><img src="docs/media/cities/copenhagen.jpg" width="160" alt="Copenhagen"></a> | Copenhagen, Denmark | [`?city=copenhagen`](https://worldhood.org/?city=copenhagen) | draft | OpenStreetMap | [@babaliba-oss](https://github.com/babaliba-oss) |
+| <a href="https://worldhood.org/?city=copenhagen-1760"><img src="docs/media/cities/copenhagen-1760.jpg" width="160" alt="Copenhagen 1760"></a> | Copenhagen 1760, Denmark | [`?city=copenhagen-1760`](https://worldhood.org/?city=copenhagen-1760) | draft | OpenStreetMap | [@babaliba-oss](https://github.com/babaliba-oss) |
 <!-- CITIES:END -->
 
 Running it locally? Use `http://localhost:5173/?city=<id>`.
