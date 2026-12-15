@@ -40,7 +40,7 @@ export function createTrafficRenderer(actors,{types=VEHICLE_TYPES,paintColors=nu
   if(wheelSet.length)family.batches.push(batch(finishGeometry(wheelSet[0].map(i=>parts[i]),parts[wheelSet[0][0]]),finishes,wheelSet.map(w=>w[0]),false));
   // Far level from the family's measured spec: a body box up to the belt line and a cabin box above it, as
   // scaled unit boxes in the two batches every body style shares (two draws for all distant cars, not fourteen).
-  const s=first.model.userData.spec;family.paint=paint;
+  const s=first.model.userData.spec;family.paint=paint;family.need=[...new Set(family.batches.flatMap(m=>m.userData.parts))];
   family.low=[new THREE.Matrix4().compose(new THREE.Vector3(0,(s.belt+.3)/2,0),new THREE.Quaternion(),new THREE.Vector3(s.w,s.belt-.3,s.l)),
    new THREE.Matrix4().compose(new THREE.Vector3(0,(s.h+s.belt)/2,(s.rr+s.rf)/2),new THREE.Quaternion(),new THREE.Vector3(s.w*.84,s.h-s.belt,s.rr-s.rf))];
  }
@@ -54,12 +54,12 @@ export function createTrafficRenderer(actors,{types=VEHICLE_TYPES,paintColors=nu
  for(let i=0;i<actors.length*4;i++)lamps.setColorAt(i,i%4<2?HEAD:TAIL);
  return {group,vehicleOf:actor=>byActor.get(actor)||null,batchCount:group.children.length,types:families.filter(f=>f.entries.length).map(f=>f.type),lod,update(dt,player){
   let lampN=0,far=0;
-  for(const {entries,batches,low,paint}of families){let visible=0;
+  for(const {entries,batches,low,paint,need}of families){let visible=0;
   for(const {actor:a,model,parts}of entries){if(!a.edge)continue;const night=WEATHER_UNIFORMS.night.value>.5;
    const d=player?Math.hypot(a.x-player.x,a.z-player.z):0;if(d>lod.hide)continue;
    groundPose(a.x,a.z,a.heading,2.1,.85,slope);model.position.set(a.x,.12+slope.y,a.z);const delta=Math.atan2(Math.sin(a.heading-model.rotation.y),Math.cos(a.heading-model.rotation.y));model.rotation.set(slope.pitch,a.heading,slope.roll);
-   if(d>lod.detail){model.updateMatrixWorld(true);lowBody.setMatrixAt(far,tmp.multiplyMatrices(model.matrixWorld,low[0]));lowCabin.setMatrixAt(far,tmp.multiplyMatrices(model.matrixWorld,low[1]));if(paint>=0)lowBody.setColorAt(far,parts[paint].material.color);far++;continue;}
-   animateVehicle(model,a.speed,Math.max(-1,Math.min(1,delta*3)),dt,a.braking);model.updateMatrixWorld(true);
+   if(d>lod.detail){model.updateWorldMatrix(false,false);lowBody.setMatrixAt(far,tmp.multiplyMatrices(model.matrixWorld,low[0]));lowCabin.setMatrixAt(far,tmp.multiplyMatrices(model.matrixWorld,low[1]));if(paint>=0)lowBody.setColorAt(far,parts[paint].material.color);far++;continue;}
+   animateVehicle(model,a.speed,Math.max(-1,Math.min(1,delta*3)),dt,a.braking);model.updateWorldMatrix(false,false);for(let k=0;k<need.length;k++)parts[need[k]].updateWorldMatrix(true,false); // only the parts the batches draw (body, trim frame, four wheels) and their chain: the whole model is ~110 objects, walked for every car in view
    if(night&&d<lod.detail){const sp=model.userData.spec||{w:1.8,l:4.4,belt:.9};const l=sp.l||4.4,w=sp.w||1.8,y=(sp.belt||.9)-.15;
     for(let q=0;q<4;q++){lampLocal.makeTranslation((q%2?1:-1)*(w/2-.28),y,q<2?-l/2:l/2);lamps.setMatrixAt(lampN++,lampOut.multiplyMatrices(model.matrixWorld,lampLocal));}}
    for(const m of batches){const ps=m.userData.parts,n=ps.length;for(let k=0;k<n;k++){m.setMatrixAt(visible*n+k,parts[ps[k]].matrixWorld);if(m.userData.colored)m.setColorAt(visible*n+k,parts[ps[k]].material.color);}}visible++;

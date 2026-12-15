@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {template} from './route-trees.js';
 import {nearFade} from './near-fade.js';
+import {cullShownOnly} from './batched-cull.js';
 // Detailed crowns for the trees nearest the player in cities other than Helsinki, picked by species family. Broadleaf
 // trees get Daniel's tree models where they load (public/models/trees/, scripts/models/tree_build.py): 'linden', a dense
 // rounded tree, for limes, maples, ash, chestnuts and the smaller street trees; 'oak', an old spreading tree, for oaks,
@@ -63,11 +64,11 @@ export function createEzTrees(items,models=null){ // items: [{x,z,y,kind,width,h
   for(const [pi,{geometry,material,model}] of parts.entries()){
    fadeLeavesNearCamera(material); // bark too: with the leaves gone, the limbs through the lens were left as dark beams
    const bm=new THREE.BatchedMesh(list.length,geometry.attributes.position.count,geometry.index?.count||0,material);
-   const gid=bm.addGeometry(geometry);bm.name=`Detailed trees ${kind}/${pi}`;bm.perObjectFrustumCulled=true;bm.castShadow=true;bm.receiveShadow=true;bm.userData.shadowLod=true;
+   const gid=bm.addGeometry(geometry);bm.name=`Detailed trees ${kind}/${pi}`;bm.perObjectFrustumCulled=true;bm.sortObjects=false;bm.castShadow=true;bm.receiveShadow=true;bm.userData.shadowLod=true;
    for(const i of list){const it=items[i],id=bm.addInstance(gid);m.position.set(it.x,it.y,it.z);m.rotation.set(0,it.yaw,0);m.scale.set(it.width,it.height,it.width);m.updateMatrix();bm.setMatrixAt(id,m.matrix);
     // a tint per tree: the models' own textures carry the colour, so only a light one there (their bark a third lighter: the texture is dark)
     bm.setColorAt(id,model?(pi?c.setHSL(.22,.14,.86+(it.tint-.92)*.8):c.setRGB(1.3,1.24,1.16).multiplyScalar(.92+(it.tint-.92)*.8)):c.setHSL(pi?.24:.1,pi?.12:.05,.8+(it.tint-.92)*.9));bm.setVisibleAt(id,false);if(pi===0)slot[i]={meshes,id};}
-   triangles+=(geometry.index?.count||geometry.attributes.position.count)/3;meshes.push(bm);group.add(bm);if(!model)geometry.dispose(); // model parts are kept: an era switch builds these again
+   triangles+=(geometry.index?.count||geometry.attributes.position.count)/3;meshes.push(bm);group.add(bm);cullShownOnly(bm);if(!model)geometry.dispose(); // model parts are kept: an era switch builds these again
   }
  }
  return {group,has:i=>!!slot[i],show(i,on){const s=slot[i];if(s)for(const bm of s.meshes)bm.setVisibleAt(s.id,on);},stats:{kinds:byKind.size,templateTriangles:triangles}};

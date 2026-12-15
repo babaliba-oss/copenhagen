@@ -18,10 +18,12 @@ export function pointInPolygon(x,z,rings) {
 }
 // Indexed polygons with long rings (1760's town-wide cobble areas and commons: 900-1,900 vertices, under every walker's
 // step) test only the edges crossing the point's 4 m band of z: the same crossings as pointInRing, a few instead of all.
-const RING_BANDS=new WeakMap(),BAND=4;
+const BAND=4;
 // The lookup is its own function: the builder's closures capture `ring`, so a function holding both allocated a context on
 // every call, the cached ones too (~1,000 calls a step from the road tests: ~60 KB of garbage a step).
-const ringBands=ring=>RING_BANDS.get(ring)||buildRingBands(ring);
+// Kept on the ring itself (not enumerable: it stays out of JSON and of what is posted to the workers): the WeakMap lookup
+// this replaced was 0.6 ms of a phone's frame, as many calls as there are road tests.
+const ringBands=ring=>ring._bands||buildRingBands(ring);
 function buildRingBands(ring){
   let t,z0=Infinity,z1=-Infinity;for(const p of ring){if(p[1]<z0)z0=p[1];if(p[1]>z1)z1=p[1];}
   // Each band holds the indices of its edges (edge i runs from ring[i] to the point before it), packed in one typed array:
@@ -31,7 +33,7 @@ function buildRingBands(ring){
   for(let i=0;i<ring.length;i++)span(i,k=>start[k+1]++);
   for(let k=0;k<n;k++)start[k+1]+=start[k];
   const edges=new Uint32Array(start[n]),fill=start.slice(0,n);for(let i=0;i<ring.length;i++)span(i,k=>{edges[fill[k]++]=i;});
-  t={base,n,start,edges};RING_BANDS.set(ring,t);return t;
+  t={base,n,start,edges};Object.defineProperty(ring,'_bands',{value:t,writable:true,configurable:true});return t;
 }
 function pointInLongRing(x,z,ring){
   if(ring.length<48)return pointInRing(x,z,ring);

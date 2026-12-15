@@ -278,6 +278,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  const colour=new THREE.Color();
  // Shown lenses are packed at the front of the instance buffer (count = shown): hidden ones were scaled to zero but still
  // drawn, every lens in the city (~100k triangles a frame on a phone for the handful near the player).
+ let lensesAt=0;
  function updateLenses(p){
   if(!lenses)return;const sim=mobility();let moved=false,coloured=false;
   for(const l of lights){const show=!!p&&l.post.state==='upright'&&Math.abs(l.x-p.x)<SIGNAL_RANGE&&Math.abs(l.z-p.z)<SIGNAL_RANGE;if(show!==l.shown){l.shown=show;moved=true;}}
@@ -400,7 +401,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
   // The nearest chunk only: sliced while it is still out of sight, at once if it is about to show (start, teleport).
   if(next)buildChunk(next,nd<show+20?Infinity:4);
   refillPools(p);
-  updateLenses(p);
+  {const t=performance.now();if(t-lensesAt>150){lensesAt=t;updateLenses(p);}} // signals change by the second: every frame walked every light in the city and uploaded the lens colours again
  }
  const counts={};for(const it of items)counts[it.k]=(counts[it.k]||0)+1;
  group.userData={source:layer?.source,licence:layer?.licence,counts,chunks:chunks.size,lights:lights.length};

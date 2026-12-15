@@ -3,6 +3,7 @@ import {groundAt} from './terrain.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {speciesFamily} from './place-data.js';
 import {createEzTrees,ezKind} from './ez-trees.js';
+import {cullShownOnly} from './batched-cull.js';
 
 // Species-shaped trees for cities with a tree register (any city whose trees carry a species name).
 // Each family's silhouette, colours and proportions were read from current photos of Tampere's
@@ -183,7 +184,7 @@ export function createSpeciesTrees(trees,{detailed=false,models=null,lod=SPECIES
   for(const [i,{t,inst}] of items.entries()){const id=bm.addInstance(gid.get(`${inst.family}|${inst.variant}`));m.position.set(t.p[0],ground(t.p[0],t.p[1]),t.p[1]);m.rotation.set(0,inst.yaw,0);const w=inst.width*(thinned?.[level]?.[i]===2?grow[level]:1);m.scale.set(w,inst.height,w);m.updateMatrix();
    bm.setMatrixAt(id,m.matrix);bm.setColorAt(id,tint.setScalar(inst.tint));bm.setVisibleAt(id,false);ids[level].push(id);triangles[level]+=geos.get(`${inst.family}|${inst.variant}`).attributes.position.count/3;}
   geos.forEach(g=>g.dispose());
-  bm.perObjectFrustumCulled=true;bm.castShadow=level==='near';bm.receiveShadow=level!=='far';bm.userData.shadowLod=true;meshes[level]=bm;group.add(bm);
+  bm.perObjectFrustumCulled=true;bm.sortObjects=false; /* cut-out leaves, no blending: the per-frame sort of every shown tree bought nothing */bm.castShadow=level==='near';bm.receiveShadow=level!=='far';bm.userData.shadowLod=true;meshes[level]=bm;group.add(bm);cullShownOnly(bm);
  }
  let last=null,lastHigh=false;const shown=new Array(items.length).fill(null);
  const vis=(lv,i,on)=>{if(lv==='near'&&ez?.has(i))ez.show(i,on);else meshes[lv].setVisibleAt(ids[lv][i],on);}; // one function, not one per tree per pass
