@@ -90,7 +90,7 @@ import {createStalls,stallSkip} from './copenhagen/stalls.js';
 import {rangeInstances} from './instance-range.js';
 import {hotdogItems} from './copenhagen/street-food.js';
 import {createParkGeese} from './copenhagen/park-geese.js';
-import {PERIOD as PERSON_PERIOD,personLook,flushPeople,loadDogModel,setDogModel,drawLooseDog} from './person-model.js';import {setShaderWarmer,loadPeopleModels,createSkinnedCrowd,createBakedCrowd,createBakedPeople,createRiggedFigure,defineFigure,bakesPending} from './skinned-people.js';
+import {PERIOD as PERSON_PERIOD,PEOPLE_RANGE,personLook,flushPeople,loadDogModel,setDogModel,drawLooseDog} from './person-model.js';import {setShaderWarmer,loadPeopleModels,createSkinnedCrowd,createBakedCrowd,createBakedPeople,createRiggedFigure,defineFigure,bakesPending} from './skinned-people.js';
 const TODAY_MIX=[0,0,1,1,1,2,2,3,3,4,4,5,5,6,7,8,9,9,9,9,9,10,10,10,11,11]; // rigged walkers today, by the names' order where they load: casual clothes most, Daniel's cool-man often, his pmariano (glasses, denim shirt) and a woman in a party dress, suits, then now and then a worker in hi-vis or the punk
 const PERIOD_MIX=[0,0,0,6,6,6,6,7,7,1,1,2,15,4,5,8,9,10,11,12,13,14]; // 1760: women two times in five (Daniel's Victorian woman most, the merchant's wife, W_Medieval), the men in his 18th-century costumes (the red coat also in brown and green; the blue one is the player's), and sailors: the Royal Navy ship boy and the six of the pirate crew
 import {WATER_LEVEL as CPH_WATER} from './quay.js';
@@ -228,7 +228,7 @@ const renderer=new THREE.WebGLRenderer({canvas:$('world'),antialias:OFF.has('pos
  try{return render.call(this,lights,sc,cam);}finally{for(const c of shown)c.visible=false;}};}
 renderer.debug.checkShaderErrors=!!import.meta.env?.DEV; /* the error check reads every shader's info log, which waits for the compile: a stall each time a new material first draws (boot and play) */
 const bootArtEl=document.getElementById('boot-art');let coveredDrawAt=0;
-const fpsMeter=createFpsMeter(renderer,()=>`${pacer.half?' · 30 cap':pacer.even?` · ${Math.round(1000/pacer.even)} cap`:''} · ×${renderer.getPixelRatio().toFixed(2)} · q${governor?.level??'-'}${renderer.shadowMap.enabled&&sun.castShadow&&!shadowsHeld?' · shadows':''}${post?' · post':''}`);
+const fpsMeter=createFpsMeter(renderer,()=>`${cpuShown?` · cpu ${cpuShown.toFixed(1)}`:''}${pacer.cap?` · ${Math.round(1000/pacer.cap)} cap`:''} · ×${renderer.getPixelRatio().toFixed(2)} · q${governor?.level??'-'}${renderer.shadowMap.enabled&&sun.castShadow&&!shadowsHeld?' · shadows':''}${post?' · post':''}`);
 // The GPU's name (shown on the error screen) and PowerVR (Pixel 10 and others): its driver lost the context while the start-up
 // shader warm-up compiled every program at once, so it skips that bulk compile (programs then compile as things first appear).
 const gpuName=(()=>{try{const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');return String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER));}catch{return '';}})();globalThis.__gpu=gpuName;
@@ -243,7 +243,7 @@ const crashedLastStart=(()=>{try{const q=new URLSearchParams(location.search).ha
 addEventListener('pagehide',()=>{try{localStorage.removeItem('boot-pending');}catch{}});
 const lowMemoryStart=gpuLostRecently||crashedLastStart;
 const PHONE=matchMedia('(pointer:coarse)').matches,maxPixelRatio=Math.min(devicePixelRatio,1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,PHONE?1:.75),start:PHONE?1.25:undefined,downCooldown:PHONE?1:1.5}); /* phones begin at 1.25 and come down a step a second: at 1.5 Daniel's phone (Android, Brave) drew its first seconds at 20 fps (x1.38 in its ?fps line) */ /* phones: never below 1 (0.75 on a 2.6x screen was a blur) */
-const pacer=createFramePacer({enabled:PHONE&&!/[?&]fps60\b/.test(location.search),even:PHONE&&!/[?&]fps60\b/.test(location.search)}); /* phones that can't hold 60: an even 30; phones with a 120 Hz screen they can't keep up with: an even 60 (frame-pacer.js) */
+const pacer=createFramePacer({enabled:PHONE&&!/[?&]fps60\b/.test(location.search)}); /* phones: the fastest even rate the game holds on this screen (60 or 30; on a 120 Hz screen 120, 60, 40 or 30), not a mix of frame lengths (frame-pacer.js) */
 renderer.setPixelRatio(resolution.scale);
 if(FIXED){captureMode=true;resolution.lock(1);renderer.setPixelRatio(1);globalThis.__skyClock=()=>frameNow;} /* frame-by-frame capture: full quality at the window's size, clouds on the trailer's clock */
 renderer.setSize(captureFrame.w,captureFrame.h);
@@ -290,8 +290,10 @@ const governor=createQualityGovernor([
  ()=>{if(!sun.shadow.map){sun.castShadow=false;return;}shadowsHeld=true;sun.shadow.intensity=0;sun.shadow.matrix.set(0,0,0,2,0,0,0,2,0,0,0,2,0,0,0,1);},
  // Still too slow with all of that gone (2026-12: a phone at the last step was choppy with nothing left to give): the
  // houses keep their detailed fronts, and the tiles their detailed level, only close by. Fewer triangles, draw calls
- // and uploads while driving; the street 100 m ahead is plainer.
- ()=>{for(const [k,v] of Object.entries({near:75,far:100,detail:75,shadow:50,building:60}))TILE_LOD[k]=Math.min(TILE_LOD[k],v);},
+ // and uploads while driving; the street 100 m ahead is plainer. (Without the fronts altogether a phone frame at
+ // Bredgade is 0.98 million triangles in 174 draws against 1.35 million in 190, but the houses are plain boxes with
+ // dark rectangles for windows right beside the car: tried on 2026-12-15 and not kept.)
+ ()=>{for(const [k,v] of Object.entries({near:75,far:100,detail:75,shadow:50,building:60}))TILE_LOD[k]=Math.min(TILE_LOD[k],v);if(PHONE)PEOPLE_RANGE.scale=.6;}, // and on a phone nobody is drawn past 130 m (person-model.js)
 ],{cpuStep:3,cpuLast:PHONE?5:3,slowMs:PHONE?19:24,holdSeconds:PHONE?2.5:4,settleSeconds:PHONE?2:3}); /* phones: 4.5 s a step, not 7 (a phone that needs every step spent its first 20 s of driving getting there) */ /* phones: a step as soon as 30 fps is not held at the lowest resolution (24 ms, halved by the 30 fps pacer, was 21 fps: a real phone sat between the two, laggy, with nothing given up) */ // CPU-bound (draw calls): the LOD step first
 {const q=new URLSearchParams(location.search).get('quality'),n=q==='low'?9:q==='high'?0:q!==null&&q!==''&&!isNaN(+q)?+q:crashedLastStart?9:(matchMedia('(pointer:coarse)').matches?Math.max(5,learntLevel()):0);for(let i=0;i<n;i++)governor.update(99,{atMin:true,smoothed:99});} // ?quality=low (or 1-3 steps, or high). Phones start five steps down (2026-12-15: no sun shadows and no far skyline either. With them a recent iPhone drew Nyhavn, 2.3M triangles, at 20-30 fps and the lighter streets at 60, and the changes between the two were the choppiness; without them the shadow code is not even compiled). Before that they started without AO, bloom, MSAA and with 1024 shadows: at full desktop quality they spent their first 30-40 s stepping down (resolution first, then one effect every 4-7 s) at a choppy frame rate, just as the player pulled away
 let look=null,sagaLookBefore=null; // the look before a night saga (Fire Watch) turned it to night
@@ -452,7 +454,7 @@ function createFallbackBuildings(buildings=data.buildings){
 // extruded stand-in, drawn only past that distance (fragment discard nearer the camera), no shadows, flat
 // colours, merged per 800 m chunk. Built a chunk per idle slice after the drive starts. Fog runs further out
 // to show it.
-if(matchMedia('(pointer:coarse)').matches)Object.assign(TILE_LOD,{near:110,far:140,building:95}); /* phones: detailed buildings (windows, reveals) within 95 m, so tiles are detailed only within 110 m (180 m held ~250 MB of detail never shown) */
+if(matchMedia('(pointer:coarse)').matches)for(const [k,v] of Object.entries({near:110,far:140,building:95}))TILE_LOD[k]=Math.min(TILE_LOD[k],v); /* never wider than a governor step already taken: assigned outright, this undid the last step's bands on every phone that starts past it */ /* phones: detailed buildings (windows, reveals) within 95 m, so tiles are detailed only within 110 m (180 m held ~250 MB of detail never shown) */
 const FAR_START=TILE_LOD.visible-15;
 function createFarCity(buildings){
  if(!buildings.length)return;
@@ -613,12 +615,23 @@ async function compileBatches(obj,meshes){
 // street furniture no longer draw into the shadow map, and far-city chunks wholly inside the measured tiles
 // (where their fragments are all discarded anyway) are skipped. Checked twice a second.
 const NO_SHADOW=/traffic fleet|person|cyclist|ladcykel|city b|bus|parked|boat|furniture|bench|bike|bollard|sign plate|junction|lamp|post|tram|scooter|stall|umbrella|cafe|crowd/i;
-let trimAt=0,shadowTick=0,preShadow=0,keptPrograms=0,lastCpuMs=0;
+let trimAt=0,shadowTick=0,preShadow=0,keptPrograms=0,lastCpuMs=0,cpuShown=0; // cpuShown: the game's own time per frame, smoothed, for the ?fps line (next to the frame time it says whether the processor or the graphics chip is the limit)
 // Street surfaces stay loaded out to 1-1.7 km, but past ~1 km (two thirds into the fog, behind the buildings from
 // street level) a tile no longer earns its draw call: 40+ surface draws at Rådhuspladsen, about half of them out there.
-const surfaceMeshes=new Set(),SURFACE_RANGE=1000;
+const surfaceMeshes=new Set(),SURFACE_RANGE=PHONE?450:1000,SURFACE_ENSURE=PHONE?520:900; // phones: street surfaces are drawn to 450 m (see trimGround), loaded before a start out to 520 and streamed to 600
+// Phones, camera at street level: what lies flat on the ground more than 400 m away is not drawn. From four metres up
+// the ground past 400 m is five rows of a phone's pixels, yet the lawns, lane dashes, rails, kerbstones, quay walls and
+// their shade out there were a third of the 1,900 objects the renderer walked each frame and 70 of its 270 draws.
+// Only what this hid is shown again (other code shows and hides meshes in these families too).
+const GROUND_FAMILY=/^(Mapped lawns|Centre-line dashes|Railway tracks|Granite kerbstones|Helsinki harbour water and quays)/,GROUND_RANGE=400;let groundRoots=[],groundRootsAt=0;
+function trimGround(now){
+ if(now>groundRootsAt){groundRootsAt=now+5000;groundRoots=[];for(const top of scene.children)for(const o of [top,...top.children])if(GROUND_FAMILY.test(o.name))groundRoots.push(o);}
+ const c=camera.position,range=c.y<25&&!captureMode&&!inspectionCamera&&!cinematic?GROUND_RANGE:Infinity;
+ for(const root of groundRoots)root.traverse(m=>{if(!m.isMesh||m.isInstancedMesh||m.isBatchedMesh)return;const b=m.geometry.boundingSphere;if(!b)return;const e=m.matrixWorld.elements;
+  if(hypot(b.center.x+e[12]-c.x,b.center.z+e[14]-c.z)-b.radius>range){if(m.visible){m.visible=false;m.userData.groundTrim=true;}}else if(m.userData.groundTrim){m.visible=true;m.userData.groundTrim=false;}});
+}
 function trimDraws(now){
- if(now<trimAt)return;trimAt=now+500;
+ if(now<trimAt)return;trimAt=now+500;if(PHONE)trimGround(now);
  {const c=camera.position,range=SURFACE_RANGE+Math.max(0,c.y-30)*3;for(const m of surfaceMeshes){const b=m.geometry.boundingSphere;if(b)m.visible=hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<range;}} // further from high up (aerial shots)
  scene.traverse(o=>{if(o.castShadow&&(o.isMesh||o.isInstancedMesh)){let n=o.name,p=o.parent;while(!n&&p){n=p.name;p=p.parent;}if(n&&NO_SHADOW.test(n)&&!o.userData.keepShadow){o.castShadow=false;o.userData.castShadowWanted=false;}}}); /* castShadowWanted: the tile shadow culler turned them back on between trims */
  if(farCity){const cx=camera.position.x,cz=camera.position.z;for(const m of farCity.children){const b=m.geometry.boundingBox||(m.geometry.computeBoundingBox(),m.geometry.boundingBox);
@@ -663,7 +676,7 @@ async function ensureCityModel(){
  // Fog ends at 850 m. Load all ground surfaces that can be seen from this start,
  // then keep the same detail streaming ahead as the player travels.
  if(!cityModelPromise)cityModelPromise=(async()=>{
-  initSurfaceStreamer();await surfaceStreamer.ensure(car,{radius:900}).catch(handleTileError); /* a ground chunk that fails three times is left out (the streamer tries it again later), not the whole game */
+  initSurfaceStreamer();await surfaceStreamer.ensure(car,{radius:SURFACE_ENSURE}).catch(handleTileError); /* a ground chunk that fails three times is left out (the streamer tries it again later), not the whole game */
   await createTrees();createFallbackBuildings();
  })();
  return cityModelPromise;
@@ -696,7 +709,7 @@ async function visitStart(destination,button){
  try{
   await extensionStreamer.ensureStart(destination);
   const near=roofIndex.tiles.filter(t=>tileDistance(t,destination)<430).sort((a,b)=>tileDistance(a,destination)-tileDistance(b,destination));
-  await Promise.all([surfaceStreamer.ensure(destination,{radius:900}),pool(near,4,t=>loadRoof(t,destination))]);
+  await Promise.all([surfaceStreamer.ensure(destination,{radius:SURFACE_ENSURE}),pool(near,4,t=>loadRoof(t,destination))]);
   // GPU uploads are spread across frames, including while this dialog is open.
   while(uploads.size){if(gameIsStopped())throw Error('The game stopped while loading this place');await new Promise(requestAnimationFrame);}
   if(version!==startVisitVersion||!$('map-dialog').open)return; // Closing the map cancels the jump, while its downloads remain useful.
@@ -847,7 +860,7 @@ async function previewStart(destination){
  try{
   await extensionStreamer.ensureStart(destination);
   const near=roofIndex.tiles.filter(t=>tileDistance(t,destination)<430).sort((a,b)=>tileDistance(a,destination)-tileDistance(b,destination));
-  await Promise.all([surfaceStreamer.ensure(destination,{radius:900}),pool(near,4,t=>loadRoof(t,destination))]);
+  await Promise.all([surfaceStreamer.ensure(destination,{radius:SURFACE_ENSURE}),pool(near,4,t=>loadRoof(t,destination))]);
   if(version!==previewVersion||started)return;
   setStart(destination);history.replaceState(null,'',startUrl(location,city,destination));
  }catch(error){
@@ -889,7 +902,7 @@ function setStart(l){mobileControls?.release();if(started)cph?.teleported?.();pe
 const aborted=e=>e?.name==='AbortError'||/abort/i.test(e?.message||''); // a download cancelled on purpose (the player jumped away), not a failure
 function handleTileError(e){if(aborted(e))return;console.error(e);if(!document.body.classList.contains('booting'))toast('Some scenery could not load. Nearby streets will retry.');} // not over the welcome card
 const touchScreen=matchMedia('(pointer:coarse)').matches; // phones and tablets: no keyboard, so the HUD and touch buttons stay on
-if(touchScreen)TILE_LOD.building=95; // phones: houses keep their detailed fronts to 95 m, not 140 (383,000 of a 2.1M-triangle frame at Nyhavn were detailed houses; a real phone was laggy). Fewer walkers (150 of 300) and riders (36 of 64) for the same reason.
+if(touchScreen)TILE_LOD.building=Math.min(TILE_LOD.building,95); // phones: houses keep their detailed fronts to 95 m, not 140 (383,000 of a 2.1M-triangle frame at Nyhavn were detailed houses; a real phone was laggy). Fewer walkers (150 of 300) and riders (36 of 64) for the same reason.
 if(touchScreen){document.body.classList.remove('clean-capture');document.body.classList.add('touch');}
 keys.gentle=touchScreen; // touch driving pulls softer, tops out at 90 km/h and steers in slower (physics.js driveStep)
 // Work that can wait until the player is in the city: run `fn` `ms` after the start (at once if already started).
@@ -901,7 +914,7 @@ async function travelTo(l){ /* big map: jump to a named place */
  if(switchingStart||!ready)return;if(police?.level>0){toast('Lose the police first.');return;} // no map hop out of a chase
  switchingStart=true;toast(`Travelling to ${l.name}…`);
  try{await extensionStreamer.ensureStart(l);const near=roofIndex.tiles.filter(t=>tileDistance(t,l)<430).sort((a,b)=>tileDistance(a,l)-tileDistance(b,l));
-  await Promise.all([surfaceStreamer.ensure(l,{radius:900}),pool(near,4,t=>loadRoof(t,l))]);if(police?.busted)return;if(police?.level>0){toast('Lose the police first.');return;} /* arrested or wanted while the tiles loaded: no jump out of it */setStart(l);history.replaceState(null,'',startUrl(location,city,l));if(!started)start();}
+  await Promise.all([surfaceStreamer.ensure(l,{radius:SURFACE_ENSURE}),pool(near,4,t=>loadRoof(t,l))]);if(police?.busted)return;if(police?.level>0){toast('Lose the police first.');return;} /* arrested or wanted while the tiles loaded: no jump out of it */setStart(l);history.replaceState(null,'',startUrl(location,city,l));if(!started)start();}
  catch(e){handleTileError(e);}finally{switchingStart=false;}
 }
 function showDialog(id){if(!ready||police?.busted)return;
@@ -1263,7 +1276,7 @@ function frame(now){
  if(now-lastUI>140&&ready){prompts.update(Math.min(.5,(now-lastUI)/1000),promptState());updateHUD(now);travelUI.update(travel,{started,paused,mapOpen,busted:police?.busted,hidden:captureMode});peopleUI.update(peopleInteraction?.snapshot(),{hidden:!canTalk()||captureMode||gullEncounter.snapshot().phase==='chase'});refreshMarketUI();noticeGulls();lastUI=now;}
  uploads.step(); // rationed GPU uploads for streamed tiles
  if(ready)speciesTrees?.update(focus,{high:camera.position.y-groundAt(focus.x,focus.z)>22}); // every frame (cheap until the focus moves 8 m): waiting for tile loads made near trees pop in late
- if(now-lastTile>1200&&ready&&!switchingStart){surfaceStreamer?.update(car,{radius:1000,aheadSeconds:12});if(started)surfaceStreamer?.evictFar(car,1700,m=>{if(m){cityModel.remove(m);surfaceMeshes.delete(m);m.geometry.dispose();}}); /* street surfaces far behind are unloaded (they reload on return): memory stayed growing with exploration */extensionStreamer?.update(car);updateTiles().catch(handleTileError);lastTile=now;}
+ if(now-lastTile>1200&&ready&&!switchingStart){surfaceStreamer?.update(car,{radius:PHONE?600:1000,aheadSeconds:12});if(started)surfaceStreamer?.evictFar(car,PHONE?1000:1700,m=>{if(m){cityModel.remove(m);surfaceMeshes.delete(m);m.geometry.dispose();}}); /* street surfaces far behind are unloaded (they reload on return): memory stayed growing with exploration */extensionStreamer?.update(car);updateTiles().catch(handleTileError);lastTile=now;}
  // The radio plays while you drive today's car with the sound on, and its now-playing card is on screen exactly then.
  const radioOn=!!radio&&sound&&started&&!paused&&!mapOpen&&!police?.busted&&!reading&&travel?.mode==='car'&&city?.id==='copenhagen'; // not over the arrest or a journal/saga card
  {const c=$('radio-now'),shown=radioOn||cineRadio;if(c.hidden===shown){c.hidden=!shown;if(shown)flashRadio();}} /* ?cinematic's radio shot shows the card (silent unless the sound is on) */
@@ -1283,11 +1296,11 @@ function frame(now){
  marketScene?.update(now/1000,car);
  stationStreetLife?.update(car,ready&&!paused&&!mapOpen?dt:0);
  // Resize before drawing: changing the pixel ratio clears the canvas, which flashed a blank frame when done after.
- if(started&&!FIXED){const was=pacer.half;pacer.record(frameMs,dt);
+ if(started&&!FIXED){const was=pacer.slow;pacer.record(frameMs,dt);
   // A phone that has just fallen back from 60 fps to 30 gives something up for it, so that the next try at 60 can hold:
   // first the resolution, then the governor's next step. (Held at 30 the frame looks fast enough to both of them: an
   // Android phone sat at 30 with shadows and x1.13, and went back and forth between 30 and 60 as the street got heavier.)
-  if(!was&&pacer.half&&!captureMode){if(resolution.drop()){renderer.setPixelRatio(resolution.scale);pacer.soon();}else if(governor.step()){console.info('Quality step',governor.level,'for 60 fps');pacer.soon();try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}}}
+  if(pacer.slow>was&&!captureMode){if(!resolution.cpuBound&&resolution.drop()){renderer.setPixelRatio(resolution.scale);pacer.soon();} /* not the resolution when the processor is the limit: fewer pixels would only blur the picture */else if(governor.step()){console.info('Quality step',governor.level,'for 60 fps');pacer.soon();try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}}}
  if(ready&&!FIXED&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
  if(ready&&!captureMode&&!FIXED&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}
  look.update(dt,now/1000); // blends the active look and re-applies its sun offset after the shadow target above
@@ -1298,7 +1311,7 @@ function frame(now){
  // it still compiles and uploads what appears, without drawing the whole city 60 times a second under a picture.
  const covered=bootArtEl&&document.body.classList.contains('booting')&&!bootArtEl.classList.contains('aside')&&!CINEMATIC;
  if(holdDraw>0)holdDraw--;else if(!skipRender&&!(covered&&now-coveredDrawAt<400)){coveredDrawAt=now;if(post)post.render(scene,camera);else renderer.render(scene,camera);} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */
- const cpu2=performance.now();lastCpuMs=cpu2-cpu0;
+ const cpu2=performance.now();lastCpuMs=cpu2-cpu0;cpuShown+=(lastCpuMs-cpuShown)*.05;
  if(perfOverlay)perfOverlay.split(cpu1-cpu0,cpu2-cpu1); // game code vs. render submission: CPU- or GPU-bound
 }
 function resizeCamera(){camera.aspect=captureFrame.w/captureFrame.h;camera.updateProjectionMatrix();}

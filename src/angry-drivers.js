@@ -51,6 +51,9 @@ export function createDoor(vehicle){
 export function createAngryDrivers({vehicleOf=null}={}){
  const group=new THREE.Group();group.name='Angry drivers';
  const batch=createPersonBatch(ANGRY.max,{name:'Angry drivers'});group.add(batch.group);
+ // The door's materials are first drawn when a driver gets out. A hidden speck of each is in the scene from the start,
+ // so their shaders are compiled with the rest at load and not in the frame of the first crash.
+ {const speck=new THREE.BoxGeometry(.01,.01,.01);for(const m of [glassMaterial,recessMaterial,trimMaterial,armrestMaterial,handleMaterial]){const w=new THREE.Mesh(speck,m);w.visible=false;w.name='Door material (compiled at load)';group.add(w);}}
  const drivers=[];let count=0;
  // Called when the player's car really hits `car` (an NPC from mobility).
  function trigger(car,time){

@@ -679,18 +679,26 @@ figure too. `?procedural` turns the rigged and baked ones off.
   page (2026-12-15; the ship script's boots now ask `gl.getError()` and include `?quality=low`). A CPU-bound phone
   takes the last three too. A phone remembers for a week how far it had to step (`localStorage quality-level`) and
   starts there. A step takes 4.5 s on a phone, 7 s elsewhere. `?quality=` overrides all of it.
-- A phone that falls back from 60 fps to the 30 cap gives something up so that the next try at 60 can hold: the
-  resolution to its lowest, then the governor's next step, and 60 is tried again 15 s later. (Held at 30 the frame
-  looks fast enough to the resolution and the governor: Daniel's phone (Android, Brave) sat at 30 with full phone
+- A phone that is stepped down a frame rate gives something up so that the next try at the rate above can hold: the
+  resolution to its lowest (not when the processor is the limit: fewer pixels would only blur the picture), then
+  the governor's next step, and the rate above is tried again 15 s later. (Held at the lower rate the frame looks
+  fast enough to the resolution and the governor: Daniel's phone (Android, Brave) sat at 30 with full phone
   quality and went back and forth between 30 and 60.)
 - Phones, and anyone past the skyline step: the camera's far plane sits 40 m past the fog's end (everything beyond
   is the fog's colour; 40-60 of a frame's 300 draw calls were lawns, quays, lane dashes and rails out to 1.5 km).
-- The 30 fps pacer (src/frame-pacer.js) retries 60 fps after 45 s; each failed trial doubles the wait (to 10 min).
-- Phones with a screen faster than 60 Hz: once the pacer has seen the short vsyncs and the game is not keeping up
-  with them, frames are held to every n-th vsync, the n nearest 60 fps (120 Hz: 60, 90 Hz: 45), for the rest of
-  the visit. Daniel's phone read "63 FPS, 15.9 ms (worst 17)": that is a 120 Hz screen with nine frames in ten on
-  every second vsync and the tenth on the next one, which reads as stutter. `?fps` shows "60 cap" when held;
-  `?fps60` turns both caps off. Phones only: nothing was measured on a fast desktop screen.
+- The frame pacer (src/frame-pacer.js, phones only) draws on every n-th screen refresh, the smallest n the game
+  keeps up with: 60 or 30 fps on a 60 Hz screen; 120, 60, 40 or 30 on a 120 Hz one; 90, 45 or 30 at 90 Hz. A frame
+  that is late for its slot is shown a whole refresh later, so a game a little too slow for 60 mixes frame lengths
+  (17, 25 and 33 ms at 120 Hz), which reads as stutter at any average. Daniel's phone has a 120 Hz screen: it
+  read "63 FPS, 15.9 ms (worst 17)" with frames of 8 and 17 ms mixed, and after the first fix (an even 60 when it is
+  held) "58 FPS, 17.2 ms (worst 25)" and "43 FPS, 23.1 ms (worst 33)" on heavier streets, the same thing one step
+  down. It steps down when the last 3 s were late by more than a quarter of a refresh on average where the step
+  halves the rate, by a twentieth where it does not (60 to 40, 40 to 30), tries the rate above after 45 s and
+  doubles that wait (to 10 min) each time the trial fails. The screen's rate is read from the intervals between
+  callbacks (not multiples of 16.7 ms on a faster screen); callback times that jitter by more than a millisecond
+  are taken for a 60 Hz screen. `?fps` shows the rate held ("40 cap") and "cpu": the game's own milliseconds per
+  frame, which next to the frame time says whether the processor or the graphics chip is the limit. `?fps60` turns
+  the pacer off. Fast desktop screens get no pacing: nothing was measured there.
 - Shaders are compiled ahead for the target the scene is drawn into (`compileWhenReady(..., renderTarget)`,
   src/render-stability.js; main.js passes the post pipeline's scene target). three keys a program on the bound
   target (linear and untoned for a render target, sRGB and tone-mapped for the screen): compiled with the screen
@@ -706,13 +714,26 @@ figure too. `?procedural` turns the rigged and baked ones off.
   phone frame handed the GPU 0.5-1 MB in ~100 buffer calls; now ~0.27 MB in ~60, nearly all of it the people.
   New pooled batches should use it. The snow falls in its vertex shader (it was 2,500 positions rewritten and sent
   a frame), and a baked-people batch that wrote what it wrote last frame (seated guests) sends nothing.
-- Phones drop a building tile 700 m away (1000 m elsewhere).
+- Phones drop a building tile 700 m away (1000 m elsewhere), load street surfaces to 520 m before a start and
+  stream them to 600 m (900 and 1000 m), and with the camera at street level do not draw what lies flat on the
+  ground more than 400 m off (`trimGround` in main.js: surfaces from 450 m, lawns, lane dashes, rails, kerbstones,
+  quay walls and their shade). From four metres up that ground is five rows of a phone's pixels; it was a third of
+  the 1,900 objects walked a frame and 70 of 270 draws at Bredgade (1.53 M triangles in 267 draws -> 1.24 M in 192
+  with the next point).
+- The phone bands for detailed tiles and fronts (110 m and 95 m) were assigned after the governor's starting steps
+  had run and undid the last step's (75 m and 60 m) on every phone that starts past it; they are a minimum now.
+  At that step a phone also draws nobody past 130 m (`PEOPLE_RANGE`, person-model.js). Without the detailed fronts
+  altogether the same frame is 0.98 M triangles in 174 draws, but the houses are plain boxes beside the car: tried
+  and not kept.
 - Memory is the open problem (2026-12-15, phone profile at Nyhavn): ~590 MB of vertex data on the GPU ten seconds
   after the start, 246 MB of it building tiles. The detailed fronts are 181 MB for the six tiles within 75 m
   (4.1 million vertices at 44 bytes: every attribute is a Float32, colours and normals included), of which ten of
   56 batches are drawn at phone settings; they stay until the tile is dropped, so the total grows along a drive.
-  The software GPU here gives up at 1.2-1.7 GB (the graphics-lost card, about 25 s into a test drive with draws
-  stubbed). Next: bytes for colours and normals, and letting go of a tile's detail once it is well behind.
+  Next: bytes for colours and normals, and letting go of a tile's detail once it is well behind.
+- The test drives' "graphics lost" after 20-30 s is this sandbox, not memory: every buffer update is a memory
+  mapping in the software GPU's process, and it dies at the kernel's 65,530 (`vm.max_map_count`; watch
+  `wc -l /proc/<gpu pid>/maps`). `sysctl -w vm.max_map_count=1048576` before a test drive. Runs cut short by it
+  give a benchmark a few hundred frames instead of two thousand.
 - src/still-matrices.js replaces three's per-frame matrix walk: an object whose position, rotation, scale and parent
   are unchanged keeps its matrices, and `still(root)` families (street furniture, rails, lawns, quays, terrain,
   kerbstones; flagged by name at the end of boot) are passed by until a child is added below them. An object with
@@ -727,6 +748,9 @@ figure too. `?procedural` turns the rigged and baked ones off.
   frame is the game's own code (the software GPU is otherwise 2 fps), a CPU profile and the time inside each
   requestAnimationFrame callback while holding the accelerator. 2026-12-15, lowest tier, on a 2.3 GHz Xeon core, old
   against new in turn: median 19 -> 13 ms a frame, 90th percentile 36 -> 27 ms, frames over 33 ms 12% -> 6%.
+  Where those 14 ms go (same day, evening): drawing 5.7 (draw calls 3.2, the walk over the scene 1.6, matrices
+  0.7), traffic and walkers 2.4, people 1.9, buses, cyclists and knockable furniture 1.4, HUD 0.5. His phone needs
+  17-23 ms for the same frame, so the processor is the limit there, and 60 fps needs about a third less of it.
 - Near tiles draw waiting buildings from the merged shell with a per-part mask (src/tile-lod.js); a tile holds at
   most 256 parts for that to work.
 - Dev helpers (vite dev only): `openCityDrive.pick(nx,ny)` names what is under a screen point,
