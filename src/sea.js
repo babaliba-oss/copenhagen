@@ -199,9 +199,11 @@ export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,dec
  const groundGeometry=createGroundGeometry(water,groundSizeForExtent(groundExtent));
  const kinds={};for(const e of edges)kinds[e.kind]=(kinds[e.kind]||0)+1;
  // The railings and the wall shade were one city-wide mesh each (84k and 57k triangles), never frustum-culled: cut into 500 m cells.
- for(const m of [...group.children])if(m.isMesh&&/^(Bridge railings|Quay shade on water)$/.test(m.name)&&(m.geometry.index?.count??m.geometry.attributes.position.count)>60000){
+ // So were the water itself and the bridge plates (44k and 39k in Copenhagen): drawn in full on every street of the city,
+ // a kilometre from the harbour too.
+ for(const m of [...group.children])if(m.isMesh&&/^(Bridge railings|Quay shade on water|Sea surface|Bridge decks)$/.test(m.name)&&(m.geometry.index?.count??m.geometry.attributes.position.count)>60000){
   const parts=splitByCell(m.geometry,500);if(parts.length<2){parts.forEach(g=>g.dispose());continue;}
-  for(const g of parts){const c=new THREE.Mesh(g,m.material);c.name=m.name;c.castShadow=m.castShadow;c.receiveShadow=m.receiveShadow;c.renderOrder=m.renderOrder;group.add(c);}
+  for(const g of parts){const c=new THREE.Mesh(g,m.material);c.name=m.name;c.castShadow=m.castShadow;c.receiveShadow=m.receiveShadow;c.renderOrder=m.renderOrder;c.onBeforeRender=m.onBeforeRender;group.add(c);}
   group.remove(m);m.geometry.dispose();}
  group.userData={polygons:geometries.length,surfaceHeight:WATER_LEVEL,animated:true,quayEdges:edges.length,quayKinds:kinds,drawCalls:group.children.length,bridges,raised}; // bridges: the deck plates drawn over the water (main.js raises the ground under them)
  return {group,groundGeometry,edges,material,

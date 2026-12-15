@@ -398,7 +398,7 @@ export function headGeometry(){
 export const PERSON_LOD={face:18,detail:70,hide:220};
 // How far of that people are drawn at all (1: all of it). main.js pulls it in on a phone at the governor's last step:
 // past 130 m a walker is five of a phone's pixels tall, and every one drawn is posed and sent to the GPU each frame.
-export const PEOPLE_RANGE={scale:1};
+export const PEOPLE_RANGE={scale:1,detail:1}; // detail: the distance at which the far figure takes over, times this
 export function limbLowGeometry(){return lathe([[0,0],[.9,.1],[.8,.9],[0,1]],4);}
 export function torsoLowGeometry(){return lathe([[0,0],[.85,.05],[.95,.6],[.85,.95],[0,1]],6);}
 export function headLowGeometry(){
@@ -630,7 +630,7 @@ export function createPersonBatch(capacity,options={}){
  function draw(actor,look=actor,gait=actor,time=0){
   const distance=focus?hypot(actor.x-focus.x,actor.z-focus.z):0;
   if(distance>lod.hide*PEOPLE_RANGE.scale)return false;
-  far=distance>lod.detail;
+  far=distance>lod.detail*PEOPLE_RANGE.detail;
   posePerson(actor,look,gait,J,time);start.set(cursor);
   if(far){drawFar(actor,look,gait);return true;}
   const H=look.height||1.72,k=H/REFERENCE_HEIGHT,build=look.body||1,fem=look.figure||0,col=colors(look),hk=Math.sqrt(k)*(H<1.4?1.08:1);

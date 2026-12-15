@@ -37,13 +37,16 @@ function batchMaterial(part,source,textures,uniforms){
 const vertexCount=s=>s.index?s.index.length:s.attributes.position.array.length/s.attributes.position.itemSize;
 // Batches are also split into 64 m cells: a batch draws every vertex it holds (hidden parts are only collapsed in the
 // vertex shader), so a cell keeps the work to what is near and in view, and a cell with nothing shown is not drawn.
-export const CELL=64;
+// Phones: 32 m cells. With fronts shown only within 45-60 m, 64 m cells drew 280k triangles at Nyhavn to show 110k
+// (174k for 111k at Bredgade); a phone is short of vertex work, not of draw calls.
+const PHONE=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
+export const CELL=PHONE?32:64;
 // buildings: the worker's output for one tile; partOf(building) -> part index in the tile mask (or -1).
 export function createBuildingBatches(buildings,textures,partOf){
  const data=new Float32Array(256),uniforms={uDetail:{value:data}},groups=new Map(),placed=new Map(),taken=new WeakSet(); // placed: source mesh -> [batch, first vertex], until it lands
  for(const b of buildings)for(const s of b.meshes){if(!batched(s))continue;const q=b.part.bbox,cell=Math.floor((q[0]+q[2])/2/CELL)+','+Math.floor((q[1]+q[3])/2/CELL);
-  const key=batchKey(b.part,s)+cell;let g=groups.get(key);if(!g)groups.set(key,g={part:b.part,source:s,count:0,list:[],parts:new Set()});
-  placed.set(s,[g,g.count]);taken.add(s);g.list.push([b,s]);g.count+=vertexCount(s);const i=partOf(b);g.parts.add(i>=0&&i<256?i:-1);}
+  const key=batchKey(b.part,s)+cell;let g=groups.get(key);if(!g)groups.set(key,g={part:b.part,source:s,count:0,list:[],parts:new Set(),verts:new Map()});
+  placed.set(s,[g,g.count]);taken.add(s);g.list.push([b,s]);const n=vertexCount(s),i=partOf(b),id=i>=0&&i<256?i:-1;g.count+=n;g.parts.add(id);g.verts.set(id,(g.verts.get(id)||0)+n);}
  const meshes=[],box=new THREE.Box3(),corner=new THREE.Vector3();
  for(const g of groups.values()){
   const geometry=new THREE.BufferGeometry();
@@ -76,6 +79,8 @@ export function createBuildingBatches(buildings,textures,partOf){
     if(!g.mesh.visible&&!g.always){const mesh=g.mesh; /* unmaskable parts (always) would flash for that frame */g.upload=true;mesh.frustumCulled=false;mesh.onAfterRender=()=>{g.upload=false;mesh.frustumCulled=true;mesh.onAfterRender=()=>{};show(g);};show(g);}}} // aBid is not re-uploaded by landing: one more upload frees it too
  }
  return {meshes,data,land,batched:s=>taken.has(s),
+  // [vertices of shown parts, vertices drawn] over the batches now visible: what the cells cost against what they show
+  usage(){let shown=0,total=0;for(const g of list){if(!g.mesh.visible)continue;total+=g.count;for(const [i,n] of g.verts)if(i<0||data[i]>0)shown+=n;}return [shown,total];},
   set(i,v){if(!(i>=0&&i<256))return;const was=data[i]>0;data[i]=v;if(was!==(v>0))for(const g of ofPart.get(i)||[]){g.shown+=v>0?1:-1;show(g);}},get(i){return data[i];},
   setNear(on){near=on;for(const g of list)show(g);},
   // Camera fade: switch every batch of the tile to the dithering variant while any part fades.

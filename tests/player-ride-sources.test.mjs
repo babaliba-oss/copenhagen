@@ -73,8 +73,9 @@ test('taken stopped NPC bicycles stop simulating and disappear from both rider a
  for(let i=0;i<120;i++)sim.step(1/60,{x:-1000,z:-1000});renderer.update(actor);
  assert.deepEqual({x:actor.x,z:actor.z,s:actor.s},before);assert.equal(sim.snapshot().some(r=>r.id===actor.id),false);
  const vehicleMeshes=renderer.group.children.filter(m=>m.isInstancedMesh);assert.ok(vehicleMeshes.length>2);
- for(const mesh of vehicleMeshes)assert.equal(Math.abs(matrixAt(mesh).determinant()),0);
- source.release();sim.step(.1,{x:-1000,z:-1000});renderer.update(actor);assert.ok(actor.speed>0);assert.ok(matrixAt(vehicleMeshes[0]).determinant()>.9);
+ const others=sim.riders.filter(r=>r!==actor&&Math.hypot(r.x-actor.x,r.z-actor.z)<240).length; // bicycles in range are packed to the front of each batch
+ for(const mesh of vehicleMeshes)assert.equal(mesh.count,others,'the taken bicycle is not drawn');
+ source.release();sim.step(.1,{x:-1000,z:-1000});renderer.update(actor);assert.ok(actor.speed>0);for(const mesh of vehicleMeshes)assert.ok(mesh.count>=1&&mesh.count<=others+1);assert.ok(matrixAt(vehicleMeshes[0]).determinant()>.9);
 });
 
 test('the travel renderer adds arbitrary claimed ride IDs and releases their meshes on restart',()=>{

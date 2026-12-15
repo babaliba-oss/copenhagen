@@ -7,6 +7,7 @@ import {flagInstances} from '../instance-upload.js';
 // (per-car colour) and the fixed parts (glass, tyres, lights): the detailed Blender bodies near the player, a
 // simple low-poly car (~250 triangles instead of ~3,800) further out, nothing beyond view range. The batches are
 // city-wide pools refilled with the cars in range (CHUNK is the lookup grid). Each car is a box the player's car can push (step()); walkers get them as boxes (near()).
+export const PARKED_REACH={scale:1}; // the draw range times this (main.js: the quality governor's last step)
 const CHUNK=150,PHONE=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches,NEAR=PHONE?60:110,RANGE=PHONE?320:420; /* the 3,800-triangle cars only this close: with the kerbs widened to the city's (kk-kerbs.py) there are 4x the cars, and within the old 90/170 m up to 113/277 detailed cars stood round one spot; at 60/110 m it is at most 62/142, about what the old radii drew before (71/144) */
 const paint=(g,hex)=>{const n=g.index?g.toNonIndexed():g;if(n!==g)g.dispose();n.deleteAttribute('uv');const c=new THREE.Color(hex),a=new Float32Array(n.attributes.position.count*3);for(let i=0;i<a.length;i+=3)a.set([c.r,c.g,c.b],i);n.setAttribute('color',new THREE.BufferAttribute(a,3));return n;};
 // A box whose top face is pulled in (cabin taper). Forward is -Z.
@@ -105,8 +106,8 @@ export function createParkedCars(data,{bodies=[],skip=null}={}){ // skip(x,z): l
  const bodyOf=[],movedBodies=(out=[])=>{for(const i of moved){const b=bodyOf[i]??={hl:HL,hw:HW,speed:0,pushedCar:true};b.x=px[i];b.z=pz[i];b.heading=pyaw[i];b.speed=Math.hypot(vx[i],vz[i]);out.push(b);}return out;};
  return {group,obstacles,hideAlong,step,near:nearBoxes,movedBodies,moved:()=>moved.size,lastHit:()=>lastHit,update(p){if(!p)return;lastFocus={x:p.x,z:p.z};if(!dirty&&at&&Math.hypot(at[0]-p.x,at[1]-p.z)<12)return;at=[p.x,p.z];dirty=false;
   for(const b of batches)b.count=0;
-  const i0=Math.floor((p.x-RANGE)/CHUNK),i1=Math.floor((p.x+RANGE)/CHUNK),j0=Math.floor((p.z-RANGE)/CHUNK),j1=Math.floor((p.z+RANGE)/CHUNK);
-  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)for(const c of cells.get(i*100000+j)||[]){const dx=poses[c*16+12]-p.x,dz=poses[c*16+14]-p.z,d=Math.hypot(dx,dz);if(d>=RANGE)continue;
+  const R=RANGE*PARKED_REACH.scale,i0=Math.floor((p.x-R)/CHUNK),i1=Math.floor((p.x+R)/CHUNK),j0=Math.floor((p.z-R)/CHUNK),j1=Math.floor((p.z+R)/CHUNK);
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)for(const c of cells.get(i*100000+j)||[]){const dx=poses[c*16+12]-p.x,dz=poses[c*16+14]-p.z,d=Math.hypot(dx,dz);if(d>=R)continue;
    if(hidden.has(c))continue;const paint=paints[cars[c][3]%paints.length],[body,fixed]=d<NEAR?near[style[c]]:far;put(body,c,paint);put(fixed,c,null);}
   for(const b of batches)flagInstances(b); // an empty batch is not sent at all: its empty range sent the whole 0.84 MB pool
  }};

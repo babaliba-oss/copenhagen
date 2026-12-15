@@ -124,7 +124,7 @@ import {createMappedFurniture,bringAshore,placeBenches,datedNow} from './mapped-
 import {createCycleMarks} from './cycle-marks.js';
 import {createRadio,storedStation,storeStation} from './copenhagen/radio.js';
 import {createPlace} from './place-scene.js';
-import {createSpeciesTrees} from './tree-species.js';
+import {createSpeciesTrees,SPECIES_LOD} from './tree-species.js';import {KNOCKABLE_RANGE} from './knockables.js';import {PARKED_REACH} from './copenhagen/parked-cars.js';import {SIGNAL_REACH} from './mapped-furniture.js';
 import {loadTreeModels} from './ez-trees.js';
 import {createTreeTrunks} from './tree-trunks.js';
 import {PlayerTravel,TRAVEL_MODES,STARTER_VISUALS} from './player-travel.js';
@@ -268,10 +268,14 @@ const hdrTargets=renderer.extensions.has('EXT_color_buffer_float')||renderer.ext
 let post=null;if(!OFF.has('post')&&hdrTargets)try{post=createPostPipeline(renderer);}catch(e){console.warn('Post pipeline unavailable, rendering directly:',e);}
 // Past the lowest resolution: ambient occlusion, then bloom and a smaller shadow map, then MSAA, then building detail range.
 let farCity=null; // the far-city skyline group (createFarCity)
+// How far the flat and the small things are drawn; the governor's last step pulls them in.
+// surface: street surfaces (phones 450 m, see trimGround; loaded before a start out to 520 and streamed to 600).
+// ground: lawns, lane dashes, rails, kerbs, quay walls and the water's cells on a phone at street level. trees: the species trees' bands.
+const REACH={surface:PHONE?450:1000,ground:400,trees:PHONE?{near:60,mid:420,far:800}:{...SPECIES_LOD}};
 let shadowsHeld=false; // the governor's last step, taken mid-game: the sun's shadow map is left undrawn (below)
 // A phone remembers for a week how far down it had to step, and starts there: the stepping itself is the choppy part
 // (seconds of slow frames before each step), and it came back on every visit.
-const learntLevel=()=>{try{const [level,at]=(localStorage.getItem('quality-level')||'').split('|').map(Number);return Date.now()-at<7*864e5&&level>0&&level<=9?level:0;}catch{return 0;}};
+const learntLevel=()=>{try{const [level,at]=(localStorage.getItem('quality-level')||'').split('|').map(Number);return Date.now()-at<7*864e5&&level>0&&level<=9?(level>=6?9:level):0;}catch{return 0;}}; // 6 was every step there was until 2026-12-15: a phone that needed them all starts with the one added since
 const governor=createQualityGovernor([
  ()=>{if(post)post.options.ao=false;},
  ()=>{if(post)post.options.bloom=false;sun.shadow.mapSize.set(1024,1024);sun.shadow.map?.dispose();sun.shadow.map=null;},
@@ -294,7 +298,16 @@ const governor=createQualityGovernor([
  // Bredgade is 0.98 million triangles in 174 draws against 1.35 million in 190, but the houses are plain boxes with
  // dark rectangles for windows right beside the car: tried on 2026-12-15 and not kept.)
  ()=>{for(const [k,v] of Object.entries({near:75,far:100,detail:75,shadow:50,building:60}))TILE_LOD[k]=Math.min(TILE_LOD[k],v);if(PHONE)PEOPLE_RANGE.scale=.6;}, // and on a phone nobody is drawn past 130 m (person-model.js)
-],{cpuStep:3,cpuLast:PHONE?5:3,slowMs:PHONE?19:24,holdSeconds:PHONE?2.5:4,settleSeconds:PHONE?2:3}); /* phones: 4.5 s a step, not 7 (a phone that needs every step spent its first 20 s of driving getting there) */ /* phones: a step as soon as 30 fps is not held at the lowest resolution (24 ms, halved by the 30 fps pacer, was 21 fps: a real phone sat between the two, laggy, with nothing given up) */ // CPU-bound (draw calls): the LOD step first
+ // And when that is not enough either (2026-12-15, a phone with every step taken: 1.6 million triangles at Kongens Have,
+ // 30 fps and less, its processor at 15 ms): the small and the far things come nearer still. Detailed house fronts
+ // within 45 m; trees in full within 45 m, their middle crowns to 140 m and nothing past 500; bins, racks, benches
+ // and parked bicycles to 0.6 of their range (bicycles 75 m); walkers as far figures from 35 m and none past 100;
+ // parked cars to 225 m, signals and the post chunks under them to 210 m; street surfaces to 340 m. About a third of
+ // the triangles of a frame beside a park, a quarter in a street.
+ ()=>{for(const [k,v] of Object.entries({near:60,far:85,detail:60,shadow:50,building:45}))TILE_LOD[k]=Math.min(TILE_LOD[k],v);
+  Object.assign(REACH.trees,{near:Math.min(REACH.trees.near,45),mid:140,far:500});speciesTrees?.refresh();
+  KNOCKABLE_RANGE.scale=.6;PARKED_REACH.scale=.7;SIGNAL_REACH.scale=.6;PEOPLE_RANGE.scale=Math.min(PEOPLE_RANGE.scale,.45);PEOPLE_RANGE.detail=.5;REACH.surface=Math.min(REACH.surface,340);REACH.ground=300;},
+],{cpuStep:3,cpuLast:PHONE?6:3,slowMs:PHONE?19:24,holdSeconds:PHONE?2.5:4,settleSeconds:PHONE?2:3}); /* phones: 4.5 s a step, not 7 (a phone that needs every step spent its first 20 s of driving getting there) */ /* phones: a step as soon as 30 fps is not held at the lowest resolution (24 ms, halved by the 30 fps pacer, was 21 fps: a real phone sat between the two, laggy, with nothing given up) */ // CPU-bound (draw calls): the LOD step first
 {const q=new URLSearchParams(location.search).get('quality'),n=q==='low'?9:q==='high'?0:q!==null&&q!==''&&!isNaN(+q)?+q:crashedLastStart?9:(matchMedia('(pointer:coarse)').matches?Math.max(5,learntLevel()):0);for(let i=0;i<n;i++)governor.update(99,{atMin:true,smoothed:99});} // ?quality=low (or 1-3 steps, or high). Phones start five steps down (2026-12-15: no sun shadows and no far skyline either. With them a recent iPhone drew Nyhavn, 2.3M triangles, at 20-30 fps and the lighter streets at 60, and the changes between the two were the choppiness; without them the shadow code is not even compiled). Before that they started without AO, bloom, MSAA and with 1024 shadows: at full desktop quality they spent their first 30-40 s stepping down (resolution first, then one effect every 4-7 s) at a choppy frame rate, just as the player pulled away
 let look=null,sagaLookBefore=null; // the look before a night saga (Fire Watch) turned it to night
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(11000,11000),groundPatches(new THREE.MeshStandardMaterial({color:'#94988b',roughness:1})));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;ground.receiveShadow=true;cityModel.add(ground);
@@ -384,7 +397,7 @@ async function createTrees(trees=data.trees){
  await breathe();
  if(city.scenery!=='helsinki'){const bare=cityModel.getObjectByName('Terrain ground')?.userData.heightAt,lawns=bare&&new SpatialIndex((data.parks||[]).filter(p=>/Nurmikko|Kenttä/.test(p.kind)&&p.rings?.[0]?.length>3)); /* off the paving a trunk stands on the ground drawn there (bare ground sits under the field, lawns 22 cm down): on the field, trees by the quays floated */
    const ground=(x,z)=>{const g=groundAt(x,z);if(!bare||world.roads.at(x,z)||world.pavement?.at(x,z))return g;const b=bare(x,z);return b==null?g:Math.min(g,lawns.at(x,z)?Math.max(b,g-.22):b);};
-   const phone=matchMedia('(pointer:coarse)').matches;speciesTrees=createSpeciesTrees(trees,{lod:phone?{near:60,mid:420,far:800}:undefined,thin:phone?{}:null /* phones: dense park and churchyard plantings thinned beyond 60 m, mid crowns from 30 m (tree-species.js THIN) */,detailed:true,models:blenderLoads?.trees?await blenderLoads.trees:null,ground});cityModel.add(speciesTrees.group);speciesTrees.update(focus);return;}
+   const phone=matchMedia('(pointer:coarse)').matches;speciesTrees=createSpeciesTrees(trees,{lod:REACH.trees /* phones: full crowns to 60 m, middle ones to 420, the far ones to 800 */,thin:phone?{}:null /* phones: dense park and churchyard plantings thinned beyond 60 m, mid crowns from 30 m (tree-species.js THIN) */,detailed:true,models:blenderLoads?.trees?await blenderLoads.trees:null,ground});cityModel.add(speciesTrees.group);speciesTrees.update(focus);return;}
  const {createRouteTrees,detailedTreeArea,detailedTreeCell}=await import('./route-trees.js');
  const detailed=createRouteTrees(trees.filter(t=>detailedTreeArea(t)&&!world.buildings.at(...t.p)));cityModel.add(detailed);harbour.group.userData.detailedTrees=detailed.userData;
  // Detailed trees get blob proxies in cells matching createRouteTrees' buckets (detailedTreeCell); applyTreeLod swaps them by distance.
@@ -447,7 +460,7 @@ function createFallbackBuildings(buildings=data.buildings){
   for(let i=0;i<pos.count;i++){const c=nor.getY(i)>.5?roof:wall;col.set([c.r,c.g,c.b],i*3);rel[i*2]=pos.getY(i)-base;rel[i*2+1]=h;org[i*2+1]=Math.round((bb[1]+bb[3])/2);}
   g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('aRel',new THREE.BufferAttribute(rel,2));g.setAttribute('aOrg',new THREE.BufferAttribute(org,2));geoms.push(g);
  }
- if(geoms.length){const mesh=new THREE.Mesh(mergeGeometries(geoms),facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}),{windows:true}));mesh.name='Unmodelled houses';console.info('Unmodelled houses',geoms.length);mesh.castShadow=true;mesh.receiveShadow=true;cityModel.add(mesh);geoms.forEach(g=>g.dispose());}
+ if(geoms.length){const merged=mergeGeometries(geoms),material=facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}),{windows:true});console.info('Unmodelled houses',geoms.length);for(const g of splitByCell(merged,500)){const mesh=new THREE.Mesh(g,material);mesh.name='Unmodelled houses';mesh.castShadow=true;mesh.receiveShadow=true;cityModel.add(mesh);} /* 500 m cells: as one city-wide mesh its 26k triangles were drawn on every street */merged.dispose();geoms.forEach(g=>g.dispose());}
  createFarCity(modelled);
 }
 // Beyond the measured tiles (TILE_LOD.visible) the skyline used to stop: the modelled houses get a plain
@@ -618,21 +631,21 @@ const NO_SHADOW=/traffic fleet|person|cyclist|ladcykel|city b|bus|parked|boat|fu
 let trimAt=0,shadowTick=0,preShadow=0,keptPrograms=0,lastCpuMs=0,cpuShown=0; // cpuShown: the game's own time per frame, smoothed, for the ?fps line (next to the frame time it says whether the processor or the graphics chip is the limit)
 // Street surfaces stay loaded out to 1-1.7 km, but past ~1 km (two thirds into the fog, behind the buildings from
 // street level) a tile no longer earns its draw call: 40+ surface draws at Rådhuspladsen, about half of them out there.
-const surfaceMeshes=new Set(),SURFACE_RANGE=PHONE?450:1000,SURFACE_ENSURE=PHONE?520:900; // phones: street surfaces are drawn to 450 m (see trimGround), loaded before a start out to 520 and streamed to 600
+const surfaceMeshes=new Set(),SURFACE_ENSURE=PHONE?520:900; // how far they are drawn: REACH.surface
 // Phones, camera at street level: what lies flat on the ground more than 400 m away is not drawn. From four metres up
 // the ground past 400 m is five rows of a phone's pixels, yet the lawns, lane dashes, rails, kerbstones, quay walls and
 // their shade out there were a third of the 1,900 objects the renderer walked each frame and 70 of its 270 draws.
 // Only what this hid is shown again (other code shows and hides meshes in these families too).
-const GROUND_FAMILY=/^(Mapped lawns|Centre-line dashes|Railway tracks|Granite kerbstones|Helsinki harbour water and quays)/,GROUND_RANGE=400;let groundRoots=[],groundRootsAt=0;
+const GROUND_FAMILY=/^(Mapped lawns|Centre-line dashes|Railway tracks|Granite kerbstones|Helsinki harbour water and quays)/,groundRootsEvery=5000;let groundRoots=[],groundRootsAt=0;
 function trimGround(now){
- if(now>groundRootsAt){groundRootsAt=now+5000;groundRoots=[];for(const top of scene.children)for(const o of [top,...top.children])if(GROUND_FAMILY.test(o.name))groundRoots.push(o);}
- const c=camera.position,range=c.y<25&&!captureMode&&!inspectionCamera&&!cinematic?GROUND_RANGE:Infinity;
+ if(now>groundRootsAt){groundRootsAt=now+groundRootsEvery;groundRoots=[];for(const top of scene.children)for(const o of [top,...top.children])if(GROUND_FAMILY.test(o.name))groundRoots.push(o);}
+ const c=camera.position,range=c.y<25&&!captureMode&&!inspectionCamera&&!cinematic?REACH.ground:Infinity;
  for(const root of groundRoots)root.traverse(m=>{if(!m.isMesh||m.isInstancedMesh||m.isBatchedMesh)return;const b=m.geometry.boundingSphere;if(!b)return;const e=m.matrixWorld.elements;
   if(hypot(b.center.x+e[12]-c.x,b.center.z+e[14]-c.z)-b.radius>range){if(m.visible){m.visible=false;m.userData.groundTrim=true;}}else if(m.userData.groundTrim){m.visible=true;m.userData.groundTrim=false;}});
 }
 function trimDraws(now){
  if(now<trimAt)return;trimAt=now+500;if(PHONE)trimGround(now);
- {const c=camera.position,range=SURFACE_RANGE+Math.max(0,c.y-30)*3;for(const m of surfaceMeshes){const b=m.geometry.boundingSphere;if(b)m.visible=hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<range;}} // further from high up (aerial shots)
+ {const c=camera.position,range=REACH.surface+Math.max(0,c.y-30)*3;for(const m of surfaceMeshes){const b=m.geometry.boundingSphere;if(b)m.visible=hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<range;}} // further from high up (aerial shots)
  scene.traverse(o=>{if(o.castShadow&&(o.isMesh||o.isInstancedMesh)){let n=o.name,p=o.parent;while(!n&&p){n=p.name;p=p.parent;}if(n&&NO_SHADOW.test(n)&&!o.userData.keepShadow){o.castShadow=false;o.userData.castShadowWanted=false;}}}); /* castShadowWanted: the tile shadow culler turned them back on between trims */
  if(farCity){const cx=camera.position.x,cz=camera.position.z;for(const m of farCity.children){const b=m.geometry.boundingBox||(m.geometry.computeBoundingBox(),m.geometry.boundingBox);
   const fx=Math.max(Math.abs(b.min.x-cx),Math.abs(b.max.x-cx)),fz=Math.max(Math.abs(b.min.z-cz),Math.abs(b.max.z-cz));m.visible=hypot(fx,fz)>FAR_START;}}
@@ -1283,7 +1296,7 @@ function frame(now){
  // Sound never stops the game: an audio error (a browser's Web Audio quirk) is logged once and that frame's sound skipped.
  try{
  radio?.update(dt,{on:radioOn}); // getting in announces the station: the card shows what is on
- const feet=soundSteps();if(soundscape)soundscape.update(dt,{steps:feet.count,running:feet.running,grass:feet.grass,enabled:sound&&started&&!paused&&!mapOpen&&!reading&&!(police?.busted&&finale.ended),speed:car?.speed||0,mode:travel?.mode,throttle:keys.has('KeyW')||keys.has('ArrowUp')?1:0,musicOff:!!radio?.playing,rain:WEATHER_UNIFORMS.rain.value});
+ const feet=soundSteps();if(soundscape)soundscape.update(dt,{steps:feet.count,running:feet.running,grass:feet.grass,enabled:sound&&started&&!paused&&!mapOpen&&!reading&&!(police?.busted&&finale.ended),speed:car?.speed||0,mode:travel?.mode,throttle:keys.has('KeyW')||keys.has('ArrowUp')?1:0,musicOff:!!(radio?.playing||radio?.tuning),rain:WEATHER_UNIFORMS.rain.value});
  if(gain){gain.gain.setTargetAtTime(sound&&started&&travel?.mode==='car'&&!paused&&!mapOpen&&!soundscape?.013:0,audioContext.currentTime,.12);oscillator.frequency.setTargetAtTime(42+Math.abs(car?.speed||0)*5,audioContext.currentTime,.1);}
  policeRenderer?.audio(audioContext,sound&&started&&!paused&&!mapOpen&&(!police?.busted||!finale.ended));
  birds?.audio(audioContext,sound&&started&&!paused&&!mapOpen,car,frameMs/1000);
@@ -1585,7 +1598,7 @@ async function boot(){
    progress(100,'Ready');
    {const head=el=>()=>english(el.querySelector('h3'))+'|'+english(el.querySelector('.cph-go')).split('·')[0];for(const id of ['cph-job','cph-saga']){const el=$(id);if(el)touchTucks.add(el,'left',head(el),()=>id==='cph-saga'?'SAGA':/race/i.test(english(el.querySelector('.cph-kick')))?'RACE':'JOB',()=>!!el.querySelector('.cph-timer,.cph-race-time,.cph-low')||/Deliver to/.test(english(el)));} /* a running clock keeps its card out */touchTucks.add($('radio-now'),'right',()=>english($('radio-station')),()=>'RADIO');}
    {const names=new Set(['Mapped street furniture','Railway tracks','Mapped lawns (under the surfaces)','Helsinki harbour water and quays','Centre-line dashes','Terrain ground','Granite kerbstones']);cityModel.traverse(o=>{if(names.has(o.name))still(o);});} // placed once and never moved: out of the per-frame matrix walk (still-matrices.js)
-   ready=true;track('ready',{seconds:bucket(performance.now()/1000)});carGroup.visible=true;marker.visible=true;loadingScreen.ready(startPoint.name);readyOpen();
+   ready=true;track('ready',{seconds:bucket(performance.now()/1000)});carGroup.visible=true;marker.visible=true;loadingScreen.ready(startPoint.name);readyOpen();{let on=!CINEMATIC&&city.id==='copenhagen';try{on=on&&localStorage.getItem('cph-sound')!=='0';}catch{}if(on)radio?.prime();} /* the car radio connects while the start card is up (radio.js prime), unless the sound was left off */
    if(CINEMATIC)setTimeout(()=>{start();camera.layers.disable(1);let steerFrom=null;cinematic=createCinematic({ground:(x,z)=>{const g=groundAt(x,z);if(!inWaterPolygons(data.water,x,z))return g;const w=waterAt(x,z)??seaLevel();return w!==null&&w>g?w:g;}, /* over water: heights from the surface, not the bed */setCamera:p=>{inspectionCamera=p;},loaded:()=>!loadingTiles.size&&!uploads.size&&!peopleLoading&&!bakesPending(), /* the people baked before a shot plays: a bake mid-shot is a hitch */era:city.era,shots:pickShots(city.era,location.search),roads:()=>mobility?.roads,cars:()=>cineObstacles(car),clear:(x,z)=>!world?.buildings?.at(x,z),
     solid:(x,z,y)=>{const b=world?.cameraBuildings?.at(x,z);return !!b&&y<groundAt(x,z)+(b.height>2?Math.min(60,b.height):12)+.6;}, /* the lens stays out of houses (cinematic.js clearEye) */
     near:(()=>{let n=-1,index=null;const LENS=.9,round=it=>it.radius>0&&!it.rings; /* street objects within a metre of the lens: posts, signs, trunks, bins, stalls, parked cars */

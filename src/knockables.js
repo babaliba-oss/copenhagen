@@ -18,6 +18,8 @@ export function carContact(car,x,z,radius){
 }
 
 // footprint [halfWidth, halfLength]: the upright item's box for walkers and riders (near()); range: drawn out to this.
+// scale: every packed set's draw range times this (main.js: the quality governor's last step on a phone draws bins, racks, benches and parked bicycles nearer still).
+export const KNOCKABLE_RANGE={scale:1};
 export function createKnockables(items,parts,{radius=.3,height=1.1,range=Infinity,footprint=null}={}){
   const clear=Number.isFinite(range)?range+20:RESPAWN_CLEAR,long=footprint&&footprint[1]>radius*1.5?footprint[1]-radius*.5:0; // back home only out of sight: the set is drawn out to `range`
   const group=new THREE.Group();group.name='Knockable street furniture';
@@ -94,10 +96,10 @@ export function createKnockables(items,parts,{radius=.3,height=1.1,range=Infinit
     focus=focus??lastFocus;if(focus)lastFocus={x:focus.x,z:focus.z};
     if(!force&&!moving&&packedAt&&lastFocus&&hypot(lastFocus.x-packedAt.x,lastFocus.z-packedAt.z)<25)return;
     packedAt=lastFocus&&{...lastFocus};moving=false;
-    let n=0;
+    let n=0;const reach=range*KNOCKABLE_RANGE.scale;
     for(const b of bodies){
       if(b.playerTaken||b.disabled){if(range===Infinity){matrix.makeScale(0,0,0);for(const m of meshes)m.setMatrixAt(n,matrix);n++;}continue;} // unpacked sets keep instance i = item i (per-item colours)
-      if(focus&&range<Infinity&&Math.abs(b.x-focus.x)+Math.abs(b.z-focus.z)>range*1.3&&hypot(b.x-focus.x,b.z-focus.z)>range)continue;
+      if(focus&&range<Infinity&&Math.abs(b.x-focus.x)+Math.abs(b.z-focus.z)>reach*1.3&&hypot(b.x-focus.x,b.z-focus.z)>reach)continue;
       qYaw.setFromAxisAngle(up,b.yaw);qTilt.setFromAxisAngle(b.axis,b.tilt).multiply(qYaw);
       // Lying bollards rest on their side, lifted by half the board thickness so they do not sink into the road.
       pos.set(b.x,b.y+Math.abs(Math.sin(b.tilt))*.05+groundAt(b.x,b.z)+(b.home.drop&&Math.abs(b.x-b.home.x)+Math.abs(b.z-b.home.z)<1?b.home.drop:0),b.z); /* home.drop: an item off the paving stands on the bare ground drawn under the field (mapped-furniture.js) */matrix.compose(pos,qTilt,one);

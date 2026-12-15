@@ -17,6 +17,7 @@ const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised c
 // boxes, benches, bike racks, hydrants and stop shelters are solid. Works for any city that ships the file.
 // Posts are merged per 250 m chunk (two draw calls each: painted parts and sign plates) and chunks beyond
 // view range are not drawn; everything else is one InstancedMesh per kind.
+export const SIGNAL_REACH={scale:1}; // the signal lenses' range, and with it the post chunks', times this (main.js: the quality governor's last step)
 export const CHUNK=500,VIEW_RANGE=380,SIGNAL_RANGE=350; // 500 m post chunks: posts, sign plates and lamp wires in ~10 draws instead of ~21
 export const POSTS={
  lamp:{height:8.4,radius:.09,strength:2.6},
@@ -289,7 +290,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  let lensesAt=0;
  function updateLenses(p){
   if(!lenses)return;const sim=mobility();let moved=false,coloured=false;
-  for(const l of lights){const show=!!p&&l.post.state==='upright'&&Math.abs(l.x-p.x)<SIGNAL_RANGE&&Math.abs(l.z-p.z)<SIGNAL_RANGE;if(show!==l.shown){l.shown=show;moved=true;}}
+  for(const l of lights){const show=!!p&&l.post.state==='upright'&&Math.abs(l.x-p.x)<SIGNAL_RANGE*SIGNAL_REACH.scale&&Math.abs(l.z-p.z)<SIGNAL_RANGE*SIGNAL_REACH.scale;if(show!==l.shown){l.shown=show;moved=true;}}
   if(moved){let n=0;for(const l of lights){if(!l.shown)continue;l.slot=n;
     LENSES[l.kind].forEach(([y],j)=>{m4.compose(v.set(l.x+Math.sin(l.yaw)*.18,y+l.gy,l.z+Math.cos(l.yaw)*.18),q.setFromAxisAngle(UP,l.yaw),one);lenses.setMatrixAt(n+j,m4);});n+=LENSES[l.kind].length;}
    lenses.count=n;flagRange(lenses.instanceMatrix,n);}
@@ -403,7 +404,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  function update(){
   const p=player();updateLights(p);if(!p)return;group.visible=true;
   // Built a little before they show, freed well after they hide (a hysteresis band, so the edge does not rebuild).
-  const show=Math.max(VIEW_RANGE*rangeScale,SIGNAL_RANGE)+C*.71; /* never short of the signal lenses' range: no lit lens without its post */let next=null,nd=Infinity;
+  const show=Math.max(VIEW_RANGE*rangeScale,SIGNAL_RANGE*SIGNAL_REACH.scale)+C*.71; /* never short of the signal lenses' range: no lit lens without its post */let next=null,nd=Infinity;
   for(const c of chunks.values()){const d=hypot(c.centre[0]-p.x,c.centre[1]-p.z);c.group.visible=d<show;
    if(!c.built&&d<show+150&&d<nd){next=c;nd=d;}else if((c.built||c.out)&&d>show+450)dropChunk(c);}
   // The nearest chunk only: sliced while it is still out of sight, at once if it is about to show (start, teleport).

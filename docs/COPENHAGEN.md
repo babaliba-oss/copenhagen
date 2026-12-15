@@ -419,7 +419,11 @@ Tests that read main.js as text read all of these joined: `mainSource` in `tests
   redistribution). All gzipped (unzipped in the browser). Missing files fall back to the Blender coach and horse.
 - `radio.js`: the car radio (L, Shift+L back, or click/tap the now-playing card at the top right; the last station is
   remembered, station 1 on the first drive): stations from `radio-stations.json` stream public-domain / CC0 / CC BY
-  recordings from the library that hosts them; each station loops on its own clock like a broadcast.
+  recordings from the library that hosts them; each station loops on its own clock like a broadcast. The library
+  takes 5-10 s to answer: the station of the first drive is connected to while the start card is up (`prime`), and
+  while a station tunes in the game's own generated tune (soundscape.js) stays silent for up to 12 s (`tuning`),
+  where every drive used to open with those seconds of it before the song cut in. Hygge Folk is the Danish
+  instrumental tracks only (two songs sung in Finnish left on 2026-12-15).
 - `landmarks.js`: Vor Frelsers stair, Børsen spire, Tivoli rides, statues, flags, 1760 windmills and the first palace chapel.
 - `parked-cars.js`, `boats.js`, `rails.js`, `trains.js`, `city-cyclists.js`, `cafes.js`: street life.
 - `boats.js` in 1760: among the big moorings, the merchant schooner and Amphion, then Daniel's frigate (Svjatoi Nikolai,
@@ -673,7 +677,7 @@ figure too. `?procedural` turns the rigged and baked ones off.
   by itself once the lowest render scale (.75) is still too slow.
 - The governor's steps, in order: AO, bloom and the 1024 shadow map, MSAA, the LOD bands with the far skyline
   hidden, the sun's shadows (phones start past these five, and at x1.25), then detailed fronts and tiles only close
-  by. Taken mid-game the shadow step keeps the light's shadow slot (the map is left undrawn, intensity 0):
+  by, then the small and far things nearer still (the seventh, see "2026-12-15, late" below). Taken mid-game the shadow step keeps the light's shadow slot (the map is left undrawn, intensity 0):
   `sun.castShadow=false` made three compile every lit program again in one frame. Taken before a shadow map exists it
   must be `castShadow=false`: a shadow-casting light without a map leaves every lit mesh undrawn, with no error on the
   page (2026-12-15; the ship script's boots now ask `gl.getError()` and include `?quality=low`). A CPU-bound phone
@@ -750,7 +754,28 @@ figure too. `?procedural` turns the rigged and baked ones off.
   against new in turn: median 19 -> 13 ms a frame, 90th percentile 36 -> 27 ms, frames over 33 ms 12% -> 6%.
   Where those 14 ms go (same day, evening): drawing 5.7 (draw calls 3.2, the walk over the scene 1.6, matrices
   0.7), traffic and walkers 2.4, people 1.9, buses, cyclists and knockable furniture 1.4, HUD 0.5. His phone needs
-  17-23 ms for the same frame, so the processor is the limit there, and 60 fps needs about a third less of it.
+  17-23 ms for the same frame. That read as the processor being the limit and was wrong: his `?fps` line later
+  showed "cpu 11.8-12.7" against 25 ms frames and "cpu 15.1" against 33 ms, so the graphics chip is what runs out
+  (a frame was 1.4-1.8 M triangles at 840x412: vertex work, not pixels). See the next point.
+- 2026-12-15, late: his phone, every step taken, fell to "30 cap" and below at Kongens Have with 1.56 M triangles.
+  What a frame there was made of (the renderer's own list by family; tree batches from their multi-draw counts):
+  trees 191k, street surfaces 150k, parked bicycles and racks 102k, detailed fronts 113k (222k at Bredgade, and
+  280k drawn at Nyhavn to show 110k), people 80k, traffic 55k, and four city-wide meshes drawn whole on every
+  street: the sea 44k, the bridge plates 39k, the bicycles of cyclists nowhere near 39k, the unmodelled houses
+  26k. Since then: the sea, the bridge plates and the unmodelled houses are cut into 500 m cells (frustum-culled,
+  and the water's cells follow `trimGround` on a phone); cyclists' bicycles are packed like every other pool and
+  drawn as far as their riders are; phones batch detailed fronts in 32 m cells (64 m elsewhere,
+  src/building-batches.js); and the governor has a seventh step for a phone (or anything else) still too slow
+  with the six: fronts within 45 m, tiles detailed within 60 m, full tree crowns within 45 m, middle ones to
+  140 m and none past 500 m, bins, racks, benches and parked bicycles at 0.6 of their range, parked cars to 225 m,
+  signals and post chunks to 210 m, walkers as far figures from 35 m and none past 100 m, street surfaces to 340 m
+  (`REACH`, `KNOCKABLE_RANGE`, `PARKED_REACH`, `SIGNAL_REACH`, `PEOPLE_RANGE` and the tree bands, all set in that
+  step in main.js). Phone profile, every step taken, before and after: Kongens Have 1.27 M -> 0.73 M triangles,
+  Bredgade 1.19 M -> 0.71 M, Nyhavn 1.43 M -> 0.97 M, in about the same number of draws. A phone whose stored level
+  was 6 (every step there was) starts with the seventh. What is left at Nyhavn: far building tiles 112k, street
+  surfaces 114k, terrain 97k (indexed), post chunks 87k, moored boats 75k, far parked cars 47k. Not measured on a
+  real phone here; the next thing to cut, if this is not enough, is the processor's share (traffic and walkers on
+  alternate frames with their positions carried forward in between).
 - Near tiles draw waiting buildings from the merged shell with a per-part mask (src/tile-lod.js); a tile holds at
   most 256 parts for that to work.
 - Dev helpers (vite dev only): `openCityDrive.pick(nx,ny)` names what is under a screen point,

@@ -4,7 +4,8 @@ import {prepareGraph,routePoint} from './mobility.js';
 import {SpatialIndex} from './geo.js';
 import {surfaceId} from './harbour-layout.js';
 import {applyImpactPose} from './impact-pose.js';
-import {createPersonBatch,personLook} from './person-model.js';
+import {createPersonBatch,personLook,PERSON_LOD,PEOPLE_RANGE} from './person-model.js';
+import {flagInstances} from './instance-upload.js';
 import {drawRider} from './skinned-people.js';
 import {groundAt} from './terrain.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
@@ -54,7 +55,8 @@ export function createCyclistRenderer(scene,sim){
  const count=sim.riders.length,tmp=new THREE.Object3D(),specs=[];
  function batch(geometry,mat,pose){const mesh=new THREE.InstancedMesh(geometry,mats[mat],count);mesh.castShadow=true;mesh.frustumCulled=false;group.add(mesh);specs.push({mesh,pose});return mesh;}
  const FRAMES=['#caa72b','#1d1f22','#e8e6df','#2d4f7a','#7a2a20','#3f5d45','#9aa0a6','#c8202a','#e0b4c0','#1f6f6a'];
- for(const [mat,gs] of parts){const m=batch(mergeGeometries(gs),mat,()=>[0,0,0,0,0]);if(mat==='frame'){const c=new THREE.Color();for(let i=0;i<count;i++)m.setColorAt(i,c.set(FRAMES[(i*7+3)%FRAMES.length]));}gs.forEach(g=>g.dispose());}
+ let frames=null;const tint=new THREE.Color(),slot=new Int16Array(count).fill(-1);
+ for(const [mat,gs] of parts){const m=batch(mergeGeometries(gs),mat,()=>[0,0,0,0,0]);if(mat==='frame'){frames=m;for(let i=0;i<count;i++)m.setColorAt(i,tint.set(FRAMES[(i*7+3)%FRAMES.length]));}gs.forEach(g=>g.dispose());}
  const tire=new THREE.TorusGeometry(.335,.032,6,20);tire.rotateY(Math.PI/2);
  const rim=new THREE.TorusGeometry(.293,.011,4,20);rim.rotateY(Math.PI/2);
  for(const z of [-.61,.61]){batch(tire,'dark',r=>[0,.37,z,r.phase,0]);batch(rim,'metal',r=>[0,.37,z,r.phase,0]);}
@@ -65,10 +67,17 @@ export function createCyclistRenderer(scene,sim){
  const actors=sim.riders.map((r,i)=>({rider:i,x:0,z:0,heading:0,speed:0,pose:'cycle',groundY:.10,bike:{hipY:1.06,hipZ:.2,crankY:.36,crankZ:.08,crankR:.17,crank:0,barX:.27,barY:1.15,barZ:-.32}}));
  return {group,update(player){
   const level=r=>r.deckY??groundAt(r.x,r.z); // up on a raised deck (city-cyclists.js deckY: the deck's surface under the rider) or on the ground
-  sim.riders.forEach((r,i)=>{const y0=level(r);for(const {mesh,pose} of specs){const [x,y,z,rx]=pose(r),c=Math.cos(r.heading),s=Math.sin(r.heading);tmp.position.set(r.x+x*c+z*s,y+.10+y0,r.z-x*s+z*c);tmp.rotation.set(rx,r.heading,0,'YXZ');tmp.scale.setScalar(!r.playerTaken&&hypot(r.x-player.x,r.z-player.z)<420?1:0);tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix);if(r.knockdown&&!r.playerTaken)applyImpactPose(mesh,i,r);}});
-  specs.forEach(({mesh})=>mesh.instanceMatrix.needsUpdate=true);
+  // Only the bicycles in range are drawn, packed to the front of each batch: scaled to nothing instead, all of them (about
+  // 1,100 triangles each, 39k for Copenhagen's 36) went through the vertex shader on every frame, wherever they were. In
+  // range: as far as a rider is drawn at all (person-model.js), so no bicycle rides on without one.
+  const range=Math.min(420,PERSON_LOD.hide*PEOPLE_RANGE.scale+20);let n=0,recolour=false;
+  sim.riders.forEach((r,i)=>{if(r.playerTaken||hypot(r.x-player.x,r.z-player.z)>=range)return;const y0=level(r);
+   for(const {mesh,pose} of specs){const [x,y,z,rx]=pose(r),c=Math.cos(r.heading),s=Math.sin(r.heading);tmp.position.set(r.x+x*c+z*s,y+.10+y0,r.z-x*s+z*c);tmp.rotation.set(rx,r.heading,0,'YXZ');tmp.updateMatrix();mesh.setMatrixAt(n,tmp.matrix);if(r.knockdown)applyImpactPose(mesh,n,r);}
+   if(frames&&slot[n]!==i){slot[n]=i;frames.setColorAt(n,tint.set(FRAMES[(i*7+3)%FRAMES.length]));recolour=true;}
+   n++;});
+  for(const {mesh} of specs){mesh.count=n;flagInstances(mesh,n,mesh===frames&&recolour);}
   riders.begin();baked?.begin(player);
-  sim.riders.forEach((r,i)=>{if(r.playerTaken||hypot(r.x-player.x,r.z-player.z)>=420)return;const a=actors[i];a.x=r.x;a.z=r.z;a.heading=r.heading;a.speed=r.speed;a.knockdown=r.knockdown;a.bike.crank=r.phase*.42;const y0=level(r);a.groundY=.10+y0-groundAt(a.x,a.z);
+  sim.riders.forEach((r,i)=>{if(r.playerTaken||hypot(r.x-player.x,r.z-player.z)>=range)return;const a=actors[i];a.x=r.x;a.z=r.z;a.heading=r.heading;a.speed=r.speed;a.knockdown=r.knockdown;a.bike.crank=r.phase*.42;const y0=level(r);a.groundY=.10+y0-groundAt(a.x,a.z);
    if(!a.knockdown&&baked&&drawRider(baked,a,looks[i],a.bike.crank,{y:.10+y0,heading:a.heading}))return; // the character model on the bike
    riders.draw(a,looks[i],a);});
   riders.end();baked?.end();

@@ -4,7 +4,8 @@
 // going while you are out of the car, so getting back in finds it mid-song. L tunes to the next station (Shift+L
 // back), "Radio off" is one of the stops; it plays only while you drive with the sound on. A station that cannot
 // be reached (offline, a moved file) skips the track, and after a few misses shows "no signal" for a while.
-// Getting in announces the station and what is on air (main.js shows it on the "now playing" card).
+// Getting in announces the station and what is on air (main.js shows it on the "now playing" card). The station is
+// connected to before the first drive (prime) and the game's own tune waits while one tunes in (tuning).
 export const RADIO_OFF=0;
 
 // The station you last chose comes back on your next drive (0: you switched the radio off); the very first drive
@@ -32,15 +33,16 @@ export function createRadio({stations=[],banner=null,initial=RADIO_OFF,clock=()=
  const list=stations.filter(s=>s.tracks?.length).map(s=>({...s,offset:random()*3600}));
  const player=audio||(typeof Audio!=='undefined'?new Audio():null);
  if(player){player.preload='auto';player.volume=0;}
- let loadAt=0,sounded=false,station=Math.max(0,Math.min(list.length,initial|0)),active=false,track=null,failures=0,silentUntil=0,silentFor=null,volume=0,target=0,pendingSeek=0,tuned=null;
+ let loadAt=0,tuneAt=0,sounded=false,primed=false,station=Math.max(0,Math.min(list.length,initial|0)),active=false,track=null,failures=0,silentUntil=0,silentFor=null,volume=0,target=0,pendingSeek=0,tuned=null;
  const current=()=>station>0?list[station-1]:null;
  // 'No signal' is the station that failed: one host down silenced every station for 45 s (L to the next one said No signal too).
  const muted=s=>s===silentFor&&clock()<silentUntil;
  function show(text,sub=''){banner?.(text,sub);}
- function load(index,offset){
+ function load(index,offset,play=true){
   const s=current();if(!s||!player)return;
-  track={station:s,index};pendingSeek=offset>3?offset:0;tuned=s;loadAt=clock();sounded=false;
+  track={station:s,index};pendingSeek=offset>3?offset:0;tuned=s;loadAt=tuneAt=clock();sounded=false;
   player.src=s.tracks[index].url;player.load?.();
+  if(!play)return;
   const p=player.play?.();if(p?.catch)p.catch(()=>{}); // a refused play (no gesture yet) retries on the next update
  }
  // Always followed by announce(), which also says "No signal" while the station cannot be reached.
@@ -55,9 +57,10 @@ export function createRadio({stations=[],banner=null,initial=RADIO_OFF,clock=()=
   player.addEventListener?.('ended',()=>nextTrack());
   player.addEventListener?.('error',()=>fail());
  }
- function fail(){{if(!track)return;failures++;
+ function fail(){{if(!track)return;if(primed&&!active){primed=false;track=null;tuned=null;return;} /* the early connection did not come up: the drive tunes in as usual */failures++;
    if(failures>=3){silentUntil=clock()+45;silentFor=track.station;failures=0;show(track.station.name,'No signal');track=null;player.pause?.();return;}
    setTimeout(()=>{if(track&&active)nextTrack();},800);}}
+ function unprime(){if(primed&&!active){primed=false;track=null;tuned=null;player?.pause?.();}} // another station chosen before the drive
  // The station and what is on: the track loaded (it moves on after a failed one), else where the broadcast is.
  function announce(){const s=current();if(!s){show('Radio off');return;}
   if(muted(s)){show(s.name,'No signal');return;}
@@ -65,15 +68,23 @@ export function createRadio({stations=[],banner=null,initial=RADIO_OFF,clock=()=
  return {
   get station(){return station;},
   get stations(){return list;},
-  get playing(){return !!(active&&track&&player&&(sounded||!player.paused&&player.readyState>=3));}, // the track has sounded: until a station answers the game's own music plays instead (a buffering pause mid-song does not swap it back)
+  get playing(){return !!(active&&track&&player&&(sounded||!player.paused&&player.readyState>=3));}, // the track has sounded (a buffering pause mid-song does not swap the game's own music back in)
+  // Tuning in: a station is chosen and has not answered yet. For up to 12 s the game's own tune holds off (main.js):
+  // the library takes 5-10 s to answer, and every drive opened with those seconds of generated fiddle before the
+  // station's song cut in mid-bar over it. A station that stays silent longer gets the game's tune after all.
+  get tuning(){return !!(active&&track&&player&&!sounded&&clock()-tuneAt<12);},
+  // Before the first drive (main.js, once the game is ready): connect to the station and buffer what it is playing, so
+  // the song is there when the car pulls away. Nothing sounds: the element is loaded, not played. The broadcast runs on
+  // a few seconds while the start card is up; the drive picks the song up where this left it.
+  prime(){if(active||track||!player)return;const s=current();if(!s||muted(s))return;const pos=stationPosition(s,clock());if(pos){load(pos.index,pos.offset,false);primed=true;}},
   // the track now on air (for the now-playing card and the credits line)
   nowPlaying(){return track?track.station.tracks[track.index]:null;},
-  next(step=1){if(!list.length){show('No stations');return;}station=((station+step)%(list.length+1)+list.length+1)%(list.length+1);if(active)tune();announce();return station;},
-  set(i){station=Math.max(0,Math.min(list.length,i|0));if(active)tune();announce();},
+  next(step=1){if(!list.length){show('No stations');return;}station=((station+step)%(list.length+1)+list.length+1)%(list.length+1);unprime();if(active)tune();announce();return station;},
+  set(i){station=Math.max(0,Math.min(list.length,i|0));unprime();if(active)tune();announce();},
   // every frame: on (driving, sound on) or off; fades the volume and keeps the station tuned. Coming on announces
   // the station, so the card comes up with it (and with "Radio off" when that is the choice).
   update(dt,{on=false,level=.55}={}){
-   if(on!==active){active=on;if(active){tune();announce();}else{track=null;tuned=null;}}
+   if(on!==active){active=on;if(active){if(primed&&track?.station===current())loadAt=tuneAt=clock();else tune();primed=false;announce();}else{track=null;tuned=null;primed=false;}}
    else if(active&&!track&&station>0&&silentUntil&&clock()>=silentUntil){silentUntil=0;tune();announce();} // after a 'no signal' spell, try the station again
    target=active&&track?level:0;volume+=(target-volume)*Math.min(1,dt*3);
    if(player){player.volume=Math.max(0,Math.min(1,volume));if(!active&&volume<.01&&!player.paused)player.pause?.();

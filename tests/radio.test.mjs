@@ -86,3 +86,28 @@ test('no signal on one station does not silence the others',()=>{
  t=5;radio.next();assert.equal(audio.src,'c.mp3','the next station tunes in');assert.deepEqual(shown.at(-1),['Jazz','C']);
  radio.next();radio.next();assert.deepEqual(shown.at(-1),['Radio Folk','No signal'],'the one that failed still has none');
 });
+
+test('before the first drive the station is connected to, silently; the drive then plays what was buffered',()=>{
+ let t=0;const audio=fakeAudio(),shown=[];let plays=0;const play=audio.play;audio.play=function(){plays++;return play.call(this);};
+ const radio=createRadio({stations,audio,clock:()=>t,random:()=>0,initial:1,banner:(a,b)=>shown.push([a,b])});
+ radio.prime();assert.equal(audio.src,'a.mp3','loaded ahead');assert.equal(plays,0,'not played');assert.equal(radio.playing,false);assert.equal(shown.length,0,'nothing announced');
+ t=8;audio.src='a.mp3#kept';radio.update(.1,{on:true});assert.equal(audio.src,'a.mp3#kept','the drive keeps the connection it has');assert.ok(plays>0,'and plays it');assert.deepEqual(shown.at(-1),['Radio Folk','A']);
+ radio.update(.1,{on:false});radio.update(.1,{on:true});assert.equal(audio.src,'a.mp3','the next drive tunes in as usual');
+ const other=fakeAudio(),r2=createRadio({stations,audio:other,clock:()=>t,random:()=>0,initial:1});
+ r2.prime();r2.next();assert.equal(r2.station,2);r2.update(.1,{on:true});assert.equal(other.src,'c.mp3','another station chosen on the start card: that one plays');
+ const dead=fakeAudio(),r3=createRadio({stations,audio:dead,clock:()=>t,random:()=>0,initial:1});
+ r3.prime();dead.fire('error');r3.update(.1,{on:true});assert.equal(dead.src,'a.mp3','an early connection that failed is simply made again');
+ const off=fakeAudio(),r4=createRadio({stations,audio:off,clock:()=>t,random:()=>0,initial:RADIO_OFF});r4.prime();assert.equal(off.src,'','Radio off: nothing to connect to');
+});
+
+test('while a station tunes in the game\'s own tune waits, for 12 s at most',()=>{
+ let t=0;const audio=fakeAudio();audio.readyState=0;audio.play=function(){return Promise.resolve();}; // a slow host: nothing buffered, still paused
+ const radio=createRadio({stations,audio,clock:()=>t,random:()=>0,initial:1});
+ assert.equal(radio.tuning,false,'not on foot');
+ radio.update(.1,{on:true});assert.equal(radio.playing,false);assert.equal(radio.tuning,true);
+ t=5;radio.update(.1,{on:true});assert.equal(radio.tuning,true);
+ audio.readyState=4;audio.paused=false;audio.fire('playing');assert.equal(radio.playing,true);assert.equal(radio.tuning,false,'it answered');
+ const slow=fakeAudio();slow.readyState=0;slow.play=function(){return Promise.resolve();};let u=0;const r2=createRadio({stations,audio:slow,clock:()=>u,random:()=>0,initial:1});
+ r2.update(.1,{on:true});u=13;assert.equal(r2.tuning,false,'a station that stays silent gives the tune back');
+ const none=createRadio({stations,audio:fakeAudio(),clock:()=>u,random:()=>0,initial:RADIO_OFF});none.update(.1,{on:true});assert.equal(none.tuning,false,'Radio off');
+});

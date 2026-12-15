@@ -199,5 +199,5 @@ export function createSpeciesTrees(trees,{detailed=false,models=null,lod=SPECIES
  const families={};for(const {inst} of items)families[inst.family]=(families[inst.family]||0)+1;
  group.userData={count:trees.length,families,templates:used.size*LEVELS.length,drawCalls:LEVELS.length,thinned:thinned?{mid:thinned.mid.reduce((n,v)=>n+(v===1),0),far:thinned.far.reduce((n,v)=>n+(v===1),0)}:null,trianglesIfAllNear:triangles.near,trianglesIfAllMid:triangles.mid,trianglesIfAllFar:triangles.far,
   accuracy:'Register positions, species and height classes; crown shapes per species family from current photos',source:'Procedural geometry (src/tree-species.js)'};
- return {group,update,stats:group.userData,levels:()=>{const c={near:0,mid:0,far:0};for(const l of shown)if(l)c[l]++;return c;}};
+ return {group,update,refresh(){last=null;} /* the bands in `lod` were changed (main.js: a governor step): the next update goes through every tree again */,stats:group.userData,levels:()=>{const c={near:0,mid:0,far:0};for(const l of shown)if(l)c[l]++;return c;}};
 }

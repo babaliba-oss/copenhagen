@@ -1,10 +1,10 @@
 {
-"source": "Recordings in the public domain or under CC0 / CC BY / CC BY-SA, streamed from the Internet Archive (and one from Wikimedia Commons); compiled and checked 2026-10-18. Each track lists its licence and source page for attribution.",
+"source": "Recordings in the public domain or under CC0 / CC BY / CC BY-SA, streamed from the Internet Archive (and one from Wikimedia Commons); compiled and checked 2026-10-18; two songs sung in Finnish left Hygge Folk on 2026-12-15. Each track lists its licence and source page for attribution.",
 "stations": [
 {
 "id": "folk",
 "name": "Hygge Folk",
-"genre": "Nordic folk and fiddle tunes",
+"genre": "Danish folk, quiet and instrumental",
 "tracks": [
 {
 "title": "The Holiday",
@@ -16,15 +16,6 @@
 "seconds": 353
 },
 {
-"title": "Karjala (Karelia)",
-"artist": "Valkyrend Variete",
-"url": "https://archive.org/download/Karjala/Valkyrend_Variete_-_Karjala.mp3",
-"licence": "CC BY-SA 3.0",
-"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-"source": "https://archive.org/details/Karjala",
-"seconds": 231
-},
-{
 "title": "Om Bach Æ Larij (Behind the Barn)",
 "artist": "So I'm An Islander (Søren Nissen Jørgensen)",
 "url": "https://archive.org/download/OmBachAELarijBehindTheBarn/06%20Om%20Bach%20%C3%86%20Larij%20%28Behind%20The%20Barn%29.mp3",
@@ -34,15 +25,6 @@
 "seconds": 361
 },
 {
-"title": "Vapaus (Freedom)",
-"artist": "Valkyrend Variete",
-"url": "https://archive.org/download/Vapaus/Valkyrend_Variete_-_Vapaus_freedom.mp3",
-"licence": "CC BY-SA 3.0",
-"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-"source": "https://archive.org/details/Vapaus",
-"seconds": 204
-},
-{
 "title": "I'll Return to This Place",
 "artist": "So I'm An Islander (Søren Nissen Jørgensen)",
 "url": "https://archive.org/download/13IllReturnToThisPlace/13%20I%27ll%20Return%20To%20This%20Place.mp3",
@@ -50,13 +32,31 @@
 "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
 "source": "https://archive.org/details/13IllReturnToThisPlace",
 "seconds": 215
+},
+{
+"title": "Syv Baune Brænne (Seven Beacons Burning)",
+"artist": "So I'm An Islander (Søren Nissen Jørgensen)",
+"url": "https://archive.org/download/SyvBauneBraenneSevenBeaconsBurning/02%20Syv%20Baune%20Br%C3%A6nne%20%28Seven%20Beacons%20Burning%29.mp3",
+"licence": "CC BY-SA 3.0",
+"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+"source": "https://archive.org/details/SyvBauneBraenneSevenBeaconsBurning",
+"seconds": 313
+},
+{
+"title": "Augusta",
+"artist": "So I'm An Islander (Søren Nissen Jørgensen)",
+"url": "https://archive.org/download/Augusta/02%20Augusta.mp3",
+"licence": "CC BY-SA 3.0",
+"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+"source": "https://archive.org/details/Augusta",
+"seconds": 309
 }
 ]
 },
 {
 "id": "klassisk",
 "name": "Kanal Klassisk",
-"genre": "Lumbye, Nielsen, Grieg and friends",
+"genre": "Grieg, Mozart, Kuhlau and friends",
 "tracks": [
 {
 "title": "Grieg: Peer Gynt Suite No. 1 – Morning Mood",
@@ -75,15 +75,6 @@
 "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
 "source": "https://archive.org/details/MusopenCollectionAsFlac",
 "seconds": 241
-},
-{
-"title": "Syv Baune Brænne (Seven Beacons Burning)",
-"artist": "So I'm An Islander (Søren Nissen Jørgensen)",
-"url": "https://archive.org/download/SyvBauneBraenneSevenBeaconsBurning/02%20Syv%20Baune%20Br%C3%A6nne%20%28Seven%20Beacons%20Burning%29.mp3",
-"licence": "CC BY-SA 3.0",
-"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-"source": "https://archive.org/details/SyvBauneBraenneSevenBeaconsBurning",
-"seconds": 313
 },
 {
 "title": "Chopin: Nocturne in E-flat major, Op. 9 No. 2",
@@ -120,15 +111,6 @@
 "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
 "source": "https://archive.org/details/MusopenCollectionAsFlac",
 "seconds": 273
-},
-{
-"title": "Augusta",
-"artist": "So I'm An Islander (Søren Nissen Jørgensen)",
-"url": "https://archive.org/download/Augusta/02%20Augusta.mp3",
-"licence": "CC BY-SA 3.0",
-"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-"source": "https://archive.org/details/Augusta",
-"seconds": 309
 },
 {
 "title": "Mozart: The Magic Flute – Overture",
