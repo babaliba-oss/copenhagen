@@ -671,12 +671,18 @@ figure too. `?procedural` turns the rigged and baked ones off.
 - `?quality=low` (or `?quality=1..3`) starts with the quality governor's steps applied: AO off, then bloom off
   and a 1024 shadow map, then no MSAA. On weak GPUs the governor (src/quality-governor.js) takes the same steps
   by itself once the lowest render scale (.75) is still too slow.
-- The governor's steps, in order: AO, bloom and the 1024 shadow map, MSAA (phones start past these three), the LOD
-  bands with the far skyline hidden, the sun's shadows, then detailed fronts and tiles only close by. Taken mid-game the
-  shadow step keeps the light's shadow slot (the map is left undrawn, intensity 0): `sun.castShadow=false` made
-  three compile every lit program again in one frame. A CPU-bound phone takes the last three too. A phone
-  remembers for a week how far it had to step (`localStorage quality-level`) and starts there. A step takes 4.5 s on a
-  phone, 7 s elsewhere. `?quality=` overrides all of it.
+- The governor's steps, in order: AO, bloom and the 1024 shadow map, MSAA, the LOD bands with the far skyline
+  hidden, the sun's shadows (phones start past these five, and at x1.25), then detailed fronts and tiles only close
+  by. Taken mid-game the shadow step keeps the light's shadow slot (the map is left undrawn, intensity 0):
+  `sun.castShadow=false` made three compile every lit program again in one frame. Taken before a shadow map exists it
+  must be `castShadow=false`: a shadow-casting light without a map leaves every lit mesh undrawn, with no error on the
+  page (2026-12-15; the ship script's boots now ask `gl.getError()` and include `?quality=low`). A CPU-bound phone
+  takes the last three too. A phone remembers for a week how far it had to step (`localStorage quality-level`) and
+  starts there. A step takes 4.5 s on a phone, 7 s elsewhere. `?quality=` overrides all of it.
+- A phone that falls back from 60 fps to the 30 cap gives something up so that the next try at 60 can hold: the
+  resolution to its lowest, then the governor's next step, and 60 is tried again 15 s later. (Held at 30 the frame
+  looks fast enough to the resolution and the governor: an iPhone sat at 30 with full phone quality and went back
+  and forth between 30 and 60.)
 - Phones, and anyone past the skyline step: the camera's far plane sits 40 m past the fog's end (everything beyond
   is the fog's colour; 40-60 of a frame's 300 draw calls were lawns, quays, lane dashes and rails out to 1.5 km).
 - The 30 fps pacer (src/frame-pacer.js) retries 60 fps after 45 s; each failed trial doubles the wait (to 10 min).
