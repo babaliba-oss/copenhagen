@@ -8,6 +8,7 @@ import {MeshoptSimplifier} from 'meshoptimizer';
 let simplifier=null;MeshoptSimplifier.ready.then(()=>{simplifier=MeshoptSimplifier;}).catch(()=>{});
 import {safeFlatShading} from './safe-flat.js';
 import {gunzip} from './gunzip.js';
+import {flagRange} from './instance-upload.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Rigged people for the few pedestrians nearest the camera. Low-poly characters by Quaternius (CC0), one skinned mesh each
@@ -83,6 +84,8 @@ export const WALK_FRAMES=FRAMES; // the Idle frame follows them
 const baked=new WeakMap(),queue=[];let ticking=false;
 const tick=()=>{const t0=performance.now();while(queue.length&&performance.now()-t0<8){const job=queue.shift();try{job();}catch(e){console.warn('Baked person not made:',e?.message||e);}}if(!queue.length){ticking=false;return;}setTimeout(tick,30);}; // jobs back to back for up to 8 ms a tick (a crowd's renderer only makes meshes from bakes already done)
 export const bakesPending=()=>queue.length>0; // the trailer waits for these before a shot (main.js)
+let warmer=null; // (object) => promise: compiles its shaders off the frame (main.js; none in tests)
+export function setShaderWarmer(f){warmer=f;}
 const later=job=>{queue.push(job);if(!ticking){ticking=true;MeshoptSimplifier.ready.catch(()=>{}).finally(()=>setTimeout(tick,0));}}; // after the simplifier, so every bake has its far version
 // The far version of a baked model: about a third of its triangles (meshoptimizer keeps the vertices it uses, so the
 // frames and colours are shared), for the baked people beyond LOD_NEAR metres, where a 6,000-triangle character is a
@@ -137,10 +140,13 @@ export function createBakedPeople(lib,{set='walk',capacity=32,range=140,pick=a=>
   im.morphTexture=new THREE.DataTexture(new Float32Array(len*capacity),len,capacity,THREE.RedFormat,THREE.FloatType);group.add(im);return im;};
  lib.models.forEach((model,mi)=>later(()=>{if(disposed)return;const g=bakeModel(model,set);if(!g)return;const label=`Baked ${model.name}${set==='walk'?'':' '+set}`;
   const im=mesh(g,label),ims=g.userData.far?[im,mesh(g.userData.far,label+' (far)')]:[im];
-  kinds[mi]={im,ims,height:model.height,D:g.userData.walkDuration||1};}));
+  // A set takes people once its shader is compiled (each set has its own: the number of frames is in it). Until then they
+  // are drawn as before the bake; linked at the first draw instead, the first seated guest or cyclist was a long frame.
+  const take=()=>{if(!disposed)kinds[mi]={im,ims,height:model.height,D:g.userData.walkDuration||1};};
+  if(warmer)Promise.all(ims.map(o=>warmer(o))).then(take,take);else take();}));
  let viewer=null,disposed=false;
  return {group,set,
-  begin(v){viewer=v||null;for(const k of kinds)if(k)for(const im of k.ims)im.count=0;},
+  begin(v){viewer=v||null;for(const k of kinds)if(k)for(const im of k.ims){im.count=0;im.userData.sig=0;}},
   kindOf:a=>kinds[Math.abs(pick(a)|0)%kinds.length],
   draw(a,look,f0,w0=1,f1=0,w1=0,{y=null,heading=a.heading||0}={}){
    const d=viewer?hypot(a.x-viewer.x,a.z-viewer.z):0;
@@ -149,8 +155,11 @@ export function createBakedPeople(lib,{set='walk',capacity=32,range=140,pick=a=>
    const idx=im.count++,scale=(look?.height||1.72)/k.height;
    im.setMatrixAt(idx,m.compose(v.set(a.x,y??(a.groundY??.13)+groundAt(a.x,a.z),a.z),q.setFromAxisAngle(UP,heading+Math.PI),sc.setScalar(scale)));
    const row=im.morphTexture.image.data,o=idx*len;row.fill(0,o,o+len);row[o+1+f0]+=w0;if(w1)row[o+1+f1]+=w1;
+   im.userData.sig=(im.userData.sig*31+a.x*7+a.z*3+heading*11+scale+(y??0)+f0*17+w0*5+f1*13+w1)%1e9; // what was written: a seated guest writes the same every frame
    return true;},
-  end(){for(const k of kinds)if(k)for(const im of k.ims){im.visible=im.count>0;if(im.count){im.instanceMatrix.needsUpdate=true;im.morphTexture.needsUpdate=true;}}},
+  // Only what changed goes to the GPU: the instances in use, and nothing at all for a batch that wrote what it wrote last
+  // frame (seated guests, people standing: a dozen batches, each a buffer and a texture upload every frame).
+  end(){for(const k of kinds)if(k)for(const im of k.ims){im.visible=im.count>0;const u=im.userData,sig=u.sig+im.count*1e9;if(im.count&&sig!==u.sent){u.sent=sig;flagRange(im.instanceMatrix,im.count);im.morphTexture.needsUpdate=true;}}},
   dispose(){disposed=true;for(const k of kinds)if(k)for(const im of k.ims){group.remove(im);im.dispose();}material.dispose();}};
 }
 // The baked crowd of walkers (street-life.js): everyone beyond the rigged few out to `range`, walking (two Walk frames
@@ -183,6 +192,7 @@ export function drawRider(people,a,look,crank,opts){
 }
 export function createSkinnedCrowd(lib,{max=10,range=24,pick=a=>a.id??0,onWalker=null}={}){
  const group=new THREE.Group();group.name='Rigged pedestrians (nearest)';
+ if(warmer)for(const model of lib.models)warmer(model.scene); // the clones share these materials: compiled now, not when the first walker comes within range
  const pools=lib.models.map(()=>[]),slots=new Map(),drawn=new Set(),order=[];let total=0;
  function slotFor(m){const pool=pools[m];let s=pool.find(s=>!s.actor);if(s)return s;if(total>=max)return null;
   const model=lib.models[m],root=cloneSkinned(model.scene),mixer=new THREE.AnimationMixer(root),actions={};

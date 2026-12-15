@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {groundAt} from '../terrain.js';
+import {flagInstances} from '../instance-upload.js';
 
 // Pant: empty cans left by benches, bins, bus shelters and the hot-dog stands, each worth its deposit (1 kr) to whoever
 // picks it up, as plenty of Copenhageners do. Today only (game.js). A share of the street furniture gets a can, picked by
@@ -46,7 +47,7 @@ export function createPant({items=[],clear=()=>true,geometry=null,capacity=160,r
   if(near.length>capacity){near.sort((a,b)=>Math.hypot(cans[a].x-player.x,cans[a].z-player.z)-Math.hypot(cans[b].x-player.x,cans[b].z-player.z));near.length=capacity;}
   near.forEach((k,n)=>{const c=cans[k];e.set(c.lying?Math.PI/2:0,c.yaw,0,'YXZ');
    mesh.setMatrixAt(n,m.compose(v.set(c.x,groundAt(c.x,c.z)+c.drop+(c.lying?radius:0)+.005,c.z),q.setFromEuler(e),s));mesh.setColorAt(n,c.tint);});
-  mesh.count=near.length;mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;
+  mesh.count=near.length;flagInstances(mesh,near.length);
   return got;
  }
  return {group,update,count:cans.length};

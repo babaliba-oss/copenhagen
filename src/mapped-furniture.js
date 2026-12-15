@@ -7,6 +7,7 @@ import {signalGreen} from './mobility.js';
 import {groundAt} from './terrain.js';
 import {WEATHER_UNIFORMS} from './weather.js';
 import {signFace,drawSignFace,PLATE_SIZE} from './sign-faces.js';
+import {flagRange} from './instance-upload.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Street furniture placed from a city's furniture.json (built by scripts/mapillary-features.mjs from
@@ -206,7 +207,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
    const i0=Math.floor((p.x-range)/POOL_CELL),i1=Math.floor((p.x+range)/POOL_CELL),j0=Math.floor((p.z-range)/POOL_CELL),j1=Math.floor((p.z+range)/POOL_CELL);
    for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const l=cells.get(i*100000+j);if(!l)continue;
     for(const k of l){const dx=mats[k*16+12]-p.x,dz=mats[k*16+14]-p.z;if(dx*dx+dz*dz>r2)continue;arr.set(mats.subarray(k*16,k*16+16),c*16);c++;}}
-   mesh.count=c;mesh.instanceMatrix.clearUpdateRanges?.();mesh.instanceMatrix.addUpdateRange?.(0,c*16);mesh.instanceMatrix.needsUpdate=true;}
+   mesh.count=c;flagRange(mesh.instanceMatrix,c);}
  }
  // Breakable posts.
  items.forEach((it,index)=>{const spec=POSTS[it.k];if(!spec)return;
@@ -291,7 +292,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
   for(const l of lights){const show=!!p&&l.post.state==='upright'&&Math.abs(l.x-p.x)<SIGNAL_RANGE&&Math.abs(l.z-p.z)<SIGNAL_RANGE;if(show!==l.shown){l.shown=show;moved=true;}}
   if(moved){let n=0;for(const l of lights){if(!l.shown)continue;l.slot=n;
     LENSES[l.kind].forEach(([y],j)=>{m4.compose(v.set(l.x+Math.sin(l.yaw)*.18,y+l.gy,l.z+Math.cos(l.yaw)*.18),q.setFromAxisAngle(UP,l.yaw),one);lenses.setMatrixAt(n+j,m4);});n+=LENSES[l.kind].length;}
-   lenses.count=n;lenses.instanceMatrix.needsUpdate=true;}
+   lenses.count=n;flagRange(lenses.instanceMatrix,n);}
   for(const l of lights){
    if(!l.shown)continue;
    if(l.edge===undefined&&sim?.roads)l.edge=signalEdge(l,sim.roads);
@@ -299,7 +300,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
    const green=l.edge&&sim?signalGreen(l.edge,sim.time):null,go=l.kind==='crossing-light'&&green!==null?!green:green;
    const kind=LENSES[l.kind];for(let j=0;j<kind.length;j++){const c=kind[j][1];lenses.setColorAt(l.slot+j,(c==='red'&&go===false)||(c==='green'&&go===true)||(c==='amber'&&go===null)?LENS_ON[c]:LENS_OFF[c]);}coloured=true;
   }
-  if(coloured&&lenses.instanceColor)lenses.instanceColor.needsUpdate=true;
+  if(coloured)flagRange(lenses.instanceColor,lenses.count);
  }
 
  // Knockable light items and solid boxes.

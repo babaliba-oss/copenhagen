@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {groundAt,waterAt} from '../terrain.js';
+import {flagInstances} from '../instance-upload.js';
 
 // Parked cars along the kerbs (scripts/parked-cars.py → parked.json). Instanced meshes for the painted body
 // (per-car colour) and the fixed parts (glass, tyres, lights): the detailed Blender bodies near the player, a
@@ -107,6 +108,6 @@ export function createParkedCars(data,{bodies=[],skip=null}={}){ // skip(x,z): l
   const i0=Math.floor((p.x-RANGE)/CHUNK),i1=Math.floor((p.x+RANGE)/CHUNK),j0=Math.floor((p.z-RANGE)/CHUNK),j1=Math.floor((p.z+RANGE)/CHUNK);
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)for(const c of cells.get(i*100000+j)||[]){const dx=poses[c*16+12]-p.x,dz=poses[c*16+14]-p.z,d=Math.hypot(dx,dz);if(d>=RANGE)continue;
    if(hidden.has(c))continue;const paint=paints[cars[c][3]%paints.length],[body,fixed]=d<NEAR?near[style[c]]:far;put(body,c,paint);put(fixed,c,null);}
-  for(const b of batches){b.instanceMatrix.clearUpdateRanges();b.instanceMatrix.addUpdateRange(0,b.count*16);b.instanceMatrix.needsUpdate=true;if(b.instanceColor){b.instanceColor.clearUpdateRanges();b.instanceColor.addUpdateRange(0,b.count*3);b.instanceColor.needsUpdate=true;}}
+  for(const b of batches)flagInstances(b); // an empty batch is not sent at all: its empty range sent the whole 0.84 MB pool
  }};
 }

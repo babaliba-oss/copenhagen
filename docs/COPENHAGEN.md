@@ -681,11 +681,38 @@ figure too. `?procedural` turns the rigged and baked ones off.
   starts there. A step takes 4.5 s on a phone, 7 s elsewhere. `?quality=` overrides all of it.
 - A phone that falls back from 60 fps to the 30 cap gives something up so that the next try at 60 can hold: the
   resolution to its lowest, then the governor's next step, and 60 is tried again 15 s later. (Held at 30 the frame
-  looks fast enough to the resolution and the governor: an iPhone sat at 30 with full phone quality and went back
-  and forth between 30 and 60.)
+  looks fast enough to the resolution and the governor: Daniel's phone (Android, Brave) sat at 30 with full phone
+  quality and went back and forth between 30 and 60.)
 - Phones, and anyone past the skyline step: the camera's far plane sits 40 m past the fog's end (everything beyond
   is the fog's colour; 40-60 of a frame's 300 draw calls were lawns, quays, lane dashes and rails out to 1.5 km).
 - The 30 fps pacer (src/frame-pacer.js) retries 60 fps after 45 s; each failed trial doubles the wait (to 10 min).
+- Phones with a screen faster than 60 Hz: once the pacer has seen the short vsyncs and the game is not keeping up
+  with them, frames are held to every n-th vsync, the n nearest 60 fps (120 Hz: 60, 90 Hz: 45), for the rest of
+  the visit. Daniel's phone read "63 FPS, 15.9 ms (worst 17)": that is a 120 Hz screen with nine frames in ten on
+  every second vsync and the tenth on the next one, which reads as stutter. `?fps` shows "60 cap" when held;
+  `?fps60` turns both caps off. Phones only: nothing was measured on a fast desktop screen.
+- Shaders are compiled ahead for the target the scene is drawn into (`compileWhenReady(..., renderTarget)`,
+  src/render-stability.js; main.js passes the post pipeline's scene target). three keys a program on the bound
+  target (linear and untoned for a render target, sRGB and tone-mapped for the screen): compiled with the screen
+  bound, as it was until 2026-12-15, the warm-up, the tile compiles and the camera-fade variants all made programs
+  that were never used, and the real one was linked in the frame that first drew the object (six in the first 25 s
+  of a phone drive, none now; 139 programs at "ready", now 86). Character models that arrive after the start are
+  compiled before they take anyone (`setShaderWarmer`, src/skinned-people.js). To check: count the programs whose
+  first `useProgram` falls in the frame of their `linkProgram`.
+- src/instance-upload.js (`flagInstances`, `flagRange`): pooled instance buffers send only the instances in use.
+  Flagged without a range three sends the whole pool, and so does an empty range (WebGL2 reads a length of 0 as
+  "to the end"): the parked cars' ten batches (0.84 MB each), the furniture pools and the signal lenses went up
+  whole every half second of driving, about 13 MB a time, and every empty person and tram batch every frame. A
+  phone frame handed the GPU 0.5-1 MB in ~100 buffer calls; now ~0.27 MB in ~60, nearly all of it the people.
+  New pooled batches should use it. The snow falls in its vertex shader (it was 2,500 positions rewritten and sent
+  a frame), and a baked-people batch that wrote what it wrote last frame (seated guests) sends nothing.
+- Phones drop a building tile 700 m away (1000 m elsewhere).
+- Memory is the open problem (2026-12-15, phone profile at Nyhavn): ~590 MB of vertex data on the GPU ten seconds
+  after the start, 246 MB of it building tiles. The detailed fronts are 181 MB for the six tiles within 75 m
+  (4.1 million vertices at 44 bytes: every attribute is a Float32, colours and normals included), of which ten of
+  56 batches are drawn at phone settings; they stay until the tile is dropped, so the total grows along a drive.
+  The software GPU here gives up at 1.2-1.7 GB (the graphics-lost card, about 25 s into a test drive with draws
+  stubbed). Next: bytes for colours and normals, and letting go of a tile's detail once it is well behind.
 - src/still-matrices.js replaces three's per-frame matrix walk: an object whose position, rotation, scale and parent
   are unchanged keeps its matrices, and `still(root)` families (street furniture, rails, lawns, quays, terrain,
   kerbstones; flagged by name at the end of boot) are passed by until a child is added below them. An object with

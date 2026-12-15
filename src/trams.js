@@ -9,6 +9,7 @@ import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
 import {registerEnvMaterial} from './environment.js';
 import {groundAt,groundPose,hasTerrain} from './terrain.js';
 import {drapeGeometry} from './terrain-mesh.js';
+import {flagRange} from './instance-upload.js';
 // Hilly cities: line segments split every 4 m and lifted onto the ground (rail heads, contact wire).
 function drapeLines(list,step=4){if(!hasTerrain())return list;const out=[];
  for(let i=0;i<list.length;i+=6){const [ax,ay,az,bx,by,bz]=list.slice(i,i+6),n=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)/step));
@@ -100,6 +101,6 @@ if(hitAge>=0.0&&hitAge<10.0){
   sim.trams.forEach((t,i)=>{const type=fleets[t.path.vehicle]?t.path.vehicle:'artic',{kinds,dims}=fleets[type],n=counts[type];if(n>=capacity||Math.hypot(t.x-player.x,t.z-player.z)>=470)return;sign(i);
    kinds.forEach((meshes,j)=>{const p=routePoint(t.path,t.s+dims.centres[j],0);groundPose(p.x,p.z,p.heading,4,1.2,slope);matrix.compose(position.set(p.x,.12+slope.y,p.z),slope.y||slope.pitch?quaternion.setFromEuler(euler.set(slope.pitch,p.heading,slope.roll)):quaternion.setFromAxisAngle(up,p.heading),scale);
     for(const mesh of meshes){mesh.setMatrixAt(n,matrix);const {signRow:row,hitAge}=mesh.geometry.attributes;if(row)row.setX(n,i%ROWS);if(hitAge){hitAge.setX(n,t.hitAt===undefined?-1:sim.time-t.hitAt);mesh.geometry.attributes.hitSide.setX(n,t.hitSide||1);}}});counts[type]++;});
-  for(const [type,{kinds,group}] of Object.entries(fleets)){const n=counts[type];if(type!=='artic')group.visible=n>0;for(const meshes of kinds)for(const mesh of meshes){mesh.count=n;mesh.instanceMatrix.needsUpdate=true;const {signRow:row,hitAge,hitSide}=mesh.geometry.attributes;if(row)row.needsUpdate=true;if(hitAge){hitAge.needsUpdate=true;hitSide.needsUpdate=true;}}}
+  for(const [type,{kinds,group}] of Object.entries(fleets)){const n=counts[type];if(type!=='artic')group.visible=n>0;for(const meshes of kinds)for(const mesh of meshes){mesh.count=n;const {signRow:row,hitAge,hitSide}=mesh.geometry.attributes;for(const a of [mesh.instanceMatrix,row,hitAge,hitSide])flagRange(a,n);}} // a city without trams sent every empty pool whole, every frame
  }};
 }

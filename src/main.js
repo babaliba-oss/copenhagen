@@ -90,7 +90,7 @@ import {createStalls,stallSkip} from './copenhagen/stalls.js';
 import {rangeInstances} from './instance-range.js';
 import {hotdogItems} from './copenhagen/street-food.js';
 import {createParkGeese} from './copenhagen/park-geese.js';
-import {PERIOD as PERSON_PERIOD,personLook,flushPeople,loadDogModel,setDogModel,drawLooseDog} from './person-model.js';import {loadPeopleModels,createSkinnedCrowd,createBakedCrowd,createBakedPeople,createRiggedFigure,defineFigure,bakesPending} from './skinned-people.js';
+import {PERIOD as PERSON_PERIOD,personLook,flushPeople,loadDogModel,setDogModel,drawLooseDog} from './person-model.js';import {setShaderWarmer,loadPeopleModels,createSkinnedCrowd,createBakedCrowd,createBakedPeople,createRiggedFigure,defineFigure,bakesPending} from './skinned-people.js';
 const TODAY_MIX=[0,0,1,1,1,2,2,3,3,4,4,5,5,6,7,8,9,9,9,9,9,10,10,10,11,11]; // rigged walkers today, by the names' order where they load: casual clothes most, Daniel's cool-man often, his pmariano (glasses, denim shirt) and a woman in a party dress, suits, then now and then a worker in hi-vis or the punk
 const PERIOD_MIX=[0,0,0,6,6,6,6,7,7,1,1,2,15,4,5,8,9,10,11,12,13,14]; // 1760: women two times in five (Daniel's Victorian woman most, the merchant's wife, W_Medieval), the men in his 18th-century costumes (the red coat also in brown and green; the blue one is the player's), and sailors: the Royal Navy ship boy and the six of the pirate crew
 import {WATER_LEVEL as CPH_WATER} from './quay.js';
@@ -228,7 +228,7 @@ const renderer=new THREE.WebGLRenderer({canvas:$('world'),antialias:OFF.has('pos
  try{return render.call(this,lights,sc,cam);}finally{for(const c of shown)c.visible=false;}};}
 renderer.debug.checkShaderErrors=!!import.meta.env?.DEV; /* the error check reads every shader's info log, which waits for the compile: a stall each time a new material first draws (boot and play) */
 const bootArtEl=document.getElementById('boot-art');let coveredDrawAt=0;
-const fpsMeter=createFpsMeter(renderer,()=>`${pacer.half?' · 30 cap':''} · ×${renderer.getPixelRatio().toFixed(2)} · q${governor?.level??'-'}${renderer.shadowMap.enabled&&sun.castShadow&&!shadowsHeld?' · shadows':''}${post?' · post':''}`);
+const fpsMeter=createFpsMeter(renderer,()=>`${pacer.half?' · 30 cap':pacer.even?` · ${Math.round(1000/pacer.even)} cap`:''} · ×${renderer.getPixelRatio().toFixed(2)} · q${governor?.level??'-'}${renderer.shadowMap.enabled&&sun.castShadow&&!shadowsHeld?' · shadows':''}${post?' · post':''}`);
 // The GPU's name (shown on the error screen) and PowerVR (Pixel 10 and others): its driver lost the context while the start-up
 // shader warm-up compiled every program at once, so it skips that bulk compile (programs then compile as things first appear).
 const gpuName=(()=>{try{const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');return String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER));}catch{return '';}})();globalThis.__gpu=gpuName;
@@ -242,8 +242,8 @@ const gpuLostRecently=(()=>{try{return Date.now()-Number(localStorage.getItem('g
 const crashedLastStart=(()=>{try{const q=new URLSearchParams(location.search).has('quality'),t=Number(localStorage.getItem('boot-pending')||0);localStorage.setItem('boot-pending',String(Date.now()));return !q&&Date.now()-t<3*60e3;}catch{return false;}})();
 addEventListener('pagehide',()=>{try{localStorage.removeItem('boot-pending');}catch{}});
 const lowMemoryStart=gpuLostRecently||crashedLastStart;
-const PHONE=matchMedia('(pointer:coarse)').matches,maxPixelRatio=Math.min(devicePixelRatio,1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,PHONE?1:.75),start:PHONE?1.25:undefined,downCooldown:PHONE?1:1.5}); /* phones begin at 1.25 and come down a step a second: at 1.5 an iPhone drew its first seconds at 20 fps (x1.38 in its ?fps line) */ /* phones: never below 1 (0.75 on a 2.6x screen was a blur) */
-const pacer=createFramePacer({enabled:PHONE&&!/[?&]fps60\b/.test(location.search)}); /* phones that can't hold 60: an even 30 (frame-pacer.js) */
+const PHONE=matchMedia('(pointer:coarse)').matches,maxPixelRatio=Math.min(devicePixelRatio,1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,PHONE?1:.75),start:PHONE?1.25:undefined,downCooldown:PHONE?1:1.5}); /* phones begin at 1.25 and come down a step a second: at 1.5 Daniel's phone (Android, Brave) drew its first seconds at 20 fps (x1.38 in its ?fps line) */ /* phones: never below 1 (0.75 on a 2.6x screen was a blur) */
+const pacer=createFramePacer({enabled:PHONE&&!/[?&]fps60\b/.test(location.search),even:PHONE&&!/[?&]fps60\b/.test(location.search)}); /* phones that can't hold 60: an even 30; phones with a 120 Hz screen they can't keep up with: an even 60 (frame-pacer.js) */
 renderer.setPixelRatio(resolution.scale);
 if(FIXED){captureMode=true;resolution.lock(1);renderer.setPixelRatio(1);globalThis.__skyClock=()=>frameNow;} /* frame-by-frame capture: full quality at the window's size, clouds on the trailer's clock */
 renderer.setSize(captureFrame.w,captureFrame.h);
@@ -599,7 +599,8 @@ async function detailTile(group){
   compileBoth(tmp).then(()=>{tmp.remove(...meshes);land();},()=>{tmp.remove(...meshes);land();});
  },()=>dist(b),()=>loadedTiles.get(t.file)===group); // nearest building first, across every tile in the queue
 }
-const compileSafe=(obj,cam,target=null)=>compileWhenReady(renderer,obj,cam,target); // renderer.compileAsync, but a tile dropped while its shaders compile no longer stops the game (render-stability.js)
+const compileSafe=(obj,cam,target=null)=>compileWhenReady(renderer,obj,cam,target,post&&!post.options.bypass?post.targets.scene:null); // renderer.compileAsync, but a tile dropped while its shaders compile no longer stops the game, and for the target the scene is drawn into (render-stability.js)
+setShaderWarmer(o=>compileSafe(o,camera,lightScene()).catch(()=>{})); // character models that arrive after the start are compiled before they are drawn (skinned-people.js)
 // Detail batches compile before they join the tile: the opaque variant and the dithering one the chase-camera fade
 // switches to (building-batches.js), so neither stalls a frame later.
 async function compileBatches(obj,meshes){
@@ -724,7 +725,7 @@ async function runTilePass(){
  const now=performance.now();await pool(near.filter(t=>!(now-(tileFailedAt.get(t.file)??-1e9)<20000)),4,t=>loadRoof(t).catch(e=>{if(aborted(e))return;tileFailedAt.set(t.file,performance.now());handleTileError(e);}) /* a cancelled tile is not held back 20 s */);
  for(const t of roofIndex.tiles){const m=loadedTiles.get(t.file);if(!m)continue;
   const d=tileDistance(t);
-  if(d>1000){dropTile(t,m);continue;}
+  if(d>(PHONE?700:1000)){dropTile(t,m);continue;} // phones let a tile go at 700 m: none is loaded further than ~590 m ahead (430 m of the car or of the point it is heading for), so only what lies behind goes sooner
   const level=applyTileLod(m,tileLevel(m.userData.level,d),focus);
   // Only near-level tiles are worth the worker's time, nearest first.
   if(level==='near'&&m.userData.pending)detailScheduler.request(t.file,priority(t),()=>detailTile(m),handleTileError);
@@ -1285,7 +1286,7 @@ function frame(now){
  if(started&&!FIXED){const was=pacer.half;pacer.record(frameMs,dt);
   // A phone that has just fallen back from 60 fps to 30 gives something up for it, so that the next try at 60 can hold:
   // first the resolution, then the governor's next step. (Held at 30 the frame looks fast enough to both of them: an
-  // iPhone sat at 30 with shadows and x1.13, and went back and forth between 30 and 60 as the street got heavier.)
+  // Android phone sat at 30 with shadows and x1.13, and went back and forth between 30 and 60 as the street got heavier.)
   if(!was&&pacer.half&&!captureMode){if(resolution.drop()){renderer.setPixelRatio(resolution.scale);pacer.soon();}else if(governor.step()){console.info('Quality step',governor.level,'for 60 fps');pacer.soon();try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}}}
  if(ready&&!FIXED&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
  if(ready&&!captureMode&&!FIXED&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}
@@ -1452,7 +1453,7 @@ async function boot(){
      const nisseFar={mesh:null,p:npc.people.find(p=>p.script==='nisse')};if(nisseFar.p)readyGate.then(()=>loadOneMesh('/models/nisse.glb.gz')).then(m=>{if(!m?.geometry||!m.geometry.attributes.color&&!m.map||!npc.group.parent)return;const g=m.geometry.scale(1.15,1.15,1.15);nisseFar.mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial(m.map?{map:m.map,roughness:.75}:{vertexColors:true,roughness:.85}));nisseFar.mesh.castShadow=true;nisseFar.mesh.name='Nissefar';cityModel.add(nisseFar.mesh);nisseFar.p.height=.05;});
      // H.C. Andersen is a rigged figure too: the red-coat costume in black with dark trousers, a white cravat and a top hat on
      // the cool-man (scripts/people/costume_build.py ... R_HCA hat=top hair=keep detail=2.5); the generic body shrinks away.
-     const hcaRig={fig:null,p:npc.people.find(p=>p.script==='hca')};if(hcaRig.p&&!/[?&]procedural/.test(location.search))readyGate.then(()=>loadPeopleModels('/models/people/',['R_HCA'])).then(lib=>{const m=lib?.models?.[0];if(!m||!npc.group.parent)return;hcaRig.fig=createRiggedFigure(m,{height:hcaRig.p.height||1.85,stand:true});defineFigure(hcaRig.fig.root);hcaRig.fig.root.traverse(o=>{if(o.isMesh)o.castShadow=true;});cityModel.add(hcaRig.fig.root);hcaRig.p.height=.05;});
+     const hcaRig={fig:null,p:npc.people.find(p=>p.script==='hca')};if(hcaRig.p&&!/[?&]procedural/.test(location.search))readyGate.then(()=>loadPeopleModels('/models/people/',['R_HCA'])).then(lib=>{const m=lib?.models?.[0];if(!m||!npc.group.parent)return;hcaRig.fig=createRiggedFigure(m,{height:hcaRig.p.height||1.85,stand:true});defineFigure(hcaRig.fig.root);hcaRig.fig.root.traverse(o=>{if(o.isMesh)o.castShadow=true;});const root=hcaRig.fig.root,add=()=>{cityModel.add(root);hcaRig.p.height=.05;};compileSafe(root,camera,lightScene()).then(add,add);}); /* compiled before he joins the scene: he arrives after the start, and his shader was linked in the frame that first drew him */
      npc.update=(u=>(dt,player)=>{if(player){npcCentre.x=player.x;npcCentre.z=player.z;}u(dt,player);npc.group.visible=true;if(nisseFar.mesh){const q=nisseFar.p;nisseFar.mesh.position.set(q.x,groundAt(q.x,q.z),q.z);nisseFar.mesh.rotation.y=q.heading||0;}if(hcaRig.fig){const near=!player||Math.abs(player.x-hcaRig.p.x)<160&&Math.abs(player.z-hcaRig.p.z)<160;hcaRig.fig.root.visible=near;if(near&&(hcaRig.dt=(hcaRig.dt||0)+dt)>=.05){hcaRig.fig.update(hcaRig.dt,hcaRig.p);hcaRig.dt=0;}}})(npc.update); /* the rigged figure only near it (it was posed and drawn, 23,000 skinned triangles, every frame city-wide), and posed 20 times a second: he stands still, and each posing walks his skeleton some thirty times */cityModel.add(npc.group);marketLife={...life(),...npc,group:npc.group};detailPeople=npc.people;}
     harbour={group:new THREE.Group(),obstacles:[],knockables:null};knockables=combineKnockables([breakableSigns]); // traffic-signal posts bend when hit, in every city
     finale.zone=null; // station tram scheduling is Helsinki-specific

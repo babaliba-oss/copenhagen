@@ -22,3 +22,10 @@ test('the compile waits until every remaining program is ready',async()=>{
  const r=fakeRenderer(true),a={},obj={materials:[a]};let resolved=false;const p=compileWhenReady(r,obj,null).then(()=>{resolved=true;});
  await new Promise(res=>setTimeout(res,15));assert.equal(resolved,false,'not ready after two checks');await p;assert.equal(resolved,true);
 });
+test('compiled for the target the scene is drawn into, and the bound target is put back',async()=>{
+ // three keys a program on the bound target (linear and untoned for a render target): compiled for the screen, the post pipeline's program was linked at the first draw
+ const r=fakeRenderer(true),log=[];let bound=null;r.getRenderTarget=()=>bound;r.setRenderTarget=t=>{bound=t;log.push(t);};
+ const compile=r.compile;r.compile=o=>{log.push('compile with '+(bound?.name??'screen'));return compile(o);};
+ const scene={name:'scene target'};await compileWhenReady(r,{materials:[{}]},null,null,scene);assert.deepEqual(log,[scene,'compile with scene target',null]);
+ log.length=0;await compileWhenReady(r,{materials:[{}]},null);assert.deepEqual(log,['compile with screen'],'no target given: as before');
+});

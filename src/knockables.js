@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {groundAt} from './terrain.js';
+import {flagInstances} from './instance-upload.js';
 const hypot=(x,z)=>Math.sqrt(x*x+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed)
 
 // Light street furniture (roadworks bollards) that the car knocks over instead of stopping against.
@@ -102,7 +103,7 @@ export function createKnockables(items,parts,{radius=.3,height=1.1,range=Infinit
       pos.set(b.x,b.y+Math.abs(Math.sin(b.tilt))*.05+groundAt(b.x,b.z)+(b.home.drop&&Math.abs(b.x-b.home.x)+Math.abs(b.z-b.home.z)<1?b.home.drop:0),b.z); /* home.drop: an item off the paving stands on the bare ground drawn under the field (mapped-furniture.js) */matrix.compose(pos,qTilt,one);
       for(const m of meshes)m.setMatrixAt(n,matrix);n++;
     }
-    for(const m of meshes){m.count=n;m.instanceMatrix.needsUpdate=true;}
+    for(const m of meshes){m.count=n;flagInstances(m,n,false);}
   }
 
   update();

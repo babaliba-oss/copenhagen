@@ -127,7 +127,7 @@ export function createSeasonalDecor(season,{buildings=[],world,places=[],cafes=[
    items.forEach(([p,i],j)=>{const sc=scale(i);im.setMatrixAt(j,m4.compose(v.set(p[0],groundAt(p[0],p[1])+(p[3]??y),p[1]),q.setFromAxisAngle(UP,p[2]||0),s.set(sc,sc,sc)));cx+=p[0];cz+=p[1];});
    im.computeBoundingSphere();group.add(im);chunks.push({im,items,x:cx/items.length,z:cz/items.length,range});}
   return true;};
- const flakes=[];let snow=null,pools=null,dispose=()=>{};const anchors={}; // where the square's tree stands (the cinematic circles Kongens Nytorv's)
+ const snowTime={value:0};let snow=null,pools=null,dispose=()=>{};const anchors={}; // where the square's tree stands (the cinematic circles Kongens Nytorv's)
  if(season==='halloween'){
   const keep=Math.min(1,2600/Math.max(1,doorsteps.length)),nyhavn=places.find(p=>p.name==='Nyhavn'),busy=(x,z)=>nyhavn&&Math.hypot(x-nyhavn.x,z-nyhavn.z)<160; // every doorstep along Nyhavn (the cinematic's Halloween drive), a share elsewhere
   const spots=[...doorsteps.filter(([x,z])=>busy(x,z)||r()<keep),...cafes.map(c=>[c[0]+(r()-.5)*.6,c[1]+(r()-.5)*.6,r()*6.28,.78])];
@@ -168,12 +168,16 @@ export function createSeasonalDecor(season,{buildings=[],world,places=[],cafes=[
    for(let t=lo+5;t<hi-3;t+=14){const x=mx+ax*t,z=mz+az*t;if(!pointIn(x,z,ring))continue;for(let j=-8;j<=8;j++){const u=j/8;strings.push([x-az*u*5,z+ax*u*5,0,5.6-(1-u*u)*.8]);}}}
   instanced(new THREE.SphereGeometry(.06,6,4),glow('#ffd28a'),strings.slice(0,9000),'Christmas street lights');
   // snow: a cloud of flakes that follows the player
-  const N=2500,pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=(r()-.5)*90;pos[i*3+1]=r()*30;pos[i*3+2]=(r()-.5)*90;flakes.push(.6+r()*.8);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  snow=new THREE.Points(g,new THREE.PointsMaterial({color:'#ffffff',size:.09,transparent:true,opacity:.85,depthWrite:false}));snow.name='Snow';snow.frustumCulled=false;group.add(snow);
+  // The flakes fall and drift in the vertex shader (a fall speed and a phase each): moved here, 2,500 positions were
+  // rewritten and sent to the GPU every frame.
+  const N=2500,pos=new Float32Array(N*3),fall=new Float32Array(N*2);for(let i=0;i<N;i++){pos[i*3]=(r()-.5)*90;pos[i*3+1]=r()*30;pos[i*3+2]=(r()-.5)*90;fall[i*2]=.6+r()*.8;fall[i*2+1]=i;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aFall',new THREE.BufferAttribute(fall,2));
+  const material=new THREE.PointsMaterial({color:'#ffffff',size:.09,transparent:true,opacity:.85,depthWrite:false});
+  material.onBeforeCompile=shader=>{shader.uniforms.uSnowTime=snowTime;shader.vertexShader='attribute vec2 aFall;uniform float uSnowTime;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y=mod(position.y-uSnowTime*aFall.x,30.);transformed.x+=.214*(cos(aFall.y)-cos(uSnowTime*.7+aFall.y));');};
+  material.customProgramCacheKey=()=>'snow';
+  snow=new THREE.Points(g,material);snow.name='Snow';snow.frustumCulled=false;group.add(snow);
  }
  let t=0;
  let cull=0;
- return {group,season,dispose,update(dt,player){t+=dt;pools?.update(dt,player);if(player&&(cull-=dt)<=0){cull=.5;for(const c of chunks)c.im.visible=Math.hypot(c.x-player.x,c.z-player.z)<c.range;}if(!snow||!player)return;const p=snow.geometry.attributes.position;snow.position.set(player.x,groundAt(player.x,player.z),player.z);
-  for(let i=0;i<flakes.length;i++){let y=p.getY(i)-dt*flakes[i];if(y<0)y+=30;p.setY(i,y);p.setX(i,p.getX(i)+Math.sin(t*.7+i)*dt*.15);}p.needsUpdate=true;},anchors,pumpkins:pools,stats:{doorsteps:doorsteps.length,pumpkinModels:!!pools}};
+ return {group,season,dispose,update(dt,player){t+=dt;pools?.update(dt,player);if(player&&(cull-=dt)<=0){cull=.5;for(const c of chunks)c.im.visible=Math.hypot(c.x-player.x,c.z-player.z)<c.range;}if(!snow||!player)return;snow.position.set(player.x,groundAt(player.x,player.z),player.z);snowTime.value=t%36000;},anchors,pumpkins:pools,stats:{doorsteps:doorsteps.length,pumpkinModels:!!pools}};
 }

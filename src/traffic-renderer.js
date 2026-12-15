@@ -4,6 +4,7 @@ import {createVehicle,animateVehicle,VEHICLE_TYPES} from './vehicles.js';
 import {registerEnvMaterial} from './environment.js';
 import {groundPose} from './terrain.js';
 import {finishMaterial,finishGeometry} from './car-finishes.js';
+import {flagInstances} from './instance-upload.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Keep independent animation transforms, but draw all NPCs together: three batches per body style (paint,
@@ -64,9 +65,9 @@ export function createTrafficRenderer(actors,{types=VEHICLE_TYPES,paintColors=nu
    if(night&&d<lod.detail){const sp=model.userData.spec||{w:1.8,l:4.4,belt:.9};const l=sp.l||4.4,w=sp.w||1.8,y=(sp.belt||.9)-.15;
     for(let q=0;q<4;q++){lampLocal.makeTranslation((q%2?1:-1)*(w/2-.28),y,q<2?-l/2:l/2);lamps.setMatrixAt(lampN++,lampOut.multiplyMatrices(model.matrixWorld,lampLocal));}}
    for(const m of batches){const ps=m.userData.parts,n=ps.length;for(let k=0;k<n;k++){m.setMatrixAt(visible*n+k,parts[ps[k]].matrixWorld);if(m.userData.colored)m.setColorAt(visible*n+k,parts[ps[k]].material.color);}}visible++;
-  }batches.forEach(m=>{m.count=visible*m.userData.parts.length;m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;});
+  }batches.forEach(m=>{m.count=visible*m.userData.parts.length;m.visible=m.count>0;flagInstances(m);});
   }
-  for(const m of [lowBody,lowCabin]){m.count=far;m.visible=far>0;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
-  lamps.count=lampN;lamps.visible=lampN>0;lamps.instanceMatrix.needsUpdate=true;
+  for(const m of [lowBody,lowCabin]){m.count=far;m.visible=far>0;flagInstances(m);}
+  lamps.count=lampN;lamps.visible=lampN>0;flagInstances(lamps,lampN,false);
  }};
 }

@@ -6,6 +6,7 @@ import {createPersonBatch,personLook,advanceGait} from './person-model.js';
 import {PLAYER_SCOOTER} from './player-ride-models.js';
 import {applyImpactPose} from './impact-pose.js';
 import {groundAt} from './terrain.js';
+import {flagInstances} from './instance-upload.js';
 const hypot=(x,z)=>Math.sqrt(x*x+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed)
 
 export const SCOOTER_RIDER_LIMIT=12;
@@ -223,6 +224,6 @@ export function createScooterRiderRenderer(scene,sim){
    if(actor.knockdown)applyImpactPose(scooters,count,actor);count++;
    const look=looks[actor.index],pose=scooterRiderPose(actor,look),gait=gaits[actor.index];advanceGait(pose,gait,dt,look);people.draw(pose,look,gait);
   }
-  scooters.count=count;scooters.instanceMatrix.needsUpdate=true;if(scooters.instanceColor)scooters.instanceColor.needsUpdate=true;people.end();
+  scooters.count=count;flagInstances(scooters,count);people.end();
  },dispose(){group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());}};
 }

@@ -11,6 +11,7 @@ import {createPersonBatch,advanceGait,personLook,smoothHeading} from './person-m
 import {createBreakableSigns} from './breakable-signs.js';
 import {groundAt} from './terrain.js';
 import {drapeGeometry,settleObject} from './terrain-mesh.js';
+import {flagInstances} from './instance-upload.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSignalNear=null,registerMarkings=null}={}){ // paintedMarkings:false for 1760 (no zebra stripes or centre lines)
@@ -108,7 +109,6 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
   let lit=0;
   for(const s of signalObjects){if(s.edge.signal<0||hypot(s.root.position.x-player.x,s.root.position.z-player.z)>=350)continue;const green=signalGreen(s.edge,mobility.time);
    for(let q=0;q<3;q++){lamps.setMatrixAt(lit,m4.multiplyMatrices(s.root.matrix,lampLocal[q]));lamps.setColorAt(lit++,q===0?(green?LAMP.redOff:LAMP.redOn):q===2?(green?LAMP.greenOn:LAMP.greenOff):LAMP.amberOff);}}
-  lamps.count=lit;lamps.instanceMatrix.clearUpdateRanges();lamps.instanceColor.clearUpdateRanges();if(lit){lamps.instanceMatrix.addUpdateRange(0,lit*16);lamps.instanceColor.addUpdateRange(0,lit*3);}
-  lamps.instanceMatrix.needsUpdate=true;lamps.instanceColor.needsUpdate=true;
+  lamps.count=lit;flagInstances(lamps,lit); // with none lit the whole pool was sent every frame
  }};
 }

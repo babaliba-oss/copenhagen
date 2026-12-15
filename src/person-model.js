@@ -4,6 +4,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {applyImpactPose} from './impact-pose.js';
 import {groundAt} from './terrain.js';
+import {flagInstances,flagRange} from './instance-upload.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Shared low-poly person: one rounded torso, head, hair cap, coat/skirt and bag
@@ -559,13 +560,12 @@ export function flushPeople(scene){
    dst.instanceMatrix.array.set(src.instanceMatrix.array.subarray(0,n*16),o*16);dst.instanceColor.array.set(src.instanceColor.array.subarray(0,n*3),o*3);
    if(m===1){SHARED.faceState.array.set(b.faceState.array.subarray(0,n*4),o*4);SHARED.faceShape.array.set(b.faceShape.array.subarray(0,n*4),o*4);}
    sharedAt[m]+=n;}}
- for(let m=0;m<9;m++){const dst=meshes[m],n=sharedAt[m];dst.count=n;dst.instanceMatrix.clearUpdateRanges();dst.instanceColor.clearUpdateRanges();
-  if(n){dst.instanceMatrix.addUpdateRange(0,n*16);dst.instanceColor.addUpdateRange(0,n*3);}dst.instanceMatrix.needsUpdate=true;dst.instanceColor.needsUpdate=true;}
- for(const a of [SHARED.faceState,SHARED.faceShape]){a.clearUpdateRanges();if(sharedAt[1])a.addUpdateRange(0,sharedAt[1]*4);a.needsUpdate=true;}
+ for(let m=0;m<9;m++){const dst=meshes[m],n=sharedAt[m];dst.count=n;flagInstances(dst,n);} // only the instances drawn; an empty mesh sends nothing (flagged without a range, its whole pool went up)
+ for(const a of [SHARED.faceState,SHARED.faceShape])flagRange(a,sharedAt[1]);
  if(DOGS.meshes){if(DOGS.group.parent!==scene)scene.add(DOGS.group);let n=0;
   for(const b of SHARED.batches)if(b.take&&b.dogs)for(let i=0;i<b.dogs.n&&n<DOGS.cap;i++)writeDog(b.dogs.list[i],n++);
   for(let i=0;i<LOOSE.n&&n<DOGS.cap;i++)writeDog(LOOSE.list[i],n++);LOOSE.n=0;
-  for(const m of DOGS.meshes){m.count=n;m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;}}
+  for(const m of DOGS.meshes){m.count=n;flagInstances(m,n);}}
 }
 export function createPersonBatch(capacity,options={}){
  const group=new THREE.Group();group.name=options.name||'Pedestrians';
@@ -766,13 +766,11 @@ export function createPersonBatch(capacity,options={}){
   if(actor.knockdown)for(let m=0;m<list.length;m++)for(let i=start[m],e=Math.min(cursor[m],list[m].userData.capacity);i<e;i++)applyImpactPose(list[m],i,actor);
  }
  function end(){
-  for(let m=0;m<list.length;m++){const mesh=list[m];mesh.count=Math.min(cursor[m],mesh.userData.capacity);mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;
-   // Upload only the instances drawn this frame, not the whole pool.
-   mesh.instanceMatrix.clearUpdateRanges?.();mesh.instanceColor.clearUpdateRanges?.();
-   if(mesh.count){mesh.instanceMatrix.addUpdateRange?.(0,mesh.count*16);mesh.instanceColor.addUpdateRange?.(0,mesh.count*3);}
+  for(let m=0;m<list.length;m++){const mesh=list[m];mesh.count=Math.min(cursor[m],mesh.userData.capacity);
+   flagInstances(mesh); // only the instances drawn this frame, and nothing for an empty mesh (its whole pool went up, every frame)
    // Bounds from body positions (+ reach of a fallen/striding person) instead of per-instance scans.
    if(culled){mesh.boundingSphere??=new THREE.Sphere();if(minX>maxX)mesh.boundingSphere.makeEmpty();else{mesh.boundingSphere.center.set((minX+maxX)/2,(minY+maxY)/2+1,(minZ+maxZ)/2);mesh.boundingSphere.radius=hypot(maxX-minX,maxZ-minZ,maxY-minY)/2+2.5;}}}
-  for(const attribute of [faceState,faceShape]){attribute.clearUpdateRanges();if(meshes.head.count)attribute.addUpdateRange(0,meshes.head.count*4);attribute.needsUpdate=true;}
+  for(const attribute of [faceState,faceShape])flagRange(attribute,meshes.head.count);
  }
  const batch={group,meshes,list,begin,draw,end,joints:J,drawCalls:list.length,segmentsPerPerson:segPer,lod};
  if(!options.police&&options.shared!==false)SHARED.batches.add({group,list,faceState,faceShape,dogs}); // drawn through the shared batches (flushPeople)
