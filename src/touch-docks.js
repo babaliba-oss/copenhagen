@@ -31,7 +31,11 @@ const SELECTORS=['#wanted','#toast.important.visible','#people-interaction','#cp
 const SHRINK=['#people-interaction','#market-card']; // a conversation or a stall's card that does not fit (landscape, a long line) scrolls in the room there is, instead of waiting hidden while it is open
 const OBSTACLES=['.topbar .wordmark','#touch-aux','#travel-controls','#touch-controls','.dashboard','#app>.minimap-card']; // the phone minimap has its own corner (under Menu upright, above the steering sideways): the stars and the radio card were drawn over it
 export function createTouchDocks(doc=document,win=window){
- let last=0;const styled=new Set(); // elements this pass has moved: put back when they leave it (the toast turns ordinary, touch ends)
+ let last=0,lastSig='',full=0,dirty=false;const styled=new Set(); // elements this pass has moved: put back when they leave it (the toast turns ordinary, touch ends)
+ // The pass below resets styles, measures and writes them again: a forced layout eight times a second, for cards that
+ // had not changed (on a phone held at 60 fps, a longer frame every 120 ms). It now runs when a card or an obstacle
+ // appeared, went or changed class, when a shown card changed size, when the window did, and every 2 s regardless.
+ const ro=typeof win.ResizeObserver==='function'?new win.ResizeObserver(()=>{dirty=true;}):null,watched=new WeakSet();
  const restore=el=>{el.style.top='';el.style.bottom='';el.style.maxHeight='';el.style.overflowY='';el.classList.remove('dock-wait');styled.delete(el);};
  const slide=el=>{const t=el.classList.contains('tuckable')&&win.getComputedStyle(el).transform;if(!t||t==='none')return 0;const m=/^matrix\(([^)]+)\)/.exec(t);return m?+m[1].split(',')[4]||0:0;}; // the x of a tuck's translateX
  const shown=el=>el&&!el.hidden&&el.getClientRects().length>0&&el.offsetHeight>0&&win.getComputedStyle(el).visibility!=='hidden'; // fixed elements have no offsetParent
@@ -39,7 +43,10 @@ export function createTouchDocks(doc=document,win=window){
   update(now=performance.now()){
    if(!doc.body.classList.contains('touch')){for(const el of [...styled])restore(el);return;}
    if(now-last<120)return;last=now;
-   const els=SELECTORS.map(s=>doc.querySelector(s)).filter(shown);
+   const found=SELECTORS.map(s=>doc.querySelector(s));
+   if(ro){let sig=win.innerWidth+'x'+win.innerHeight;for(const el of found)sig+='|'+(el?(el.hidden?'h':'')+el.className:'-');for(const o of OBSTACLES){const el=doc.querySelector(o);sig+='|'+(el?(el.hidden?'h':'')+el.className:'-');}
+    if(sig===lastSig&&!dirty&&now-full<2000)return;lastSig=sig;dirty=false;full=now;}
+   const els=found.filter(shown);if(ro)for(const el of els)if(!watched.has(el)){watched.add(el);ro.observe(el);}
    for(const el of [...styled])if(!els.includes(el))restore(el);for(const el of els)styled.add(el);
    for(const el of els){el.style.top='';el.style.bottom='auto';} // measure from the CSS anchor, not last frame's top
    // Measured without their sideways slide: a tucked card (touch-tuck.js) is mostly off screen, so it docked by its tab and then came out over the minimap (the radio card: 64 px tucked, over the map, then 276 px out; the next tap on its tab opened the map).

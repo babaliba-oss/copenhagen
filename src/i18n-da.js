@@ -4,9 +4,7 @@
 // English source, so a reworded English string fails there until its key here follows.
 export default {
  // ---- start card ----
- 'Drive, cycle and walk the real Copenhagen.':'Kør, cykl og gå i det rigtige København.',
  'Press Y to travel back to 1760.':'Tryk Y for at rejse tilbage til 1760.',
- 'Open the menu to travel back to 1760.':'Rejs tilbage til 1760 via menuen.',
  'Ride a coach through Copenhagen in 1760.':'Kør i karet gennem København i 1760.',
  'Press Y to come back to today.':'Tryk Y for at komme tilbage til i dag.',
  'Open the menu to come back to today.':'Kom tilbage til i dag via menuen.',
@@ -17,13 +15,10 @@ export default {
  'Loading roads and waterfront':'Indlæser veje og havnefront','Preparing the driving map':'Gør vejnettet klar',
  'Loading buildings and textures':'Indlæser bygninger og overflader','Loading traffic and pedestrians':'Indlæser trafik og fodgængere',
  'Preparing buses':'Gør busserne klar','Warming up shaders':'Varmer grafikken op','{} ({n}%)':'{1} ({2} %)',
- 'First job: follow the purple line to the beam.':'Første job: følg den lilla linje hen til lyssøjlen.',
- 'First job: follow the gold line to the beam.':'Første job: følg den gyldne linje hen til lyssøjlen.',
- 'Hold <1> to drive. <2> slows down, then reverses. The arrows steer. <3> has the map.':'Hold <1> nede for at køre. <2> bremser og bakker derefter. Pilene styrer. <3> har kortet.',
  'Tap the arrow buttons to steer a little, hold them to turn. Hold <1> to move; <2> slows down, then reverses (<3> on foot). <4> has the map and settings.':'Tryk på pilene for at styre lidt, hold dem nede for at dreje. Hold <1> nede for at køre; <2> bremser og bakker derefter (<3> til fods). <4> har kortet og indstillingerne.',
  'Go':'Kør','Brake':'Brems','Reverse':'Bak','Back':'Tilbage','Menu':'Menu',
  'Drive':'Kør','Move':'Bevæg dig','Handbrake':'Håndbremse','Map':'Kort',
- '<1> or arrow keys':'<1> eller piletasterne','Get out / get in':'Stig ud / stig ind',
+ '<1> or arrow keys':'<1> eller piletasterne',
  'Let’s explore':'Ud i byen','or press <1>':'eller tryk <1>','How to play':'Sådan spiller du',
  'Get out / get off':'Stig ud / stå af','Use a nearby car or ride':'Tag et køretøj i nærheden','Recover car':'Ret bilen op',
  'Run / talk':'Løb / snak','Camera / look around':'Kamera / kig rundt','Map / weather':'Kort / vejr',
@@ -31,7 +26,7 @@ export default {
  'Postcard / journal of sagas':'Postkort / sagajournal','Pause & all controls':'Pause og alle taster',
  'Rein in':'Hold hestene an','Board your coach':'Stig op i kareten','Recover coach':'Ret kareten op','Step down':'Stig ned',
  'Back to today / FPS':'Tilbage til i dag / FPS',
- 'Copenhagen built by <1> on <2>, an open-source project accidentally initiated by <3>.':'København er bygget af <1> på <2>, et open source-projekt, som <3> kom til at sætte i gang.',
+ 'Copenhagen built by <1> on <2>, an open-source project initiated by <3>.':'København er bygget af <1> på <2>, et open source-projekt, som <3> satte i gang.',
  'About':'Om','Reload':'Genindlæs','Couldn’t load the game':'Spillet kunne ikke indlæses',
  'The game could not finish loading. Check your connection, then reload to try again.':'Spillet blev ikke indlæst færdigt. Tjek forbindelsen, og genindlæs for at prøve igen.',
  'The game stopped':'Spillet stoppede','The game stopped while loading this place':'Spillet stoppede, mens stedet blev indlæst',

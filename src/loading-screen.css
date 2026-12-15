@@ -68,6 +68,8 @@ body.booting :is(.topbar,.location-tag,.dashboard,.right-tools,.bottomline,.land
 .boot-tips .boot-controls{margin-bottom:0}
 #intro.boot-screen .boot-tips .boot-touch{margin-bottom:0}
 #intro.failed .boot-tips{display:none}
+/* While it loads the card is the logo and the bar: the title ("Loading game") is kept for screen readers only. It shows again as the starting point's name, or a failure's. */
+#intro.boot-screen:not(.ready):not(.failed) .start-picker{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* A deeper orange than the brand dot so the 16 px label reads at 4.5:1 or better. */
 #intro .primary-btn{width:100%;min-height:56px;margin:0;padding:0 var(--s-16) 0 var(--s-24);border-radius:8px;background-color:#bf4d2b;font:700 var(--t-16)/24px var(--ui);letter-spacing:0}

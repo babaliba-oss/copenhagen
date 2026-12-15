@@ -36,20 +36,12 @@
       <div class="location-tag"><span class="tiny-cross">✳</span><span id="district-label">COPENHAGEN</span><span class="location-rule"></span><span class="coordinates" id="coordinates">55.680° N · 12.576° E</span></div>
       <section class="intro boot-screen" id="intro" aria-labelledby="boot-title" aria-busy="true">
         <a class="wordmark boot-brand" href="/" aria-label="Grand Tour Copenhagen home"><img class="boot-logo" src="/branding/gtc-logo.webp" width="720" height="362" alt="Grand Tour Copenhagen" fetchpriority="high" /></a>
-        <p class="boot-tagline">Drive, cycle and walk the real Copenhagen.<span class="boot-era boot-era-key">Press Y to travel back to 1760.</span><span class="boot-era boot-era-touch">Open the menu to travel back to 1760.</span></p>
         <div class="boot-main">
         <p class="boot-place-label"><span id="boot-place-label">Your starting point in Copenhagen</span><span id="start-count" class="start-count" aria-hidden="true" hidden></span></p>
         <div class="start-picker"><button id="start-prev" class="start-arrow" type="button" aria-label="Previous starting point" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="boot-title">Loading game</h1><button id="start-next" class="start-arrow" type="button" aria-label="Next starting point" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
         <p id="start-status" class="visually-hidden" role="status" aria-live="polite"></p>
         <div id="boot-loader"><div class="boot-progress-heading"><span id="load-detail" role="status">Loading resources</span><span id="load-percent">0%</span></div><div class="load-progress" role="progressbar" aria-label="Game setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="load-fill"></div></div>
-          <div class="boot-tips"><p class="boot-first">First job: follow the purple line to the beam.</p>
-            <p class="boot-touch">Hold <b>Go</b> to drive. <b>Brake</b> slows down, then reverses. The arrows steer. <b>Menu</b> has the map.</p>
-            <dl class="boot-controls">
-              <div><dt>Drive</dt><dd><kbd>W A S D</kbd> or arrow keys</dd></div>
-              <div><dt>Handbrake</dt><dd><kbd>SPACE</kbd></dd></div>
-              <div><dt>Get out / get in</dt><dd><kbd>F</kbd> / <kbd>ENTER</kbd></dd></div>
-              <div><dt>Map</dt><dd><kbd>M</kbd></dd></div>
-            </dl></div></div>
+</div>
         <div id="boot-launch" hidden>
           <button id="start-btn" class="primary-btn" disabled><span id="start-label">Let’s explore</span><span aria-hidden="true">↗</span></button>
           <span class="boot-enter">or press <kbd data-pad="A">ENTER</kbd></span>
@@ -71,7 +63,7 @@
           </details>
         </div>
         </div>
-        <footer class="boot-footer"><p class="boot-credit">Copenhagen built by <a href="https://danielsfita.com/?utm_source=gtcopenhagen&amp;utm_medium=start_screen" target="_blank" rel="noreferrer">Daniel Șfița</a> on <a href="https://github.com/worldhood/worldhood" target="_blank" rel="noreferrer">worldhood</a>, an open-source project accidentally initiated by <span id="boot-creator"><a href="https://www.linkedin.com/in/lassesaari/" target="_blank" rel="noreferrer">Lasse</a></span>.</p><p class="boot-links"><a href="https://danielsfita.com/blog/posts/open-world-copenhagen-claude-code.html?utm_source=gtcopenhagen&amp;utm_medium=start_screen" target="_blank" rel="noreferrer">How it was built ↗</a><span aria-hidden="true">·</span><a href="https://github.com/babaliba-oss/copenhagen" target="_blank" rel="noreferrer">GitHub ↗</a><span aria-hidden="true">·</span><a href="https://github.com/worldhood/worldhood" target="_blank" rel="noreferrer">worldhood ↗</a></p></footer>
+        <footer class="boot-footer"><p class="boot-credit">Copenhagen built by <a href="https://danielsfita.com/?utm_source=gtcopenhagen&amp;utm_medium=start_screen" target="_blank" rel="noreferrer">Daniel Șfița</a> on <a href="https://github.com/worldhood/worldhood" target="_blank" rel="noreferrer">worldhood</a>, an open-source project initiated by <span id="boot-creator"><a href="https://www.linkedin.com/in/lassesaari/" target="_blank" rel="noreferrer">Lasse</a></span>.</p><p class="boot-links"><a href="https://danielsfita.com/blog/posts/open-world-copenhagen-claude-code.html?utm_source=gtcopenhagen&amp;utm_medium=start_screen" target="_blank" rel="noreferrer">How it was built ↗</a><span aria-hidden="true">·</span><a href="https://github.com/babaliba-oss/copenhagen" target="_blank" rel="noreferrer">GitHub ↗</a><span aria-hidden="true">·</span><a href="https://github.com/worldhood/worldhood" target="_blank" rel="noreferrer">worldhood ↗</a></p></footer>
       </section>
       <div class="landmark-label" id="cathedral-label" hidden></div>
       <aside class="right-tools"><span class="compass"><b>N</b><svg width="26" height="38" viewBox="0 0 26 38"><path d="M13 4L22 31L13 25L4 31Z" fill="#34423e"/><path d="M13 4V25L4 31Z" fill="#9ca49b"/></svg></span><div class="zoom"><button id="zoom-in" aria-label="Zoom in">+</button><span></span><button id="zoom-out" aria-label="Zoom out">−</button></div></aside>

@@ -172,7 +172,7 @@ function plateGeometry(size,rect){
 
 // rangeScale: phones draw the knockable sets nearer (0.55: bins, racks, benches, bikes cost ~150k triangles at full range)
 export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobility=()=>null,canvas=globalThis.document,poleAllowed=()=>true,wallAt=null,rackBikes=null,models={}}={}){
- const group=new THREE.Group();group.name='Mapped street furniture';
+ const group=new THREE.Group();group.name='Mapped street furniture';group.visible=false; // until the first update: the pooled batches (bins, seven kinds of parked bicycle, ...) are created at full count, and every frame drawn while the game loaded drew all of them, 14.7 million triangles ("worst 208 ms" in a phone's ?fps line on the loading card)
  const items=layer?.items||[],obstacles=[],chunks=new Map(),lights=[];
  const baseY=it=>groundAt(it.x,it.z)+(it.drop||0); // drop (main.js, from furniture.json's bare flag): off the paving the ground is drawn under the height field, and an item at groundAt floated
  const painted=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.2});
@@ -248,7 +248,12 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  // Placed a few milliseconds a frame (the chunk starts 150 m before it shows), then merged in one go.
  function buildChunk(chunk,budget=Infinity){
   const t0=performance.now(),out=chunk.out??={painted:[],plates:[],next:0};
-  while(out.next<chunk.recipes.length){chunk.recipes[out.next++](out);if(performance.now()-t0>budget)return false;}
+  // The pieces are merged in batches as they come, inside the same few milliseconds a frame: merging a whole chunk's
+  // thousands of small geometries at the end was one frame of 50-150 ms each time a new 250 m of street came into range.
+  const tidy=k=>{if(out[k].length<64)return;const m=mergeGeometries(out[k]);out[k].forEach(g=>g.dispose());out[k]=[];if(m)(out.merged[k]??=[]).push(m);};
+  out.merged??={};
+  while(out.next<chunk.recipes.length){chunk.recipes[out.next++](out);tidy('painted');tidy('plates');if(performance.now()-t0>budget)return false;}
+  for(const k of ['painted','plates'])if(out.merged[k]){out[k]=[...out.merged[k],...out[k]];}
   const t1=performance.now();
   if(out.painted.length){const m=chunk.signs.mesh(mergeGeometries(out.painted),painted,{castShadow:false});m.name='Mapped furniture posts';chunk.meshes.push(m);}
   if(out.plates.length){const m=chunk.signs.mesh(mergeGeometries(out.plates),plates,{castShadow:false});m.name='Mapped sign plates';chunk.meshes.push(m);}
@@ -395,7 +400,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  }
  // Distance culling for post chunks; lenses follow the player.
  function update(){
-  const p=player();updateLights(p);if(!p)return;
+  const p=player();updateLights(p);if(!p)return;group.visible=true;
   // Built a little before they show, freed well after they hide (a hysteresis band, so the edge does not rebuild).
   const show=Math.max(VIEW_RANGE*rangeScale,SIGNAL_RANGE)+C*.71; /* never short of the signal lenses' range: no lit lens without its post */let next=null,nd=Infinity;
   for(const c of chunks.values()){const d=hypot(c.centre[0]-p.x,c.centre[1]-p.z);c.group.visible=d<show;

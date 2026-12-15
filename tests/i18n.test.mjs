@@ -116,7 +116,7 @@ test('index.html in Danish: the start card, HUD, help, pause and busted cards ha
  const KEEP=/^(Grand Tour Copenhagen|Daniel Șfița|Lasse|worldhood|(GitHub|worldhood|Discord|OpenStreetMap) ↗|Nyhavn|Menu|Zoom|Hold|KM\/H|1760|1760 \/ horn \/ FPS|Shift|SHIFT|SPACE|ENTER|ESC|W A S D|N ↑|[A-Z]|[^A-Za-z]*|55\.680° N · 12\.576° E)$/;
  const left=after.filter(s=>same.has(s)&&!KEEP.test(s));assert.deepEqual(left,[]);
  const all=after.join(' | ');
- for(const s of ['Ud i byen','Dit startsted i København','Første job: følg den lilla linje hen til lyssøjlen.','Håndbremse','FRI KØRSEL','KM TILBAGELAGT','PARKERET OG KLAR','Find din egen vej.','København kan vente.','Kør videre','Del spillet','ANHOLDT','Start forfra','2,2 km omkring centrum af København.'])assert.ok(all.includes(s),s);
+ for(const s of ['Ud i byen','Dit startsted i København','Håndbremse','FRI KØRSEL','KM TILBAGELAGT','PARKERET OG KLAR','Find din egen vej.','København kan vente.','Kør videre','Del spillet','ANHOLDT','Start forfra','2,2 km omkring centrum af København.'])assert.ok(all.includes(s),s);
  assert.ok(!/\b(the|your|you|and|with|press|explore)\b/i.test(after.filter(s=>!KEEP.test(s)).join(' ')),'an English word in: '+after.filter(s=>!KEEP.test(s)&&/\b(the|your|you|and|with|press|explore)\b/i.test(s)).join(' | '));
  assert.equal(shown('<span>Enter a nearby car / ride</span><span>Board your coach</span><span>Rein in</span><span>Recover coach</span><span>Drive on / back up</span>').match(/[a-z]+/gi).some(w=>/^(the|your|coach|car)$/i.test(w)),false,'the 1760 help rows');
 });
