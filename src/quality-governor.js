@@ -10,6 +10,8 @@ export function createQualityGovernor(steps,{slowMs=24,holdSeconds=4,settleSecon
  return {
   get level(){return done.size;},
   has(i){return done.has(i);},
+  // The next step now (a phone that just fell back from 60 fps to 30: main.js). False when none is left.
+  step(){let i=0;while(done.has(i))i++;if(i>=steps.length)return false;steps[i]();done.add(i);slowFor=0;settle=settleSeconds;return true;},
   update(dt,{atMin,smoothed,cpuBound=false}){
    if(done.size>=steps.length)return false;
    settle=Math.max(0,settle-dt);

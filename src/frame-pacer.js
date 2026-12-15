@@ -18,6 +18,8 @@ export function createFramePacer({enabled=true,slowMs=21,holdFor=3,retryEvery=45
     slowFor=avg>slowMs?slowFor+dt:0;if(slowFor>holdFor){half=true;since=0;slowFor=0;}
    }else if((since+=dt)>retry){half=false;trial=trialFor;avg=16.7;slowFor=0;last=0;}
   },
+  // Something was given up for the frame rate since the fall back to 30 (main.js): 60 is worth trying again soon.
+  soon(seconds=15){retry=Math.min(retry,seconds);},
   // For the resolution governor: the frame time it would see at 60 fps (a steady 30 is not a slow GPU).
   effective(frameMs){return half?frameMs/2:frameMs;}
  };

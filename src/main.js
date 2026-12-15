@@ -242,9 +242,9 @@ const gpuLostRecently=(()=>{try{return Date.now()-Number(localStorage.getItem('g
 const crashedLastStart=(()=>{try{const q=new URLSearchParams(location.search).has('quality'),t=Number(localStorage.getItem('boot-pending')||0);localStorage.setItem('boot-pending',String(Date.now()));return !q&&Date.now()-t<3*60e3;}catch{return false;}})();
 addEventListener('pagehide',()=>{try{localStorage.removeItem('boot-pending');}catch{}});
 const lowMemoryStart=gpuLostRecently||crashedLastStart;
-const PHONE=matchMedia('(pointer:coarse)').matches,maxPixelRatio=Math.min(devicePixelRatio,1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,PHONE?1:.75)}); /* phones: never below 1 (0.75 on a 2.6x screen was a blur) */
+const PHONE=matchMedia('(pointer:coarse)').matches,maxPixelRatio=Math.min(devicePixelRatio,1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,PHONE?1:.75),start:PHONE?1.25:undefined,downCooldown:PHONE?1:1.5}); /* phones begin at 1.25 and come down a step a second: at 1.5 an iPhone drew its first seconds at 20 fps (x1.38 in its ?fps line) */ /* phones: never below 1 (0.75 on a 2.6x screen was a blur) */
 const pacer=createFramePacer({enabled:PHONE&&!/[?&]fps60\b/.test(location.search)}); /* phones that can't hold 60: an even 30 (frame-pacer.js) */
-renderer.setPixelRatio(maxPixelRatio);
+renderer.setPixelRatio(resolution.scale);
 if(FIXED){captureMode=true;resolution.lock(1);renderer.setPixelRatio(1);globalThis.__skyClock=()=>frameNow;} /* frame-by-frame capture: full quality at the window's size, clouds on the trailer's clock */
 renderer.setSize(captureFrame.w,captureFrame.h);
 // Shadow maps lost the context on the Pixel 10's PowerVR driver while the first tiles drew (bisected on the device with
@@ -283,14 +283,17 @@ const governor=createQualityGovernor([
  // Mid-game the light keeps its shadow slot: sun.castShadow=false changes every lit material's program, and three compiled
  // them all again in that one frame (45 programs: a freeze of seconds on a phone, just as it was already struggling).
  // Instead the shadow map is no longer drawn (frame()), counts for nothing (intensity 0) and its matrix puts every
- // fragment outside it, so the shader skips its lookups. Before the first frame nothing is compiled yet: plain off.
- ()=>{if(!renderer.info.programs?.length){sun.castShadow=false;return;}shadowsHeld=true;sun.shadow.intensity=0;sun.shadow.matrix.set(0,0,0,2,0,0,0,2,0,0,0,2,0,0,0,1);},
+ // fragment outside it, so the shader skips its lookups. Only once a shadow map has been drawn, though: taken at the
+ // start (?quality=low, a phone's remembered level, a start after a crash) there is none, and a light that casts
+ // shadows without one left every lit mesh undrawn: the whole city missing, only the sea (live for four hours on
+ // 2026-12-15, for those starts). There the light simply casts none, and no shadow code is compiled.
+ ()=>{if(!sun.shadow.map){sun.castShadow=false;return;}shadowsHeld=true;sun.shadow.intensity=0;sun.shadow.matrix.set(0,0,0,2,0,0,0,2,0,0,0,2,0,0,0,1);},
  // Still too slow with all of that gone (2026-12: a phone at the last step was choppy with nothing left to give): the
  // houses keep their detailed fronts, and the tiles their detailed level, only close by. Fewer triangles, draw calls
  // and uploads while driving; the street 100 m ahead is plainer.
  ()=>{for(const [k,v] of Object.entries({near:75,far:100,detail:75,shadow:50,building:60}))TILE_LOD[k]=Math.min(TILE_LOD[k],v);},
 ],{cpuStep:3,cpuLast:PHONE?5:3,slowMs:PHONE?19:24,holdSeconds:PHONE?2.5:4,settleSeconds:PHONE?2:3}); /* phones: 4.5 s a step, not 7 (a phone that needs every step spent its first 20 s of driving getting there) */ /* phones: a step as soon as 30 fps is not held at the lowest resolution (24 ms, halved by the 30 fps pacer, was 21 fps: a real phone sat between the two, laggy, with nothing given up) */ // CPU-bound (draw calls): the LOD step first
-{const q=new URLSearchParams(location.search).get('quality'),n=q==='low'?9:q==='high'?0:q!==null&&q!==''&&!isNaN(+q)?+q:crashedLastStart?9:(matchMedia('(pointer:coarse)').matches?Math.max(3,learntLevel()):0);for(let i=0;i<n;i++)governor.update(99,{atMin:true,smoothed:99});} // ?quality=low (or 1-3 steps, or high). Phones start without AO, bloom, MSAA and with 1024 shadows: at full desktop quality they spent their first 30-40 s stepping down (resolution first, then one effect every 4-7 s) at a choppy frame rate, just as the player pulled away
+{const q=new URLSearchParams(location.search).get('quality'),n=q==='low'?9:q==='high'?0:q!==null&&q!==''&&!isNaN(+q)?+q:crashedLastStart?9:(matchMedia('(pointer:coarse)').matches?Math.max(5,learntLevel()):0);for(let i=0;i<n;i++)governor.update(99,{atMin:true,smoothed:99});} // ?quality=low (or 1-3 steps, or high). Phones start five steps down (2026-12-15: no sun shadows and no far skyline either. With them a recent iPhone drew Nyhavn, 2.3M triangles, at 20-30 fps and the lighter streets at 60, and the changes between the two were the choppiness; without them the shadow code is not even compiled). Before that they started without AO, bloom, MSAA and with 1024 shadows: at full desktop quality they spent their first 30-40 s stepping down (resolution first, then one effect every 4-7 s) at a choppy frame rate, just as the player pulled away
 let look=null,sagaLookBefore=null; // the look before a night saga (Fire Watch) turned it to night
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(11000,11000),groundPatches(new THREE.MeshStandardMaterial({color:'#94988b',roughness:1})));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;ground.receiveShadow=true;cityModel.add(ground);
 // Unmapped ground (yards, lots, verges): soft patches of worn grass and gravel instead of one flat grey.
@@ -1278,7 +1281,11 @@ function frame(now){
  marketScene?.update(now/1000,car);
  stationStreetLife?.update(car,ready&&!paused&&!mapOpen?dt:0);
  // Resize before drawing: changing the pixel ratio clears the canvas, which flashed a blank frame when done after.
- if(started&&!FIXED)pacer.record(frameMs,dt);
+ if(started&&!FIXED){const was=pacer.half;pacer.record(frameMs,dt);
+  // A phone that has just fallen back from 60 fps to 30 gives something up for it, so that the next try at 60 can hold:
+  // first the resolution, then the governor's next step. (Held at 30 the frame looks fast enough to both of them: an
+  // iPhone sat at 30 with shadows and x1.13, and went back and forth between 30 and 60 as the street got heavier.)
+  if(!was&&pacer.half&&!captureMode){if(resolution.drop()){renderer.setPixelRatio(resolution.scale);pacer.soon();}else if(governor.step()){console.info('Quality step',governor.level,'for 60 fps');pacer.soon();try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}}}
  if(ready&&!FIXED&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
  if(ready&&!captureMode&&!FIXED&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}
  look.update(dt,now/1000); // blends the active look and re-applies its sun offset after the shadow target above

@@ -66,3 +66,13 @@ test('quality governor: a CPU-bound phone takes the shadow step after the draw-c
  for(let i=0;i<3000;i++)g.update(1/60,{atMin:false,smoothed:40,cpuBound:true});assert.deepEqual(done,['lod','shadows']);
  for(let i=0;i<3000;i++)g.update(1/60,{atMin:false,smoothed:40,cpuBound:true});assert.deepEqual(done,['lod','shadows'],'nothing left for the CPU');
 });
+
+test('a phone begins below its maximum resolution, and drop() goes straight to the lowest',()=>{
+ const q=createAdaptiveResolution({max:1.5,min:1,start:1.25});assert.equal(q.scale,1.25);
+ assert.equal(q.drop(),true);assert.equal(q.scale,1);assert.equal(q.atMin,true);assert.equal(q.drop(),false,'nothing left to drop');
+ assert.equal(createAdaptiveResolution({max:1.5,min:.75}).scale,1.5,'elsewhere it still begins at the maximum');
+});
+test('quality governor: step() takes the next step at once, until none is left',()=>{
+ const done=[];const g=createQualityGovernor([()=>done.push('a'),()=>done.push('b')]);
+ assert.equal(g.step(),true);assert.equal(g.step(),true);assert.equal(g.step(),false);assert.deepEqual(done,['a','b']);assert.equal(g.level,2);
+});

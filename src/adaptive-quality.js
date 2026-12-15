@@ -2,8 +2,9 @@
 // Drops quickly under sustained load, but climbs back slowly and never straight back into a level
 // that just proved too slow — otherwise it oscillates, and every change is a visible resolution pop.
 // Callers must apply a new scale BEFORE rendering: resizing the canvas clears it.
-export function createAdaptiveResolution({max=1.5,min=.75,target=18,relax=13,step=.125,downCooldown=1.5,upAfter=6,retryAfter=30}={}){
-  let scale=max,smoothed=16.7,wait=0,fastFor=0,clock=0,slowRun=0,cpu=0;
+// start: the scale to begin at (phones begin below their maximum: the first seconds at full resolution were the slowest of the visit).
+export function createAdaptiveResolution({max=1.5,min=.75,start=max,target=18,relax=13,step=.125,downCooldown=1.5,upAfter=6,retryAfter=30}={}){
+  let scale=Math.min(max,Math.max(min,start)),smoothed=16.7,wait=0,fastFor=0,clock=0,slowRun=0,cpu=0;
   const failedAt=new Map(); // scale level -> time it was abandoned for being too slow
   const key=s=>s.toFixed(3);
   let locked=null; // capture mode: hold one fixed scale (no adaptive steps at all)
@@ -12,6 +13,8 @@ export function createAdaptiveResolution({max=1.5,min=.75,target=18,relax=13,ste
     get locked(){return locked!==null;},
     get smoothed(){return smoothed;},
     get atMin(){return (locked??scale)<=min+1e-6;},
+    // Straight to the lowest scale (a phone that could not hold 60 fps at this one: main.js). True when the renderer must be resized.
+    drop(){if(locked!==null||scale<=min+1e-6)return false;failedAt.set(key(scale),clock);scale=min;wait=downCooldown;fastFor=0;smoothed=(target+relax)/2;return true;},
     // Lock to a fixed pixel ratio (video capture: no resolution steps mid-take). Returns true when the
     // renderer must be resized now; unlock() resumes adaptation from the max level.
     lock(value){const was=this.scale;locked=value;return value!==was;},
