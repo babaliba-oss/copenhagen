@@ -16,16 +16,32 @@ node scripts/city-build.mjs copenhagen                               # move .env
 python3 scripts/kk-buildings.py bymodel3dkobenhavnbygningerdxf.zip copenhagen   # municipal LOD2 buildings, split into houses (see below)
 python3 scripts/kk-collision.py copenhagen        # footprints for the model's own houses (no OSM footprint): kk-footprints.json,
                                                   # added to the collision set at load, so the car stops at them
+node scripts/road-walls.mjs copenhagen            # after kk-collision and collision-trim: the model's walls standing on
+                                                  # the roads as solid strips (road-walls.json); traffic routes round them
 node scripts/surface-dissolve.mjs copenhagen      # street surfaces layered by road class, trimmed at the water; cycle
                                                   # tracks tagged on roads (cycleway=track) drawn beside them, with a
                                                   # painted bicycle every 40 m (cycle-marks.json)
 node scripts/mapillary-features.mjs copenhagen                       # needs MAPILLARY_TOKEN in .env.local
 rm -rf data/raw/cities/copenhagen/kk-street-backup
 python3 scripts/kk-street.py <kk data dir> copenhagen                # lamps, wires, trees, racks, bollards
+python3 scripts/kk-trees.py <kk data dir>/wfs copenhagen            # the current tree register (k101 trae_basis) in place of the
+                                                    # street-tree export's trees; then fill-greenery and, once built, kk-kerbs onwards
 python3 scripts/add-starts.py copenhagen
 python3 scripts/prune-mobility.py copenhagen        # keep the main road/footpath network (no one stuck on islands)
+python3 scripts/traffic-counts.py <kk data dir>/trafiktaelling copenhagen   # after prune-mobility: the city's traffic counts
+                                                    # (Trafiktal) as a weight per road edge, so busy streets get the cars
+python3 scripts/traffic-rules.py <kk data dir>/wfs copenhagen   # after traffic-counts: the city's one-way streets, signalled
+                                                    # junctions and speed limits (KK WFS k101 layers ensrettede_gader,
+                                                    # trafiksignal_oversigt, trafikhastigheder, hastighedszoner as GeoJSON)
 python3 scripts/fill-greenery.py copenhagen
-python3 scripts/parked-cars.py copenhagen                    # after the buildings: tested against the drawn 3D roofs
+node scripts/movia-stops.mjs <kk data dir>/wfs copenhagen     # bus stop names and poles from Movia's register (k101
+                                                    # stoppesteder_movia), over the OSM stops city-build.mjs wrote
+python3 scripts/kk-shelters.py <kk data dir>/wfs copenhagen   # the city's bus shelters (KK WFS k101 afa_byudstyr, Læskærm)
+python3 scripts/kk-water-toilets.py <kk data dir>/wfs copenhagen   # drinking posts and public toilets (k101 dp_vandinstallationer_p,
+                                                    # toilet_puma_agg_tmf_kk); then furniture-ground and indoor-items again
+python3 scripts/parked-cars.py copenhagen <kk data dir>/wfs   # after the buildings and shelters: tested against the drawn 3D
+                                                    # roofs; cars only on the city's kerbside parking (k101 p_pladser)
+node scripts/parked-lanes.mjs copenhagen            # drops parked cars in a traffic lane or overlapping
 python3 scripts/boats.py copenhagen
 python3 scripts/havnebus.py copenhagen                   # harbour bus route (after boats.py)
 python3 scripts/rails.py Copenhagen.osm.pbf copenhagen
@@ -57,17 +73,201 @@ echo '[]' > public/cities/copenhagen/insets.json && echo '{}' > public/cities/co
 echo '[]' > public/cities/copenhagen-1760/insets.json && echo '{}' > public/cities/copenhagen-1760/recolour.json
 node scripts/building-sweep.mjs copenhagen-1760 --hide     # 1760: shells you see straight through join duplicates.json
 python3 scripts/fit-colliders.py copenhagen && python3 scripts/fit-colliders.py copenhagen-1760   # last: footprints = the houses you see
+node scripts/shed-colliders.mjs copenhagen-1760 --write   # after fit-colliders: the small drawn sheds, booths and pillars it leaves without one
+python3 scripts/era-1760-years.py --again               # after shed-colliders: houses BBR dates to 1760 or earlier in, anachronisms out (below)
 python3 scripts/surface-fill.py copenhagen          # after fit-colliders, and again after any surface-dissolve.mjs: paving for the
                                                     # unmapped strips between the streets and the houses (below)
+python3 scripts/kk-surfaces.py <kk data dir>/wfs copenhagen   # after surface-fill: the city's natural stone as setts and its gravel
+                                                    # paths as gravel (k101 dp_belaegninger), cut out of roads, houses, water
+python3 scripts/kk-markings.py <kk data dir>/wfs copenhagen  # after kk-surfaces, and again after any surface-dissolve.mjs: the city's
+                                                    # road markings (k101 afmaerkning_total) painted on the drawn roads and
+                                                    # cycle tracks; road-markings.json turns the generated dashes/zebras off there
+node scripts/furniture-ground.mjs copenhagen        # after surface-fill and mapillary-features: flags the furniture with no
+                                                    # surface under it, set down onto the bare ground or lawn (main.js)
+node scripts/indoor-items.mjs copenhagen            # after furniture-ground, kk-collision and collision-trim: drops furniture
+                                                    # inside the model's drawn houses, lists such trees (indoor-trees.json)
+node scripts/furniture-ground.mjs copenhagen-1760   # the 1760 lanterns likewise
+python3 scripts/kk-demolished.py --again copenhagen  # last, today only: model houses demolished since 2013 out (below);
+python3 scripts/building-trim.py copenhagen           # then the stray roof sheets of the houses named in it (below);
+node scripts/road-walls.mjs copenhagen && node scripts/indoor-items.mjs copenhagen && python3 scripts/surface-fill.py copenhagen
+python3 scripts/kk-kerbs.py <kk data dir>/wfs copenhagen     # last, today only, and again after any surface-dissolve.mjs: the
+                                                    # carriageways out to the city's kerb lines (k101 vejkant, below); then
+                                                    # everything that reads the road's width, in this order:
+python3 scripts/kerb-fit.py <kk data dir>/wfs copenhagen     # the carriageways cut back where they run on past a kerb (below)
+python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
+node scripts/road-walls.mjs copenhagen
+python3 scripts/kk-shelters.py <kk data dir>/wfs copenhagen && python3 scripts/kk-water-toilets.py <kk data dir>/wfs copenhagen
+python3 scripts/kk-signs.py <kk data dir>/wfs copenhagen   # the city's road signs (k101 skilte_total, below)
+python3 scripts/parked-cars.py copenhagen <kk data dir>/wfs <frb dir> && node scripts/parked-lanes.mjs copenhagen   # <frb dir>: Frederiksberg's parking strips too
+python3 scripts/kk-roadworks.py <kk data dir>/wfs copenhagen   # the current roadworks (k101 trafikmelding, below): rebuild for fresh dates
+python3 scripts/kk-playgrounds.py <kk data dir>/wfs copenhagen   # play equipment (k101 dp_lege_aktivitetselementer_p, below)
+python3 scripts/frb-furniture.py <frb dir> copenhagen   # Frederiksberg's bins, parking machines, toilets, drinking posts and
+                                                    # playgrounds (below); after the kk-*.py furniture
+python3 scripts/surface-fill.py copenhagen && python3 scripts/kk-surfaces.py <kk data dir>/wfs copenhagen
+python3 scripts/kk-markings.py <kk data dir>/wfs copenhagen
+node scripts/furniture-ground.mjs copenhagen && node scripts/indoor-items.mjs copenhagen
+python3 scripts/bin-spacing.py copenhagen           # one Mapillary bin per 8 m on each side of a street (below)
+node scripts/shelter-walks.mjs copenhagen --fix && node scripts/kerb-walks.mjs copenhagen   # footways round the bus shelters, then the walkers' cut
 ```
+
+Walkers and bus shelters: a shelter is solid, and a footway mapped through one left walkers standing against it until
+they were recycled (footways ran through the boxes of 18 of the 125 shelters, within a walker's 1.15 m reach of 29).
+`scripts/shelter-walks.mjs copenhagen --fix` moves those footways in mobility.json round the shelter's box: behind it
+where both ways are as long, 1.15 m clear where the paving has room, else 0.9, 0.6, 0.45 or 0.3 m, on pavement 0.2 m
+off the kerb, 0.6 m off the houses and clear of other solid furniture (27 footways and one junction moved; 9 shelters
+on narrow paving are passed closer than 0.9 m, the one at 620,101 at 0.3 m, where walkers with a wide step aside stop
+a moment first). Two shelters stand across the only paving (-38,-1022 beside a bench, -2029,1530 on a 2 m path):
+`kerb-walks.mjs` ends the walkers' footway 0.6 m short of them, so walkers turn there. Without `--fix` (and with a
+margin: `node scripts/shelter-walks.mjs copenhagen 0.3`) it only lists what still crosses and exits 1 if anything does.
+Run it again after kk-shelters.py or a new mobility.json; a second run changes nothing.
 
 Most of today's pavements are not mapped as areas (OpenStreetMap draws them as lines or not at all), so the rendered
 ground stopped at the carriageway's edge. Beside it lay the bare terrain, half a metre below street level
 (terrain-mesh.js): a sunken grey-green strip with a dark trench at the foot of the houses, and the ground under each
 building (its mapped outline at 8.5 cm, surfaceChunks) as a pale line beyond it, at the base of every Nyhavn facade. Walkers on it stood in the air. scripts/surface-fill.py paves whatever lies within 5 m of a road and
 is covered by no surface, building or water: 3.4 km², appended to the surface chunks at 4.5 cm (the ground shader's
-pavement band, under the mapped pavement). It drops its own earlier fill first, so it can be rerun. 1760 keeps its
+pavement band, under the mapped pavement; its outline thinned to 4 cm, reaching that far under its neighbours, 3.2 km²
+since the carriageways reach the kerbs). It drops its own earlier fill first, so it can be rerun. 1760 keeps its
 cobbles and the bare-ground pavements (main.js); `--dry` reports what it would add (0.12 km² there).
+
+### Carriageways as wide as the street (scripts/kk-kerbs.py)
+
+The carriageways are OpenStreetMap centrelines buffered by a width per road class (6.5 m for a residential street), a
+median 1.7 m narrower than the street between its kerbs: the parking lane lay on the pavement, so most of the city's
+kerbside parking had no room (no cars on Istedgade, Ryesgade or Nørrebrogade) and its edge lines were cut off at the
+drawn kerb. `kk-kerbs.py` takes GeoDanmark's road edges (Københavns Kommune's WFS layer `k101:vejkant`, vejtype
+`Kørevej` for the carriageway's kerb, `Cykelsti langs vej` for a cycle track's outer edge; GeoJSON, EPSG:4326, as the
+other k101 layers, `vejkant.json` in `<kk data dir>/wfs`) and sweeps each kerb line within 4.5 m outside a carriageway onto
+it, sampled every metre; a kerb whose way onto the road crosses another kerb (the back of a pavement, the next street) is
+not used. The strips stay 1.5 m off the houses (OpenStreetMap, the model's own footprints and GeoDanmark's buildings,
+`bygning_kk.json`), 3.8 m where a cycle track runs beside the road, off the water and the traffic islands, and a metre
+clear of the street trees (the trees in a parking lane stand in beds of their own). Roads drawn wider than their kerbs
+are left as they are, and Frederiksberg has no such data. The cycle tracks are then drawn from the new kerb out to their
+own edge (or, without one, 2.3 m wide beside a widened road), and the part of the old track left beyond is paved over.
+Street furniture on the new carriageway moves out past the kerb (and past a cycle track), the painted bicycles onto the
+track. city.pack carries the strips as roads (`kk-kerb-*`) and the pavements cut back to the new kerb (their uncut
+originals in `cities/copenhagen/kerb-pavement.json`, so a rerun starts from them); the surface chunks carry the strips
+at 6.8 cm, the tracks at 5.2 cm and the paved-over track at 5.3 cm, all dropped first on a rerun. The traffic lanes
+(mobility.json) keep their offsets from the centreline. 2026-11: 586,000 m² more carriageway in 16,700 strips (median
+width against the kerbs -1.7 m -> +0.2 m), 273,000 m² of cycle track from the kerb out (58,000 m² of the old one paved
+over), 5,200 furniture items moved out of the road and 630 dropped; parked cars 3,025 -> 13,235, the city's road-marking
+paint kept 67,500 -> 74,500 m².
+
+### Carriageways cut back to the kerb (scripts/kerb-fit.py)
+
+kk-kerbs.py only widens. Where an OpenStreetMap carriageway lies off the real street its far side ran on over the
+kerb (asphalt across corners and round Marmorkirken, on Vesterbrogade and Nørrebrogade) and the widening strips
+stopped in odd blobs beside it. `kerb-fit.py` takes GeoDanmark's carriageway kerbs (vejkant, Kørevej) a metre at a
+time: the road side is the side nearer the traffic's centrelines (mobility.json), and the band beyond it reaches out
+(1-5 m) as far as the way back from it to its nearest centreline still crosses a kerb, so a kerb with traffic on both
+sides cuts nothing. What of the band the drawn carriageway covers, less a strip round each lane (lane offset + 1.2 m),
+is cut: city.pack's road polygons lose it (originals in `cities/copenhagen/kerb-fit.json`), it becomes pavement there
+(`kerb-fit-*`), and the surface chunks draw it over the road at 7.7 cm (the ground shader's pavement band), as cycle
+track where it lies between the kerb and a cycle track's outer edge. Parked cars standing in it are set aside (kept in
+the side file). kk-markings.py keeps its paint off it; kk-kerbs.py undoes it on a rerun. 2026-11-24: 220,600 m² in
+8,744 pieces, 4,006 road polygons cut, 664 parked cars set aside.
+
+Also since 2026-11-24: kk-markings.py no longer paints the register's blue cycle fields (`Blå cykelfelt`: drawn solid,
+they came out as big blue slabs across junction mouths), surface-fill.py also paves unmapped quays (land within 12 m of
+the water and 30 m of a street; Nyhavn's canal head was bare ground), and `bin-spacing.py` keeps one Mapillary bin of
+each group within 8 m on the same side of a street (the detector's repeat sightings stood in rows of two and three;
+363 of 3,822 dropped).
+
+### Current roadworks (scripts/kk-roadworks.py)
+
+The city's traffic messages (WFS `k101:trafikmelding`, 55 lines on 2026-11-10, with start and end times; CC BY 4.0) list its roadworks.
+Each that has not ended by the build date (`--date`, default today; 2026-11-10: 26 of 48 roadworks, demonstrations left
+out) gets a row of the knockable red and white barriers (`barrier`, mapped-furniture.js) every 1.3 m in the parking lane
+just inside the kerb on the line's side of the road, turned along it, and a cone past each end of a row; a stretch over
+60 m long gets a 40 m site every 100 m (2026-11-10: 1,046 barriers, 80 cones). A barrier is left out within 1.7 m of a traffic lane's
+centre line (so no lane, job, race or saga route is ever closed), on a parked car, in a house or the water. Every item
+carries the works' `since` and `until` dates and main.js shows it from the day before the first to the day after the
+last (`datedNow`), so a build goes stale only as works end and new ones start: rebuild for fresh dates. parked-cars.py
+ignores them (the cars come first); then furniture-ground and indoor-items.
+
+### Playgrounds (scripts/kk-playgrounds.py)
+
+The park register's play and activity items (WFS `k101:dp_lege_aktivitetselementer_p`, 1,223 points) and the city's
+playgrounds (`k101:legeplads`, 73) put play equipment where the register has it: our own low-poly models in
+mapped-furniture.js (`solidParts`), each kind one solid instanced set pooled near the player: a swing's A-frame with two
+seats, a slide, a climbing frame, a spring rider, a timber sandbox edge, and a small football goal for the register's
+goals. The register says only "play equipment", so the kind comes from a hash of the item's id (a seesaw, 'Vippe', is a
+spring rider). An item stands on park or playground ground (a mapped park or lawn, or within 60 m of a playground) clear
+of roads, paths, houses, water, tree trunks and furniture, turned or moved up to 3 m if need be (2026-11: 668 placed,
+104 with no room, 30 off park ground); fitness and parkour equipment (196) is not drawn.
+
+### Frederiksberg (scripts/frb-furniture.py, parked-cars.py)
+
+The west of the map is Frederiksberg, its own municipality: Københavns Kommune's registers stop at the border, so it had
+only the photo detections. Frederiksberg Kommune publishes these on opendata.dk/city-of-frederiksberg, each CC BY 4.0
+(the licence is in the portal's catalogue record: `admin.opendata.dk/api/3/action/package_show?id=<dataset>`). Only the
+resources of those datasets are used; the same GC2 server has other tables with no licence, which are not.
+
+```sh
+mkdir -p <frb dir> && cd <frb dir>        # outside the repo
+D=https://admin.opendata.dk/dataset
+curl -L -o skraldespande.geojson $D/7015bce7-e225-421d-bb35-d11dcbf3238e/resource/107d6358-7d72-40e4-b05c-6d82c0283b04/download/skraldespande.geojson
+curl -L -o parkeringsautomater.geojson $D/9f6d4e71-b587-4e3d-8907-1a81dac1d9c2/resource/4959ebbe-a41d-43d7-a992-ab97c98ac1e7/download/parkeringsautomater.geojson
+curl -L -o legepladser.geojson $D/b5e66c0e-8fe7-4454-8130-90d43d8dcd6b/resource/d006897b-df53-4088-beb8-d493ac48b39c/download/friluftstilbud_legepladser.geojson
+curl -L -o multibaner.geojson $D/b5e66c0e-8fe7-4454-8130-90d43d8dcd6b/resource/1539c5e1-ee97-42bb-b9a9-53717e3a105b/download/friluftstilbud_multibaner.geojson
+curl -L -o vandposter.geojson $D/b5e66c0e-8fe7-4454-8130-90d43d8dcd6b/resource/46047840-6d07-4228-a7ff-057718719beb/download/friluftstilbud_vandposter.geojson
+G='https://gc2ekstern.frederiksberg.dk/api/v2/sql/frederiksberg'
+curl -o toiletter.geojson "$G?format=geojson&q=select%20*%20from%20byrum.toiletter_offentlige&srs=4326"
+curl -o parkeringspladser.geojson "$G?q=select%20gid,%20ogr_geometry,%20pladstype,%20max_tid,%20max_tid_periode%20from%20mobilitet.parkeringspladser_type_view&format=geojson&srs=4326"
+```
+
+| dataset (opendata.dk/city-of-frederiksberg/…) | file | in the map | becomes |
+|---|---|---|---|
+| Skraldespande (`skraldespande-frb`, surveyed 2014) | skraldespande.geojson | 543 of 1,184 | 450 `bin` (src `frb-skrald`) |
+| Parkeringsautomater (`parkeringsautomater`) | parkeringsautomater.geojson | 8 of 25 | 7 `parking-meter` (`frb-automat`) |
+| Offentlige toiletter (`offentlige-toiletter-frederiksberg`) | toiletter.geojson | 10 of 28 | 3 `toilet` (`frb-toilet`) |
+| Friluftstilbud (`friluftstilbud_frederiksberg`): Vandposter | vandposter.geojson | 2 of 8 | 2 `drinking-post` (`frb-vand`) |
+| Friluftstilbud: Legepladser, Multibaner | legepladser.geojson, multibaner.geojson | 10 of 20, 2 of 6 | 50 play pieces, 4 `goal` (`frb-leg`) |
+| Parkeringspladser (`parkering_frederiksberg`) | parkeringspladser.geojson | 2,369 of 5,230 strips | 533 parked cars (parked.json) |
+
+`frb-furniture.py` only adds: a bin or parking machine with one within 4 m already (the photo detection of the same
+one) is left out, as are the bins the register wants taken down and the toilets inside a house (only the
+register's free-standing ones, 'fristå.toilet', get a cabin). Items stand at the
+register's point, moved up to 1.5 m off the carriageway, cycle tracks, houses and other furniture. The playground and
+ball-court sets are one point per place, so the equipment is ours: five pieces round a playground's point, two goals
+round a court's, on clear ground. The parking machines' file also carries SIM and PUK numbers; only the position and the
+machine's id are read. `parked-cars.py` takes the parking strips (polygons; cars, disabled, shared and electric bays)
+as stretches after the city's, a space every 5.4 m along a strip's long axis. Frederiksberg has no kerb data, so most
+streets are still drawn at OSM width and 533 cars fit of some 7,200 spaces. Not used: the electric chargers (no model),
+the 3D model (DWG), the parking zones and school districts.
+
+### Trees from the current register (scripts/kk-trees.py)
+
+The tree register (WFS `k101:trae_basis`, updated 2026-09; CC BY 4.0) lists the city's street and avenue trees and its
+park, square and churchyard trees with species and planting year: 23,976 in the map (private trees left out). They
+replace the 8,786 trees kk-street.py took from the older street-tree export (8,781 of which stand within 2 m of a current
+one); OpenStreetMap trees within 4 m of one go (11,016 -> 7,691) and fill-greenery.py plants its groves round them
+(15,516 -> 14,076). Heights grow from the planting year as before; a tree with no year (mostly old park and churchyard
+trees) gets 9-17 m from its id. 35,318 -> 45,743 trees: the parks and churchyards (Assistens Kirkegård had 350
+OpenStreetMap trees, now 2,100) cost up to ~1M more triangles of mid and far crowns in a view over them, the draw calls
+stay three BatchedMeshes. The kerbs keep a metre off every tree, so kk-kerbs.py and everything after it run again. The
+city's trees detected from aerial imagery (`automatisk_detekterede_traeer_kk_beta`, 343,000 with height and crown, courtyards
+included) are not used: seven times as many crowns again.
+
+### Road signs from the city's register (scripts/kk-signs.py)
+
+Københavns Kommune's sign register (WFS `k101:skilte_total`, `skilte_total.json` in `<kk data dir>/wfs`; CC BY 4.0) lists
+every sign post with its main plates (`hovedtavle_1`, `_2`, the back `hovedtavle_1_bagside`), their supplementary plates
+and the text on them (a speed limit, a zone's number). The standing posts (`Opstillet`) become furniture `sign` items
+(`src: 'kk-skilte'`) whose faces are our own drawings of the Danish signs (`src/danish-signs.js`, painted into the sign
+atlas at load by `mapped-furniture.js`: white prohibitory discs with a red rim, blue mandatory discs, blue information
+plates, zone plates, white supplementary plates with an arrow, a cyclist or lines of text). It draws the commonest ~70
+codes: 88% of the standing main plates (90% without the bus-stop plates `SO`, which `movia-stops.mjs` draws as the stop
+poles); a post with none of them is left out (2026-11: 13,200 posts with 26,300 plates; 1,400 with no drawn face). A
+post stands at its register point when that is clear of the drawn carriageway, the cycle tracks, the houses and the water,
+else moved out from the road up to 4.5 m (5,200 moved; 840 with no room, mostly on medians drawn as carriageway, left
+out). The register has no bearing: a plate faces the drivers on its side of the nearest road edge (on a one-way street
+those along it, a no-entry disc the wrong-way ones; a path sign in a park the walkers on its path), a back plate and the
+second plate of a post marked double-sided the other way. A speed plate (C55) shows the limit the game keeps on the road
+it faces (`mobility.json` `speedLimit`, from the city's speed lines): 26 of 156 said otherwise. The photo-detected signs
+(Mapillary) are dropped wherever the register has signs (100 m cells and their neighbours: 16,500), so Frederiksberg keeps
+its 700; main.js's clutter filter for photo signs leaves the register's posts alone. Then parked-cars, parked-lanes,
+furniture-ground and indoor-items again.
 
 ### How the municipal model becomes houses (scripts/kk-buildings.py)
 
@@ -90,8 +290,48 @@ within ~0.2 m, so neighbours' walls meet exactly; the foot of every wall reaches
 In 1760, today's street furniture on the period footprints (station entrances, kiosks, toilets) and statues modelled
 in detail are left out, and the ramparts are rebuilt as one smooth earthwork per stretch (`embankment: 1`).
 Pass `--faces <file>` (written once with `--save-faces <file>`) to skip re-reading the DXF on reruns.
+The model is from 2013: `scripts/kk-demolished.py <bygning.json>` takes out the model-only houses pulled down since
+(a piece of a house's roof plan of 50 m² or more that today's buildings cover by under 10%: GeoDanmark via Københavns
+Kommune's WFS layer `k101:bygning`, downloaded as GeoJSON in EPSG:4326). It edits the built tiles, the footprints
+(kk-footprints.json, fit-colliders' `model-` ones in city.pack) and the ground pads under them, and closes the
+neighbours that were one mesh with a removed piece where they now hang open. Strips under 3 m wide (bicycle sheds,
+canopies, glazed links) and pieces standing open or lifted over a street or the water (skyways, decks, the model's
+stray sheets) stay: GeoDanmark does not register those as buildings. The pieces removed are kept in
+`cities/copenhagen/demolished.json`, so after a rebuild `--again` takes them out without the download (2026-10:
+267 pieces of 240 houses, 63,000 m²; the Botanical Garden's old research glasshouses, Carlsberg's and Nordhavn's
+sheds and halls, Sydhavn's quay buildings). 1760 keeps the model as it is.
+`python3 scripts/building-strays.py copenhagen [out.json]` lists stray geometry in the drawn houses and changes nothing:
+a roof point pulled 15 m or more out of the house or up over it (spike), or a loose group of triangles 4 m or more
+outside the mapped footprint (piece; 132 houses, mostly decks, ramps and basements the map leaves out); parts the game
+does not draw (duplicates.json) are skipped. Børsen's and Sankt Johannes Kirke's spires are listed as spikes and are right.
+`python3 scripts/building-trim.py copenhagen` (after kk-demolished.py, edits the built tiles in place, a second run
+changes nothing) cuts the sheets off the houses named in it: every triangle with a corner more than 15 m outside the
+house's mapped footprint is cut to the footprint, so the roof keeps no hole (2026-11: kk-osm-way-67528468 Wakeup
+Copenhagen at -590,1458 and the pavilion kk-osm-way-253797399 beside it, kk-osm-way-105951035 at 434,-872,
+kk-osm-way-133961765 at 355,-304; nine triangles). A house in its `BLOCK` list is drawn as its footprint pushed up to
+the height given: kk-osm-way-1103097512, Locke Aparthotel in Postbyen, whose model was pieces of the old post terminal
+spread over 60 x 130 m (32 m as before; the real towers are taller). The `model-` footprints fit-colliders.py had given
+the sheets go with them (8, with their collision-trim.json entries and ground pads), as kk-demolished.py does; run
+road-walls.mjs after it for the camera's walls. The sixth spike, kk-osm-way-587591587, is half of the hall on
+Grønlandske Handels Plads, which duplicates.json already hides.
 Checks: `scripts/building-sweep.mjs` (rays from inside every house at a third of its height; a ray that gets out into
 the street - open sky joined to the map edge - without crossing a wall means you can see into the house).
+
+### 1760 against the buildings' years (scripts/era-1760-years.py)
+
+Københavns Kommune's building layer (WFS `k101:bygning_kk`, GeoDanmark footprints with the BBR fields; CC BY 4.0) dates
+every building standing today (`opfoerelse_aar`; years before 1500 are placeholders). Of the 633 it dates 1500-1760,
+616 were already drawn in 1760. The script takes the rest from today's model when 60% of a model house stands on such
+buildings and 1760 draws nothing there (2026-11: 14 houses, among them Prinsens Palæ, today's National Museum, which
+kk-buildings.py's MODERN names left out, the powder house on Frederiks Bastion, Kommandørhuset and back houses in Nyhavn
+and Frederiksstaden), in the period palette with a `model-` footprint. Names the game already takes out by hand (GONE,
+HIDE_1760, era.json) stay out: BBR dates Masteskurene to 1746 and Thorvaldsens Museum to 1743 (the coach house
+Bindesbøll rebuilt). A later BBR year on an old plot is not an anachronism (the 1728 and 1795 fires rebuilt the centre
+on the old plots, drawn as period houses); the script's ANACHRONISMS are blocks where 1760 had no house (Halvtolv in
+Christiania, the 1870s blocks on the rampart by Nørreport, houses out on Amager, Operaparken's car park and pavilions,
+the 2016 kiosks on Kvæsthusbroen): they join era.json's anachronisms and lose their footprints. Operaparken's paths are
+laid as its lawn. `<kk data dir>/wfs/bygning_kk.json` in place of `--again` picks the houses again
+(cities/copenhagen-1760/bbr-1760.json).
 
 ### Footprints are the houses you see (scripts/fit-colliders.py)
 
@@ -118,10 +358,33 @@ Notes:
 - File names must not contain commas (Cloudflare's asset server redirect-loops on them).
 - Data requests carry `?v=<build id>` (src/cache-bust.js), so a deploy never mixes with cached city files.
 
+## Engine entry (src/main.js and src/main-*.js)
+
+`src/main.js` holds boot, the frame loop, input, the HUD wiring and the state they share. Pieces that need little
+of that state live beside it and are imported by main.js only (none of them imports main.js back):
+
+| File | Holds |
+| --- | --- |
+| `main-ground.js` | water mask, perched pools, ground patches, the scanned ground textures and the street-surface shader (`surfaceShader`), 1760's pavements off the cobbles |
+| `main-parts.js` | `prepareParts`: what boot does to the model's building parts (duplicates, skyways, recolours, houseboats, default heights; 1760: `GONE`, `NEWER`, period heights). The scripts that need `GONE` read it from here |
+| `main-furniture.js` | `tidyFurniture`: Copenhagen's mapped furniture filtered before it is built (lanes, water, benches, duplicate signs, signal heads, poles) |
+| `main-page.js` | `cityDialogs`, `helpTexts`: the texts boot writes into the map, sources and help dialogs, 1760 wording |
+| `main-occlusion.js` | `fadeOccluders`: fading the buildings between camera and player, once a frame |
+| `main-util.js` | `json`, `unpack`, `geometry`, `pool` |
+
+Tests that read main.js as text read all of these joined: `mainSource` in `tests/helpers/main-source.mjs`.
+
 ## Game layer (src/copenhagen)
 
 - `game.js`: delivery jobs, sagas, journal (J), treasure map (K), hidden nisser, the morning paper, GPS line.
 - `characters.js` / `data.js`: authored characters and their dialogue, for both eras.
+- Jobs and ranks: `JOBS` (20, today) and `JOBS_1760` (13) in `data.js` run in order and start again after the last
+  (`save.job` counts on, so a longer list needs no migration). New jobs go at the end, with both ends on a road of that
+  map (`tests/copenhagen-progress.test.mjs`; the lines, clocks and pay are played in `copenhagen-game.test.mjs`).
+  Deliveries move you up seven ranks (`RANKS` in `game.js`, the last at 30), each worth 10% more pay. On top of that a
+  rank gives: today a paint for your own car (`PAINTS`, at ranks 1-4 and 6, picked in the journal, stored as the
+  optional `save.paint`; unlocked by the delivery count, so old saves have them), in 1760 a purse paid at the promotion
+  (`PURSES`). The journal and the money panel (desktop) say what the next rank is and what it gives (`nextUp`).
 - `carriage.js` + `gait.js`: the 1760 coach (player) and NPC coaches (traffic spaces them by their 6.6 m length,
   `COACH_HALF_LENGTH`, not as cars). With the models below loaded, a coach and its pair are one merged geometry animated
   in the vertex shader (`gait.js`): per-vertex `anim`/`pivot` mark the horses' legs (swing about the shoulder/hip, the knee
@@ -135,7 +398,7 @@ Notes:
 - `radio.js`: the car radio (L, Shift+L back, or click/tap the now-playing card at the top right; the last station is
   remembered, station 1 on the first drive): stations from `radio-stations.json` stream public-domain / CC0 / CC BY
   recordings from the library that hosts them; each station loops on its own clock like a broadcast.
-- `landmarks.js`: Vor Frelsers stair, Børsen spire, Tivoli rides, statues, flags, 1760 windmills.
+- `landmarks.js`: Vor Frelsers stair, Børsen spire, Tivoli rides, statues, flags, 1760 windmills and the first palace chapel.
 - `parked-cars.js`, `boats.js`, `rails.js`, `trains.js`, `city-cyclists.js`, `cafes.js`: street life.
 - `boats.js` in 1760: among the big moorings, the merchant schooner and Amphion, then the frigate (Svjatoi Nikolai,
   furled sails) and weathered galleon, about 50 m bow to bowsprit: picked by a hash of the mooring's position, and only
@@ -148,7 +411,8 @@ Notes:
 - `harbour-bath.js`: Havnebadet Islands Brygge (decks, diving tower, bathers); `inHarbourBath()` keeps boats out.
 - `pant.js` (today): empty cans by the benches, bins, bus shelters and hot-dog stands, worth their deposit (1 kr each) to
   whoever picks them up, as plenty of Copenhageners do: about a quarter of the benches, a third of the bins, nearly half
-  the shelters and two at every stand, picked by a hash of the spot (the same spots every visit), never on a road, in a
+  the shelters and two at every stand, seven on each of the quays where people sit with a beer and by the eight harbour baths
+  on the map (Københavns Kommune's bathing register, `HARBOUR_BATHS` in game.js), picked by a hash of the spot (the same spots every visit), never on a road, in a
   house or in the water; walk, ride or drive within 1.9 m. A can picked up is back after five minutes. Only the cans
   within 90 m are drawn (one instanced mesh, refilled four times a second), with a slow glint; the count shows next to
   the money and titles come at 10, 50, 150 and 400 cans (game.js). Can: the regular can of the "Cans!" pack (Tiago Oliveira, CC BY
@@ -197,6 +461,86 @@ Notes:
   with its coloured awnings is the fallback). `soundscape.js`: engine, tyres, bells, hooves,
   and generative Danish folk tunes (fiddle over accordion oom-pah-pah; a cittern in 1760) as background music (U).
 - `big-map.js`: the full-screen map (M) with click-to-travel.
+- `../gamepad.js`: a standard-mapping gamepad feeds the same `keys` set and `keys.tilt` as the keyboard and the touch
+  controls (RT/LT, left stick, A handbrake or run); the other buttons act as their keys (`PAD_KEYS`; A, B and Start by
+  context in `padTap`, main.js). Polled only once a pad has connected. While the pad is the last thing used,
+  `body.gamepad` is set and hints show pad buttons: `data-pad` attributes in index.html, `keyLabel()` in generated text.
+- `../prompts.js`: the basics as one-time toasts (drive, get out, talk, map and journal, era), each remembered in
+  localStorage as `hint-<id>`; one at a time, never over a race, a conversation or a chase. The help dialog is the reference.
+
+### Sharing (src/copenhagen/share.js)
+
+Text and a link, no pictures. A race medal, a finished saga and a promotion put up a small result card (`#cph-share`,
+game.js) with a Share button (`O` on a keyboard); it goes by itself after 16 s. The pause card ("Share the game") and
+the phone menu ("Share") share the plain link. `navigator.share` where the browser has it, else the line and the link
+are copied and a toast says so.
+
+- Race: `Lakes Loop in 2:01.4 (gold) in worldhood Copenhagen. Can you beat it?` + `https://worldhood.org/?city=copenhagen&race=lakes-loop`.
+  `?race=<id>` (ids in `RACES`, game.js) puts the player at that race's start; nothing starts by itself (a race is
+  armed once you have driven 30 m off its beam). 1760 links also carry `?city=copenhagen-1760`.
+- Saga: the link starts at the place nearest to whoever tells the saga (`?start=`). Promotion: the map only.
+
+### Analytics (src/track.js)
+
+Off by default. `track(event, props)` reads one setting, `<meta name="analytics" content="…">` in `index.html`:
+
+| content | what happens |
+| --- | --- |
+| `none` | Nothing. No network calls. |
+| `goatcounter https://CODE.goatcounter.com/count` | GoatCounter's count endpoint. A page view per load (the path keeps `?city=`), each event as `name/value/value` (GoatCounter has no properties). |
+| `plausible example.org` | Plausible's events API (`https://plausible.io/api/event`; a third word sets another API URL for a self-hosted one). Values go as custom properties. |
+
+To switch it on: make the site at the provider, put its line in the meta tag, deploy. Both work from a static page:
+no Worker, no script tag from the provider.
+
+Privacy: no cookies, no ids kept in the browser, nothing the player typed, no position. Sent are the event name, the
+values below and, on the page view, the referrer. Do Not Track and Global Privacy Control turn it off, as do localhost
+and `?cinematic`. A failed call is dropped without a word. Either provider sees the visitor's IP address and user
+agent, as any server does; both say they do not store them.
+
+| event | values | where |
+| --- | --- | --- |
+| `pageview` | `city`, `era` (today / 1760), `device` (phone / desktop) | main.js, once the map is known |
+| `ready` | `seconds` to the start button: under 5 s, 5-10 s, 10-20 s, 20-40 s, 40-80 s, over 80 s | main.js |
+| `start` | `lang` (en / da) | main.js `start()` |
+| `job_pickup` | | game.js, the first pick-up after each page load |
+| `job_delivered` | `index` (the job's number in the list) | game.js |
+| `saga_start`, `saga_finish` | `id` | game.js |
+| `race_finish` | `id`, `medal` (gold / silver / bronze / none) | game.js |
+| `era_switch` | `to` (today / 1760) | main.js `eraJump()` |
+| `share` | `what` (race / saga / rank / game), `how` (shared / copied / failed) | game.js, main.js |
+| `busted` | | main.js `setBusted()` |
+
+A new event: call `track()` and add it to this table.
+
+### Language: English and Danish (src/i18n.js, src/i18n-da.js)
+
+The code and `index.html` are English. With Danish chosen, the page's text is translated where it is shown: one
+`MutationObserver` (i18n.js) looks every text the game puts on the page up in one dictionary, `src/i18n-da.js`
+(English: Danish), and writes the Danish in its place. A text with no entry stays English. English players load
+neither the dictionary (its own file, about 40 kB, 16 kB gzipped) nor the observer.
+
+- Which language: `?lang=da` or `?lang=en`, else the choice saved by the EN / DA switch (`localStorage` `cph-lang`),
+  else Danish for a Danish browser (`navigator.language` starts with `da`), else English. Copenhagen and 1760 only.
+- The switch is on the start card (top right) and at the foot of the pause card. It saves the choice and loads the
+  page again.
+- **A new or reworded string:** write it in English in the code as before, then add `'English': 'Dansk'` to
+  `src/i18n-da.js`. `tests/i18n.test.mjs` fails when a key is no longer in the English source, so a reworded
+  string is found there. Keep the Danish short and plain; place names stay as they are.
+- Keys follow the text as the page gets it:
+  - `'Car recovered.'`: a whole text. Parts joined with ` · ` are looked up one by one, and so are two sentences
+    with no entry of their own.
+  - `'Promoted: {}'`, `'{n} cans'`, `'Press {k}'`: `{}` is anything (a name, looked up in turn), `{n}` a number,
+    `{k}` a key's name. The Danish side says `{1}`, `{2}`. Numbers come out the Danish way (1.500 kr, 1,2 km).
+  - `'Deliver to <1> in {n} s'`: `<1>`, `<2>` stand for the elements inside a sentence (`<b>`, `<kbd>`); they are
+    kept and put where the Danish has them.
+- To see what is still English: open `?lang=da`, play, and run `__i18nMissed()` in the console.
+- Code that reads text back from the page must use `english(el)` (i18n.js), not `textContent`: main.js does for the
+  1760 help rows and the phone's card tabs. `aria-label`s are not translated (the code reads some back).
+- `t('English')` gives the Danish for text that never reaches the page as text (the shared line, share.js).
+- Still English: the sagas' stories and lore cards, what the characters and passers-by say (their voices are English
+  too), the morning paper, text drawn on a canvas (the big map's "click to travel here", the treasure map's
+  "Part 1 of 3"), the sources list, error pages and screen-reader labels.
 
 ### Cinematic mode (src/cinematic.js, src/cine-drive.js)
 
@@ -295,6 +639,18 @@ figure too. `?procedural` turns the rigged and baked ones off.
   most 256 parts for that to work.
 - Dev helpers (vite dev only): `openCityDrive.pick(nx,ny)` names what is under a screen point,
   `openCityDrive.inspectCamera({eye,target})` freezes a reference view, `getState().quality` shows the governor level.
+- First visit: the build ships smaller copies of four data files (vite.config.js `compactPacks`; `public/` keeps
+  the plain ones for scripts and tests): city.pack and mobility.json (src/city-pack.js, src/mobility-pack.js),
+  furniture.json without the provenance fields and bus-corridors.json with its points as centimetre steps
+  (src/wire-pack.js). The two scanned statues, Andersen in Nyhavn and the nisse load once the start button is up
+  (`readyGate` in main.js); the pumpkins only in their season. Measure against a production build served with
+  compression (the dev server sends everything plain): today 28.8 MB / 205 requests before the button -> 25.9 MB / 198.
+- `boot()` yields between its long building steps (`await breathe()`), so the loading bar and the page stay
+  responsive; the half-built city is not drawn in those gaps.
+- Helsinki (`?city=helsinki`, linked from /about) still works, but its hand-built scenery modules are a separate
+  chunk (src/helsinki-scenery.js, imported inside `buildHelsinkiScenery`), so Copenhagen does not download them:
+  main script 1,779 kB -> 1,575 kB (675 -> 594 kB gzipped). A scenery module only Helsinki uses goes in that file,
+  not in main.js's imports. index.html holds Copenhagen's text; `helsinkiPage()` in the same file puts Helsinki's back.
 
 Shared changes: `facade-grain.js` (brick, plaster, roof courses, window grid on far shells),
 `night-windows.js` and the Night look in `weather.js`, lamp light in `mapped-furniture.js`,

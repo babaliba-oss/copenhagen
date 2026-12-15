@@ -137,8 +137,8 @@ test('drive camera returns the cobble sway as a separate rumble field, leaving i
  assert.deepEqual(follow.rumble,[0,0,0],'overview cameras do not rumble');
 });
 
-test('Copenhagen: a gentler rumble, capped at 4 cm',async()=>{
+test('Copenhagen: a gentler rumble, capped at 2 cm',async()=>{
  const {setCityStyle}=await import('../src/city-style.js');setCityStyle({id:'copenhagen'});
- try{assert.ok(rumbleAmplitude(20/3.6)>=.015&&rumbleAmplitude(20/3.6)<=.021);assert.ok(rumbleAmplitude(50/3.6)>=.034&&rumbleAmplitude(50/3.6)<=.04);assert.equal(rumbleAmplitude(140/3.6),.04);}
+ try{assert.ok(rumbleAmplitude(20/3.6)>=.0075&&rumbleAmplitude(20/3.6)<=.0105);assert.ok(rumbleAmplitude(50/3.6)>=.017&&rumbleAmplitude(50/3.6)<=.02);assert.equal(rumbleAmplitude(140/3.6),.02);}
  finally{setCityStyle(null);}
 });

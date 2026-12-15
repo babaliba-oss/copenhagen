@@ -32,37 +32,40 @@ export function createRadio({stations=[],banner=null,initial=RADIO_OFF,clock=()=
  const list=stations.filter(s=>s.tracks?.length).map(s=>({...s,offset:random()*3600}));
  const player=audio||(typeof Audio!=='undefined'?new Audio():null);
  if(player){player.preload='auto';player.volume=0;}
- let station=Math.max(0,Math.min(list.length,initial|0)),active=false,track=null,failures=0,silentUntil=0,volume=0,target=0,pendingSeek=0,tuned=null;
+ let loadAt=0,sounded=false,station=Math.max(0,Math.min(list.length,initial|0)),active=false,track=null,failures=0,silentUntil=0,silentFor=null,volume=0,target=0,pendingSeek=0,tuned=null;
  const current=()=>station>0?list[station-1]:null;
+ // 'No signal' is the station that failed: one host down silenced every station for 45 s (L to the next one said No signal too).
+ const muted=s=>s===silentFor&&clock()<silentUntil;
  function show(text,sub=''){banner?.(text,sub);}
  function load(index,offset){
   const s=current();if(!s||!player)return;
-  track={station:s,index};pendingSeek=offset>3?offset:0;tuned=s;
+  track={station:s,index};pendingSeek=offset>3?offset:0;tuned=s;loadAt=clock();sounded=false;
   player.src=s.tracks[index].url;player.load?.();
   const p=player.play?.();if(p?.catch)p.catch(()=>{}); // a refused play (no gesture yet) retries on the next update
  }
  // Always followed by announce(), which also says "No signal" while the station cannot be reached.
  function tune(){const s=current();if(!s){track=null;tuned=null;player?.pause?.();return;}
-  if(clock()<silentUntil)return;
+  if(muted(s))return;
   const pos=stationPosition(s,clock());if(pos)load(pos.index,pos.offset);}
  const credit=tr=>`${tr.title}${tr.artist?' · '+tr.artist:''}${tr.licence&&!/public domain/i.test(tr.licence)?` (${tr.licence})`:''}`; // CC BY needs the credit on screen
  function nextTrack(){if(!track)return;const s=track.station,i=(track.index+1)%s.tracks.length;load(i,0);if(active)show(s.name,credit(s.tracks[i]));}
  if(player){
   player.addEventListener?.('loadedmetadata',()=>{if(pendingSeek&&Number.isFinite(player.duration)&&pendingSeek<player.duration-8){try{player.currentTime=pendingSeek;}catch{}}pendingSeek=0;});
-  player.addEventListener?.('playing',()=>{failures=0;});
+  player.addEventListener?.('playing',()=>{failures=0;sounded=true;});
   player.addEventListener?.('ended',()=>nextTrack());
-  player.addEventListener?.('error',()=>{if(!track)return;failures++;
-   if(failures>=3){silentUntil=clock()+45;failures=0;show(track.station.name,'No signal');track=null;player.pause?.();return;}
-   setTimeout(()=>{if(track&&active)nextTrack();},800);});
+  player.addEventListener?.('error',()=>fail());
  }
+ function fail(){{if(!track)return;failures++;
+   if(failures>=3){silentUntil=clock()+45;silentFor=track.station;failures=0;show(track.station.name,'No signal');track=null;player.pause?.();return;}
+   setTimeout(()=>{if(track&&active)nextTrack();},800);}}
  // The station and what is on: the track loaded (it moves on after a failed one), else where the broadcast is.
  function announce(){const s=current();if(!s){show('Radio off');return;}
-  if(clock()<silentUntil){show(s.name,'No signal');return;}
+  if(muted(s)){show(s.name,'No signal');return;}
   const tr=track?.station===s?s.tracks[track.index]:s.tracks[stationPosition(s,clock())?.index];show(s.name,tr?credit(tr):s.genre||'');}
  return {
   get station(){return station;},
   get stations(){return list;},
-  get playing(){return !!(active&&track);},
+  get playing(){return !!(active&&track&&player&&(sounded||!player.paused&&player.readyState>=3));}, // the track has sounded: until a station answers the game's own music plays instead (a buffering pause mid-song does not swap it back)
   // the track now on air (for the now-playing card and the credits line)
   nowPlaying(){return track?track.station.tracks[track.index]:null;},
   next(step=1){if(!list.length){show('No stations');return;}station=((station+step)%(list.length+1)+list.length+1)%(list.length+1);if(active)tune();announce();return station;},
@@ -71,9 +74,12 @@ export function createRadio({stations=[],banner=null,initial=RADIO_OFF,clock=()=
   // the station, so the card comes up with it (and with "Radio off" when that is the choice).
   update(dt,{on=false,level=.55}={}){
    if(on!==active){active=on;if(active){tune();announce();}else{track=null;tuned=null;}}
+   else if(active&&!track&&station>0&&silentUntil&&clock()>=silentUntil){silentUntil=0;tune();announce();} // after a 'no signal' spell, try the station again
    target=active&&track?level:0;volume+=(target-volume)*Math.min(1,dt*3);
    if(player){player.volume=Math.max(0,Math.min(1,volume));if(!active&&volume<.01&&!player.paused)player.pause?.();
-    if(active&&track&&player.paused&&player.readyState>=2){const p=player.play?.();if(p?.catch)p.catch(()=>{});}}
+    if(active&&track&&player.paused&&player.readyState>=2){const p=player.play?.();if(p?.catch)p.catch(()=>{});}
+    if(active&&track&&player.readyState>=3)loadAt=clock(); /* loadAt: the last moment the track had data */
+    if(active&&track&&player.readyState<3&&clock()-loadAt>(sounded?30:20)){loadAt=clock();fail();}} // a host that never answers counts as a failure, not silence; it counts from the last data, not the load (a short buffer 12 s into a song skipped it, and three skips meant 45 s of 'No signal')
   },
   dispose(){player?.pause?.();if(player)player.src='';}
  };

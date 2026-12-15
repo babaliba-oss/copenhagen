@@ -7,6 +7,7 @@ import {makeCar,driveStep} from '../src/physics.js';
 import {drivingCameraPose} from '../src/driving-camera.js';
 import {SpatialIndex} from '../src/geo.js';
 import {blur,levelWater,findLakes,stampBridges,bridgeChains,conditionRoads,readPng,limitProfile,gradeSpikes,roadLines,roadLayers,junctionMask,streetLevel,lakeBed} from '../scripts/city-terrain.mjs';
+import {setCityStyle as useCityStyle} from '../src/city-style.js';
 
 // Synthetic fields: size×size samples, `cell` metres apart, centred on the origin.
 function field(fn,{size=81,cell=2,water=null,lake=null}={}){
@@ -341,5 +342,29 @@ test('paving over the mapped water is dropped, but not on a bridge deck (the dec
  assert.ok(cut<dry,`paving over the canal is dropped (${cut} of ${dry} triangles left)`);
  assert.equal(deck,dry,'on the bridge deck it stays');
  setCityStyle(null);assert.equal(count(buildSurfaceTile(floats(),canal,[])),dry,'other cities keep their paving');
+ setTerrain(null);
+});
+
+test('shallow terrain ground: under the field everywhere, 8 cm below it where flat, deep where something is sunk under the streets',async(t)=>{useCityStyle({id:'copenhagen'});t.after(()=>useCityStyle(null)); /* Copenhagen behaviour (city-style.js) */
+ const {createTerrainGround,groundSag}=await import('../src/terrain-mesh.js');
+ // a bowl and a ridge on 3 m samples, drawn on a 10 m grid: the grid's triangles bulge above the concave parts
+ setTerrain(field((x,z)=>Math.max(0,40-Math.hypot(x,z))*.08+Math.sin(x/7)*.6,{size:121,cell:3}));
+ const lawn=[30,30,60,60],g=createTerrainGround(new THREE.MeshBasicMaterial(),{cell:10,chunk:8,shallow:{margin:.08,deep:[lawn]}});
+ let worst=-Infinity,flatMax=-Infinity,deepMax=-Infinity;
+ for(const m of g.children){if(m.name!=='Terrain chunk')continue;const p=m.geometry.attributes.position,idx=m.geometry.index.array;
+  for(let t=0;t<idx.length;t+=3){const v=[idx[t],idx[t+1],idx[t+2]];for(const [a,b,c] of [[1/3,1/3,1/3],[.5,.5,0],[0,.5,.5],[.5,0,.5],[.7,.15,.15]]){
+   const x=a*p.getX(v[0])+b*p.getX(v[1])+c*p.getX(v[2]),z=a*p.getZ(v[0])+b*p.getZ(v[1])+c*p.getZ(v[2]),y=a*p.getY(v[0])+b*p.getY(v[1])+c*p.getY(v[2]);
+   worst=Math.max(worst,y-groundAt(x,z));}}
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),d=p.getY(i)-groundAt(x,z);if(Math.abs(x)<120&&Math.abs(z)<120){if(x>lawn[0]-10&&x<lawn[2]+10&&z>lawn[1]-10&&z<lawn[3]+10)deepMax=Math.max(deepMax,d);else flatMax=Math.max(flatMax,d);}}}
+ assert.ok(worst<-.05,`ground pokes ${worst.toFixed(3)} m above the height field`);
+ assert.ok(flatMax>-.2,`dry ground sits close under the streets (highest vertex ${flatMax.toFixed(2)} m)`);
+ assert.ok(deepMax<=-.5+1e-6,'around a sunk lawn it keeps half a metre');
+ const f=field((x,z)=>x*.1,{size:41,cell:3});assert.ok(groundSag(f,10,50,10).every(s=>s<1e-4),'a plane has no sag');
+ // a canal 4 m down beside a quay: the drop under the mapped water no longer pulls the quay's ground under the street
+ const q=field((x,z)=>x>4?-4:0,{size:41,cell:1}),wet=(x,z)=>x>4;assert.ok(Math.max(...groundSag(q,10,20,4))>1,'the drop sags the cells it crosses');assert.ok(Math.max(...groundSag(q,10,20,4,wet))<.05,'not where it is under water');
+ // a lawn given as a polygon holds only the cells it touches, not its whole bounding box
+ setTerrain(field(()=>0,{size:61,cell:3}));
+ {const tri={rings:[[[0,0],[80,0],[0,80]]]},h=createTerrainGround(new THREE.MeshBasicMaterial(),{cell:10,chunk:8,shallow:{margin:.08,deep:[tri]}}).userData.heightAt;
+  assert.ok(Math.abs(h(10,10)+.5)<1e-6,'under the lawn: half a metre down');assert.ok(Math.abs(h(75,75)+.08)<1e-6,`outside it, inside its box: 8 cm (${h(75,75)})`);}
  setTerrain(null);
 });

@@ -1,3 +1,4 @@
+import {mainSource} from './helpers/main-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -207,6 +208,8 @@ test('run stats accumulate while driving and the arrest summary lists offences, 
  assert.deepEqual(summary.offences,['Crashed into tram 4 to Munkkiniemi','Knocked down a cyclist','Rammed a police car','Crashed into another car','Knocked over 3 bollards, bins and scooters']);
  assert.equal(summary.stats.find(s=>s.label==='Wanted').value,'★★★★☆');assert.equal(summary.stats.find(s=>s.label==='Damage').value,'20 %');
  assert.equal(f.arrest({car,police,knockables}),summary,'arresting twice returns the same summary');
+ {const c=new Finale();c.coach=true;c.incident('police','police-0',8,4);c.incident('vehicle','car-1');c.stats.knocked=2;assert.deepEqual(c.arrest({car,police:{level:2}}).offences,['Rammed a police coach','Crashed into another coach','Knocked over 2 things in the street'],'1760 has no cars');}
+ assert.match(mainSource,/finale\.coach=city\.era===1760;.*coach mended/,'the 1760 BUSTED note says coach, not car');
  const west=new Finale();west.arrest({car:{x:-797,z:-15},police:{level:4}});assert.equal(west.summary.kicker,'POLICE','the police label works in any city');
  const plain=new Finale();plain.arrest({car:{...HARBOUR_START},police:{level:1}});
  assert.equal(plain.summary.finale,false);assert.deepEqual(plain.summary.offences,['Failed to stop for the police']);assert.equal(plain.summary.kicker,'POLICE');assert.equal(plain.summary.subtitle,'Pursuit over.');
@@ -293,7 +296,7 @@ test('police: the surge expires on its own and arrests a stopped car within rang
  assert.deepEqual(SURGE.spawn,[60,110]);for(const u of p.units){const d=Math.hypot(u.x-car.x,u.z-car.z);assert.ok(d>=60&&d<=110,`surge unit spawned ${d.toFixed(0)} m away`);}
  let busted=0;for(let i=1;i<60*30&&!p.busted;i++){p.step(1/30,car);busted=i/30;}
  assert.equal(p.busted,true);assert.ok(busted<30,`arrested in ${busted}s`);assert.equal(p.snapshot().status,'BUSTED');
- const q=new PoliceSimulation(graph(),world);q.setPressure(true);q.escalate({level:4});q.dispatch=1e9;q.backupAt=Infinity; // no units at all: does the surge itself keep the level up?
+ const q=new PoliceSimulation(graph(),world);q.setPressure(true);q.escalate({level:4});q.dispatch=1e9;q.backupAt=Infinity;q.sighted=true; // no units at all: does the surge itself keep the level up?
  for(let i=0;i<(SURGE.duration-1)*30;i++)q.step(1/30,car);assert.equal(q.surging,true);assert.equal(q.level,4,'under the surge the unseen player is not let go after the ordinary 30 s');
  for(let i=0;i<2*30;i++)q.step(1/30,car);assert.equal(q.surging,false,'surge rules lapse after SURGE.duration');
  assert.equal(q.level,0,'then the ordinary escape rule applies and clears the level');assert.match(q.message,/Escaped/);

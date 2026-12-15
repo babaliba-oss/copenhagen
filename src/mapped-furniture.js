@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createBreakableSigns} from './breakable-signs.js';
+import {releaseAfterUpload} from './release-cpu.js';
 import {createKnockables} from './knockables.js';
 import {signalGreen} from './mobility.js';
 import {groundAt} from './terrain.js';
@@ -31,7 +32,58 @@ export const POSTS={
  'park-lamp':{height:3.2,radius:.06,strength:1.4}, // short park lantern with stacked shades
  lantern:{height:3.1,radius:.07,strength:1.2}, // 1760 oil lantern on a wooden post
 };
-export const SOLIDS={bollard:[.22,.22,.95],'junction-box':[.85,.42,1.3],bench:[1.8,.6,.85],'bike-rack':[2.4,.55,.8],hydrant:[.36,.36,.8],shelter:[3.6,1.5,2.5],'hotdog-stand':[2.55,1.45,4.2]}; // width, depth, height
+export const KNOCK_SOLID=new Set(['bollard','bench','bike-rack','hydrant','junction-box','drinking-post']);
+export const SOLIDS={bollard:[.22,.22,.95],'junction-box':[.85,.42,1.3],bench:[1.8,.6,.85],'bike-rack':[2.4,.55,.8],hydrant:[.36,.36,.8],shelter:[3.6,1.5,2.5],'hotdog-stand':[2.55,1.45,4.2],'drinking-post':[.36,.36,1.05],toilet:[2.4,1.8,2.7],
+ swing:[3.4,1.9,2.3],slide:[3.8,1.2,2.2],'climbing-frame':[2.3,2.3,2.2],'spring-rider':[.9,.5,.85],sandbox:[3,3,.3],goal:[3.1,1.2,1.25]}; // width, depth, height; the playground items: scripts/kk-playgrounds.py
+// Furniture whose photo position fell just inside the mapped water (benches and bins along Christianshavn's canal
+// quays, posts at the quay edge): no paving is drawn there (surface-tiles.js drops it over the water, bridge decks
+// aside), so it hung at quay height over the canal. Each is moved to the nearest dry ground within `reach` and `inland`
+// metres further, past the quay's coping; dropped when no dry ground is near. wet(x,z): mapped water; deck(x,z): a bridge
+// deck drawn there; blocked(x,z): a house. → {items, moved, dropped}
+export function bringAshore(items,{wet,deck=()=>false,blocked=()=>false,reach=3,inland=.8}={}){
+ let moved=0,dropped=0;const out=[],dirs=Array.from({length:12},(_,k)=>[Math.cos(k*Math.PI/6),Math.sin(k*Math.PI/6)]);
+ for(const it of items){
+  if(!wet(it.x,it.z)||deck(it.x,it.z)){out.push(it);continue;}
+  let to=null;
+  for(let r=.4;r<=reach+1e-9&&!to;r+=.4)for(const [dx,dz] of dirs){const x=it.x+dx*r,z=it.z+dz*r;if(wet(x,z)||blocked(x,z))continue;
+   for(const k of [inland,inland/2,0]){const fx=x+dx*k,fz=z+dz*k;if(!wet(fx,fz)&&!blocked(fx,fz)&&!wet(x+dx*k/2,z+dz*k/2)){to=[fx,fz];break;}}if(to)break;}
+  if(!to){dropped++;continue;}
+  it.x=+to[0].toFixed(2);it.z=+to[1].toFixed(2);it.bare=it.mb;moved++;out.push(it);} // bare (furniture.json) held for the mapped spot, mb for where it is moved (scripts/furniture-ground.mjs)
+ return {items:out,moved,dropped};
+}
+// Benches are photo detections placed to within a few metres, and 920 came with no heading (all faced north). One
+// beside a street now stands 0.9 m back from the kerb with its seat along it, facing the street; one placed in
+// the carriageway is moved off it (dropped when that puts it in a house or another lane). houses, wheels (carriageway
+// and cycle tracks: a bench stood on the cycle track), walk: SpatialIndex of footprints, road and footway polygons.
+// -> {items, moved, turned, dropped, parked, doubled}
+export function placeBenches(items,{houses,wheels,walk}){
+ const kerb=(x,z)=>{let best=null,d=Infinity;const seen=new Set(); // wheels: carriageway and cycle tracks (a bench stood on the cycle track)
+  for(const [a,b] of [[0,0],[10,0],[-10,0],[0,10],[0,-10]])for(const p of wheels.near(x+a,z+b)){if(seen.has(p))continue;seen.add(p);if(p.bbox[0]>x+8||p.bbox[2]<x-8||p.bbox[1]>z+8||p.bbox[3]<z-8)continue;
+   for(const r of p.rings)for(let i=0;i<r.length;i++){const [ax,az]=r[i],[bx,bz]=r[(i+1)%r.length],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;if(!l)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)),px=ax+dx*t,pz=az+dz*t,q=Math.hypot(x-px,z-pz);if(q<d){d=q;best={x:px,z:pz,d:q};}}}
+  return best;};
+ // away from the streets (parks, squares) a bench with no heading faces the footway it stands on or beside
+ const edgeOf=(index,x,z,r)=>{let best=null,d=r;for(const [a,b] of [[0,0],[10,0],[-10,0],[0,10],[0,-10]])for(const p of index.near(x+a,z+b)){if(p.bbox[0]>x+r||p.bbox[2]<x-r||p.bbox[1]>z+r||p.bbox[3]<z-r)continue;
+   for(const ring of p.rings)for(let i=0;i<ring.length;i++){const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;if(!l)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)),px=ax+dx*t,pz=az+dz*t,q=Math.hypot(x-px,z-pz);if(q<d){d=q;best={x:px,z:pz,d:q};}}}
+  return best;};
+ let moved=0,turned=0,dropped=0,parked=0;items=items.filter(it=>{if(it.k!=='bench')return true;const e=kerb(it.x,it.z);
+  if(!e||e.d>7){if(it.yaw)return true;const w=edgeOf(walk,it.x,it.z,6);if(w&&w.d>.05){const on=!!walk.at(it.x,it.z),sx=(it.x-w.x)/w.d,sz=(it.z-w.z)/w.d;it.yaw=on?Math.atan2(sx,sz):Math.atan2(-sx,-sz);parked++;}return true;}
+  const inside=!!wheels.at(it.x,it.z);let ux=it.x-e.x,uz=it.z-e.z;const l=Math.hypot(ux,uz);if(l<.01)return false;ux/=l;uz/=l;if(inside){ux=-ux;uz=-uz;} // (ux,uz): from the kerb into the pavement
+  if(inside||e.d<.9){const x=e.x+ux*.9,z=e.z+uz*.9;if(wheels.at(x,z)||houses.at(x,z)){dropped++;return false;}it.x=x;it.z=z;it.bare=it.mb;moved++;} /* mb: off the drawn surfaces where moved (scripts/furniture-ground.mjs) */
+  it.yaw=Math.atan2(-ux,-uz);turned++;return true;}); // the seat faces +Z in the bench model: towards the street
+ // One bench seen from several photos lands as two or three a metre or two apart, and the kerb snap above lines them
+ // up on the same spot (end to end and through each other on Langebro): the first stays, one overlapping it is dropped.
+ let doubled=0;{const grid=new Map(),G=4;items=items.filter(it=>{if(it.k!=='bench')return true;const gx=Math.floor(it.x/G),gz=Math.floor(it.z/G);
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of grid.get((gx+i)+','+(gz+j))||[])if(benchesOverlap(q,it)){doubled++;return false;}
+  const k=gx+','+gz;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(it);return true;});}
+ return {items,moved,turned,dropped,parked,doubled};
+}
+// Two benches closer than a seat's length and BENCH_GAP (SOLIDS.bench: 1.8 m) are one bench seen twice: end to end they
+// touch, side by side they stand one behind the other.
+export const BENCH_GAP=.6;
+export const benchesOverlap=(a,b,w=SOLIDS.bench[0])=>Math.hypot(a.x-b.x,a.z-b.z)<w+BENCH_GAP;
+// Dated furniture (the city's current roadworks, scripts/kk-roadworks.py: since/until as YYYY-MM-DD) stands from a day
+// before its first day to the end of the day after its last; undated furniture always. now: ms since the epoch.
+export function datedNow(it,now=Date.now()){const day=864e5;return !(it.until&&now>Date.parse(it.until)+2*day)&&!(it.since&&now<Date.parse(it.since)-day);}
 // A stable id per object: Mapillary feature id, else its source and place in the file.
 const itemId=(it,i)=>`mapped-${it.k}-${it.mly?.[0]??`${it.src||'item'}-${i}`}`;
 export const KNOCKABLE={bin:{radius:.26},barrier:{radius:.35},cone:{radius:.2}};
@@ -53,6 +105,9 @@ function paint(g,hex){
 const cyl=(r0,r1,h,y,hex,seg=7)=>paint(new THREE.CylinderGeometry(r0,r1,h,seg).translate(0,y,0),hex);
 const box=(w,h,d,x,y,z,hex)=>paint(new THREE.BoxGeometry(w,h,d).translate(x,y,z),hex);
 const METAL='#7d8689',DARK='#1d2629',WOOD='#5c4a3a';
+// A bar from a to b ([x,y,z]) of half width r (a 4-sided prism), and a flat plank of width w (across, along z) from a to b.
+function leg(a,b,r,hex){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),g=new THREE.CylinderGeometry(r,r,d.length(),4);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize()));g.translate((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2);return paint(g,hex);}
+function slope(a,b,w,hex,t=.05){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),g=new THREE.BoxGeometry(d.length(),t,w);const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1,0,0),d.clone().normalize());g.applyQuaternion(q);g.translate((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2);return paint(g,hex);}
 
 // Post templates in local space: base at the origin, facing +Z (lamp arms reach towards +Z, over the road).
 function postParts(kind){
@@ -68,25 +123,31 @@ function postParts(kind){
  return [];
 }
 // One wire lamp: wire points (pairs for LineSegments) rising from the shade to anchors a and b metres either
-// side, plus pole positions where no wall was in reach. The shade itself is instanced.
-const WIRE_LOW=7.1;
-function wireLines(it,out,poles,{poleAllowed=()=>true,wallAt=null}={}){
- const yaw=it.yaw||0,gy=groundAt(it.x,it.z),c=Math.cos(yaw),s=Math.sin(yaw);let drawn=0;
+// side, plus pole positions where no wall was in reach. The shade itself is instanced. A lamp hangs from two wires
+// or not at all: with one anchor missing it hung from a single wire to one facade, in the air over the street.
+// crowded(it): new poles are not wanted here (the caller's forest rule); then the lamp is left out. → wires drawn (0 or 2)
+const WIRE_LOW=7.1,WALL_REACH=3;
+export function wireLines(it,out,poles,{poleAllowed=()=>true,wallAt=null,crowded=()=>false}={}){
+ const yaw=it.yaw||0,gy=groundAt(it.x,it.z),c=Math.cos(yaw),s=Math.sin(yaw),g=poles.grid??=new Map(),ends=[];
+ const standing=(ex,ez)=>{const gx=Math.floor(ex/3),gz=Math.floor(ez/3);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const p=(g.get((gx+i)+','+(gz+j))||[]).find(p=>Math.hypot(p[0]-ex,p[1]-ez)<3);if(p)return p;}return null;};
  for(let [len,dir,pole] of [[it.a||7,1,it.pa],[it.b||7,-1,it.pb]]){
   // Every wire must end on something: a wall (searched a few metres either side of the mapped anchor) or a
   // pole that is allowed where it stands (moved back toward the lamp if the mapped spot is in a lane).
   // Wires that ended in mid-air, where a pole was dropped from a lane or no wall stood, read as cut lines.
   const at=d=>[it.x+s*dir*d,it.z+c*dir*d];
-  if(!pole&&wallAt){let hit=0;for(let d=Math.max(1.5,len-3);d<=len+6;d+=.5)if(wallAt(...at(d))){hit=d;break;}if(hit)len=hit;else pole=true;}
-  if(pole&&!poleAllowed(...at(len))){let ok=0;for(let d=len-.5;d>=2;d-=.5)if(poleAllowed(...at(d))){ok=d;break;}if(!ok)continue;len=ok;}
+  if(!pole&&wallAt){let hit=0;for(let d=Math.max(1.5,len-3);d<=len+WALL_REACH;d+=.5)if(wallAt(...at(d))){hit=d;break;}if(hit)len=hit;else pole=true;} // reach: a facade 6 m past the anchor strung the wire across the whole pavement
+  if(pole&&!poleAllowed(...at(len))){let ok=0;for(let d=len-.5;d>=2;d-=.5)if(poleAllowed(...at(d))){ok=d;break;}if(!ok)return 0;len=ok;}
   // several wires ending together share one pole: snap to a pole already standing within 3 m
-  let [ex,ez]=at(len);if(pole){const g=poles.grid??=new Map(),gx=Math.floor(ex/3),gz=Math.floor(ez/3);let near=null;for(let i=-1;i<=1&&!near;i++)for(let j=-1;j<=1&&!near;j++)near=(g.get((gx+i)+','+(gz+j))||[]).find(p=>Math.hypot(p[0]-ex,p[1]-ez)<3)||null;
-   if(near)[ex,ez]=near;else{const p=[ex,ez];poles.push(p);const k=gx+','+gz;if(!g.has(k))g.set(k,[]);g.get(k).push(p);}}
+  let [ex,ez]=at(len),fresh=false;if(pole){const near=standing(ex,ez);if(near)[ex,ez]=near;else fresh=true;}
+  ends.push([ex,ez,pole,fresh]);
+ }
+ if(ends.some(e=>e[3])&&crowded(it))return 0;
+ for(const [ex,ez,pole,fresh] of ends){
+  if(fresh&&!standing(ex,ez)){const p=[ex,ez],k=Math.floor(ex/3)+','+Math.floor(ez/3);poles.push(p);if(!g.has(k))g.set(k,[]);g.get(k).push(p);}
   const top=pole?8.2:8.9,steps=4;let px=it.x,pz=it.z,py=gy+WIRE_LOW+.55;
   for(let k=1;k<=steps;k++){const t=k/steps,x=it.x+(ex-it.x)*t,z=it.z+(ez-it.z)*t,y=gy+WIRE_LOW+.55+(top-WIRE_LOW-.55)*Math.pow(t,1.6);out.push(px,py,pz,x,y,z);px=x;py=y;pz=z;}
-  drawn++;
  }
- return drawn;
+ return ends.length;
 }
 const LENSES={'traffic-light':[[3.35,'red'],[3.1,'amber'],[2.85,'green']],'crossing-light':[[2.62,'red'],[2.38,'green']]};
 const LENS_ON={red:'#ff392b',amber:'#ffb43a',green:'#47ec9b'},LENS_OFF={red:'#382927',amber:'#3a3322',green:'#233a32'};
@@ -111,19 +172,22 @@ function plateGeometry(size,rect){
  g.deleteAttribute('normal');g.computeVertexNormals();return g.toNonIndexed();
 }
 
-export function createMappedFurniture(layer,{player=()=>null,mobility=()=>null,canvas=globalThis.document,poleAllowed=()=>true,wallAt=null,rackBikes=null,models={}}={}){
+// rangeScale: phones draw the knockable sets nearer (0.55: bins, racks, benches, bikes cost ~150k triangles at full range)
+export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobility=()=>null,canvas=globalThis.document,poleAllowed=()=>true,wallAt=null,rackBikes=null,models={}}={}){
  const cph=copenhagenStyle(),CHUNK_SIZE=cph?COPENHAGEN_CHUNK:CHUNK,solids=cph?{...SOLIDS,'bike-rack':[2.4,.55,.4]}:SOLIDS;
  const group=new THREE.Group();group.name='Mapped street furniture';
  const items=layer?.items||[],obstacles=[],chunks=new Map(),lights=[];
+ const baseY=it=>groundAt(it.x,it.z)+(it.drop||0); // drop (main.js, from furniture.json's bare flag): off the paving the ground is drawn under the height field, and an item at groundAt floated
  const painted=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.2});
  const atlas=canvas&&layer.faces?.length?signAtlas(layer.faces):null;layer.faces??=[];
  const plates=new THREE.MeshStandardMaterial({map:atlas?.texture||null,alphaTest:.5,roughness:.55,side:THREE.FrontSide});
  const templates=new Map(),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),UP=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1),zero=new THREE.Vector3(),v=new THREE.Vector3();
- const chunkOf=(x,z)=>{const key=`${Math.floor(x/CHUNK_SIZE)},${Math.floor(z/CHUNK_SIZE)}`;
+ const C=rangeScale<1?250:CHUNK_SIZE; /* phones: 250 m post chunks shown to the shorter range (posts were drawn ~560 m out, 170k triangles) */
+ const chunkOf=(x,z)=>{const key=`${Math.floor(x/C)},${Math.floor(z/C)}`;
   if(!chunks.has(key)){const signs=createBreakableSigns(`Mapped furniture posts ${key}`),g=new THREE.Group();g.name='Mapped furniture chunk';group.add(g);
-   chunks.set(key,{key,group:g,signs,painted:[],plates:[],centre:[(Math.floor(x/CHUNK_SIZE)+.5)*CHUNK_SIZE,(Math.floor(z/CHUNK_SIZE)+.5)*CHUNK_SIZE]});}
+   chunks.set(key,{key,group:g,signs,recipes:[],meshes:[],centre:[(Math.floor(x/C)+.5)*C,(Math.floor(z/C)+.5)*C]});}
   return chunks.get(key);};
- const place=(geometry,x,z,yaw,chunk,i,list)=>{geometry.applyMatrix4(m4.compose(v.set(x,groundAt(x,z),z),q.setFromAxisAngle(UP,yaw),one));chunk.signs.tag(geometry,i);list.push(geometry);};
+ const place=(geometry,x,z,yaw,chunk,i,list,y=groundAt(x,z))=>{geometry.applyMatrix4(m4.compose(v.set(x,y,z),q.setFromAxisAngle(UP,yaw),one));chunk.signs.tag(geometry,i);list.push(geometry);};
 
  // Instanced items: one batch per kind for the whole city, holding only the instances near the player and
  // refilled as the player moves (pools, refillPools below). They used to be one batch per kind per 250 m chunk:
@@ -133,7 +197,7 @@ export function createMappedFurniture(layer,{player=()=>null,mobility=()=>null,c
  function chunkedInstances(list,geometry,material,name,pose,{shadow=true,range=VIEW_RANGE+70}={}){
   if(!list.length)return;
   const n=list.length,mats=new Float32Array(n*16),cells=new Map();
-  list.forEach((it,i)=>{const [x,z,yaw]=pose(it);m4.compose(v.set(x,groundAt(x,z),z),q.setFromAxisAngle(UP,yaw||0),one).toArray(mats,i*16);
+  list.forEach((it,i)=>{const [x,z,yaw]=pose(it);m4.compose(v.set(x,groundAt(x,z)+(it.drop||0),z),q.setFromAxisAngle(UP,yaw||0),one).toArray(mats,i*16);
    const k=Math.floor(x/POOL_CELL)*100000+Math.floor(z/POOL_CELL);let l=cells.get(k);if(!l)cells.set(k,l=[]);l.push(i);});
   const mesh=new THREE.InstancedMesh(geometry,material,n);mesh.name=name;mesh.castShadow=shadow;mesh.receiveShadow=true;mesh.count=0;mesh.frustumCulled=false;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);pooled.add(mesh);pools.push({mesh,mats,cells,range,at:null});
@@ -152,45 +216,56 @@ export function createMappedFurniture(layer,{player=()=>null,mobility=()=>null,c
   const chunk=chunkOf(it.x,it.z),yaw=it.yaw||0;let height=spec.height;
   const layout=it.k==='sign'?plateLayout((it.faces||[]).map(face=>({face,code:layer.faces.find(f=>f.face===face)?.code})),it.yaws):[];
   if(layout.length)height=Math.max(...layout.map(p=>p.y+p.height/2))+.05;
-  const i=chunk.signs.post({id:itemId(it,index),x:it.x,z:it.z,y:groundAt(it.x,it.z),yaw,height,radius:spec.radius,strength:spec.strength});
-  if(it.k==='sign')place(cyl(.031,.031,height,height/2,'#929b9d',6),it.x,it.z,0,chunk,i,chunk.painted);
-  else{if(!templates.has(it.k))templates.set(it.k,models[it.k]||mergeGeometries(postParts(it.k))); /* Blender model (scripts/blender/furniture.py) where loaded */place(templates.get(it.k).clone(),it.x,it.z,yaw,chunk,i,chunk.painted);}
+  const i=chunk.signs.post({id:itemId(it,index),x:it.x,z:it.z,y:baseY(it),yaw,height,radius:spec.radius,strength:spec.strength});
+  // Geometry is placed only when the chunk is built near the player (buildChunk): a clone of every post city-wide held ~300 MB.
+  if(it.k!=='sign'&&!templates.has(it.k))templates.set(it.k,models[it.k]||mergeGeometries(postParts(it.k))); /* Blender model (scripts/blender/furniture.py) where loaded */
+  chunk.recipes.push(out=>{
+  if(it.k==='sign')place(cyl(.031,.031,height,height/2,'#929b9d',6),it.x,it.z,0,chunk,i,out.painted,baseY(it));
+  else place(templates.get(it.k).clone(),it.x,it.z,yaw,chunk,i,out.painted,baseY(it));
   for(const p of layout){const rect=atlas?.uv.get(`${p.face}:0`),back=atlas?.uv.get(`${p.face}:1`);if(!rect)continue;const size=Math.max(p.width,p.height);
-   const front=plateGeometry(size,rect);front.translate(0,p.y,.045);place(front,it.x,it.z,p.yaw,chunk,i,chunk.plates);
-   const rear=plateGeometry(size,back);rear.rotateY(Math.PI);rear.translate(0,p.y,.035);place(rear,it.x,it.z,p.yaw,chunk,i,chunk.plates);}
-  if(LENSES[it.k])lights.push({x:it.x,z:it.z,yaw,kind:it.k,post:chunk.signs.bodies[i],edge:undefined});
+   const front=plateGeometry(size,rect);front.translate(0,p.y,.045);place(front,it.x,it.z,p.yaw,chunk,i,out.plates,baseY(it));
+   const rear=plateGeometry(size,back);rear.rotateY(Math.PI);rear.translate(0,p.y,.035);place(rear,it.x,it.z,p.yaw,chunk,i,out.plates,baseY(it));}
+  });
+  if(LENSES[it.k])lights.push({x:it.x,z:it.z,gy:baseY(it),yaw,kind:it.k,post:chunk.signs.bodies[i],edge:undefined});
  });
  // Wire-hung lamps: the Copenhagen street light, a dark shade on a steel wire strung between facades
  // (register span to the nearest wall on each side; a slim pole where no wall is in reach).
  const wireLamps=items.filter(it=>it.k==='wire-lamp'),wirePoles=[];
  if(wireLamps.length){
-  {const hung=[],poled=[];for(const it of wireLamps){const chunk=chunkOf(it.x,it.z),w=chunk.wires??=[],w0=w.length,p0=wirePoles.length;if(!wireLines(it,w,wirePoles,{poleAllowed,wallAt}))continue;
+  {const hung=[],poled=[],crowded=it=>poled.some(q=>Math.hypot(q.x-it.x,q.z-it.z)<24);for(const it of wireLamps){const chunk=chunkOf(it.x,it.z),w=chunk.wires??=[],p0=wirePoles.length;if(!wireLines(it,w,wirePoles,{poleAllowed,wallAt,crowded}))continue;
    // Open squares (Nørreport, Rådhuspladsen): the register lists a wire lamp every few metres, and with no facade
-   // in reach each one stood on its own new poles, a forest of masts. Keep one pole-hung lamp per 24 m there.
-   if(wirePoles.length>p0){if(poled.some(q=>Math.hypot(q.x-it.x,q.z-it.z)<24)){w.length=w0;wirePoles.length=p0;continue;}poled.push(it);}
+   // in reach each one stood on its own new poles, a forest of masts. Keep one pole-hung lamp per 24 m there (crowded).
+   if(wirePoles.length>p0)poled.push(it);
    hung.push(it);}wireLamps.length=0;wireLamps.push(...hung);} // a shade with no wire is left out
   const shade=models['wire-shade']?models['wire-shade'].clone().translate(0,WIRE_LOW+.18,0):mergeGeometries([cyl(.012,.012,.5,WIRE_LOW+.3,'#24282a',4),cyl(.06,.06,.1,WIRE_LOW+.5,'#2c3033',8),cyl(.09,.42,.24,WIRE_LOW+.32,'#2c3033',8),cyl(.3,.3,.03,WIRE_LOW+.19,'#fff3d6',8)]);
-  chunkedInstances(wireLamps,shade,painted,'Wire lamp shades',it=>[it.x,it.z,it.yaw],{shadow:false});
+  chunkedInstances(wireLamps,shade,painted,'Wire lamp shades',it=>[it.x,it.z,it.yaw],{shadow:false,range:rangeScale<1?VIEW_RANGE*rangeScale+40:VIEW_RANGE+70}); /* phones: 250 m (224 triangles a shade, unculled: ~70k at Kongens Nytorv to 450 m once the 8,400 lamps over the streets came back) */
   // Poles are already allowed where they stand and shared by wires ending within 3 m (wireLines snaps them).
   if(wirePoles.length){chunkedInstances(wirePoles,mergeGeometries([cyl(.06,.09,8.2,4.1,'#3b3f42',7)]),painted,'Wire poles',p=>[p[0],p[1],0]);
-   wirePoles.forEach(([x,z],i)=>obstacles.push({id:`wire-pole-${i}`,name:'pole',rings:[[[x-.1,z-.1],[x+.1,z-.1],[x+.1,z+.1],[x-.1,z+.1]]],bbox:[x-.1,z-.1,x+.1,z+.1]}));}
+   wirePoles.forEach(([x,z],i)=>obstacles.push({id:`wire-pole-${i}`,name:'pole',breakable:true /* 18 cm masts wedged the car (Daniel: stuck on 'something invisible'); placement only */,rings:[[[x-.1,z-.1],[x+.1,z-.1],[x+.1,z+.1],[x-.1,z+.1]]],bbox:[x-.1,z-.1,x+.1,z+.1]}));}
  }
  const wireMaterial=new THREE.LineBasicMaterial({color:'#1f2325'});
  for(const chunk of chunks.values()){
   if(chunk.wires?.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(chunk.wires,3));const m=new THREE.LineSegments(g,wireMaterial);m.name='Lamp wires';chunk.group.add(m);chunk.wires=null;}
-  if(chunk.painted.length){const m=chunk.signs.mesh(mergeGeometries(chunk.painted),painted);m.name='Mapped furniture posts';chunk.group.add(m);}
-  if(chunk.plates.length){const m=chunk.signs.mesh(mergeGeometries(chunk.plates),plates,{castShadow:false});m.name='Mapped sign plates';chunk.group.add(m);}
-  [...chunk.painted,...chunk.plates].forEach(g=>g.dispose());chunk.painted=chunk.plates=null;
   chunk.group.add(chunk.signs.finish());
  }
- for(const g of templates.values())g.dispose();
+ // Placed a few milliseconds a frame (the chunk starts 150 m before it shows), then merged in one go.
+ function buildChunk(chunk,budget=Infinity){
+  const t0=performance.now(),out=chunk.out??={painted:[],plates:[],next:0};
+  while(out.next<chunk.recipes.length){chunk.recipes[out.next++](out);if(performance.now()-t0>budget)return false;}
+  const t1=performance.now();
+  if(out.painted.length){const m=chunk.signs.mesh(mergeGeometries(out.painted),painted,{castShadow:false});m.name='Mapped furniture posts';chunk.meshes.push(m);}
+  if(out.plates.length){const m=chunk.signs.mesh(mergeGeometries(out.plates),plates,{castShadow:false});m.name='Mapped sign plates';chunk.meshes.push(m);}
+  [...out.painted,...out.plates].forEach(g=>g.dispose());chunk.out=null;chunk.mergeMs=performance.now()-t1;
+  for(const m of chunk.meshes){releaseAfterUpload(m);chunk.group.add(m);}chunk.built=true;return true;
+ }
+ function dropChunk(chunk){for(const m of chunk.meshes){chunk.group.remove(m);m.geometry.dispose();}chunk.meshes=[];chunk.built=false;chunk.out=null;}
 
  // Signal lenses: one instanced disc per lens, lit from the nearest signalled approach the head faces.
  const lensCount=lights.reduce((n,l)=>n+LENSES[l.kind].length,0);let lenses=null;
  if(lensCount){
   const g=new THREE.CircleGeometry(.08,10);lenses=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial(),lensCount);lenses.name='Mapped signal lenses';lenses.frustumCulled=false;group.add(lenses);
   let k=0;for(const l of lights){l.lens=k;l.shown=false;k+=LENSES[l.kind].length;}
-  m4.makeScale(0,0,0);for(let i=0;i<lensCount;i++)lenses.setMatrixAt(i,m4);
+  lenses.count=0;
  }
  let signalGrid=null;
  function signalEdge(l,roads){
@@ -206,19 +281,22 @@ export function createMappedFurniture(layer,{player=()=>null,mobility=()=>null,c
   return best;
  }
  const colour=new THREE.Color();
+ // Shown lenses are packed at the front of the instance buffer (count = shown): hidden ones were scaled to zero but still
+ // drawn, every lens in the city (~100k triangles a frame on a phone for the handful near the player).
  function updateLenses(p){
   if(!lenses)return;const sim=mobility();let moved=false,coloured=false;
+  for(const l of lights){const show=!!p&&l.post.state==='upright'&&Math.abs(l.x-p.x)<SIGNAL_RANGE&&Math.abs(l.z-p.z)<SIGNAL_RANGE;if(show!==l.shown){l.shown=show;moved=true;}}
+  if(moved){let n=0;for(const l of lights){if(!l.shown)continue;l.slot=n;
+    LENSES[l.kind].forEach(([y],j)=>{m4.compose(v.set(l.x+Math.sin(l.yaw)*.18,y+l.gy,l.z+Math.cos(l.yaw)*.18),q.setFromAxisAngle(UP,l.yaw),one);lenses.setMatrixAt(n+j,m4);});n+=LENSES[l.kind].length;}
+   lenses.count=n;lenses.instanceMatrix.needsUpdate=true;}
   for(const l of lights){
-   const show=!!p&&l.post.state==='upright'&&Math.abs(l.x-p.x)<SIGNAL_RANGE&&Math.abs(l.z-p.z)<SIGNAL_RANGE;
-   if(show!==l.shown){l.shown=show;moved=true;
-    LENSES[l.kind].forEach(([y],j)=>{m4.compose(v.set(l.x+Math.sin(l.yaw)*.18,y+groundAt(l.x,l.z),l.z+Math.cos(l.yaw)*.18),q.setFromAxisAngle(UP,l.yaw),show?one:zero);lenses.setMatrixAt(l.lens+j,m4);});}
-   if(!show)continue;
+   if(!l.shown)continue;
    if(l.edge===undefined&&sim?.roads)l.edge=signalEdge(l,sim.roads);
    // Vehicle heads show the approach's phase; pedestrian heads show the opposite.
    const green=l.edge&&sim?signalGreen(l.edge,sim.time):null,go=l.kind==='crossing-light'&&green!==null?!green:green;
-   LENSES[l.kind].forEach(([,c],j)=>{lenses.setColorAt(l.lens+j,colour.set((c==='red'&&go===false)||(c==='green'&&go===true)||(c==='amber'&&go===null)?LENS_ON[c]:LENS_OFF[c]));});coloured=true;
+   LENSES[l.kind].forEach(([,c],j)=>{lenses.setColorAt(l.slot+j,colour.set((c==='red'&&go===false)||(c==='green'&&go===true)||(c==='amber'&&go===null)?LENS_ON[c]:LENS_OFF[c]));});coloured=true;
   }
-  if(moved)lenses.instanceMatrix.needsUpdate=true;if(coloured&&lenses.instanceColor)lenses.instanceColor.needsUpdate=true;
+  if(coloured&&lenses.instanceColor)lenses.instanceColor.needsUpdate=true;
  }
 
  // Knockable light items and solid boxes.
@@ -229,16 +307,39 @@ export function createMappedFurniture(layer,{player=()=>null,mobility=()=>null,c
  for(const [kind,parts] of [['bin',binParts],['barrier',barrierParts],['cone',coneParts]]){
   const list=items.filter(i=>i.k===kind);if(!list.length)continue;
   const g=models[kind]?models[kind].clone():mergeGeometries(parts());if(!models[kind])g.computeVertexNormals();
-  const k=createKnockables(list.map((it,i)=>({id:itemId(it,i),x:it.x,z:it.z,yaw:it.yaw||0})),[{geometry:g,material:painted}],cph?{...KNOCKABLE[kind],range:VIEW_RANGE}:KNOCKABLE[kind]);
+  const k=createKnockables(list.map((it,i)=>({id:itemId(it,i),x:it.x,z:it.z,yaw:it.yaw||0,drop:it.drop})),[{geometry:g,material:painted}],cph?{...KNOCKABLE[kind],range:VIEW_RANGE*rangeScale}:KNOCKABLE[kind]);
   k.group.name=`Mapped ${kind}s`;group.add(k.group);knock.push(k);
  }
  const solidParts={bollard:([w,,h])=>[cyl(w*.45,w*.5,h,h/2,'#2f3436',8),cyl(w*.5,w*.5,.08,h*.82,'#c9a64a',8),cyl(w*.38,w*.45,.06,h+.03,'#2f3436',8)],'junction-box':([w,d,h])=>[box(w,h,d,0,h/2,0,'#8a9086'),box(w+.04,.05,d+.04,0,h+.02,0,'#6d736a')],
   bench:([w,d,h])=>[box(w,.06,.42,0,.45,.05,'#7a5a3e'),box(w,.4,.05,0,.75,-.18,'#7a5a3e'),box(.06,.45,.45,-w/2+.12,.22,0,'#2d3133'),box(.06,.45,.45,w/2-.12,.22,0,'#2d3133')],
   'bike-rack':([w,d,h])=>!cph?Array.from({length:5},(_,i)=>box(.04,h,d,-w/2+.2+i*(w-.4)/4,h/2,0,'#8e979a')):[box(w,.025,.025,0,.07,-.12,'#4c5356'),box(w,.025,.025,0,.07,.12,'#4c5356'),box(w-.3,.022,.022,0,.33,0,'#4c5356'),...[-.9,-.3,.3,.9].map(x=>box(.025,.3,.26,x,.2,0,'#4c5356'))], // Copenhagen ground rack: low wheel-slot rail (it reads as a fence when tall and empty)
   hydrant:([w,,h])=>[cyl(w*.4,w*.45,h,h/2,'#b8322a',8),cyl(w*.5,w*.5,.08,h,'#b8322a',8)],
+  // Copenhagen's green drinking post (Københavns Kommune's register, scripts/kk-water-toilets.py): a cast-iron column on a
+  // plinth, a collar and a domed cap, the bowl and its brass spout on the +Z side (a lighter green than the paint, which read black in the shade).
+  'drinking-post':([w,,h])=>[cyl(w*.45,w*.5,.08,.04,'#3c7a4c',10),cyl(w*.24,w*.3,h-.22,.08+(h-.22)/2,'#46895a',10),cyl(w*.3,w*.3,.05,h-.12,'#3c7a4c',10),cyl(w*.06,w*.3,.1,h-.05,'#3c7a4c',10),
+   cyl(w*.36,w*.2,.08,h-.3,'#3c7a4c',10).translate(0,0,w*.36),cyl(w*.28,w*.28,.012,h-.255,'#6f8a8c',10).translate(0,0,w*.36),box(.03,.05,.09,0,h-.17,w*.2,'#b8964a'),box(.04,.04,.03,0,h-.2,-w*.27,'#b8964a')],
+  // Public toilet cabin (the register's Danfo, Københavner, Zenzo and pissoir kinds alike), door and WC sign on +Z.
+  toilet:([w,d,h])=>[box(w+.06,.1,d+.06,0,.05,0,'#a3a69f'),box(w,h-.25,d,0,.1+(h-.25)/2,0,'#97a49c'),box(w+.2,.15,d+.2,0,h-.075,0,'#56625d'),box(w-.1,.05,d-.1,0,h-.17,0,'#f4efd8'),
+   box(.9,2.05,.04,w*.15,1.12,d/2+.01,'#5a6862'),box(.04,.04,.06,w*.15-.36,1.1,d/2+.04,'#c9ccc8'),box(.36,.36,.02,-w*.3,1.95,d/2+.01,'#e9ece8'),box(.26,.26,.02,-w*.3,1.95,d/2+.025,'#2b62a8')],
   // Stop shelter, open towards the road (+Z): steel frame, roof, back and side glass, a bench and an advert panel at one end.
   shelter:([w,d,h])=>[...[-w/2+.05,w/2-.05].flatMap(x=>[box(.08,h,.08,x,h/2,-d/2+.06,'#3e4a4f'),box(.08,h,.08,x,h/2,d/2-.12,'#3e4a4f')]),box(w+.2,.12,d+.25,0,h+.06,0,'#4a565b'),
    box(w-.1,h-.35,.03,0,h/2+.1,-d/2+.06,'#a9c4cb'),box(.03,h-.35,d*.55,-w/2+.05,h/2+.1,-d*.2,'#a9c4cb'),box(.05,1.75,d*.62,w/2-.05,1.15,-d*.18,'#d8d3c4'),box(1.5,.06,.38,-.3,.47,-d/2+.3,'#5c4a3a'),box(.06,.45,.3,-.95,.23,-d/2+.3,'#2d3133'),box(.06,.45,.3,.35,.23,-d/2+.3,'#2d3133')],
+  // Play equipment on the city's playgrounds (scripts/kk-playgrounds.py), our own low-poly shapes: a swing's A-frame with
+  // two seats, a slide (platform on posts, ladder, chute down along +X), a climbing frame of bars, a spring rider, a timber
+  // sandbox edge round the sand, a small football goal (open towards +Z).
+  swing:([w,d,h])=>[...[-1,1].flatMap(sx=>[-1,1].map(sz=>leg([sx*(w/2-.1),0,sz*d*.42],[sx*(w/2-.1),h,0],.05,'#3f6f5a'))),box(w,.09,.09,0,h,0,'#3f6f5a'),
+   ...[-.6,.6].flatMap(x=>[box(.45,.04,.18,x,.45,0,'#c8463a'),box(.015,h-.5,.015,x-.2,(h+.45)/2,0,'#8a9296'),box(.015,h-.5,.015,x+.2,(h+.45)/2,0,'#8a9296')])],
+  slide:([w,d,h])=>{const px=-w/2+.55,top=1.35;return [...[-1,1].flatMap(sx=>[-1,1].map(sz=>box(.08,top+.6,.08,px+sx*.45,(top+.6)/2,sz*.45,'#8a6a46'))),box(1,.07,1,px,top,0,'#8a6a46'),
+   box(.94,.5,.04,px,top+.3,-.47,'#e2b53a'),...[.3,.6,.9,1.2].map(y=>box(.06,.04,.6,px-.62,y,0,'#8a6a46')),leg([px-.62,0,-.3],[px-.5,top,-.3],.03,'#8a6a46'),leg([px-.62,0,.3],[px-.5,top,.3],.03,'#8a6a46'),
+   slope([px+.5,top,0],[w/2,.25,0],.55,'#c8463a'),slope([px+.5,top+.12,-.29],[w/2,.37,-.29],.05,'#c8463a'),slope([px+.5,top+.12,.29],[w/2,.37,.29],.05,'#c8463a')];},
+  'climbing-frame':([w,d,h])=>{const b=(x0,y0,z0,x1,y1,z1)=>leg([x0,y0,z0],[x1,y1,z1],.035,'#4f7fa8'),e=w/2-.05,out=[];
+   for(const [x,z] of [[-e,-e],[e,-e],[e,e],[-e,e]])out.push(b(x,0,z,x,h,z));
+   for(const y of [h*.33,h*.66,h])out.push(b(-e,y,-e,e,y,-e),b(-e,y,e,e,y,e),b(-e,y,-e,-e,y,e),b(e,y,-e,e,y,e));
+   out.push(box(w*.9,.05,w*.9,0,h*.66,0,'#e2b53a'),box(.04,.6,w*.9,-e,h*.33+.3,0,'#c8463a'));return out;},
+  'spring-rider':([w,d,h])=>[cyl(.12,.12,.06,.03,'#5a5f62',8),cyl(.07,.07,.35,.22,'#d9a21f',6),box(.6,.24,.22,0,.52,0,'#c8463a'),box(.16,.22,.2,.26,.72,0,'#c8463a'),box(.04,.04,.34,.2,.78,0,'#3a3f42')],
+  sandbox:([w,d,h])=>[box(w,h,.14,0,h/2,-d/2+.07,'#8a6a46'),box(w,h,.14,0,h/2,d/2-.07,'#8a6a46'),box(.14,h,d-.28,-w/2+.07,h/2,0,'#8a6a46'),box(.14,h,d-.28,w/2-.07,h/2,0,'#8a6a46'),box(w-.28,.04,d-.28,0,h*.55,0,'#d8c48e')],
+  goal:([w,d,h])=>[box(.08,h,.08,-w/2+.04,h/2,d/2-.04,'#f2f2ee'),box(.08,h,.08,w/2-.04,h/2,d/2-.04,'#f2f2ee'),box(w,.08,.08,0,h-.04,d/2-.04,'#f2f2ee'),box(w,.05,.05,0,.03,-d/2+.03,'#c9ccc8'),
+   slope([-w/2+.04,h,d/2-.04],[-w/2+.04,.03,-d/2+.03],.04,'#c9ccc8'),slope([w/2-.04,h,d/2-.04],[w/2-.04,.03,-d/2+.03],.04,'#c9ccc8'),paint(new THREE.BoxGeometry(w-.12,.01,Math.hypot(h-.03,d-.2)).rotateX(Math.atan2(-(h-.03),d-.2)).translate(0,(h+.03)/2,0),'#d9dbd6')],
   // Hot-dog stand (street-food.js) where its model did not load: a white cart under a striped awning.
   'hotdog-stand':([w,d,h])=>[box(w,1,d,0,.5,0,'#e8e4da'),box(w+.2,.08,d+.3,0,2.3,0,'#b8322a'),...[-w/2+.05,w/2-.05].map(x=>box(.05,1.3,.05,x,1.65,-d/2+.1,'#8a8f92'))]};
  // Copenhagen: bicycles standing in the racks (racks there are rarely empty): a low-poly bike, two per occupied rack.
@@ -248,13 +349,21 @@ export function createMappedFurniture(layer,{player=()=>null,mobility=()=>null,c
   const bikes=rackBikes?.length?rackBikes:['#1d1f22','#2d4f7a','#7a2a20','#3f5d45','#c9c4b8'].map(c=>mergeGeometries([T(.33,0,-.55,'#1a1a1a'),T(.33,0,.55,'#1a1a1a'),bar([0,.36,.55],[0,.82,.22],c),bar([0,.36,.55],[0,.38,.05],c),bar([0,.82,.22],[0,.38,.05],c),bar([0,.38,.05],[0,.92,-.42],c),bar([0,.82,.22],[0,.92,-.42],c),bar([0,.92,-.42],[0,.36,-.55],c),bar([-.26,1.05,-.45],[.26,1.05,-.45],'#2a2a2a'),bar([0,.92,-.42],[0,1.05,-.45],'#555'),paint(new THREE.BoxGeometry(.12,.05,.26).translate(0,.92,.24),'#222')]));
   const lists=bikes.map(()=>[]),cargo=[];let n=0;
   // A rack left without bikes has a cargo bike beside it one time in three (Babboe cargo bike model, CC BY alban).
-  racks.forEach((it,i)=>{if((i*7919)%10<1){if(models['cargo-bike']&&i%3===0)cargo.push([it.x,it.z,(it.yaw||0)+(i%2?Math.PI:0)]);return;}const c=Math.cos(it.yaw||0),sn=Math.sin(it.yaw||0);const slots=[-.9,-.3,.3,.9].filter((_,j)=>((i*13+j*7)%9)>2||j===1);for(const off of slots){const k=(i*31+n++)%bikes.length;lists[k].push([it.x+c*off,it.z-sn*off,(it.yaw||0)+(off>0?Math.PI:0)+((i%3)-1)*.06]);}});
-  lists.forEach((l,k)=>{if(l.length)chunkedInstances(l,bikes[k],painted,'Parked bicycles',b=>b,{shadow:false,range:230});}); // small and many: bikes stop at a shorter range
-  if(cargo.length)chunkedInstances(cargo,models['cargo-bike'],painted,'Parked cargo bikes',b=>b,{shadow:false,range:230});
+  racks.forEach((it,i)=>{if((i*7919)%10<1){if(models['cargo-bike']&&i%3===0)cargo.push([it.x,it.z,(it.yaw||0)+(i%2?Math.PI:0),it.drop]);return;}const c=Math.cos(it.yaw||0),sn=Math.sin(it.yaw||0);const slots=[-.9,-.3,.3,.9].filter((_,j)=>((i*13+j*7)%9)>2||j===1);for(const off of slots){const k=(i*31+n++)%bikes.length;lists[k].push([it.x+c*off,it.z-sn*off,(it.yaw||0)+(off>0?Math.PI:0)+((i%3)-1)*.06,it.drop]);}});
+  // Copenhagen: knockable too: with the racks knocked flying, bikes left standing in the air looked broken. Drawn to 230 m (small, many).
+  const bikeSet=(l,g,name)=>{const k=createKnockables(l.map(([x,z,yaw,drop],i)=>({id:`${name}-${i}`,x,z,yaw,drop})),[{geometry:g,material:painted}],{radius:.35,height:1,range:230*rangeScale,footprint:[.2,.85]});k.group.name=name;group.add(k.group);knock.push(k);};
+  if(cph){lists.forEach((l,k)=>{if(l.length)bikeSet(l,bikes[k],`Parked bicycles ${k}`);});if(cargo.length)bikeSet(cargo,models['cargo-bike'],'Parked cargo bikes');}
+  else{lists.forEach((l,k)=>{if(l.length)chunkedInstances(l,bikes[k],painted,'Parked bicycles',b=>b,{shadow:false,range:230});});if(cargo.length)chunkedInstances(cargo,models['cargo-bike'],painted,'Parked cargo bikes',b=>b,{shadow:false,range:230});}
  }}
  for(const [kind,size] of Object.entries(solids)){
   const list=items.filter(i=>i.k===kind);if(!list.length)continue;
   const g=models[kind]?models[kind].clone():mergeGeometries(solidParts[kind](size));if(!models[kind])g.computeVertexNormals();
+  // Street furniture is knocked flying, not a wall (Daniel: the car kept getting stuck on Copenhagen's 10k bike racks,
+  // benches and bollards; open-world driving games make roadside props break away and keep buildings, trees and
+  // landmarks solid). Shelters and hot-dog stands stay solid.
+  if(cph&&KNOCK_SOLID.has(kind)){const [w,d,h]=size;
+   const k=createKnockables(list.map((it,i)=>({id:itemId(it,i),x:it.x,z:it.z,yaw:it.yaw||0,drop:it.drop})),[{geometry:g,material:painted}],{radius:Math.min(.7,Math.max(.2,Math.max(w,d)*.3)),height:h,range:VIEW_RANGE*rangeScale,footprint:[w/2,d/2]});
+   k.group.name=`Mapped ${kind}s (knockable)`;group.add(k.group);knock.push(k);continue;}
   let mesh=null;if(cph)chunkedInstances(list,g,painted,`Mapped ${kind}`,it=>[it.x,it.z,it.yaw]); // pooled near the player
   else{mesh=new THREE.InstancedMesh(g,painted,list.length);mesh.name=`Mapped ${kind}`;mesh.castShadow=mesh.receiveShadow=true;}
   list.forEach((it,i)=>{const yaw=it.yaw||0;if(mesh)mesh.setMatrixAt(i,m4.compose(v.set(it.x,groundAt(it.x,it.z),it.z),q.setFromAxisAngle(UP,yaw),one));
@@ -265,7 +374,7 @@ export function createMappedFurniture(layer,{player=()=>null,mobility=()=>null,c
 
  // Copenhagen: lamp light after dark (weather.js night look): a bright head that blooms and a warm pool on the ground.
  const HEAD={lantern:[0,2.62,.42],lamp:[0,8.2,1.5],'mast-lamp':[0,5.42,0],'park-lamp':[0,2.85,0],'wire-lamp':[0,7.28,0]};
- const hungLamps=new Set(wireLamps),heads=!cph?[]:items.filter(it=>HEAD[it.k]&&(it.k!=='wire-lamp'||hungLamps.has(it))).map(it=>{const [hx,hy,hz]=HEAD[it.k],yaw=it.yaw||0,x=it.x+Math.sin(yaw)*hz,z=it.z+Math.cos(yaw)*hz;return {x,z,y:groundAt(it.x,it.z)+hy,k:it.k};});
+ const hungLamps=new Set(wireLamps),heads=!cph?[]:items.filter(it=>HEAD[it.k]&&(it.k!=='wire-lamp'||hungLamps.has(it))).map(it=>{const [hx,hy,hz]=HEAD[it.k],yaw=it.yaw||0,x=it.x+Math.sin(yaw)*hz,z=it.z+Math.cos(yaw)*hz;return {x,z,y:baseY(it)+hy,g:baseY(it),k:it.k};});
  // Chunked (300 m) so only lights near the player are drawn after dark.
  const lightChunks=[];let glowMat=null,poolMat=null;
  if(heads.length){
@@ -278,7 +387,7 @@ export function createMappedFurniture(layer,{player=()=>null,mobility=()=>null,c
   for(const h of heads){const k=`${Math.floor(h.x/300)},${Math.floor(h.z/300)}`;if(!by.has(k))by.set(k,[]);by.get(k).push(h);}
   for(const list of by.values()){
    const glow=new THREE.InstancedMesh(sphere,glowMat,list.length),pools=new THREE.InstancedMesh(plane,poolMat,list.length);glow.name='Lamp heads lit';pools.name='Lamp light pools';pools.renderOrder=2;
-   let cx=0,cz=0;list.forEach((h,i)=>{glow.setMatrixAt(i,m4.compose(v.set(h.x,h.y,h.z),q.identity(),h.k==='park-lamp'?sc.set(.8,.8,.8):one));const r=R[h.k];pools.setMatrixAt(i,m4.compose(v.set(h.x,groundAt(h.x,h.z)+.32,h.z),q.identity(),sc.set(r,1,r)));cx+=h.x;cz+=h.z;});
+   let cx=0,cz=0;list.forEach((h,i)=>{glow.setMatrixAt(i,m4.compose(v.set(h.x,h.y,h.z),q.identity(),h.k==='park-lamp'?sc.set(.8,.8,.8):one));const r=R[h.k];pools.setMatrixAt(i,m4.compose(v.set(h.x,h.g+.32,h.z),q.identity(),sc.set(r,1,r)));cx+=h.x;cz+=h.z;});
    glow.computeBoundingSphere();pools.computeBoundingSphere();glow.visible=pools.visible=false;group.add(glow,pools);lightChunks.push({glow,pools,x:cx/list.length,z:cz/list.length});
   }
  }
@@ -291,14 +400,19 @@ export function createMappedFurniture(layer,{player=()=>null,mobility=()=>null,c
  // Distance culling for post chunks; lenses follow the player.
  function update(){
   const p=player();updateLights(p);if(!p)return;
-  for(const c of chunks.values()){const d=Math.hypot(c.centre[0]-p.x,c.centre[1]-p.z);c.group.visible=d<VIEW_RANGE+CHUNK_SIZE*.71;}
+  // Built a little before they show, freed well after they hide (a hysteresis band, so the edge does not rebuild).
+  const show=Math.max(VIEW_RANGE*rangeScale,SIGNAL_RANGE)+C*.71; /* never short of the signal lenses' range: no lit lens without its post */let next=null,nd=Infinity;
+  for(const c of chunks.values()){const d=Math.hypot(c.centre[0]-p.x,c.centre[1]-p.z);c.group.visible=d<show;
+   if(!c.built&&d<show+150&&d<nd){next=c;nd=d;}else if((c.built||c.out)&&d>show+450)dropChunk(c);}
+  // The nearest chunk only: sliced while it is still out of sight, at once if it is about to show (start, teleport).
+  if(next)buildChunk(next,nd<show+20?Infinity:4);
   refillPools(p);
   updateLenses(p);
  }
  const counts={};for(const it of items)counts[it.k]=(counts[it.k]||0)+1;
  group.userData={source:layer?.source,licence:layer?.licence,counts,chunks:chunks.size,lights:lights.length};
  // Knockables-compatible: main.js steps and updates it with the rest (posts step through breakableSigns).
- const knockables={get bodies(){return knock.flatMap(k=>k.bodies);},step(dt,car,world){for(const k of knock)k.step(dt,car,world);},update(focus){for(const k of knock)k.update(focus);update(focus);},
+ const knockables={near(x,z,r){const out=[];for(const k of knock)k.near?.(x,z,r,out);return out;},get bodies(){return knock.flatMap(k=>k.knocked?k.knocked():k.bodies);}, /* only knocked ones: the finale looks for new knock-downs, and the sets total ~70k */step(dt,car,world){for(const k of knock)k.step(dt,car,world);},update(focus){for(const k of knock)k.update(focus);update(focus);},
   resetAll(){for(const k of knock)k.resetAll();}, // posts reset with every other breakable sign set
   snapshot(){const s=knock.map(k=>k.snapshot()),posts=[...chunks.values()].map(c=>c.signs.snapshot()),sum=(l,k)=>l.reduce((n,x)=>n+x[k],0);
    return {count:sum(s,'count'),knocked:sum(s,'knocked'),hits:sum(s,'hits'),posts:{count:sum(posts,'count'),knocked:sum(posts,'knocked'),bent:sum(posts,'bent'),broken:sum(posts,'broken')}};}};

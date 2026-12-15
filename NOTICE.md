@@ -162,6 +162,24 @@ city's data under its licence, and update this file and the in-game Sources pane
     clipped and recoloured (`scripts/kk-buildings.py`).
   - Street trees, lamp masts, wire-hung lamps, bike racks, bollards and the SAVE register of listed
     buildings (construction years): City of Copenhagen open data, © Københavns Kommune, CC BY 4.0.
+  - More Copenhagen open data, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+    © Københavns Kommune, from the city's WFS (wfs-kbhkort.kk.dk) unless noted: trees (Træer,
+    `scripts/kk-trees.py`); road markings (Afmærkning, `scripts/kk-markings.py`); kerb lines
+    (Vejkant, with GeoDanmark, `scripts/kk-kerbs.py`); road signs (Skilte, `scripts/kk-signs.py`; the
+    sign faces are drawn for the game); current roadworks (Trafikmeldinger, `scripts/kk-roadworks.py`);
+    playground equipment (Lege- og aktivitetselementer, Legepladser, `scripts/kk-playgrounds.py`; the
+    models are our own); drinking posts, toilets, harbour baths, monument names and park surfaces
+    (Vandinstallationer, Toiletter, Svømmehaller og badezoner, Badestationer, Monumenter, Belægninger,
+    `scripts/kk-water-toilets.py`, `scripts/kk-surfaces.py`); kerbside parking, bus shelters and stop
+    names (Parkeringspladser, AFA byudstyr, Movia stoppesteder, `scripts/parked-cars.py`,
+    `scripts/kk-shelters.py`, `scripts/movia-stops.mjs`); speed limits, 30 km/h zones, signals and one-way streets
+    (Trafikhastigheder, Hastighedszoner, Trafiksignaler, Ensrettede gader, `scripts/traffic-rules.py`);
+    traffic counts (Trafiktal, opendata.dk, `scripts/traffic-counts.py`); houses demolished since 2013
+    (Bygninger, k101:bygning, containing data from GeoDanmark, `scripts/kk-demolished.py`) and, for
+    1760, the BBR construction years of today's houses (k101:bygning_kk, `scripts/era-1760-years.py`).
+  - Frederiksberg: bins, parking machines, toilets, drinking posts, playgrounds and kerbside parking
+    from Frederiksberg Kommune open data (opendata.dk/city-of-frederiksberg), CC BY 4.0
+    (`scripts/frb-furniture.py`).
   - Elevation: Mapterhorn terrain tiles; the Danish source and its licence are listed at
     [mapterhorn.com/attribution](https://mapterhorn.com/attribution).
   - Façade colours described in our own words from Mapillary street-level photos (CC BY-SA 4.0);

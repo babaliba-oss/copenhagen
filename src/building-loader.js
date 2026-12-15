@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {litWindows} from './night-windows.js';
 import {facadeGrain} from './facade-grain.js';
 import {signMaterial} from './shop-signs.js';
-import {shellColourAttribute,shellHeightAttribute,creasedShellNormals} from './shell-colors.js';
+import {shellColourAttribute,shellHeightAttribute,shellOriginAttribute,creasedShellNormals} from './shell-colors.js';
 import {copenhagenStyle} from './city-style.js';
 let worker,id=0;const pending=new Map();
 // Cheap, measured textured shells are visible before the worker infers details.
@@ -14,7 +14,7 @@ export function createSourceShell(array,part,texture){
  // facade-grain.js); its occlusion box starts at the part's base. Other cities keep face normals and one plain colour.
  const styled=copenhagenStyle();let material;
  if(styled){creasedShellNormals(geometry);
-  if(!texture){geometry.setAttribute('color',shellColourAttribute(array,[part],part.start,part.start+part.count));geometry.setAttribute('aRel',shellHeightAttribute(array,[part],part.start,part.start+part.count));}
+  if(!texture){geometry.setAttribute('color',shellColourAttribute(array,[part],part.start,part.start+part.count));geometry.setAttribute('aRel',shellHeightAttribute(array,[part],part.start,part.start+part.count));geometry.setAttribute('aOrg',shellOriginAttribute(array,[part],part.start,part.start+part.count));}
   material=texture?new THREE.MeshStandardMaterial({map:texture,roughness:.8,side:THREE.DoubleSide,forceSinglePass:true}):facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide,forceSinglePass:true}),{windows:true});}
  else{geometry.computeVertexNormals();material=new THREE.MeshStandardMaterial({map:texture,color:texture?'#ffffff':part.facade?.wall||'#aca79a',roughness:.8,side:THREE.DoubleSide,forceSinglePass:true});}
  geometry.computeBoundingSphere();const base=styled?part.base||0:0;

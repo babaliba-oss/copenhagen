@@ -8,6 +8,21 @@ import {MarketShop,STALL_KINDS} from '../src/market-shop.js';
 import {createMarketShopRenderer} from '../src/market-shop-renderer.js';
 import {SpatialIndex} from '../src/geo.js';
 import {createCrowdReaction} from '../src/crowd-reaction.js';
+import {connectCharacters} from '../src/copenhagen/characters.js';
+
+test('Copenhagen characters: Ole is a retired fisherman today and still fishing in 1760',()=>{
+ connectCharacters({era:'m'});assert.equal(characterFor({script:'ole'}).description,'Retired fisherman, Gammel Strand');
+ connectCharacters({era:'h'});assert.equal(characterFor({script:'ole'}).description,'Fisherman, Gammel Strand');assert.equal(characterFor({script:'karen'}).description,'Walking tour guide, Nyhavn');
+ connectCharacters(null);
+});
+
+test('Copenhagen 1760: the architect at Frederiksstaden is Jardin, not Thurah (dead in 1759); his id stays for saves',async()=>{
+ const {CHARACTERS}=await import('../src/copenhagen/data.js'),{authoredBegin,authoredNext}=await import('../src/copenhagen/characters.js');
+ assert.equal(CHARACTERS.find(c=>c.id==='thurah').name,'Monsieur Jardin');
+ connectCharacters({era:'h'});assert.equal(characterFor({script:'thurah'}).name,'Monsieur Jardin');
+ const p={script:'thurah'},m={},said=[authoredBegin(p,m).response];for(const id of ['church','statue','hall'])said.push(authoredNext(id,p,m).response);connectCharacters(null);
+ const all=said.join(' ');assert.doesNotMatch(all,/Thurah|East India/);assert.match(all,/Saly/);assert.match(all,/Moltke/);
+});
 
 const world=()=>({buildings:new SpatialIndex([]),water:[],roads:new SpatialIndex([]),pavement:new SpatialIndex([])});
 const walker=()=>({x:0,z:0,heading:0,speed:0,travelMode:'walk'});
@@ -116,4 +131,26 @@ test('speaking face lifecycle follows audio and safely restores all actor fields
  const npc=person(),p=walker(),chat=new PeopleInteraction(world());open(chat,p,npc);assert.equal(npc.speaking,true,'caption delivery animates in muted mode');
  chat.update(17,p,[npc]);assert.equal(npc.speaking,false,'text-only speaking does not continue forever');assert.equal(chat.snapshot().active,true);chat.close();
  assert.equal(Object.hasOwn(npc,'expression'),false);assert.equal(Object.hasOwn(npc,'speaking'),false);assert.equal(Object.hasOwn(npc,'mouthOpen'),false);chat.dispose();
+});
+
+test('Copenhagen 1760: a passer-by does not ask if you are looking around "Copenhagen 1760"',async()=>{
+ const {beginDialogue}=await import('../src/conversation-dialogue.js'),p={id:'passer-1760',x:0,z:0};
+ assert.match(beginDialogue(p,{},{cityName:'Copenhagen 1760',era:1760}).response,/Taking a look around town\?/);
+ assert.match(beginDialogue(p,{},{cityName:'Copenhagen',era:2026}).response,/Taking a look around Copenhagen\?/);
+});
+
+test('Copenhagen 1760: passers-by have period Danish names, today keeps its seeded names',async()=>{
+ const {characterFor}=await import('../src/conversation-dialogue.js'),modern=new Set(['Robin','Ari','Alex','Sam','Kai','Mika','Noor','Jules','Sasha','Charlie','Elli','Lee']);
+ for(let i=0;i<30;i++){const p={id:`person-${i}`,x:0,z:0},now=characterFor(p).name;
+  assert.ok(modern.has(now));assert.equal(characterFor(p,{era:2026}).name,now,'same seeded name today');
+  const old=characterFor(p,{era:1760}).name;assert.ok(!modern.has(old),`${old} is not a modern name`);assert.equal(characterFor(p,{era:1760}).name,old,'stable in 1760');}
+ assert.deepEqual([0,1,2,3,4,5].map(i=>characterFor({id:`person-${i}`}).name),['Mika','Lee','Kai','Charlie','Sam','Sasha'],'today’s names as before');
+});
+
+test('Copenhagen: H.C. Andersen wants an apology for the review only from the one who wrote it',async()=>{
+ const {authoredBegin,authoredNext}=await import('../src/copenhagen/characters.js');
+ const p={script:'hca'},fan={};authoredBegin(p,fan);authoredNext('autograph',p,fan);authoredNext('fan',p,fan);
+ assert.doesNotMatch(authoredBegin(p,fan).response,/review/,'a fan, back again');
+ const critic={};authoredBegin(p,critic);authoredNext('autograph',p,critic);authoredNext('critic',p,critic);
+ assert.match(authoredBegin(p,critic).response,/apologise for the review/);
 });

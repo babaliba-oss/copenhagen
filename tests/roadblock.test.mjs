@@ -6,6 +6,7 @@ import {Scene} from 'three';
 import {createPlayerCarRenderer} from '../src/player-car-renderer.js';
 import {PoliceSimulation} from '../src/police.js';
 import {makeCar,driveStep,FLAT_TYRES} from '../src/physics.js';
+import {setCityStyle as useCityStyle} from '../src/city-style.js';
 
 const strip={a:{x:0,z:-10},b:{x:0,z:10}};
 test('the spike strip catches a car driving over it, not one beside it',()=>{
@@ -31,14 +32,25 @@ test('parked roadblock units stay put, survive resets and can arrest at once',()
  police.setParked([]);assert.equal(police.units.length,0);
  assert.ok(ARREST.card<ARREST.up[0]&&ARREST.card>ARREST.cuff[0],'the BUSTED card comes up while the cuffs go on');
 });
-test('an arrest door uses the car currently driven after switching model and paint',()=>{
+test('an arrest door uses the car currently driven after switching model and paint',(t)=>{useCityStyle({id:'copenhagen'});t.after(()=>useCityStyle(null)); /* Copenhagen behaviour (city-style.js) */
  const scene=new Scene(),renderer=createPlayerCarRenderer(scene),home=makeCar(0,0),travel={homeCar:home,car:home,actor:home,cars:[home]};renderer.sync(travel);
  const world={buildings:{at:()=>null},roads:{at:()=>true},pavement:{at:()=>true}},police={units:[],setParked(){}};
  const block=createRoadblock(scene,{world,police,carModel:renderer.group}),taken={...makeCar(3,4),visual:{type:'van',paint:'#946a2e'}};
  travel.cars.push(taken);travel.car=travel.actor=taken;renderer.sync(travel);block.startArrest(taken);
- const door=block.group.children.at(-1),panel=door.children[0].children[0];
- assert.equal(panel.material.color.getHexString(),'946a2e');assert.ok(Math.abs(panel.geometry.parameters.height-(renderer.group.userData.spec.belt-.3))<1e-9);
- block.clearArrest();
+ const door=renderer.group.children.at(-1),panel=door.children[0].children[0]; // hung on the car model, tilting with it
+ assert.equal(panel.material.color.getHexString(),'946a2e');
+ // the shaped door (skin with its window cut out) runs from the sill to this car's roof line
+ panel.geometry.computeBoundingBox();const bb=panel.geometry.boundingBox,spec=renderer.group.userData.spec;
+ assert.ok(Math.abs(bb.min.y-(.34-.012))<.01&&Math.abs(bb.max.y-(spec.h-.12+.012))<.01,`door ${bb.min.y.toFixed(3)}..${bb.max.y.toFixed(3)} for a ${spec.h} m car`);
+ block.clearArrest();assert.ok(!renderer.group.children.includes(door),'Continue takes the door off the car');
+});
+test('hemmed in by houses, the arrest camera looks down from above the roofs, never from inside a house',()=>{
+ const scene=new Scene(),car=makeCar(0,0),house={at:(x,z)=>Math.hypot(x,z)>3?{}:null}; // only the car's own spot is open
+ const world={buildings:house,cameraBuildings:house,roads:{at:()=>true},pavement:{at:()=>true}},police={units:[],setParked(){}};
+ const block=createRoadblock(scene,{world,police});block.startArrest(car);for(let i=0;i<60;i++)block.update(1/30,car);
+ assert.ok(block.cameraPose().position[1]>15,`camera at ${block.cameraPose().position[1].toFixed(1)} m`);
+ const open=createRoadblock(new Scene(),{world:{...world,buildings:{at:()=>null},cameraBuildings:{at:()=>null}},police});open.startArrest(car);open.update(1/30,car);
+ assert.ok(open.cameraPose().position[1]<5,'a clear street keeps the low view');
 });
 
 function cityFixture(dx=0,dz=0){
@@ -96,6 +108,17 @@ test('a hidden block around a bend remains ahead on the road, while a U-turn can
  assert.ok(roadblockDistanceAhead(plan,{x:100,z:30,heading:Math.PI,speed:10})<plan.distanceAhead,'progress follows the corner');
  assert.equal(roadblockDistanceAhead(plan,{...f.car,heading:Math.PI/2}),null,'heading back up the approach is no longer on the selected route');
 });
+test('houses between the camera and a site round the corner hide it, unless the camera looks over the roofs',()=>{
+ const f=cityFixture();f.graph={nodes:[[-20,0],[100,0],[100,500]],edges:[{from:0,to:1,points:[[-20,0],[100,0]]},{from:1,to:2,points:[[100,0],[100,500]]}]};
+ f.world.roads.at=(x,z)=>x>=-20&&x<=107&&Math.abs(z)<=7||Math.abs(x-100)<=7&&z>=0&&z<=500;
+ const block={height:15};f.world.buildings={at:(x,z)=>x>=20&&x<=92&&z>=12&&z<=600?block:null};
+ const inFrame={isVisible:()=>true,heightAt:()=>0};
+ assert.equal(planRoadblock(f.world,f.graph,f.car,inFrame),null,'frustum alone: in view');
+ const plan=planRoadblock(f.world,f.graph,f.car,{...inFrame,eye:{x:8,y:4,z:0}});assert.ok(plan,'the block of houses hides the side street from a chase camera');
+ assert.ok(plan.centre.z>12);
+ assert.equal(planRoadblock(f.world,f.graph,f.car,{...inFrame,eye:{x:8,y:300,z:0}}),null,'a high camera sees over the roofs');
+ block.height=0;assert.equal(planRoadblock(f.world,f.graph,f.car,{...inFrame,eye:{x:8,y:4,z:0}}),null,'a footprint without a height hides nothing');
+});
 function pursuitFixture(options={}){
  const f=cityFixture(),warnings=[];
  const police={level:0,busted:false,units:[],setParked(cars){this.units=cars.map(p=>({...p,parked:true}));},arrestNow(){this.busted=true;this.level=0;return true;}};
@@ -109,6 +132,12 @@ test('five-star deployment waits once, warns, and does not escalate ordinary dri
  f.police.level=5;f.tick(.5);assert.equal(f.block.snapshot().phase,'waiting');assert.equal(f.warnings.length,0);
  f.tick(1);assert.equal(f.block.snapshot().phase,'warning');assert.equal(f.block.deployed,false);assert.equal(f.warnings.length,1);
  f.tick(2);assert.equal(f.block.deployed,true);assert.ok(f.police.units.every(u=>u.parked));assert.equal(f.police.level,5);
+});
+test('the site search is spread over frames and finds the same site as planned at once',()=>{
+ const f=pursuitFixture({config:{delay:[1,1],warningLead:2,retry:2,maxAttempts:3,sliceMs:0}});f.police.level=5;
+ let steps=0;while(f.block.snapshot().phase!=='warning'&&steps<200){f.tick(.1);steps++;}
+ assert.ok(steps>12,`one piece of work a step: ${steps} steps (11 when planned in one go)`);assert.equal(f.block.snapshot().phase,'warning');
+ const at=planRoadblock(f.world,f.graph,f.car,hidden);assert.deepEqual(f.block.snapshot().pending.centre,at.centre);
 });
 test('chance is rolled once per pursuit, with bounded retries for missing sites',()=>{
  let draws=0;const skipped=pursuitFixture({random:()=>{draws++;return .99;}});skipped.police.level=5;skipped.tick(80);
@@ -137,6 +166,13 @@ test('deployed spikes shred tyres, arrest the stopped driver and rearm after cle
  assert.equal(f.block.deployed,true,'a new pursuit after Continue can deploy');
  f.police.level=0;f.tick(.1,{started:false});assert.equal(f.block.deployed,false,'escaping on foot still cleans up patrol cars');
  f.block.reset();assert.equal(f.block.snapshot().phase,'idle');assert.equal(f.block.plan,null);
+});
+test('an arrest on foot is made by the officers already out, from where they stand',()=>{
+ const f=pursuitFixture();f.car.travelMode='walk';const look={tag:'drawn'};
+ f.police.units=[{id:'u1',x:f.car.x+90,z:f.car.z,heading:0,officer:{x:f.car.x+1,z:f.car.z+.4,heading:1,back:false,look}},{id:'u2',x:f.car.x+95,z:f.car.z,heading:0,officer:{x:f.car.x-.6,z:f.car.z+.9,heading:2,back:false}}];
+ f.block.startArrest(f.car);const [lead,second]=f.block.snapshot().arrest.officers;
+ assert.ok(Math.hypot(lead.x-f.car.x-1,lead.z-f.car.z-.4)<.01||Math.hypot(lead.x-f.car.x+.6,lead.z-f.car.z-.9)<.01,'the lead starts where an officer on foot stood');
+ assert.ok(Math.hypot(second.x-f.car.x,second.z-f.car.z)<2,'and so does the second, not 90 m off at the car');
 });
 test('walk, bike and scooter arrests stay upright and never create a phantom car door',()=>{
  for(const mode of ['walk','bike','scooter']){

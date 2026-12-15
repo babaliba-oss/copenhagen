@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {trunkRadius,trunkObstacle,createTreeTrunks,LaneIndex,TRUNK_RADIUS} from '../src/tree-trunks.js';
+import {trunkRadius,trunkObstacle,createTreeTrunks,LaneIndex,TRUNK_RADIUS,offCarriageway} from '../src/tree-trunks.js';
 import {WorldObjects} from '../src/world-objects.js';
 import {SpatialIndex} from '../src/geo.js';
 import {makeCar,driveStep} from '../src/physics.js';
@@ -53,7 +53,7 @@ test('a car at 100 km/h stops at a trunk without passing through it',()=>{
  const z=car.z;for(let i=0;i<30;i++)driveStep(car,new Set(['KeyS']),1/30,worldFor(objects));assert.ok(car.z>z+.2);
 });
 
-test('a scooter that hits a trunk at speed crashes; a walker is blocked by it',()=>{
+test('a scooter that hits a trunk at speed crashes; a walker never walks through it',()=>{
  const tree=trunkObstacle({p:[0,-12],size:'30 - 50 cm'}),world=worldFor(new WorldObjects([tree]));
  const travel=new PlayerTravel(makeCar(30,10,0),world);travel.interact();assert.equal(travel.mode,'walk');
  const scooter=travel.rides.find(r=>r.mode==='scooter');Object.assign(travel.actor,{x:scooter.x,z:scooter.z});assert.ok(travel.interact(scooter.id).ok);
@@ -62,9 +62,11 @@ test('a scooter that hits a trunk at speed crashes; a walker is blocked by it',(
  assert.ok(crashed>=CRASH_SPEED,'the scooter crashed into the trunk');assert.equal(travel.mode,'walk');assert.ok(scooter.fallen,'the scooter tipped over');
  for(let i=0;i<60*6;i++)travel.step(new Set(),1/60);assert.ok(!travel.actor.knockdown);
  Object.assign(travel.actor,{x:0,z:-9,heading:0,speed:0});
- for(let i=0;i<60*4;i++)travel.step(new Set(['KeyW','ShiftLeft']),1/60);
- assert.ok(travel.actor.z>-12+tree.radius+.28-.02,`walker stopped at the trunk (z ${travel.actor.z.toFixed(2)})`);
- assert.equal(world.objects.overlap(travel.actor,{halfWidth:.28,halfLength:.28}),null);
+ for(let i=0;i<60*4;i++){travel.step(new Set(['KeyW','ShiftLeft']),1/60);assert.equal(world.objects.overlap(travel.actor,{halfWidth:.28,halfLength:.28}),null,'never inside the trunk');}
+ // in clear space a walker pushing straight at a trunk goes round it instead of sticking to it
+ const clear=worldFor(new WorldObjects([tree])),walker=new PlayerTravel(makeCar(30,10,0),clear);walker.interact();Object.assign(walker.actor,{x:0,z:-9,heading:0,speed:0});
+ for(let i=0;i<60*4;i++)walker.step(new Set(['KeyW','ShiftLeft']),1/60);
+ assert.ok(walker.actor.z<-12-tree.radius,`walked round the trunk (z ${walker.actor.z.toFixed(2)})`);
 });
 
 test('NPC scooters that follow mapped paths can opt out of trunks',()=>{
@@ -95,3 +97,13 @@ for(const [id,root] of [['helsinki','public/data'],['tampere','public/cities/tam
   for(const o of obstacles)if(lanes.distance(o.x,o.z)<o.radius+1.05)assert.ok(world.pavement.at(o.x,o.z),`${o.id} in a lane`);
   assert.ok(trunks.stats.laneDropped<100,JSON.stringify(trunks.stats));
  });
+
+test('a tree point inside a drawn carriageway is moved out to the kerb, or dropped when the far side is a house or road',()=>{
+ const road={kind:'Ajorata',rings:[[[-50,-4],[50,-4],[50,4],[-50,4]]]},walk=square(-50,4,100,4);
+ const world={roads:new SpatialIndex([road]),pavement:new SpatialIndex([walk,square(-50,-4,100,8)]),buildings:new SpatialIndex([square(18,-8,6,4)])};
+ const trunks=createTreeTrunks({lanes:[]}),trees=[{p:[0,3.8]},{p:[10,2.5]},{p:[20,-3]},{p:[30,6]}];
+ const {draw}=trunks.build(trees,world);
+ assert.deepEqual(draw.map(t=>t.p),[[0,3.8],[10,4.52],[30,6]],'at the kerb line it stays; 1.5 m in, it goes onto the footway; by a house it is dropped');
+ assert.equal(trunks.stats.carriagewayMoved,1);assert.equal(trunks.stats.carriagewayDropped,1);
+ assert.equal(offCarriageway({roads:new SpatialIndex([{kind:'traffic_island',rings:road.rings}])},0,0),false,'islands are not carriageway');
+});

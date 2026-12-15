@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {groundAt} from '../terrain.js';
-import {pointInPolygon} from '../geo.js';
+import {pointInPolygon,SpatialIndex} from '../geo.js';
 import {createInstancedPeople} from '../market-life.js';
+import {solidBox} from '../world-objects.js';
+import {createKnockables} from '../knockables.js';
+const WAGONS=/^(handcart|haywagon|farm-wagon|covered-wagon)$/;
 
 // Copenhagen 1760 street life the traffic simulation does not give: crowds on the squares, sailors and
 // dock hands on the quays among barrels, crates and sacks, soldiers at the city gates, handcarts and hay
@@ -27,13 +30,16 @@ const ANIMALS={
  pig:()=>mergeGeometries([paint(new THREE.SphereGeometry(.35,10,8).scale(1.5,.9,.9).translate(0,.45,0),'#e2a99a'),paint(new THREE.SphereGeometry(.18,8,6).translate(.55,.5,0),'#e2a99a'),paint(new THREE.CylinderGeometry(.08,.08,.08,8).rotateZ(Math.PI/2).translate(.72,.5,0),'#c98a80')])};
 const rnd=seed=>()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
 
-export function createPeriodLife({city,world,water=[],squares=[],gates=[],animalModels={},propModels={}}){ // animalModels: Blender pig/hen/goose (scripts/blender/animals.py) where loaded; propModels: farm-wagon, covered-wagon (CC BY agt14032013), and the barrel and crate (CC BY RipeR / SomeKevin) for the cargo on the quays
+export function createPeriodLife({city,world,water=[],squares=[],gates=[],animalModels={},propModels={},bare=null,parks=[],walks=null}){ // animalModels: Blender pig/hen/goose (scripts/blender/animals.py) where loaded; propModels: farm-wagon, covered-wagon (CC BY agt14032013), and the barrel and crate (CC BY RipeR / SomeKevin) for the cargo on the quays
  const group=new THREE.Group();group.name='1760 street life';const r=rnd(1760);
  const wet=(x,z)=>water.some(w=>{const b=w.bbox;return (!b||x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3])&&pointInPolygon(x,z,w.rings);});
- const free=(x,z,rad=.6)=>!world.buildings.at(x,z)&&!wet(x,z)&&!world.buildings.at(x+rad,z)&&!world.buildings.at(x-rad,z)&&!world.buildings.at(x,z+rad)&&!world.buildings.at(x,z-rad);
+ // off the roads too: wagons, crowds and pigs stood in the coaches' lanes, and nothing there collides with them
+ const free=(x,z,rad=.6)=>!world.roads.at(x,z)&&!world.buildings.at(x,z)&&!wet(x,z)&&!world.buildings.at(x+rad,z)&&!world.buildings.at(x-rad,z)&&!world.buildings.at(x,z+rad)&&!world.buildings.at(x,z-rad);
+ // bare (the terrain ground's heightAt): off the roads, pavements and parks no surface is drawn and the bare ground lies under the height field (8 cm plus its triangles' sag, 50 cm beside lawns): cargo on the quays stood up to 1.2 m over it
+ const parked=bare&&parks.length?new SpatialIndex(parks):null,ground=(x,z)=>{const g=groundAt(x,z);if(!bare||world.roads.at(x,z)||world.pavement?.at(x,z)||parked?.at(x,z))return g;const b=bare(x,z);return b==null?g:Math.min(g,b);};
  const crowds=new Map(),props={},animals=[];
  const cellOf=(x,z)=>`${Math.floor(x/350)},${Math.floor(z/350)}`;
- const person=(x,z,extra={})=>{if(!free(x,z))return false;const k=cellOf(x,z);if(!crowds.has(k))crowds.set(k,[]);crowds.get(k).push({x,z,heading:r()*Math.PI*2,pose:r()<.6?'chat':'browse',walking:false,...extra});return true;};
+ const person=(x,z,extra={})=>{if(!free(x,z))return false;const k=cellOf(x,z);if(!crowds.has(k))crowds.set(k,[]);const p={x,z,heading:r()*Math.PI*2,pose:r()<.6?'chat':'browse',walking:false,...extra},drop=ground(x,z)-groundAt(x,z);if(drop<-.05)p.groundY=drop+.02;crowds.get(k).push(p);return true;}; // groundY: off the paving (the sailors on the quays) on the bare ground drawn there, not .13 over the field
  const prop=(kind,x,z,yaw=r()*6.28)=>{if(!free(x,z,.5))return;(props[kind]??=[]).push([x,z,yaw]);};
  // squares: market crowd in small groups facing each other, a cart or two, hens about
  for(const sq of squares){
@@ -70,11 +76,25 @@ export function createPeriodLife({city,world,water=[],squares=[],gates=[],animal
  // props (one instanced mesh per kind per 400 m chunk)
  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85});const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),UP=new THREE.Vector3(0,1,0);
  const chunks=[];
+ const bodies=[]; // the market's carts and wagons are solid (main.js gathers group.worldObjects): you drove through them
+ // walks (mobility footways): a wagon standing across one had walkers pass through it (7 of 25 on the squares; dropping the footways instead took 722 m of them)
+ const paths=new Map();if(walks?.edges)for(const e of walks.edges){if(e.crossing)continue;const P=e.points;for(let i=1;i<P.length;i++){const a=P[i-1],q=P[i];for(let gx=Math.floor(Math.min(a[0],q[0])/10);gx<=Math.floor(Math.max(a[0],q[0])/10);gx++)for(let gz=Math.floor(Math.min(a[1],q[1])/10);gz<=Math.floor(Math.max(a[1],q[1])/10);gz++){const k=gx*100003+gz;let l=paths.get(k);if(!l)paths.set(k,l=[]);l.push([a,q]);}}}
+ const onFootway=(x,z,yaw,hw,hd)=>{const c=Math.cos(yaw),s=Math.sin(yaw),r=Math.hypot(hw,hd),loc=([px,pz])=>{const dx=px-x,dz=pz-z;return [dx*c-dz*s,dx*s+dz*c];}; /* solidBox's frame: width along a, depth along b */
+  for(let gx=Math.floor((x-r)/10);gx<=Math.floor((x+r)/10);gx++)for(let gz=Math.floor((z-r)/10);gz<=Math.floor((z+r)/10);gz++)for(const [a,q] of paths.get(gx*100003+gz)||[]){const p=loc(a),e=loc(q),dx=e[0]-p[0],dz=e[1]-p[1];let t0=0,t1=1,hit=true;
+   for(const [pp,qq] of [[-dx,p[0]+hw],[dx,hw-p[0]],[-dz,p[1]+hd],[dz,hd-p[1]]]){if(pp===0){if(qq<0){hit=false;break;}continue;}const t=qq/pp;if(pp<0){if(t>t1){hit=false;break;}if(t>t0)t0=t;}else{if(t<t0){hit=false;break;}if(t<t1)t1=t;}}if(hit)return true;}
+  return false;};
+ const knockables=[]; // the quay cargo tumbles when the coach drives into it (knockables.js; main.js steps them): 1,339 barrels, crates and sacks had no collision and the coach passed through them
  for(const [kind,list] of Object.entries(props)){const geo=propModels[kind]||PROPS[kind]?.();if(!geo)continue;const by=new Map();
+  if(/^(barrel|crate|sack)$/.test(kind)){if(!geo.boundingBox)geo.computeBoundingBox();const {min,max}=geo.boundingBox,k=createKnockables(list.map(([x,z,yaw],i)=>({id:`1760-${kind}-${i}`,x,z,yaw,drop:ground(x,z)-groundAt(x,z)})),[{geometry:geo,material:mat}],{radius:Math.max(.2,Math.min(max.x-min.x,max.z-min.z)/2),range:520});k.group.name=`1760 ${kind}`;group.add(k.group);knockables.push(k);continue;}
+  if(WAGONS.test(kind)){if(!geo.boundingBox)geo.computeBoundingBox();const {min,max}=geo.boundingBox,cx=(min.x+max.x)/2,cz=(min.z+max.z)/2;
+   const kept=list.filter(([x,z,yaw],i)=>{const c=Math.cos(yaw),s=Math.sin(yaw),b=solidBox({id:`1760-${kind}-${i}`,name:kind.replace('-',' '),x:x+cx*c+cz*s,z:z-cx*s+cz*c,width:max.x-min.x,depth:max.z-min.z,yaw});
+    if(b.rings[0].some(([px,pz])=>world.roads.at(px,pz)||world.buildings.at(px,pz))||onFootway(x+cx*c+cz*s,z-cx*s+cz*c,yaw,(max.x-min.x)/2+.5,(max.z-min.z)/2+.5))return false;bodies.push(b);return true;}); // only its middle was checked: wagons stood half in a house wall or out in the lane
+   list.splice(0,list.length,...kept);}
   for(const it of list){const k=`${Math.floor(it[0]/400)},${Math.floor(it[1]/400)}`;if(!by.has(k))by.set(k,[]);by.get(k).push(it);}
   for(const its of by.values()){const im=new THREE.InstancedMesh(geo,mat,its.length);im.name=`1760 ${kind}`;im.castShadow=true;im.receiveShadow=true;
-   its.forEach(([x,z,yaw],i)=>im.setMatrixAt(i,m4.compose(v.set(x,groundAt(x,z),z),q.setFromAxisAngle(UP,yaw),one)));im.computeBoundingSphere();group.add(im);
+   its.forEach(([x,z,yaw],i)=>im.setMatrixAt(i,m4.compose(v.set(x,ground(x,z),z),q.setFromAxisAngle(UP,yaw),one)));im.computeBoundingSphere();group.add(im);
    chunks.push({im,x:its.reduce((s,p)=>s+p[0],0)/its.length,z:its.reduce((s,p)=>s+p[1],0)/its.length});}}
+ paths.clear(); // the footway grid was only for placing the wagons: update() shares this scope and kept it (~7 MB on a phone)
  // animals: flocks pecking about an anchor
  const flocks=[];
  for(const kind of Object.keys(ANIMALS)){const fl=animals.filter(a=>a.kind===kind);if(kind==='pig')for(const sq of squares.slice(0,6))fl.push({kind:'pig',x:sq.x+(r()-.5)*24,z:sq.z+(r()-.5)*24,n:1+Math.floor(r()*2)});
@@ -95,8 +115,9 @@ export function createPeriodLife({city,world,water=[],squares=[],gates=[],animal
    f.im.visible=any;if(any)f.im.instanceMatrix.needsUpdate=true;}
  }
  const people=[...crowds.values()].reduce((n,l)=>n+l.length,0);
+ group.worldObjects=bodies;
  group.userData={people,props:Object.fromEntries(Object.entries(props).map(([k,l])=>[k,l.length])),animals:flocks.reduce((n,f)=>n+f.members.length,0),batches:batches.length};
- return {group,update};
+ return {group,update,knockables};
 }
 
 // Modern Copenhagen: tourists and locals gathered at the named places (start points) the way the squares

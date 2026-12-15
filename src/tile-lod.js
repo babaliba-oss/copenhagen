@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {shellColourAttribute,shellHeightAttribute,creasedShellNormals} from './shell-colors.js';
+import {shellColourAttribute,shellHeightAttribute,shellOriginAttribute,creasedShellNormals} from './shell-colors.js';
 import {facadeGrain} from './facade-grain.js';
 import {copenhagenStyle} from './city-style.js';
 
@@ -60,7 +60,7 @@ export function createShellMask(count){
   set(i,v){v=Math.max(0,Math.min(1,v));if(i>255||data[i]===v)return;if(data[i]>0&&v===0)shown--;else if(data[i]===0&&v>0)shown++;data[i]=v;},
   get(i){return data[i];}};
 }
-const MASK_VERTEX='\nvMask=1.;if(uMaskOn>.5&&aBid<255.5){int b=int(aBid+.5);vMask=uMask[b>>2][b&3];}if(vMask<.002)gl_Position=vec4(0.,0.,2.,1.);';
+const MASK_VERTEX='\nvMask=1.;if(uMaskOn>.5&&aBid<255.5){int b=int(aBid+.5);vMask=dot(uMask[b>>2],vec4(equal(ivec4(b&3),ivec4(0,1,2,3))));}if(vMask<.002)gl_Position=vec4(0.,0.,2.,1.);';
 function maskShader(material,uniforms,{fragment=true}={}){
  const prev=material.onBeforeCompile,prevKey=material.customProgramCacheKey;
  material.onBeforeCompile=(shader,renderer)=>{prev?.call(material,shader,renderer);Object.assign(shader.uniforms,uniforms);
@@ -77,7 +77,7 @@ export function createMergedShells(array,parts,textures,mask=null,normals=null){
   geometry.setAttribute('position',new THREE.InterleavedBufferAttribute(buffer,3,0));geometry.setAttribute('uv',new THREE.InterleavedBufferAttribute(buffer,2,3));if(normals?.[ri]?.length===(r.end-r.start)*3)geometry.setAttribute('normal',new THREE.BufferAttribute(normals[ri],3));else shellNormalsFor(geometry);geometry.computeBoundingSphere();
   const texture=r.texture?textures.get(r.texture)||null:null;
   const styled=copenhagenStyle(); // Copenhagen: untextured shells carry part colours, wall grain and windows; other cities keep the plain colour
-  if(!texture&&styled){geometry.setAttribute('color',shellColourAttribute(array,parts,r.start,r.end));geometry.setAttribute('aRel',shellHeightAttribute(array,parts,r.start,r.end));}
+  if(!texture&&styled){geometry.setAttribute('color',shellColourAttribute(array,parts,r.start,r.end));geometry.setAttribute('aRel',shellHeightAttribute(array,parts,r.start,r.end));geometry.setAttribute('aOrg',shellOriginAttribute(array,parts,r.start,r.end));}
   const material=texture?new THREE.MeshStandardMaterial({map:texture,roughness:.86,side:THREE.DoubleSide}):styled?facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86,side:THREE.DoubleSide}),{windows:true}):new THREE.MeshStandardMaterial({color:r.color||'#aca79a',roughness:.86,side:THREE.DoubleSide});
   const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=false;mesh.receiveShadow=true;mesh.userData.range=[r.start,r.end]; // source vertex range (occlusion tests per part)
   if(mask){const bid=new Float32Array(r.end-r.start);for(const p of parts)if(p.start>=r.start&&p.start<r.end)bid.fill(index.get(p),p.start-r.start,p.start-r.start+p.count);geometry.setAttribute('aBid',new THREE.BufferAttribute(bid,1));
@@ -122,7 +122,7 @@ export function applyMeshLod(mesh,level,focus,bands=LOD){
  // A landed building (part index and tile mask set by main.js) beyond bands.building is drawn by the merged shell:
  // its own meshes hide and its part is unmasked. The decision lives on the building's shared occlusion state.
  const o=u.occlusion;let detailed=true;
- if(u.mask&&u.part!==undefined&&o){const want=level==='near'&&d<bands.building+(o.detailed===false?0:20);if(o.detailed!==want){o.detailed=want;if(mesh.parent)u.mask.set(u.part,want?0:1);}detailed=want;}
+ if(u.mask&&u.part!==undefined&&o){const want=level==='near'&&d<bands.building+(o.detailed===false?0:20);if(o.detailed!==want&&mesh.parent){o.detailed=want;u.mask.set(u.part,want?0:1);}detailed=want;} /* not before it joins the tile: the state recorded with the mask unwritten left the merged shell drawn under the landed building (applyPartLod saw nothing to change) */
  const hero=!!u.shell&&u.role==='detail';
  mesh.visible=level==='near'?detailed&&!!(u.shell||u.provisional||d<bands.detail):hero;
  mesh.castShadow=!!u.shell&&!u.castByTile&&level==='near'&&mesh.visible&&d<bands.shadow;

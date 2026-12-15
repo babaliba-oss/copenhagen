@@ -417,9 +417,9 @@ export function uniformTorsoGeometry(){
 }
 // Default Finnish police: dark navy patrol jacket with reflective POLIISI across the
 // back, or a fluorescent yellow vest with silver bands and POLIISI on a navy panel.
-// A city sets its own text and colours (city.json → "police", src/city-liveries.js).
-export const POLICE_UNIFORM={navy:'#1b2436',trousers:'#1a2232',vest:'#d4e03c',reflective:'#c8ccd0',text:'POLIISI'};
-export function setPoliceUniform({label,uniform}){Object.assign(POLICE_UNIFORM,{navy:uniform.jacket,trousers:uniform.trousers,vest:uniform.vest,reflective:uniform.reflective,text:label});return POLICE_UNIFORM;}
+// A city sets its own text and colours (city.json → "police", src/city-liveries.js). `stripe`: Danish politi wear a hi-vis chest band edged in reflective silver.
+export const POLICE_UNIFORM={navy:'#1b2436',trousers:'#1a2232',vest:'#d4e03c',reflective:'#c8ccd0',text:'POLIISI',stripe:null};
+export function setPoliceUniform({label,uniform}){Object.assign(POLICE_UNIFORM,{navy:uniform.jacket,trousers:uniform.trousers,vest:uniform.vest,reflective:uniform.reflective,text:label,stripe:label==='POLITI'?uniform.vest:null});return POLICE_UNIFORM;}
 function uniformTexture(kind){
  if(typeof document==='undefined')return null;
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;const ctx=canvas.getContext('2d'),U=POLICE_UNIFORM;
@@ -431,7 +431,7 @@ function uniformTexture(kind){
   band(.55,.8,U.navy,.36,.64);text(U.text,.5,.675,.2,.25,U.reflective);
   band(.62,.7,U.navy,.84,.96);text(U.text,.9,.66,.07,.1,U.vest);
  }else{
-  band(0,1,U.navy);band(.06,.1,'#11161f');text(U.text,.5,.66,.17,.24,U.reflective);
+  band(0,1,U.navy);band(.06,.1,'#11161f');if(U.stripe){band(.4,.56,U.stripe);band(.4,.43,U.reflective);band(.53,.56,U.reflective);}text(U.text,.5,.66,.17,.24,U.reflective);
   band(.64,.69,U.reflective,.86,.94);band(.6,.7,'#2a3550',.06,.12);
  }
  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;

@@ -50,3 +50,32 @@ test('the tree models stand with their root flare below the ground', async () =>
  assert.ok(Math.abs(parts[0].geometry.boundingBox.max.y-.84)<1e-6);assert.ok(Math.abs(parts[1].geometry.boundingBox.max.y-.84)<1e-6,'the crown comes down with the trunk');
  assert.ok(ROOT.oak>ROOT.linden&&ROOT.linden>0,'the oak has the bigger roots');
 });
+
+test('detailed crowns dissolve near the camera', async () => {
+ const THREE=await import('three');const {createEzTrees,LEAF_NEAR}=await import('../src/ez-trees.js');
+ const {group}=createEzTrees([{x:0,z:0,y:0,kind:3,width:6,height:10,yaw:0,tint:1}]);
+ const leaves=group.children.find(m=>/\/1$/.test(m.name)),bark=group.children.find(m=>/\/0$/.test(m.name));
+ assert.ok(leaves.material.userData.nearFade&&bark.material.userData.nearFade);
+ const shader={fragmentShader:THREE.ShaderLib.physical.fragmentShader,uniforms:{}};
+ leaves.material.onBeforeCompile(shader);assert.match(shader.fragmentShader,/length\(vViewPosition\)/);assert.match(shader.fragmentShader,/discard/);
+ assert.ok(LEAF_NEAR.to<8,'the car, 8 m ahead of the lens, keeps the crowns over it');
+});
+test('phones thin dense plantings beyond the near level, never a street row or a lone tree', async () => {
+ const {thinDense,THIN}=await import('../src/tree-species.js');
+ const grove=[];for(let i=0;i<12;i++)for(let j=0;j<12;j++)grove.push({p:[i*5,j*5],species:'TILIA',height:14}); // 60 m square, 5 m apart
+ const row=[];for(let i=0;i<30;i++)row.push({p:[500+i*9,0],species:'TILIA',height:14}); // a street row, 9 m apart
+ const lone={p:[-400,-400],species:'ACER',height:12},trees=[...grove,...row,lone],t=thinDense(trees);
+ const g=a=>a.slice(0,grove.length),dropped=a=>a.filter(v=>v===1).length;
+ assert.ok(dropped(g(t.mid))>grove.length/2&&dropped(g(t.mid))<grove.length*.95,`grove mid ${dropped(g(t.mid))}`);
+ assert.ok(dropped(g(t.far))>=dropped(g(t.mid)),'far thinned at least as much as mid');
+ assert.ok(g(t.mid).includes(2),'some crowns kept');
+ assert.equal(t.mid.slice(grove.length).filter(Boolean).length,0,'row and lone tree untouched');
+ // kept crowns stay at least THIN.mid apart
+ const kept=grove.filter((_,i)=>t.mid[i]===2);for(const a of kept)for(const b of kept)if(a!==b)assert.ok(Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1])>=THIN.mid);
+ // in the scene: a thinned grove tree is hidden at mid, kept at near; without thin all show
+ const far=[...grove.map(x=>({...x,p:[x.p[0]+200,x.p[1]]}))];
+ const on=createSpeciesTrees(far,{thin:{}}),off=createSpeciesTrees(far);
+ on.update({x:0,z:0});off.update({x:0,z:0});
+ assert.equal(off.levels().mid,far.length);assert.ok(on.levels().mid<far.length*.5,`mid shown ${on.levels().mid}`);assert.ok(on.stats.thinned.mid>0);
+ on.update({x:230,z:30});const lv=on.levels();assert.ok(lv.near>0&&lv.near<far.length,'near crowns within 30 m only');assert.equal(lv.near+lv.mid,far.length,'every grove tree drawn within the near range');
+});

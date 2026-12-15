@@ -19,10 +19,11 @@ export function isBenignError(error,message=''){
 // can still show a usable recovery screen. Recovery is always the player's choice.
 export function createGameResilience({win=window,doc=document,screen=createLoadingScreen(doc),reload=()=>win.location.reload(),log=console.error}={}){
  const canvas=doc.getElementById('world'),button=doc.getElementById('start-btn');
- const listeners=[],stopListeners=new Set();let stopped=false,kind=null;
+ const listeners=[],stopListeners=new Set();let stopped=false,kind=null,leaving=false,leaveTimer=null,held=null;
  const listen=(target,type,handler,capture=false)=>{target?.addEventListener(type,handler,capture);listeners.push(()=>target?.removeEventListener(type,handler,capture));};
  const fail=(error,source='runtime')=>{
   if(stopped)return false;
+  if(leaving){held??=[error,source];return false;} // leaving the page (a link, Tab+Enter on the welcome card while it loads): the browser cancels the downloads, which is no failure to show or record
   stopped=true;kind=source;
   const detail=String(error?.message||error||'Unknown error');
   const frame=String(error?.stack||'').split('\n').map(l=>l.trim()).find(l=>/:\d+:\d+\)?$/.test(l))||'';
@@ -31,21 +32,26 @@ export function createGameResilience({win=window,doc=document,screen=createLoadi
   doc.body.classList.add('game-failed');
   for(const dialog of doc.querySelectorAll('dialog[open]'))dialog.close();
   for(const stop of stopListeners){try{stop();}catch(e){log('Could not stop a game subsystem:',e);}}
-  if(source==='graphics-lost')screen.error('The browser lost its graphics connection. Close other graphics-heavy tabs, then reload to restart.',{title:'Graphics connection lost',detail:report});
-  else if(/webgl|graphics context/i.test(detail))screen.error('This browser could not start 3D graphics. Enable hardware acceleration or try another browser, then reload.',{title:'3D graphics unavailable',detail:report});
+  const where=[win.__bootStage&&!doc.body.classList.contains('driving')?`while loading: ${win.__bootStage}`:'while playing',win.__gpu].filter(Boolean).join(' · ');
+  try{localStorage.setItem('gpu-lost-at',where);localStorage.setItem('last-failure',JSON.stringify({at:Date.now(),kind,where,detail:detail.slice(0,300),stack:String(error?.stack||'').slice(0,600)}));}catch{}
+  if(source==='graphics-lost')screen.error('The browser lost its graphics connection (usually out of graphics memory on a phone). Close other tabs, then reload: the game will restart without shadows, which some phone GPUs can\'t draw.',{title:'Graphics connection lost',detail:`${where} · ${report}`});
+  else if(/webgl|graphics context/i.test(detail))screen.error('This browser could not start 3D graphics. On Android, Chrome and Brave block 3D for a site after a graphics crash: close the browser completely (swipe it away), open it again and reload. Otherwise enable hardware acceleration or try another browser.',{title:'3D graphics unavailable',detail:report});
   else if(source==='startup')screen.error('The game could not finish loading. Check your connection, then reload to try again.',{detail:report});
-  else screen.error('The game stopped unexpectedly. Reload to restart from your chosen city.',{title:'The game stopped',detail:report});
+  else screen.error('The game stopped unexpectedly. Reload to restart from your chosen city.',{title:'The game stopped',detail:`${where} · ${report}`});
   log(`Worldhood ${source} failure:`,error);
   button?.focus();
   return true;
  };
  listen(canvas,'webglcontextlost',event=>{
+  try{localStorage.setItem('gpu-lost',String(Date.now()));}catch{} // the next start begins at the lowest quality (main.js)
   event.preventDefault(); // Allow the browser to restore the context, without an automatic reload loop.
   fail(new Error('WebGL context lost'),'graphics-lost');
  });
  listen(canvas,'webglcontextrestored',()=>{
   if(kind==='graphics-lost')screen.error('Graphics is available again. Reload to restart the game.',{title:'Ready to restart'});
  });
+ listen(win,'beforeunload',()=>{leaving=true;win.clearTimeout?.(leaveTimer);leaveTimer=win.setTimeout?.(()=>{leaving=false;if(held)fail(...held);held=null;},5000);}); // still here 5 s later (a download, a cancelled navigation): a failure held meanwhile shows after all
+ listen(win,'pageshow',()=>{leaving=false;held=null;win.clearTimeout?.(leaveTimer);}); // back from the back/forward cache: the cancelled downloads were the navigation's
  listen(win,'error',event=>{if(event.error&&!isBenignError(event.error,event.message))fail(event.error);}); // Ignore optional image/font resource events.
  listen(win,'unhandledrejection',event=>{if(isBenignError(event.reason))log('Ignored a harmless browser error:',event.reason);else fail(event.reason);});
  // These capture listeners precede gameplay handlers, including the existing

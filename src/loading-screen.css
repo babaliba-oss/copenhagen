@@ -1,5 +1,5 @@
 /* One welcome panel, with the live city left in view. */
-body.booting :is(.topbar,.location-tag,.dashboard,.right-tools,.landmark-label,#wanted,#location-readout,#touch-controls,#touch-aux,.vignette){visibility:hidden;pointer-events:none}
+body.booting :is(.topbar,.location-tag,.dashboard,.right-tools,.bottomline,.landmark-label,#wanted,#location-readout,#touch-controls,#touch-aux,.vignette){visibility:hidden;pointer-events:none}
 
 /* Type system for the card. Two faces, one scale, one spacing rhythm:
    display  Spectral  — wordmark, tagline (second line 20), place name (28 / 28 / 20)
@@ -10,7 +10,7 @@ body.booting :is(.topbar,.location-tag,.dashboard,.right-tools,.landmark-label,#
  --t-12:12px;--t-14:14px;--t-16:16px;--t-20:20px;--t-28:28px;
  --s-4:4px;--s-8:8px;--s-12:12px;--s-16:16px;--s-24:24px;--s-32:32px;
  --pad:32px;--muted:#67645c;--soft:#30312e14;
- position:absolute;inset:auto auto 38px 38px;width:384px;max-width:calc(100% - 32px);max-height:calc(100dvh - 76px);height:auto;overflow:auto;overscroll-behavior:contain;
+ position:absolute;inset:auto auto 38px 38px;width:384px;max-width:calc(100% - 32px);max-height:calc(var(--app-h,100dvh) - 76px);height:auto;overflow:auto;overscroll-behavior:contain;
  padding:var(--pad) var(--pad) var(--s-24);background:#f8f5eef7;color:var(--ink);border:1px solid #fffc;border-radius:12px;box-shadow:0 8px 32px #25241f20;transform:none;transition:opacity .25s,visibility .25s;z-index:40;scrollbar-width:thin;
  font-family:var(--ui);font-size:var(--t-14);line-height:20px;
 }
@@ -31,7 +31,7 @@ body.booting :is(.topbar,.location-tag,.dashboard,.right-tools,.landmark-label,#
 /* UI: DM Sans */
 #intro.boot-screen .boot-place-label{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s-12);margin:0 0 var(--s-8);font:600 var(--t-12)/16px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 #intro:not(.ready) .boot-place-label{display:none}
-#intro .start-count{font:500 var(--t-12)/16px var(--ui);letter-spacing:0;font-variant-numeric:tabular-nums;text-transform:none}
+#intro .start-count{flex:none;white-space:nowrap;font:500 var(--t-12)/16px var(--ui);letter-spacing:0;font-variant-numeric:tabular-nums;text-transform:none}
 
 /* ‹ Place name ›: a control the same width and radius as the button below it. */
 #intro .start-picker{display:flex;align-items:center}
@@ -62,6 +62,12 @@ body.booting :is(.topbar,.location-tag,.dashboard,.right-tools,.landmark-label,#
 #load-percent{font-variant-numeric:tabular-nums;white-space:nowrap}
 #intro .load-progress{display:block;height:3px;background:#30312e20;margin:var(--s-12) 0 var(--s-4);overflow:hidden}
 #intro #load-fill{width:0;background:var(--orange);transition:width .3s;height:100%}
+/* While it loads: what to do first and the few controls that matter (keys, or the touch buttons on a phone: style.css swaps them). */
+.boot-tips{margin-top:var(--s-12)}
+#intro.boot-screen .boot-first{max-width:none;margin:0 0 var(--s-8);font:500 var(--t-14)/20px var(--ui);color:var(--ink);text-align:left}
+.boot-tips .boot-controls{margin-bottom:0}
+#intro.boot-screen .boot-tips .boot-touch{margin-bottom:0}
+#intro.failed .boot-tips{display:none}
 
 /* A deeper orange than the brand dot so the 16 px label reads at 4.5:1 or better. */
 #intro .primary-btn{width:100%;min-height:56px;margin:0;padding:0 var(--s-16) 0 var(--s-24);border-radius:8px;background-color:#bf4d2b;font:700 var(--t-16)/24px var(--ui);letter-spacing:0}
@@ -101,7 +107,7 @@ body.game-failed #intro{z-index:1000;pointer-events:auto}
 
 /* Phones (portrait) */
 @media(max-width:700px){
- #intro.boot-screen{--pad:24px;left:16px;bottom:max(16px,env(safe-area-inset-bottom));width:358px;max-width:calc(100% - 32px);max-height:calc(100dvh - 32px);padding-bottom:var(--s-16)}
+ #intro.boot-screen{--pad:24px;left:16px;bottom:max(16px,env(safe-area-inset-bottom));width:358px;max-width:calc(100% - 32px);max-height:calc(var(--app-h,100dvh) - 32px);padding-bottom:var(--s-16)}
 }
 @media(pointer:coarse){
  .boot-footer a{display:inline-flex;align-items:center;min-height:44px}
@@ -114,7 +120,7 @@ body.game-failed #intro{z-index:1000;pointer-events:auto}
    Left: wordmark, tagline, footer. Right: starting point, button, how to play.
    Both columns start on the card's top line and end on its bottom line. */
 @media(max-height:540px) and (min-width:560px){
- #intro.boot-screen{--pad:24px;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:min(600px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:var(--s-24);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;column-gap:var(--s-32);align-items:start}
+ #intro.boot-screen{--pad:24px;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:min(600px,calc(100% - 32px));max-height:calc(var(--app-h,100dvh) - 32px);padding:var(--s-24);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;column-gap:var(--s-32);align-items:start}
  #intro.boot-screen>.boot-brand{grid-column:1;grid-row:1;margin-bottom:var(--s-16)}
  #intro.boot-screen>.boot-tagline{grid-column:1;grid-row:2;margin:0;font-size:24px;line-height:28px}
  #intro.boot-screen .boot-era{margin-top:var(--s-4);font-size:var(--t-16);line-height:24px}
@@ -130,7 +136,29 @@ body.game-failed #intro{z-index:1000;pointer-events:auto}
  .boot-enter{display:none}
 }
 @media(max-height:540px) and (max-width:559px){
- #intro.boot-screen{--pad:24px;bottom:16px;max-height:calc(100dvh - 32px)}
+ #intro.boot-screen{--pad:24px;bottom:16px;max-height:calc(var(--app-h,100dvh) - 32px)}
  #intro.boot-screen .boot-brand{margin-bottom:var(--s-16)}#intro.boot-screen .boot-tagline{margin-bottom:var(--s-16)}
 }
 @media(prefers-reduced-motion:reduce){#intro.boot-screen,#intro #load-fill,.boot-help summary>span,#intro #boot-title{transition:none}#boot-title.slide-next,#boot-title.slide-prev{animation:none}}
+
+/* The game's logo (the trailer's title art) on the welcome and error card, in place of the globe and the name. */
+#intro.boot-screen .boot-brand .boot-logo{display:block;width:min(170px,60%);height:auto;margin:-4px 0 -2px -2px}
+
+/* Upright phones: the start card covered three quarters of the screen, hiding the loading picture's subject behind it.
+   A compact card (smaller logo, one-line tagline, small credit line) leaves the top of the screen to the picture, and is
+   a little see-through so the picture runs on behind it. */
+@media(max-width:700px) and (orientation:portrait){
+ #intro.boot-screen{--pad:20px;padding:var(--s-20,20px);background:#f6f3eceb;-webkit-backdrop-filter:blur(14px) saturate(1.1);backdrop-filter:blur(14px) saturate(1.1)}
+ #intro.boot-screen .boot-brand{margin-bottom:var(--s-8,8px)}
+ #intro.boot-screen .boot-logo{width:138px;height:auto}
+ #intro.boot-screen .boot-tagline{font-size:20px;line-height:25px;margin-bottom:var(--s-12,12px)}
+ #intro.boot-screen .boot-era{font-size:15px;line-height:20px;margin-top:2px}
+ #intro.boot-screen .boot-place-label{margin-bottom:var(--s-8,8px)}
+ #intro.boot-screen #boot-launch .primary-btn{margin-top:var(--s-12,12px)}
+ #intro.boot-screen .boot-enter{display:none}
+ #intro.boot-screen .boot-help summary{padding-top:var(--s-8,8px);padding-bottom:var(--s-8,8px)}
+ #intro.boot-screen>.boot-footer{margin-top:var(--s-8,8px);padding-top:var(--s-8,8px)}
+ #intro .boot-credit{font-size:11.5px;line-height:16px;margin:0}
+ #intro .boot-footer a{min-height:32px}
+ #intro .boot-credit a{min-height:0}
+}

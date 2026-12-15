@@ -33,10 +33,11 @@ const SCRIPTS={
   strand:()=>turn('Right here on Gammel Strand, the old beach, across from the Palace. The men fish, we sell. And we say what we like, the King\'s cook knows it.',[choice('buy','A herring then (4 sk.)'),BYE]),
   buy:()=>game?.spend(4)?turn('There. Salted, not too much. Eat it before the gulls do.',[BYE]):turn('No coin, no fish. Run errands, the merchants pay.',[BYE]),
  },
- thurah:{
-  hello:()=>turn('Careful of the stones! This is Frederiksstaden, the King\'s new town. Four palaces around one square, built for four noblemen. Eigtved drew them, God rest him. I finish the work.',[choice('church','What is that building site?'),choice('statue','What goes in the middle?'),BYE]),
-  church:()=>turn('Frederiks Kirke. A marble church with a dome to rival Rome. The King laid the foundation stone in 1749. It costs a fortune in Norwegian marble. Between you and me, I wonder if anyone alive will see it finished.',[BYE]),
-  statue:()=>turn('King Frederik on horseback, by the Frenchman Saly. He has been working on the model for years. The East India Company is paying, so it will be very large and very expensive.',[BYE]),
+ thurah:{ // id kept for saves: in 1760 this is Nicolas-Henri Jardin (Thurah died in 1759)
+  hello:()=>turn('Attention, the stones! This is Frederiksstaden, the King\'s new town. Four palaces round one square, for four noblemen. Eigtved drew them, God rest him. When he died they sent to Paris for me, to finish his church.',[choice('church','What is that building site?'),choice('statue','What goes in the middle?'),choice('hall','What have you built here?'),BYE]),
+  church:()=>turn('Frederiks Kirke. The King laid the first stone in 1749. Eigtved drew it, then I drew it again, with a bigger dome. Norwegian marble, and it costs a fortune. Between you and me, I wonder if anyone alive will see it finished.',[choice('hall','What else have you built?'),BYE]),
+  statue:()=>turn('King Frederik on horseback, by my countryman Saly. He has been on the model for years. The Asiatic Company is paying, so it will be very large and very expensive.',[BYE]),
+  hall:()=>turn('Count Moltke\'s palace, there on the square. I did the great hall inside, white and gold. You will not get in, but I promise you it is the finest room in town.',[choice('church','And the church?'),BYE]),
  },
  nisse:{
   hello:()=>turn(y1760()?'Psst. Down here. Yes, a nisse. Every good house in this city has one, and you lot have stopped leaving porridge out.':'Psst. Down here. Yes, I am a nisse. No, you may not take a photo.',[...sagaChoice('nisse'),choice('job','What does a nisse do?'),BYE]),
@@ -56,12 +57,12 @@ const SCRIPTS={
   ramp:()=>turn('So instruments could go up by horse and cart. A Russian tsar is said to have ridden up on horseback in 1716.',[BYE]),
  },
  hca:{ // easter egg: the tall gentleman in the black coat on the Nyhavn quay
-  hello:m=>turn(m.visits>1?'You again! Have you come to apologise for the review?':'Ah, a reader! Hans Christian Andersen, at your service. I wrote my first fairy tales right here, at number 20. Later I lived at 67, and at 18. I move a lot. Landladies.',[choice('mermaid','The Little Mermaid?'),choice('duckling','Was the ugly duckling you?'),choice('autograph','Can I have an autograph?'),BYE]),
+  hello:m=>turn(m.critic?'You again! Have you come to apologise for the review?':'Ah, a reader! Hans Christian Andersen, at your service. I wrote my first fairy tales right here, at number 20. Later I lived at 67, and at 18. I move a lot. Landladies.',[choice('mermaid','The Little Mermaid?'),choice('duckling','Was the ugly duckling you?'),choice('autograph','Can I have an autograph?'),BYE]),
   mermaid:()=>turn('She sits out at Langelinie. Tourists say she is small. She is life-size. Mermaids are not tall. Also, in my version nobody is happy at the end. Remember that.',[choice('autograph','Can I have an autograph?'),BYE]),
   duckling:()=>turn('A poor boy from Odense with big feet and a big nose, laughed at by the whole yard, who turns out to be a swan? I cannot imagine where I got the idea.',[choice('autograph','Can I have an autograph?'),BYE]),
   autograph:()=>turn('An autograph! Of course, of course. Just tell me first: you are not by any chance a critic? You have the look. That little notebook. That face.',[choice('critic','Well... I did write one review'),choice('fan','No, a big fan!'),BYE]),
   fan:()=>turn('Then here. H.C. Andersen, with a little paper cut-out of a swan. I cut them out at dinner parties. People find it charming. Mostly.',[BYE]),
-  critic:()=>turn('A CRITIC! The one who called The Little Mermaid "too sad for children"?! Stand still. I have a FAIRY TALE for you. It is very long and nobody is happy at the end.',[choice('run','Run!')],'angry'),
+  critic:m=>{m.critic=true;return turn('A CRITIC! The one who called The Little Mermaid "too sad for children"?! Stand still. I have a FAIRY TALE for you. It is very long and nobody is happy at the end.',[choice('run','Run!')],'angry');}, // only a critic is asked for an apology next time: any second visit was, a fan's too
   run:(m,person)=>{if(person){person.chaseLeft=25;person.chaseUntil=1;person.caught=false;person.gaveUp=false;}return {close:true,message:'Run!'};},
  },
  mette:{
@@ -75,7 +76,7 @@ export const isAuthored=person=>!!(person?.script&&SCRIPTS[person.script]);
 export function authoredCharacter(person){
  const c=CHARACTERS.find(c=>c.id===person.script)||{name:'Someone',label:''};
  let n=0;for(const ch of c.id||'')n=(n*31+ch.charCodeAt(0))>>>0;
- return {name:c.name,profile:{id:'authored'},label:c.name,description:c.label,voiceSeed:n};
+ return {name:c.name,profile:{id:'authored'},label:c.name,description:y1760()&&c.label1760||c.label,voiceSeed:n}; // Ole still fishes in 1760
 }
 export function authoredBegin(person,memory){memory.visits=(memory.visits||0)+1;memory.topics??=[];return SCRIPTS[person.script].hello(memory);}
 export function authoredNext(id,person,memory){

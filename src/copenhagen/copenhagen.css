@@ -1,6 +1,6 @@
 /* Copenhagen game layer: same paper/ink language as the rest of the HUD (Spectral headings, Manrope text). */
 #cph-hud{position:fixed;top:96px;left:38px;z-index:30;display:grid;gap:10px;width:min(340px,calc(100vw - 76px));pointer-events:none;font-family:Manrope,sans-serif;color:#30312e}
-body:not(.driving) #cph-hud,body.busted #cph-hud,body.clean-capture #cph-hud{visibility:hidden}
+body:not(.driving) #cph-hud,body.busted #cph-hud{visibility:hidden} /* the game cards stay with the extra HUD off (H): on desktop they were hidden by default */
 .cph-money{justify-self:start;padding:6px 12px;border-radius:999px;background:rgba(248,245,238,.94);box-shadow:0 4px 18px rgba(30,30,28,.14);font-family:Spectral,Georgia,serif;font-weight:600;font-size:20px;font-variant-numeric:tabular-nums}
 .cph-card{padding:12px 15px;border-radius:14px;background:rgba(248,245,238,.94);box-shadow:0 6px 24px rgba(30,30,28,.16)}
 .cph-card h3{margin:2px 0 4px;font-family:Spectral,Georgia,serif;font-weight:600;font-size:21px;line-height:1.1;letter-spacing:-.01em}
@@ -25,11 +25,11 @@ body:not(.driving) #cph-hud,body.busted #cph-hud,body.clean-capture #cph-hud{vis
 .cph-lore-card p{margin:0;font-size:15px;line-height:1.65}
 .cph-lore-card button,.cph-jcard button,.cph-tmap-wrap button{justify-self:end;cursor:pointer;border:0;border-radius:999px;padding:8px 16px;background:#30312e;color:#f8f5ee;font:600 12px Manrope,sans-serif}
 .cph-lore-card kbd{color:#f8f5ee;margin-left:6px;font-size:10px}
-.cph-jcard{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:20px;border-radius:16px;background:#f8f5ee;color:#30312e;display:grid;gap:14px}
+.cph-jcard{width:min(760px,100%);max-height:calc(var(--app-h,100vh) - 32px);overflow:auto;padding:20px;border-radius:16px;background:#f8f5ee;color:#30312e;display:grid;gap:14px}
 .cph-jtop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .cph-jcard h2{margin:2px 0 0;font-family:Spectral,Georgia,serif;font-size:34px}
-.cph-jlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
-.cph-jq{border:1px solid rgba(48,49,46,.15);border-left:4px solid #c8202a;border-radius:12px;padding:12px 14px;display:grid;gap:6px;background:#fff}
+.cph-jlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:10px} /* min(): on a 360 px phone the card has 288 px inside, and a 300 px column ran 12 px past its padding with a sideways scroll */
+.cph-jq{border:1px solid rgba(48,49,46,.15);border-left:4px solid #c8202a;border-radius:12px;padding:12px 14px;display:grid;gap:6px;align-content:start;background:#fff} /* a short card beside a tall one (a done saga with its story cards) spread its rows: a 58 px "Show me the way" pill */
 .cph-jq.done{border-left-color:#2f7d6c;opacity:.85}
 .cph-jq.act{background:#fff6f2}
 .cph-jq h3{margin:0;font-family:Spectral,Georgia,serif;font-size:21px}
@@ -39,9 +39,9 @@ body:not(.driving) #cph-hud,body.busted #cph-hud,body.clean-capture #cph-hud{vis
 .cph-jq summary{cursor:pointer}
 .cph-jq button{justify-self:start;background:#fff;color:#30312e;border:1px solid rgba(48,49,46,.25)}
 .cph-tmap-wrap{display:grid;gap:10px;justify-items:center;color:#f8f5ee;font-size:13px}
-.cph-tmap-wrap canvas{width:min(520px,calc(100vw - 32px),calc(100vh - 120px));height:auto;border-radius:6px;transform:rotate(1.2deg);box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.cph-tmap-wrap canvas{width:min(520px,calc(100vw - 32px),calc(var(--app-h,100vh) - 120px));height:auto;border-radius:6px;transform:rotate(1.2deg);box-shadow:0 18px 50px rgba(0,0,0,.5)}
 .cph-tmap-wrap p{margin:0}
-@media (max-width:760px){#cph-hud{top:calc(var(--mobile-top,12px) + 74px);left:12px;width:min(280px,calc(100vw - 24px))}.cph-card p:not(.cph-go):not(.cph-kick){display:none}.cph-saga ol{display:none}}
+@media (max-width:760px){#cph-hud{top:calc(var(--mobile-top,12px) + 74px);left:12px;width:min(280px,calc(100vw - 24px))}.cph-card p:not(.cph-go):not(.cph-kick):not(.cph-timer):not(.cph-race-time){display:none}.cph-saga li:not(.c){display:none}}
 #era-card{position:fixed;inset:0;z-index:60;display:grid;place-content:center;text-align:center;gap:6px;padding:24px;background:radial-gradient(circle at 50% 45%,rgba(44,33,22,.86),rgba(18,14,10,.96));color:#f3ead6;font-family:Manrope,sans-serif;opacity:0;pointer-events:none;transition:opacity .6s ease}
 #era-card.show{opacity:1}
 #era-card h2{margin:0;font-family:Spectral,Georgia,serif;font-weight:600;font-size:clamp(34px,7vw,64px);letter-spacing:-.01em}
@@ -65,7 +65,7 @@ body.era-1760 .coach-gait{display:grid;gap:6px;justify-items:center;padding:10px
 body.era-1760 #app .speedometer .gear{color:#cdb68a}
 /* The morning paper */
 #cph-paper{position:fixed;inset:0;z-index:45;display:grid;place-items:center;padding:16px;background:rgba(30,30,28,.35)}
-.cph-paper-card{width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px 26px 18px;background:#f4efe2;color:#22201c;box-shadow:0 24px 70px rgba(0,0,0,.45);font-family:Spectral,Georgia,serif;transform:rotate(-.6deg);display:grid;gap:10px}
+.cph-paper-card{width:min(720px,100%);max-height:calc(var(--app-h,100vh) - 32px);overflow:auto;padding:22px 26px 18px;background:#f4efe2;color:#22201c;box-shadow:0 24px 70px rgba(0,0,0,.45);font-family:Spectral,Georgia,serif;transform:rotate(-.6deg);display:grid;gap:10px}
 .cph-paper-card h2{margin:0;text-align:center;font-family:Spectral,Georgia,serif;font-style:italic;font-size:clamp(22px,4.2vw,36px);font-weight:700;letter-spacing:-.01em;border-top:3px double #22201c;border-bottom:3px double #22201c;padding:6px 0}
 .cph-paper-date{margin:0;text-align:center;font:600 11px Manrope,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#6b665b}
 .cph-paper-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
@@ -76,8 +76,8 @@ body.era-1760 #app .speedometer .gear{color:#cdb68a}
 .cph-paper-card kbd{margin-left:6px;font-size:10px}
 
 /* Whole-city map (M) */
-#big-map{width:min(1400px,96vw);height:min(940px,94vh);max-width:none;max-height:none;padding:16px 18px 10px;border:0;border-radius:18px;background:#f6f3ea;color:#25292b;display:none;flex-direction:column;gap:10px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
-#big-map[open]{display:flex}
+#big-map{width:min(1400px,96vw,calc(100vw - 2*max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)) - 16px));height:min(940px,94vh);height:min(940px,calc(var(--app-h,100dvh)*.94),calc(var(--app-h,100dvh) - 2*max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)) - 16px));max-width:none;max-height:none;padding:16px 18px 10px;border:0;border-radius:18px;background:#f6f3ea;color:#25292b;display:none;flex-direction:column;gap:10px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+#big-map[open]{display:flex} /* inside the safe area: on a notched phone held sideways its × and zoom buttons (top right) sat 23 px into the notch's inset */
 #big-map::backdrop{background:rgba(18,24,28,.55);backdrop-filter:blur(3px)}
 #big-map .bm-top{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 #big-map .bm-top>div:first-child{flex:1;min-width:160px}
@@ -99,7 +99,14 @@ body.era-1760 #app .speedometer .gear{color:#cdb68a}
 .cph-money{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
 .cph-rank{flex-basis:100%;font:700 10px/1.4 Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#7a6a4a}
 .cph-rank i{display:block;height:3px;margin-top:2px;border-radius:2px;background:linear-gradient(90deg,#c8902a var(--p),#0001 var(--p))}
-/* Full-width banner for big moments */
+.cph-next{flex-basis:100%;font:500 11px/1.4 Manrope,sans-serif;color:#747168}
+body.touch .cph-next{display:none} /* phones: the money pill is one line; the journal has it */
+.cph-jrank{margin:10px 0 0;font-size:13px;color:#55534b}
+.cph-paints{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 12px;font-size:12px;color:#747168}
+.cph-paints button{padding:4px 10px 4px 8px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px #0002;font:600 12px Manrope,sans-serif;color:#30312e;cursor:pointer}
+.cph-paints button::before{content:'';display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;background:var(--c,#b8bcb8);box-shadow:0 0 0 1px #0002}
+.cph-paints button.on{box-shadow:0 0 0 2px #30312e}.cph-paints button:disabled{opacity:.5;cursor:default}
+/* GTA-style banner for big moments */
 #cph-banner{position:fixed;left:0;right:0;top:40%;z-index:70;text-align:center;pointer-events:none;animation:cph-ban 3.4s ease both}
 #cph-banner.cph-banner-rank{animation-duration:4.6s}
 #cph-banner h2{margin:0;font:800 clamp(34px,6vw,72px)/1 'Spectral',Georgia,serif;letter-spacing:.02em;text-transform:uppercase;color:#f3c64b;-webkit-text-stroke:1.5px #1b1a16;paint-order:stroke fill;text-shadow:0 4px 0 #1b1a16,0 10px 30px rgba(0,0,0,.45)}
@@ -111,8 +118,10 @@ body.era-1760 #app .speedometer .gear{color:#cdb68a}
 .cph-race-time{font:700 34px/1.1 'Spectral',Georgia,serif !important;font-variant-numeric:tabular-nums;margin:2px 0 !important;color:#7b2fbe}
 
 /* Postcards */
-.cph-card-hint{justify-self:start;padding:5px 10px;border-radius:8px;background:rgba(20,22,24,.72);color:#f6f1e4;font:600 12px Manrope,sans-serif}
+.cph-card-hint{justify-self:start;max-width:100%;padding:5px 10px;border-radius:8px;background:rgba(20,22,24,.72);color:#f6f1e4;font:600 12px Manrope,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* one line: wrapped to two, it pushed the job card down onto the minimap in a short window */
 .cph-card-hint kbd{font:700 10px Manrope,sans-serif;padding:1px 5px;border-radius:4px;background:#f6f1e4;color:#222}
+#cph-postcard{display:none}
+body.touch.driving:not(.busted) #cph-postcard:not([hidden]){display:flex;align-items:center;gap:6px;position:fixed;top:calc(var(--mobile-top,12px) + 60px);right:var(--mobile-right,12px);z-index:30;min-width:44px;min-height:44px;padding:0 10px;border-radius:9px;background:#f8f5eeee;color:#30312e;border:1px solid #fff9;font:600 12px 'DM Sans',sans-serif;touch-action:manipulation;cursor:pointer} /* phones: N's button, in the right-hand column (touch-docks.js stacks it under Menu and clear of the rest); desktop has N and the hint */
 #cph-flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:75}
 #cph-flash.on{animation:cph-flash .5s ease-out}
 @keyframes cph-flash{0%{opacity:.85}100%{opacity:0}}
@@ -147,12 +156,14 @@ body.clean-capture.driving #wanted:not([hidden])+#radio-now{top:82px}
 .radio-now-hint{margin-top:3px;font-size:10.5px;line-height:1.6;color:#9db3a6}
 #radio-now kbd{min-width:0;padding:1px 4px;font:700 9.5px/1.2 Manrope,sans-serif;color:#f4f3e9;border-color:#e8efe64d;background:#ffffff14;vertical-align:1px}
 /* Hint: keys on a keyboard, "tap" on a touch screen; "tune in" while the radio is off. */
-#radio-now .rh-touch,#radio-now.off .rh-on,#radio-now:not(.off) .rh-off{display:none}
+body.gamepad #radio-now .rh-back,#radio-now .rh-touch,#radio-now.off .rh-on,#radio-now:not(.off) .rh-off{display:none}
 /* A new station, or the card coming up: a short glow */
 #radio-now.flash{animation:radio-flash .8s ease-out}
 @keyframes radio-flash{from{transform:scale(1.05);border-color:#ffe9a8;box-shadow:0 0 0 4px #ffe9a866,0 8px 26px #10252130}}
 .era-1760 #radio-btn,.era-1760 #radio-now{display:none!important}
 body.busted #radio-now,body.arrest-cinematic #radio-now{visibility:hidden}
+/* A short desktop window (under ~600 px): the compass and zoom (.right-tools, anchored above the instruments) climb up to the card and it covered the compass; it now keeps left of that column. */
+@media(max-height:600px) and (min-width:701px){#radio-now{right:96px;width:min(320px,calc(100% - 134px))}body.clean-capture.driving:not(.touch) #cph-hud{top:24px}} /* the cards from the top: from 96 px the job card (race card with its countdown, ~110 px) ran 15-70 px into the minimap under ~600 px; with the extra HUD off nothing else is up there at the left */
 @media(max-width:700px){#radio-now{top:116px;right:12px;width:min(300px,calc(100% - 24px))}#wanted:not([hidden])+#radio-now{top:174px}#radio-btn #radio-label{display:none}}
 /* Touch screens hide the top bar (and its radio button), so the card is how you tune: placed like the stars (mobile-controls.css). */
 @media(pointer:coarse){
@@ -164,3 +175,22 @@ body.busted #radio-now,body.arrest-cinematic #radio-now{visibility:hidden}
 }
 @media(pointer:coarse) and (max-height:500px){body.mobile-controls-ready #radio-now{top:calc(var(--mobile-top) + 52px)}body.mobile-controls-ready #wanted:not([hidden])+#radio-now{top:calc(var(--mobile-top) + 104px)}}
 @media(prefers-reduced-motion:reduce){#radio-now.flash{animation:none}}
+/* Phone landscape: title, legend and buttons on one row so the map keeps the height. */
+@media (max-height:500px){#big-map{width:min(1400px,calc(100vw - 2*max(12px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))));height:calc(var(--app-h,100dvh) - 2*max(8px,env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)));padding:8px 12px 6px;gap:6px}#big-map .bm-top{flex-wrap:nowrap;gap:10px}#big-map .bm-top>div:first-child{flex:0 0 auto;min-width:0}#big-map .eyebrow{display:none}#big-map h2{font-size:18px}#big-map .bm-legend{display:flex;flex:1;gap:4px 9px;font-size:11px;justify-content:flex-end}#big-map .bm-tools button{height:34px;min-width:34px;padding:0 10px;font-size:13px}#big-map .bm-hint{font-size:11px}}
+body:not(.clean-capture):not(.touch).driving #cph-hud{top:236px;max-height:calc(100vh - 460px);overflow:hidden} /* extra HUD on (H): below the location line and the coordinates box */
+body.era-1760 .bm-route-key{background:#c08a2a!important} /* the 1760 route is drawn amber */
+body.era-1760 .bm-race-key{background:#2f5c9e!important} /* and its race starts Prussian blue (game.js), not purple */
+body:not(.touch) #cph-hud .cph-card.settled p:not(.cph-go):not(.cph-kick):not(.cph-timer):not(.cph-race-time){display:none} /* desktop: the story once read; J has it */
+body:not(.touch) #cph-hud .cph-saga.settled li:not(.c){display:none}
+/* Result card (a race medal, a finished saga, a promotion) with its Share button: top middle on a desktop, between the job cards and the radio (the bottom middle has the Get out button, the middle the banner and the car). game.js hides it after 16 s. */
+#cph-share{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:31;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:9px 8px 9px 15px;border-radius:14px;background:rgba(248,245,238,.94);box-shadow:0 6px 24px rgba(30,30,28,.16);font-family:Manrope,sans-serif;color:#30312e}
+#cph-share[hidden],body:not(.driving) #cph-share,body.busted #cph-share{display:none}
+.cph-share-text{min-width:0;margin-right:6px}
+#cph-share h3{margin:1px 0 2px;font:600 18px/1.1 Spectral,Georgia,serif;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cph-share p:not(.cph-kick){margin:0;font-size:12.5px;line-height:1.3;color:#5d5b55;white-space:nowrap}
+#cph-share-go{flex:none;display:flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:9px;background:#30312e;color:#f8f5ee;font:600 13px Manrope,sans-serif}
+#cph-share-go kbd{font:700 10px Manrope,sans-serif;padding:1px 5px;border-radius:4px;background:#f6f1e4;color:#222}
+#cph-share-x{flex:none;width:34px;height:40px;background:none;color:#5d5b55;font-size:20px;line-height:1}
+body.touch #cph-share-go kbd{display:none}
+@media(pointer:coarse){#cph-share-go,#cph-share-x{min-height:44px}#cph-share-x{width:44px}}
+body.touch #cph-share{top:auto;bottom:calc(var(--mobile-bottom,12px) + 100px)} /* phones: above the arrows and pedals (at +64 px it sat on the right arrow's corner), under the toast */

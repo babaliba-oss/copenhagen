@@ -37,11 +37,14 @@ export function createPlayerCarRenderer(scene){
  const api={headlights:true,group:active,sync(travel,dt=0){
   if(home!==travel.homeCar){for(const entry of entries.values())if(entry!==first)entry.dispose();entries.clear();home=travel.homeCar;entries.set(home,first);current=null;first.damage.update({damageVersion:-1});}
   for(const car of travel.cars)if(!entries.has(car)){const visual=car.visual||{},model=createVehicle(0,false,visual.type||'sedan');if(visual.paint)model.traverse(m=>{if(m.isMesh&&m.material.name==='paint')m.material.color.set(visual.paint);});entries.set(car,build(model,true));}
+  for(const [car,entry]of entries)if(entry!==first&&!travel.cars.includes(car)){if(current===entry)current=null;entry.dispose();entries.delete(car);} // given back to traffic (PlayerTravel.forgetFar)
   const selected=entries.get(travel.car);
   if(current!==selected){if(current)parked.add(current.model);active.add(selected.model);active.children.splice(active.children.indexOf(selected.model),1);active.children.unshift(selected.model); /* the car model stays the first child (headlights after it) */selected.model.position.set(0,0,0);selected.model.rotation.set(0,0,0);active.userData=selected.model.userData;current=selected;}
   for(const [car,entry]of entries){entry.damage.update(car);if(entry===selected)continue;parked.add(entry.model);groundPose(car.x,car.z,car.heading,1.4,.8,slope);entry.model.position.set(car.x,.12+slope.y,car.z);entry.model.rotation.set(slope.pitch,car.heading,slope.roll,'YXZ');entry.model.visible=Math.hypot(car.x-travel.actor.x,car.z-travel.actor.z)<650;animateVehicle(entry.model,0,0,dt,false);}
   selected.model.visible=true;lights.visible=api.headlights&&copenhagenStyle()&&WEATHER_UNIFORMS.night.value>.5&&travel.car===travel.homeCar;
  },setVisible(visible){active.visible=parked.visible=visible;},
+ // The starter car's paint (a rank reward picked in the Copenhagen journal); null puts the first colour back.
+ setPaint(hex){starter.traverse(m=>{if(!m.isMesh||m.material.name!=='paint')return;m.material.userData.stock??=m.material.color.getHex();m.material.color.set(hex??m.material.userData.stock);});},
  // Swap the starter's procedural body for a Blender-made one (scripts/blender/player-car.py). Meshes are merged
  // per material name and take the starter's own materials (paint colour, env reflections); wheels stay.
  async upgradeBody(url){

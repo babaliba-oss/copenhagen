@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import {splitByCell} from './sea.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createTrafficRenderer} from './traffic-renderer.js';
 import {routePoint,signalGreen} from './mobility.js';
 import {signalAnchor,authoredOlympiaMarkings} from './road-safety.js';
-import {crossingPolygons,kerbSegments} from './crossing-markings.js';
+import {crossingPolygons,kerbSegments,registerCoverage} from './crossing-markings.js';
 import {createGraniteKerbs,keepLongKerbs} from './street-furniture.js';
 import earcut,{flatten} from 'earcut';
 import {createPersonBatch,advanceGait,personLook,smoothHeading} from './person-model.js';
@@ -12,7 +13,8 @@ import {groundAt} from './terrain.js';
 import {drapeGeometry,settleObject} from './terrain-mesh.js';
 import {copenhagenStyle} from './city-style.js';
 
-export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSignalNear=null}={}){ // paintedMarkings:false for 1760 (no zebra stripes or centre lines)
+export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSignalNear=null,registerMarkings=null}={}){ // paintedMarkings:false for 1760 (no zebra stripes or centre lines)
+ const painted=registerCoverage(registerMarkings); // Copenhagen: where the city's own paint is drawn in the surface chunks (scripts/kk-markings.py), no generated dashes or stripes
  const group=new THREE.Group();scene.add(group);
  const traffic=createTrafficRenderer(mobility.cars);group.add(traffic.group);
  // Walking pedestrians share the articulated person model used by every crowd.
@@ -41,7 +43,7 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
   roads=fresh(roads,seenRoads,'roads');walks=fresh(walks,seenWalks,'walks');const pavements=fresh(pavement,seenPavements,'pavement');
   if(!roads.length&&!walks.length&&!pavements.length)return;
  const markings=[];
- const crossingData=crossingPolygons(walks,mobility.world,{excluded:authoredOlympiaMarkings,...(initial?{}:{reviewed:[]})});
+ const crossingData=crossingPolygons(walks,mobility.world,{excluded:(x,z)=>authoredOlympiaMarkings(x,z)||painted(x,z),...(initial?{}:{reviewed:[]})});
  for(const polygon of crossingData.polygons){
   const flat=flatten(polygon),indices=earcut(flat.vertices,flat.holes,2),positions=[];
   // Earcut is counterclockwise in XY. Mapping its second axis to world Z
@@ -54,13 +56,13 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
   markings.push(g);
  }
  // Road centrelines only where the municipal graph indicates a two-way carriageway.
- // Copenhagen: dashes every 6 m run the whole edge (short blocks too), stopping 7 m short of each junction box.
+  // Copenhagen: dashes every 6 m run the whole edge (short blocks too), stopping 7 m short of each junction box, and none where the city's own paint is drawn.
  const cph=copenhagenStyle(),minEdge=cph?18:25;
  for(const edge of roads){if(edge.separateCarriageway||edge.lane<1||edge.from>edge.to||edge.length<minEdge)continue;
-  for(let s=cph?7+((edge.length-14)%6)/2:8;cph?s<=edge.length-7:s<edge.length-7;s+=cph?6:8){const p=routePoint(edge,s,0);if(!mobility.world.roads.at(p.x,p.z)||mobility.world.buildings.at(p.x,p.z))continue;const g=new THREE.PlaneGeometry(.10,2.7);g.rotateX(-Math.PI/2);g.rotateY(p.heading);g.translate(p.x,.092,p.z);markings.push(g);}
+  for(let s=cph?7+((edge.length-14)%6)/2:8;cph?s<=edge.length-7:s<edge.length-7;s+=cph?6:8){const p=routePoint(edge,s,0);if((cph&&painted(p.x,p.z))||!mobility.world.roads.at(p.x,p.z)||mobility.world.buildings.at(p.x,p.z))continue;const g=new THREE.PlaneGeometry(.10,2.7);g.rotateX(-Math.PI/2);g.rotateY(p.heading);g.translate(p.x,.092,p.z);markings.push(g);}
  }
  if(!paintedMarkings){markings.forEach(g=>g.dispose());markings.length=0;}
- if(markings.length){const geometries=markings.map(g=>g.index?g.toNonIndexed():g);const m=new THREE.Mesh(drapeGeometry(mergeGeometries(geometries)),new THREE.MeshStandardMaterial({color:'#e7e3d4',roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));m.receiveShadow=true;group.add(m);new Set([...geometries,...markings]).forEach(g=>g.dispose());}
+ if(markings.length){const geometries=markings.map(g=>g.index?g.toNonIndexed():g);const material=new THREE.MeshStandardMaterial({color:'#e7e3d4',roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}),merged=drapeGeometry(mergeGeometries(geometries)); /* 500 m cells: one city-wide mesh (78k triangles) was never frustum-culled */for(const g of splitByCell(merged,500)){const m=new THREE.Mesh(g,material);m.name='Centre-line dashes';m.receiveShadow=true;group.add(m);}merged.dispose();new Set([...geometries,...markings]).forEach(g=>g.dispose());}
  const kerbs=[];
  // Raised granite kerbstones (not in 1760: they are 19th-century) follow surveyed pavement boundaries adjacent to a carriageway,
  // dropped across crossings; geometry and shader live in street-furniture.js (createGraniteKerbs).
@@ -75,8 +77,7 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
    else if(!ok&&run>=0){const p=t=>[a[0]+dx*t/n,a[1]+dz*t/n];if(k-run>=1)kerbs.push(...kerbSegments(p(run),p(k),crossingData.chains));run=-1;}
   }
  }
- const longKerbs=keepLongKerbs(kerbs),kerbGroup=longKerbs.length&&paintedMarkings?settleObject(createGraniteKerbs(longKerbs)):null; // stray stubs (bricks in the road) left out
- if(kerbGroup){group.add(kerbGroup);kerbGroups.push(kerbGroup);}
+ const longKerbs=keepLongKerbs(kerbs),kerbGroup=longKerbs.length&&paintedMarkings?settleObject(createGraniteKerbs(longKerbs)):null;if(kerbGroup){group.add(kerbGroup);kerbGroups.push(kerbGroup);} // stray stubs (bricks in the road) left out; the add was swallowed by this comment, so no kerbs were drawn
  const signalPosts=createBreakableSigns('Traffic signal posts');
  // One post per approach that stops at the signal (lane-model.js), showing that approach's own phase.
  for(const e of mobility.roads.edges){if(e.signal<0||e.length<4)continue;const key=`${e.signal}:${Math.round(routePoint(e,e.length-3).heading/1.6)}`;if(used.has(key))continue;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {createPersonBatch,advanceGait,personLook,POLICE_UNIFORM} from './person-model.js';
 import {createDoor} from './angry-drivers.js';
 import {groundAt} from './terrain.js';
-import {ROADBLOCK,planRoadblock,roadblockVisible,roadblockClear,roadblockDistanceAhead,crossesStrip} from './roadblock-planning.js';
+import {ROADBLOCK,roadblockSearch,roadblockVisible,roadblockClear,roadblockDistanceAhead,crossesStrip} from './roadblock-planning.js';
 export {ROADBLOCK,planRoadblock,spanAcross,headingAlong,crossesStrip} from './roadblock-planning.js';
 
 // Five-star pursuits can deploy a block on a suitable road ahead, in any city.
@@ -27,7 +27,7 @@ export const officerLook=(seed,vest=false)=>{const U=POLICE_UNIFORM;return perso
 // BUSTED card comes up – while the cuffs are going on; the scene keeps playing behind it.
 export const ARREST={reach:3,run:7,door:.35,pull:[.15,.8],drag:[.8,1.35],down:[1.35,1.65],cuff:[1.65,3.4],up:[3.4,4.2],walk:[4.2,7],card:2.2};
 
-export function createRoadblock(scene,{world,police,carModel,playerLook=null,graph=police.graph,isVisible=null,obstacles=()=>[],onWarning=null,random=Math.random,config={}}){
+export function createRoadblock(scene,{world,police,carModel,playerLook=null,graph=police.graph,isVisible=null,eye=null,obstacles=()=>[],onWarning=null,random=Math.random,config={}}){
  const settings={...ROADBLOCK,...config,arrestCrawl:{...ROADBLOCK.arrestCrawl,...config.arrestCrawl}};
  const group=new THREE.Group();group.name='Police roadblock';scene.add(group);
  const stripGroup=new THREE.Group();stripGroup.name='Spike strip';group.add(stripGroup);
@@ -38,7 +38,7 @@ export function createRoadblock(scene,{world,police,carModel,playerLook=null,gra
   return {spec:{belt:.95,...carModel?.userData.spec},material:paint,paint:paint?.color||new THREE.Color('#9aa0a0')};
  };
  let deployed=false,standDown=false,burst=null,crawl=0,time=0,scene_=null,camera=null;
- let pursuit=false,phase='idle',attempts=0,nextAttempt=0,pending=null,warningAt=null,lastReason=null;
+ let pursuit=false,phase='idle',attempts=0,nextAttempt=0,pending=null,warningAt=null,lastReason=null,search=null; // search: the site search under way (roadblockSearch), run a slice a frame
  group.visible=false;
  function clearStrip(){
   for(const mesh of [...stripGroup.children]){stripGroup.remove(mesh);mesh.dispose?.();mesh.geometry?.dispose();mesh.material?.dispose();}
@@ -64,9 +64,9 @@ export function createRoadblock(scene,{world,police,carModel,playerLook=null,gra
  }
  function clearPursuit(){
   if(deployed)deploy(null);
-  pursuit=false;phase='idle';attempts=0;pending=null;warningAt=null;nextAttempt=0;burst=null;crawl=0;lastReason=null;
+  pursuit=false;phase='idle';attempts=0;pending=null;search=null;warningAt=null;nextAttempt=0;burst=null;crawl=0;lastReason=null;
  }
- function retry(reason){pending=null;warningAt=null;lastReason=reason;phase=attempts>=settings.maxAttempts?'unavailable':'waiting';nextAttempt=time+settings.retry;}
+ function retry(reason){pending=null;search=null;warningAt=null;lastReason=reason;phase=attempts>=settings.maxAttempts?'unavailable':'waiting';nextAttempt=time+settings.retry;}
  // The chance roll belongs to the pursuit, not the render/physics frame.
  // Clear/rearm even while on foot (main's `started` can be false for walkers).
  function step(dt,car,previous,{started=true,onBurst=null}={}){
@@ -75,27 +75,35 @@ export function createRoadblock(scene,{world,police,carModel,playerLook=null,gra
   if(!(police.level>0)){if(pursuit||deployed||pending)clearPursuit();standDown=false;return;}
   if(standDown||!car)return;
   const driving=started&&(!car.travelMode||car.travelMode==='car');
-  if(!driving){if(pending)retry('left-vehicle');burst=null;crawl=0;return;}
+  if(!driving){if(pending||search)retry('left-vehicle');crawl=0;return;} // a burst tyre stays burst: hopping out and back in dodged the arrest
   if(!pursuit&&police.level>=settings.minLevel){
    pursuit=true;attempts=0;
    if(random()>=settings.chance){phase='skipped';lastReason='chance';}
    else{phase='waiting';nextAttempt=time+settings.delay[0]+random()*(settings.delay[1]-settings.delay[0]);}
   }
-  if(pursuit&&!deployed&&police.level<settings.minLevel){if(pending)retry('wanted-reduced');return;}
+  if(pursuit&&!deployed&&police.level<settings.minLevel){if(pending||search)retry('wanted-reduced');return;}
   if(pending&&time-warningAt>=settings.warningLead){
    const d=dist(car,pending.centre),ahead=roadblockDistanceAhead(pending,car),safeDistance=Math.max(settings.minDeployDistance,Math.abs(car.speed||0)*2.5);
    if(ahead===null||d<safeDistance||ahead<safeDistance)retry('route-changed');
-   else if(roadblockVisible(pending,world,car,isVisible))retry('in-view');
+   else if(roadblockVisible(pending,world,car,isVisible,eye?.()))retry('in-view'); // eye: the camera's position, so the houses it cannot see through hide a site
    else if(!roadblockClear(pending,world,{obstacles:obstacles()}))retry('occupied');
    else{deploy(pending);pending=null;phase='deployed';lastReason=null;}
   }
   if(phase==='waiting'&&time>=nextAttempt&&Math.abs(car.speed||0)>=settings.minMovingSpeed){
-   attempts++;
-   pending=planRoadblock(world,graph,car,{config:settings,isVisible,obstacles:obstacles()});
-   if(pending){phase='warning';warningAt=time;onWarning?.(`Police are setting up a spike strip${pending.roadName?' on '+pending.roadName:' ahead'}. Find another route.`);}
-   else retry('no-safe-site');
+   attempts++;const at=eye?.();
+   search=roadblockSearch(world,graph,car,{config:settings,isVisible,eye:at&&{x:at.x,y:at.y,z:at.z},obstacles:obstacles()});phase='planning';
+  }
+  // The search runs a slice of at most sliceMs a frame, from where the car and camera were when it started. In today's
+  // Copenhagen an attempt is now ~1 ms of work at the median, up to ~50 ms where many sites are tried; it was 25 ms at the
+  // median and up to ~150 ms, all in one frame, rebuilding the road index each time.
+  if(search){
+   const end=performance.now()+settings.sliceMs;let r;do r=search.next();while(!r.done&&performance.now()<end);
+   if(r.done){search=null;pending=r.value;
+    if(pending){phase='warning';warningAt=time;onWarning?.(`Police are setting up a spike strip${pending.roadName?' on '+pending.roadName:' ahead'}. Find another route.`);}
+    else retry('no-safe-site');}
   }
   if(!deployed)return;
+  if(burst&&burst.car!==car)burst=null; // a different car: the old burst no longer blocks the strip
   if(!burst&&previous&&crossesStrip(previous,car,plan.strip)&&Math.abs(car.speed)>.5){
    burst={time,car};car.flat=1;onWarning?.('Spike strip! Tyres shredded.');onBurst?.();
   }
@@ -121,6 +129,9 @@ export function createRoadblock(scene,{world,police,carModel,playerLook=null,gra
   // Roadblock officers close by join in; otherwise two officers jump out of each of the nearest patrol cars.
   if(deployed)for(const o of [...posts].sort((a,b)=>dist(a,car)-dist(b,car)))if(dist(o,car)<55&&squad.length<6){o.busy=true;squad.push(o);}
   const units=[...(police.units||[])].sort((a,b)=>dist(a,car)-dist(b,car));
+  // Officers already out on foot (police.js FOOT_CHASE) are the ones at hand: they make the arrest from where they stand, in the
+  // look they were drawn with (foot-officers.js). They used to vanish at the arrest, and two more ran in from cars 100 m off.
+  for(const u of units){const f=u.officer;if(!f||f.back||squad.length>=6||dist(f,car)>40)continue;squad.push({x:f.x,z:f.z,heading:f.heading,look:f.look||officerLook(40+squad.length,squad.length%2===1),gait:{},speed:0,groundY:.13,spawned:true,id:`officer-f${squad.length}`});}
   for(const u of units){if(squad.length>=6)break;
    for(const side of [-1,1]){if(squad.length>=6)break;const s=Math.sin(u.heading),c=Math.cos(u.heading);
     const o={x:u.x+c*1.6*side,z:u.z-s*1.6*side,heading:u.heading,look:officerLook(40+squad.length,squad.length%2===1),gait:{},speed:0,groundY:.13,spawned:true,id:`officer-x${squad.length}`};squad.push(o);}
@@ -131,7 +142,9 @@ export function createRoadblock(scene,{world,police,carModel,playerLook=null,gra
   const ring=[[-2.9,-3.3],[2.4,-3.5],[2.6,3.1],[-2.7,3.6],[.4,-5.6],[0,5.8]];
   squad.forEach((o,i)=>{o.role=i===0?'lead':i===1?'second':'ring';o.slot=i===0?(onFoot?[-.75,.6]:[-1.95,1.05]):i===1?(onFoot?[.75,.1]:[-2,2.05]):ring[(i-2)%ring.length];o.pose=null;o.running=true;});
   const doorMesh=onFoot?null:createDoor(currentVehicle());
-  if(doorMesh){doorMesh.root.position.set(car.x,.12+groundAt(car.x,car.z),car.z);doorMesh.root.rotation.y=car.heading;group.add(doorMesh.root);}group.visible=true;
+  // The door hangs on the car model itself (same frame: forward -Z, left -X, origin on the ground): placed flat beside it
+  // in the world, it floated off a car tilted by a slope or a kerb (Daniel's BUSTED shot, the door at a weird angle).
+  if(doorMesh){if(carModel){doorMesh.root.position.set(0,0,0);carModel.add(doorMesh.root);}else{doorMesh.root.position.set(car.x,.12+groundAt(car.x,car.z),car.z);doorMesh.root.rotation.y=car.heading;group.add(doorMesh.root);}}group.visible=true;
   const look=playerLook||personLook(4242,{bagType:null,accessory:null,phoneWalk:false,stoop:0});
   const driver={x:car.x,z:car.z,heading:car.heading,speed:0,groundY:.13,look,gait:{},hidden:!onFoot,pose:onFoot?'grab':null};
   // Walked to the left rear door of the nearest patrol car, or back along the street.
@@ -200,11 +213,12 @@ export function createRoadblock(scene,{world,police,carModel,playerLook=null,gra
   if(!driver.hidden)advanceGait(driver,driver.gait,dt,driver.look);
   // Camera: low, beside the driver's side, looking at the driver; stays out of buildings.
   const focus=driver.hidden?local(car,-1.2,0):driver;
-  const options=[[-4.6,7.5],[-7,4.5],[-7.5,-3.5],[-3,-9],[7,-8]].map(([x,z])=>local(car,x,z));
+  const options=[[-4.6,7.5],[-7,4.5],[-7.5,-3.5],[-3,-9],[7,-8],[4.6,7.5],[7,4.5],[-9,0],[9,0],[0,10],[0,-10]].map(([x,z])=>local(car,x,z));
   const clear=p=>{const n=8;for(let i=0;i<=n;i++){const x=p.x+(focus.x-p.x)*i/n,z=p.z+(focus.z-p.z)*i/n;if((world.cameraBuildings||world.buildings).at(x,z))return false;}return true;};
-  const eye=options.find(clear)||options[0],h=2.7+Math.min(1.2,S.t*.08);
+  // No low view in the clear (a narrow lane, the car against a house): look down from above the roofs instead of from inside a house.
+  const low=options.find(clear),eye=low||options[0],h=low?2.7+Math.min(1.2,S.t*.08):22;
   if(!camera)camera={x:eye.x,z:eye.z,tx:focus.x,tz:focus.z};
-  const k=1-Math.exp(-dt*2.5);camera.x+=(eye.x-camera.x)*k;camera.z+=(eye.z-camera.z)*k;camera.tx+=(focus.x-camera.tx)*k;camera.tz+=(focus.z-camera.tz)*k;camera.h=h;
+  const k=1-Math.exp(-dt*2.5);camera.x+=(eye.x-camera.x)*k;camera.z+=(eye.z-camera.z)*k;camera.tx+=(focus.x-camera.tx)*k;camera.tz+=(focus.z-camera.tz)*k;camera.h=camera.h===undefined?h:camera.h+(h-camera.h)*k;
  }
  return {
   group,step,startArrest,get plan(){return plan;},
@@ -220,7 +234,7 @@ export function createRoadblock(scene,{world,police,carModel,playerLook=null,gra
   },
   cameraPose(){if(!scene_||!camera)return null;const g=groundAt(camera.tx,camera.tz);return {position:[camera.x,camera.h+g,camera.z],target:[camera.tx,1+g,camera.tz]};},
   // Continue clears this response; a later pursuit can earn another one.
-  clearArrest(){if(scene_?.door){group.remove(scene_.door.root);scene_.door.dispose();}scene_=null;camera=null;for(const o of posts){o.busy=false;Object.assign(o,o.post);o.pose='belt';o.knockdown=null;}if(posts.length)posts[Math.floor(posts.length/2)].pose='stop';group.visible=deployed;},
+  clearArrest(){if(scene_?.door){scene_.door.root.removeFromParent();scene_.door.dispose();}scene_=null;camera=null;for(const o of posts){o.busy=false;Object.assign(o,o.post);o.pose='belt';o.knockdown=null;}if(posts.length)posts[Math.floor(posts.length/2)].pose='stop';group.visible=deployed;},
   standDown(){this.clearArrest();clearPursuit();standDown=true;},
   reset(){this.clearArrest();clearPursuit();standDown=false;time=0;},
   snapshot(){return {deployed,standDown,phase,pursuit,attempts,lastReason,warningAt,nextAttempt,pending:pending?{centre:pending.centre,roadName:pending.roadName,distanceAhead:pending.distanceAhead}:null,burst:!!burst,strip:plan?.strip||null,roadName:plan?.roadName||null,cars:plan?.cars.length||0,officers:posts.length,arrest:scene_?{mode:scene_.mode,hasDoor:!!scene_.door,t:+scene_.t.toFixed(2),doorAt:scene_.doorAt,squad:scene_.squad.length,driver:{x:scene_.driver.x,z:scene_.driver.z,hidden:scene_.driver.hidden,pose:scene_.driver.pose,prone:!!scene_.driver.knockdown,lean:+(scene_.driver.lean||0).toFixed(2),groundY:scene_.driver.groundY},patrol:scene_.patrol,officers:scene_.squad.slice(0,2).map(o=>({x:o.x,z:o.z,pose:o.pose}))}:null};},

@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {carContact} from './knockables.js';
+import {nearFade} from './near-fade.js';
+// A post or sign plate within 2.5 m of the drive camera dissolves (near-fade.js): parked at the kerb, the lens sat
+// behind a signal pole or a round sign that filled a third of the screen.
+export const SIGN_NEAR={from:1,to:2.5};
 
 // Free-standing sign posts the car can hit. A light post bends over at its base when struck at
 // moderate speed, is pushed over slowly by a crawling car, and snaps off at speed: the sign part
@@ -28,7 +32,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
  const group=new THREE.Group();group.name=name;
  const posts=[],attached=[],materials=new Map(),uniforms=[],pending=new Map();
  group.worldObjects=posts;
- let texture=null,data=null,stumps=null,dirty=true,hits=0;
+ let texture=null,data=null,stumps=null,depthMaterial=null,dirty=true,hits=0;
  const m4=new THREE.Matrix4(),t1=new THREE.Matrix4(),v1=new THREE.Vector3(),v2=new THREE.Vector3(),q1=new THREE.Quaternion(),q2=new THREE.Quaternion(),box=new THREE.Box3();
 
  // Register a post. x/z are world coordinates for contact; pivot is the base in the meshes' frame
@@ -65,13 +69,14 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
  }
  // Patched clone of a material for sign geometry (cached; shared by all meshes of this set).
  function material(base){
-  if(!materials.has(base)){const m=base.clone();m.onBeforeCompile=s=>{ensureTexture();patchShader(s,texture,uniforms);};m.customProgramCacheKey=()=>'breakable-sign';materials.set(base,m);}
+  if(!materials.has(base)){const m=base.clone();m.onBeforeCompile=s=>{ensureTexture();patchShader(s,texture,uniforms);nearFade(s,SIGN_NEAR.from,SIGN_NEAR.to);};m.customProgramCacheKey=()=>'breakable-sign';materials.set(base,m);}
   return materials.get(base);
  }
  // A merged sign mesh: patched material plus a matching shadow depth material.
  function mesh(geometry,base,{castShadow=true,receiveShadow=true}={}){
   const m=new THREE.Mesh(geometry,material(base));m.castShadow=castShadow;m.receiveShadow=receiveShadow;
-  const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});depth.onBeforeCompile=s=>{ensureTexture();patchShader(s,texture,uniforms);};depth.customProgramCacheKey=()=>'breakable-sign-depth';m.customDepthMaterial=depth;
+  // One depth material per set: a new one per mesh (furniture chunks rebuild as you drive) compiled again and again.
+  const depth=depthMaterial??=(()=>{const d=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});d.onBeforeCompile=s=>{ensureTexture();patchShader(s,texture,uniforms);};d.customProgramCacheKey=()=>'breakable-sign-depth';return d;})();m.customDepthMaterial=depth;
   // Broken signs fly a few metres beyond their rest bounds.
   geometry.computeBoundingSphere();geometry.boundingSphere.radius+=12;return m;
  }
@@ -121,11 +126,11 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
 
  // Thousands of posts stand still almost all the time: each frame only steps the posts near the car (an 8 m
  // grid) and the ones still moving, waiting to respawn or touching the car.
- let grid=null,gridSize=-1;const active=new Set(),near=[];
+ let grid=null,gridSize=-1;const active=new Set(),near=[],bounds=[Infinity,Infinity,-Infinity,-Infinity];
  const cellKey=(x,z)=>Math.floor(x/8)*100003+Math.floor(z/8);
  function nearCar(car){
-  if(gridSize!==posts.length){grid=new Map();for(const s of posts){const k=cellKey(s.x,s.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(s);}gridSize=posts.length;}
-  near.length=0;const cx=Math.floor(car.x/8),cz=Math.floor(car.z/8);
+  if(gridSize!==posts.length){grid=new Map();bounds[0]=bounds[1]=Infinity;bounds[2]=bounds[3]=-Infinity;for(const s of posts){const k=cellKey(s.x,s.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(s);bounds[0]=Math.min(bounds[0],s.x);bounds[1]=Math.min(bounds[1],s.z);bounds[2]=Math.max(bounds[2],s.x);bounds[3]=Math.max(bounds[3],s.z);}gridSize=posts.length;}
+  near.length=0;if(car.x<bounds[0]-16||car.x>bounds[2]+16||car.z<bounds[1]-16||car.z>bounds[3]+16)return near; /* the set's posts are all out of reach: no grid cells to look up (phones have ~300 sets, one per 250 m chunk, each stepped every frame) */const cx=Math.floor(car.x/8),cz=Math.floor(car.z/8);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const c=grid.get((cx+i)*100003+cz+j);if(c)for(const s of c)near.push(s);}
   return near;
  }
@@ -187,7 +192,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
   for(const a of attached){a.object.matrix.multiplyMatrices(poseMatrix(a.post,m4),a.rest);a.object.matrixWorldNeedsUpdate=true;}
   if(stumps)stumps.instanceMatrix.needsUpdate=true;texture.needsUpdate=true;
  }
- const system={group,bodies:posts,post,tag,add,attach,material,mesh,finish,step,update,
+ const system={group,bodies:posts,knocked:()=>{const out=[];for(const s of active)if(s.knocked)out.push(s);return out;},post,tag,add,attach,material,mesh,finish,step,update,
   resetAll(){posts.forEach(reset);update();},
   snapshot:()=>{const live=[...active];return {count:posts.length,knocked:live.filter(s=>s.knocked).length,hits,bent:live.filter(s=>s.state==='bent').length,broken:live.filter(s=>s.state==='flying'||s.state==='down').length};}, // only stepped posts can be anything but upright
   dispose(){SYSTEMS.delete(system);}};
@@ -198,6 +203,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
 // Every registered sign set as one knockables-compatible entry (sets created later, e.g. bus stops, join automatically).
 export const breakableSigns={
  get bodies(){return [...SYSTEMS].flatMap(s=>s.bodies);},
+ knocked(){const out=[];for(const s of SYSTEMS)for(const b of s.knocked())out.push(b);return out;}, // knocked posts only (finale.js samples this several times a second)
  step(dt,car,world){for(const s of SYSTEMS)s.step(dt,car,world);},
  update(){for(const s of SYSTEMS)s.update();},
  resetAll(){for(const s of SYSTEMS)s.resetAll();},

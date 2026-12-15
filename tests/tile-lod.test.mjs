@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {LOD,tileLevel,mergedShellRanges,createMergedShells,applyTileLod,applyTreeLod,treeLeafDetail,createStaticShadowCuller,freezeTileGroup,createShellMask,configureTileLod} from '../src/tile-lod.js';
+import {LOD,tileLevel,mergedShellRanges,createMergedShells,applyTileLod,applyMeshLod,applyPartLod,applyTreeLod,treeLeafDetail,createStaticShadowCuller,freezeTileGroup,createShellMask,configureTileLod} from '../src/tile-lod.js';
 import {createSourceShell,materialiseBuilding} from '../src/building-loader.js';
 import {tilePriority,aheadPoint,createFrameQueue,createDetailScheduler} from '../src/tile-streaming.js';
+import {setCityStyle as useCityStyle} from '../src/city-style.js';
 
 const part=(start,count,texture,id)=>({id,start,count,texture,bbox:[0,0,10,10],height:12,ratu:1});
 // Two triangles per part: positions then uv, 5 floats per vertex.
@@ -18,7 +19,7 @@ test('tile level steps far→near→hidden with a hysteresis band that never fli
  assert.equal(tileLevel(level,LOD.near-1),'near');
 });
 
-test('merged shells join contiguous parts per atlas and split at gaps',()=>{
+test('merged shells join contiguous parts per atlas and split at gaps',(t)=>{useCityStyle({id:'copenhagen'});t.after(()=>useCityStyle(null)); /* Copenhagen behaviour (city-style.js) */
  const parts=[part(0,6,'a.jpg','p0'),part(6,6,'a.jpg','p1'),part(12,6,null,'p2'),part(18,6,'b.jpg','p3')];
  const ranges=mergedShellRanges(parts);
  assert.deepEqual(ranges,[{texture:'a.jpg',start:0,end:12},{texture:null,start:12,end:18},{texture:'b.jpg',start:18,end:24}]);
@@ -27,6 +28,7 @@ test('merged shells join contiguous parts per atlas and split at gaps',()=>{
  const meshes=createMergedShells(array,parts,textures);
  assert.equal(meshes.length,3);assert.equal(meshes[0].geometry.attributes.position.count,12);assert.equal(meshes[0].material.map,textures.get('a.jpg'));
  assert.equal(meshes[1].material.map,null);assert.ok(meshes.every(m=>m.userData.lod&&!m.castShadow&&m.userData.box.isEmpty()));
+ const org=meshes[1].geometry.attributes.aOrg;assert.equal(org.count,6);assert.deepEqual([org.getX(0),org.getY(5)],[5,5],'untextured shell: window grid measured from the part centre');assert.equal(meshes[0].geometry.attributes.aOrg,undefined);
  array.fill(7);assert.equal(meshes[2].geometry.attributes.position.getX(1),7);array.set([...tri(0),...tri(2),...tri(4),...tri(6)]);
 });
 
@@ -163,4 +165,20 @@ test('landed buildings beyond LOD.building hand back to the merged shell, with h
 test('Copenhagen tile bands: building hand-back and a shorter shadow range; other cities keep the earlier bands',()=>{
  assert.equal(LOD.building,Infinity);assert.equal(LOD.shadow,130);
  const saved={...LOD};configureTileLod(true);assert.equal(LOD.building,140);assert.equal(LOD.shadow,95);Object.assign(LOD,saved);
+});
+
+test('a building whose own meshes are judged before they join the tile still hands its part over from the merged shell',()=>{
+ /* main.js detailTile: the shop signs / hero front (not batched) get applyMeshLod while still parentless, then land() runs applyPartLod.
+    The first call used to record the detailed state without writing the mask, so the second saw nothing to change and the merged
+    shell kept drawing the part under its detailed building. */
+ const textures=new Map([['a.jpg',new THREE.Texture()]]),parts=[part(0,6,'a.jpg','p0'),part(6,6,'a.jpg','p1')],mask=createShellMask(parts.length),group=new THREE.Group();
+ group.add(...createMergedShells(array,parts,textures,mask));
+ const building={part:parts[0],windows:0,meshes:[{attributes:{position:{array:new Float32Array(9),itemSize:3,normalized:false}},shell:true,role:'detail',material:{color:0xffffff,roughness:.8,metalness:0,side:2,vertexColors:false,textured:false}}]};
+ const occlusion={opacity:1,clearTime:1},partState={i:0,box:new THREE.Box3(new THREE.Vector3(-.5,-.5,-.5),new THREE.Vector3(10.5,12.5,10.5)),occlusion},shown=new Map(),batches={set:(i,v)=>shown.set(i,v)};
+ const meshes=materialiseBuilding(building,textures),focus=new THREE.Vector3(12,0,5);
+ for(const m of meshes){m.userData.part=0;m.userData.mask=mask;m.userData.occlusion=occlusion;applyMeshLod(m,'near',focus);} // before it joins the tile
+ assert.equal(mask.get(0),1,'not hidden before its building is in the tile');
+ applyPartLod(batches,partState,'near',focus,mask);group.add(...meshes);
+ assert.equal(mask.get(0),0,'the merged shell stops drawing the part');assert.equal(shown.get(0),1,'the batches draw it');
+ applyTileLod(group,'near',focus);assert.equal(mask.get(0),0);assert.equal(group.children.find(m=>m.userData.lod).visible,true,'p1 still waits on the merged shell');
 });

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {horseGeometry,wheelGeometry,stepMotion,withAttributes,ROLL_WRAP} from '../src/copenhagen/gait.js';
+import {horseGeometry,wheelGeometry,stepMotion,withAttributes,ROLL_WRAP,ROLL_SPEED} from '../src/copenhagen/gait.js';
 
 // The shipped one-mesh models (scripts/models/*.py), parsed the way the game does (gzipped GLB).
 async function model(path){
@@ -40,14 +40,32 @@ test('the carriage marks its wheels per part, and they turn about their own axle
 test('gait motion: the trot quickens and grows with speed, the wheels roll the distance, angles stay small',()=>{
  const m={phase:0,amp:0,roll:0};
  for(let i=0;i<60;i++)stepMotion(m,7,1/30);
- assert.ok(m.phase>18&&m.phase<22,`about 1.6 strides a second at 7 m/s: ${m.phase.toFixed(1)}`);assert.ok(m.amp>.3&&m.amp<=.38);assert.ok(Math.abs(m.roll-14)<1e-6);
+ assert.ok(m.phase>18&&m.phase<22,`about 1.6 strides a second at 7 m/s: ${m.phase.toFixed(1)}`);assert.ok(m.amp>.3&&m.amp<=.38);assert.ok(Math.abs(m.roll-Math.min(7,ROLL_SPEED)*2)<1e-6,'the wheels roll, at most ROLL_SPEED');
  const still={phase:3,amp:.38,roll:5};for(let i=0;i<120;i++)stepMotion(still,0,1/30);assert.equal(still.phase,3,'standing: no gait');assert.ok(still.amp<.01,'legs come to rest');
- const far={phase:0,amp:0,roll:ROLL_WRAP-.5};stepMotion(far,15,1/30);assert.ok(far.roll<1,'distance wraps at a whole number of turns of both wheels');
- assert.ok(Math.abs(ROLL_WRAP/.62/(2*Math.PI)-Math.round(ROLL_WRAP/.62/(2*Math.PI)))<1e-9&&Math.abs(ROLL_WRAP/.44/(2*Math.PI)-Math.round(ROLL_WRAP/.44/(2*Math.PI)))<1e-9);
+ const far={phase:0,amp:0,roll:ROLL_WRAP-.05};stepMotion(far,15,1/30);assert.ok(far.roll<1,'distance wraps at a whole number of turns of both wheels');
+ assert.ok(Math.abs(ROLL_WRAP/.7/(2*Math.PI)-Math.round(ROLL_WRAP/.7/(2*Math.PI)))<1e-9&&Math.abs(ROLL_WRAP/.4875/(2*Math.PI)-Math.round(ROLL_WRAP/.4875/(2*Math.PI)))<1e-9);
+ // at the cap a front wheel (0.4875 m, ~20 spokes 18 degrees apart) turns under a third of a spoke a frame at 60 fps: it reads as turning forwards
+ assert.ok(ROLL_SPEED/60/.4875<(Math.PI/10)/3);
 });
 
 test('parts of a coach get the same attributes so they merge',()=>{
  const g=withAttributes(new THREE.BoxGeometry(1,1,1).toNonIndexed());
  assert.deepEqual(Object.keys(g.attributes).sort(),['anim','color','normal','pivot','position','uv']);
  assert.equal(g.attributes.color.getX(0),1,'white where a texture colours it');
+});
+
+test('the backup coach (no models loaded) turns its wheels with speed, capped like the loaded coach',async()=>{
+ const {createCarriage,createCarriageTraffic}=await import('../src/copenhagen/carriage.js');
+ const c=createCarriage(),body=c.getObjectByName('Coach body'),a=body.geometry.attributes.anim;let wheel=0;for(let i=0;i<a.count;i++)if(a.getX(i)===2)wheel++;
+ assert.ok(wheel>500,`wheel vertices marked: ${wheel}`);assert.ok(body.material.customProgramCacheKey?.()==='coach-gait','turned in the vertex shader');
+ for(let i=0;i<60;i++)c.userData.update(10,1/30);assert.ok(Math.abs(body.geometry.attributes.motion.getZ(0)-ROLL_SPEED*2)<1e-4,'rolled two seconds at the cap');
+ const actors=[{x:0,z:0,heading:0,speed:2,edge:{}},{x:5,z:0,heading:0,speed:0,edge:{}}],t=createCarriageTraffic(actors);
+ for(let i=0;i<30;i++)t.update(()=>0,1/30);const m=t.group.getObjectByName('Coaches').geometry.attributes.motion;
+ assert.ok(m.getZ(0)>1.9&&m.getZ(0)<2.1,`a moving coach's wheels roll: ${m.getZ(0)}`);assert.ok(Math.abs(m.getZ(1)-3.3)<1e-6,'a standing one\'s stay put');
+});
+test('the backup coach\'s wheels (0.62 and 0.44 m) wrap at a whole number of turns too: no jump every 171.5 m',async()=>{
+ const {createCarriage}=await import('../src/copenhagen/carriage.js');
+ const a=createCarriage().getObjectByName('Coach body').geometry.attributes.anim,jumps=new Set();
+ for(let i=0;i<a.count;i++)if(a.getX(i)===2){const turns=ROLL_WRAP*a.getY(i)/(2*Math.PI);jumps.add(Math.round(Math.abs(turns-Math.round(turns))*360*10)/10);}
+ assert.deepEqual([...jumps],[0],`degrees a wheel jumps at the wrap: ${[...jumps]}`);
 });

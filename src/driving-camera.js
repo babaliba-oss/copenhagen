@@ -19,16 +19,29 @@ export function welcomeCameraPose(focus,heading,height,behind,ground=groundAt,cl
  return {position:[px,y,pz],target:[focus.x,g,focus.z]};
 }
 let swing=0;
-export function drivingCameraPose(car,heading,zoom=240,look=0,buildings=null){
+export const CAMERA_CLEARANCE={r:1};const CLEAR_RING=[0,1,2,3,4,5,6,7].map(k=>[Math.cos(k*Math.PI/4),Math.sin(k*Math.PI/4)]);
+// camera-walls.json (scripts/road-walls.mjs): the drawn walls at lens height that stand clear of the footprints, as flat
+// [x0,z0,x1,z1,...] segments. Each becomes a strip `half` either side, wide enough (1 m) that the ring above cannot slip
+// past it: the boom then keeps its lens off the drawn wall, not just off the mapped footprint. Camera only, never collision.
+export function cameraWallStrips(segs,half=.5){const out=[];for(let i=0;i+3<segs.length;i+=4){const ax=segs[i],az=segs[i+1],bx=segs[i+2],bz=segs[i+3],L=Math.hypot(bx-ax,bz-az)||1,px=-(bz-az)/L*half,pz=(bx-ax)/L*half;
+ out.push({rings:[[[ax+px,az+pz],[bx+px,bz+pz],[bx-px,bz-pz],[ax-px,az-pz]]],bbox:[Math.min(ax,bx)-half,Math.min(az,bz)-half,Math.max(ax,bx)+half,Math.max(az,bz)+half]});}return out;}
+export function drivingCameraPose(car,heading,zoom=240,look=0,buildings=null,aspect=0){
  // Close and low, more behind the car than above it, so the street ahead reads
  // on a phone screen (arcade-style: ~8.3 m back, 3.3 m up at the default zoom 150). Zoom (36–240) still pulls it back.
  let distance=4.5+Math.max(36,Math.min(240,zoom))/40;
  // A turn near Forum can put a fixed-length camera boom inside the building
  // across the road. Shorten it before the wall, retaining the driving target.
- // Copenhagen: the boom swings to an open side and rises before a wall; elsewhere it only shortens.
  const cph=copenhagenStyle();
- const clear=(h,max)=>{for(let d=1;d<=max;d+=.25){const x=car.x+Math.sin(h)*d,z=car.z+Math.cos(h)*d;
-  if([[0,0],[.25,0],[-.25,0],[0,.25],[0,-.25]].some(([dx,dz])=>buildings.at(x+dx,z+dz)))return Math.max(.5,d-.5);}return max;};
+ // Copenhagen: the boom swings to an open side and rises before a wall; elsewhere it only shortens.
+ // The lens keeps CAMERA_CLEARANCE (Copenhagen; 0.25 m elsewhere) from the footprints all round: the city model's facades stand up to a metre
+ // outside them (cornices, bays, a footprint mapped short), and a lens 0.25 m off the footprint sat inside the drawn wall.
+ // An obstacle the car itself stands in (or the first metre of the boom crosses) does not block it: the car is evidently not
+ // inside a wall there (a camera-wall strip over a mapped road, a footprint over a passage), and it collapsed the boom to 0.5 m
+ // every frame, the screen solid grey. buildings.at(x,z,skip) passes over those (SpatialIndex); a plain at(x,z) predicate has
+ // its own-position answer ignored instead.
+ const own=h=>{const s=new Set();for(let d=0;d<=1;d+=.5){const x=car.x+Math.sin(h)*d,z=car.z+Math.cos(h)*d;for(let p;(p=buildings.at(x,z,s))&&!s.has(p);)s.add(p);}return s;};
+ const ring=cph?CAMERA_CLEARANCE.r:.25,clear=(h,max)=>{const s=own(h),hit=(x,z)=>{const p=buildings.at(x,z,s);return p&&!s.has(p);};for(let d=1;d<=max;d+=.25){const x=car.x+Math.sin(h)*d,z=car.z+Math.cos(h)*d;
+  if(hit(x,z)||CLEAR_RING.some(([dx,dz])=>hit(x+dx*ring,z+dz*ring)))return Math.max(.5,d-.5);}return max;};
  const aim=heading; // the target stays straight ahead of the car even when the boom swings
  if(buildings){const full=distance;distance=clear(heading,full);
   // Backed up against a wall: swing the boom up to 40 degrees to whichever side is open, rather than a lens
@@ -43,8 +56,15 @@ export function drivingCameraPose(car,heading,zoom=240,look=0,buildings=null){
  const y=car.y??groundAt(car.x,car.z),px=car.x+Math.sin(heading)*distance,pz=car.z+Math.cos(heading)*distance;
  // A wall right behind: the short boom rises instead, looking down over the vehicle (at 0.5 m back and 2.5 m up
  // the lens sat inside the 1760 coach's body).
- const short=cph?Math.max(0,3.6-distance):0,lift=short*1.05,far=ahead+short*2.2; // and aims further ahead, so it never looks straight down on the roof
- return {position:[px,Math.max(y+2.4+distance*.11+lift,groundAt(px,pz)+1.4),pz],target:[car.x-Math.sin(aim+look)*far,y+1.15,car.z-Math.cos(aim+look)*far]};
+ const short=cph?Math.max(0,3.6-distance):0,lift=short*1.05,ly=Math.max(y+2.4+distance*.11+lift,groundAt(px,pz)+1.4);let far=ahead+short*2.2; // and aims further ahead, so it never looks straight down on the roof
+ // ...but not so far ahead that the car leaves the frame: a 0.5-1 m boom, lifted, aiming ~10 m ahead looked 25 degrees down
+ // while the car sat 80 degrees down, under the bottom edge. The aim comes back toward the car until its body is within 60%
+ // of the (narrowest) vertical half-view below the view's centre; a normal boom (car ~17 degrees down) is unchanged.
+ const dip=Math.atan2(ly-y-.8,distance)-DRIVE_FOV.min*Math.PI/360*.6;if(dip>0)far=Math.min(far,Math.max(0,(ly-y-1.15)/Math.tan(dip)-distance));
+ // A swung boom on a narrow (portrait phone) screen: straight ahead put the car 12 degrees off a 15 degree half-view, half
+ // off the edge. The aim turns toward the boom's line just far enough that the car's centre stays within 35% of the half-view.
+ let to=aim;if(swing&&aspect){const half=Math.atan(Math.tan(DRIVE_FOV.min*Math.PI/360)*aspect)*.35;for(let t=0;t<=1.001;t+=.1){to=aim+swing*t;const a=Math.atan2(car.x-px,car.z-pz)-Math.atan2(-Math.sin(to)*far-px+car.x,-Math.cos(to)*far-pz+car.z);if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<=half)break;}}
+ return {position:[px,ly,pz],target:[car.x-Math.sin(to+look)*far,y+1.15,car.z-Math.cos(to+look)*far]};
 }
 
 // ---- Drive-camera feel: speed FOV, heading lag/settle, roll, look, shake ----

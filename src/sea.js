@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {buildBridgeRailings,waterLocator,WATER_LEVEL,QUAY_FOOT,extractQuayEdges,buildQuayGeometry,createGroundGeometry,groundSizeForExtent} from './quay.js';
+import {buildBridgeRailings,waterLocator,WATER_LEVEL,QUAY_FOOT,extractQuayEdges,buildQuayGeometry,createGroundGeometry,groundSizeForExtent,findRaisedDecks,buildRaisedDecks} from './quay.js';
 import {ALLAS} from './waterfront-landmarks.js';
 import {drapeGeometry,createLakeGeometry,removeLegacyWater} from './terrain-mesh.js';
-import {hasTerrain,seaLevel,terrain,groundAt} from './terrain.js';
+import {hasTerrain,seaLevel,terrain,groundAt,setRaisedDecks,isRaisedDeck} from './terrain.js';
 import {copenhagenStyle} from './city-style.js';
 
 export {WATER_LEVEL,removeLegacyWater};
@@ -128,7 +128,7 @@ const kauppatoriBollards=(x,z)=>x>12&&x<300&&z>265&&z<545;
 // Lowered Baltic water on the municipal sea polygons, granite quay walls on
 // every shore edge that borders land, and the ground plane cut under the sea.
 // Three draw calls: water, quay walls (merged), transparent wall shade.
-function splitByCell(source,cell){
+export function splitByCell(source,cell){
  const g=source.index?source.toNonIndexed():source,pos=g.attributes.position,names=Object.keys(g.attributes),buckets=new Map();
  for(let t=0;t<pos.count;t+=3){const x=(pos.getX(t)+pos.getX(t+1)+pos.getX(t+2))/3,z=(pos.getZ(t)+pos.getZ(t+1)+pos.getZ(t+2))/3,k=`${Math.floor(x/cell)},${Math.floor(z/cell)}`;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(t);}
  const out=[];for(const tris of buckets.values()){const ng=new THREE.BufferGeometry();
@@ -139,6 +139,18 @@ function splitByCell(source,cell){
 }
 // Copenhagen (copenhagenStyle) adds a sea underlay at the common water level, quay feet that follow the real water, quays
 // split for culling, and bridge railings with deck plates (deckColor, deckTexture); other cities keep the earlier sea and quays.
+// After raiseBridgeDecks (main.js): the deck plates were drawn against the canal bed and the quay-end heights, before the
+// ground under them was raised; the streets' own paving, draped on the raised ground, then lay up to 35 cm under the
+// plate in places, and the dark plate showed through the cobbles as patches (Knippelsbro, Børsgade, the Slotsholmen
+// bridges). Each plate vertex comes down to the ground under it (the paving lies 4.5-7 cm above that), never more than
+// `drop` metres. Returns the number of vertices lowered.
+export function settleBridgeDecks(group,{drop=.3}={}){
+ if(!hasTerrain()||!group)return 0;let lowered=0;
+ group.traverse(o=>{if(!o.isMesh||o.name!=='Bridge decks')return;const p=o.geometry.attributes.position;
+  for(let i=0;i<p.count;i++){const y=p.getY(i),to=Math.max(y-drop,Math.min(y,groundAt(p.getX(i),p.getZ(i))));if(to<y-1e-4){p.setY(i,to);lowered++;}}
+  p.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere();o.geometry.computeBoundingBox?.();});
+ return lowered;
+}
 export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,deckColor='#4a4b4d',deckTexture=null}={}){
  const styled=copenhagenStyle();
  const group=new THREE.Group();group.name='Helsinki harbour water and quays';
@@ -163,7 +175,7 @@ export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,dec
  };
  if(geometries.length){
   // Hilly cities: each water body lies at its own surveyed level (src/terrain.js), stepping down at dams.
-  const sea=new THREE.Mesh(drapeGeometry(mergeGeometries(geometries),{water:true,lift:-WATER_LEVEL-.1}),material);sea.name='Sea surface';geometries.forEach(g=>g.dispose());
+  const sea=new THREE.Mesh(drapeGeometry(mergeGeometries(geometries),{water:true,lift:-WATER_LEVEL-.1,maxEdge:10}) /* flat water, no vertex waves: 10 m edges (4 m drew ~170k triangles on a phone) */,material);sea.name='Sea surface';geometries.forEach(g=>g.dispose());
   sea.onBeforeRender=followSky;
   group.add(sea);
   // Under the harbour polygons, one plane at the common water level: where the polygon triangulation leaves a
@@ -176,6 +188,9 @@ export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,dec
  // Lakes found only in the elevation model (src/terrain.js), at their own levels.
  const lakeGeometry=createLakeGeometry();
  if(lakeGeometry){const lakes=new THREE.Mesh(lakeGeometry,material);lakes.name='Lake surfaces';lakes.onBeforeRender=followSky;group.add(lakes);}
+ // Raised decks (quay.js findRaisedDecks: Cykelslangen) stand clear of the quay and the water: the quay walls, railings and plates
+ // below are for the ground level, without them.
+ const raised=findRaisedDecks(water,land,{ground:hasTerrain()?groundAt:()=>0});setRaisedDecks(raised);if(raised.length)land={...land,roads:(land.roads||[]).filter(p=>!isRaisedDeck(p)),pavement:(land.pavement||[]).filter(p=>!isRaisedDeck(p))};
  const edges=extractQuayEdges(water,land);
  const {geometry,skirt}=buildQuayGeometry(edges,helsinkiHarbour?{skipBollards:kauppatoriBollards,pontoons:[{x:ALLAS.x,z:ALLAS.z,w:81.9,d:42.9,yaw:ALLAS.yaw,top:-.2}]}:{});
  if(geometry.attributes.position.count){
@@ -187,7 +202,7 @@ export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,dec
   // street. The foot and the waterline band follow the real water instead.
   if(styled&&hasTerrain()){const lvl=seaLevel(),p=draped.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),local=p.getY(i)-groundAt(x,z);
    if(local<QUAY_FOOT+.05)p.setY(i,Math.min(p.getY(i),lvl-.8));else if(Math.abs(local-(WATER_LEVEL+.22))<.03)p.setY(i,Math.min(p.getY(i),lvl+.22));}p.needsUpdate=true;draped.computeVertexNormals();}
-  for(const g of styled?splitByCell(draped,1400):[draped]){const quay=new THREE.Mesh(g,quayMaterial);quay.name='Granite quay walls';quay.receiveShadow=true;group.add(quay);}
+  for(const g of styled?splitByCell(draped,500):[draped]){const quay=new THREE.Mesh(g,quayMaterial);quay.name='Granite quay walls';quay.receiveShadow=true;group.add(quay);}
   const shade=new THREE.Mesh(drapeGeometry(skirt,{water:true,lift:-WATER_LEVEL-.1}),new THREE.MeshBasicMaterial({color:'#ffffff',vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   shade.name='Quay shade on water';shade.renderOrder=1;group.add(shade);
  }
@@ -195,9 +210,15 @@ export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,dec
    /* the deck follows the street where there is street under it, and keeps its quay-end height over the water; 5 cm under the street's own paving, which now stays on bridges (surface-tiles.js): level with it, the two asphalts met in a saw-tooth seam. Over open water the ground is raised to 12 cm under the drawn height (raiseBridgeDecks), so the plate sits just under the paving there too */const p=deckGeo.attributes.position,b=deckGeo.attributes.deckBase,wet=waterLocator(water);for(let i=0;i<p.count;i++){const g=p.getY(i),base=b?b.getX(i):lvl+2.6;p.setY(i,wet(p.getX(i),p.getZ(i))?Math.max(base-.17,g-.05):g-.05);}
    /* only the part over the water: on land the street's own surface is already there (two asphalts and a seam) */{const keep=[],q=deckGeo.index?deckGeo.toNonIndexed():deckGeo,qp=q.attributes.position,uvA=q.attributes.uv;for(let t=0;t<qp.count;t+=3){const cx=(qp.getX(t)+qp.getX(t+1)+qp.getX(t+2))/3,cz=(qp.getZ(t)+qp.getZ(t+1)+qp.getZ(t+2))/3;if(wet(cx,cz)||[t,t+1,t+2].some(j=>wet(qp.getX(j),qp.getZ(j))))keep.push(t,t+1,t+2);}const g2=new THREE.BufferGeometry(),P=new Float32Array(keep.length*3),U=new Float32Array(keep.length*2);keep.forEach((j,k)=>{P.set([qp.getX(j),qp.getY(j),qp.getZ(j)],k*3);if(uvA)U.set([uvA.getX(j),uvA.getY(j)],k*2);});g2.setAttribute('position',new THREE.BufferAttribute(P,3));g2.setAttribute('uv',new THREE.BufferAttribute(U,2));deckGeo=g2;}p.needsUpdate=true;deckGeo.computeVertexNormals();}
   const d=new THREE.Mesh(deckGeo,(()=>{const m=new THREE.MeshStandardMaterial({color:deckColor,roughness:.9,side:THREE.DoubleSide});if(deckTexture&&typeof document!=='undefined'){const t=new THREE.TextureLoader().load(`/materials/${deckTexture}-color.jpg`);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;m.map=t;m.color.set('#ffffff').lerp(new THREE.Color(deckColor),.25);}return m;})() /* deck in the street's own surface: scanned asphalt today, setts in 1760 */);d.name='Bridge decks';d.receiveShadow=true;group.add(d);}console.info('Bridge railings',rails.userData.runs);}}
+ if(raised.length){const g=buildRaisedDecks(raised,{ground:hasTerrain()?groundAt:()=>0});if(g){const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide}));m.name='Raised decks';m.castShadow=true;m.receiveShadow=true;group.add(m);}}
  const groundGeometry=createGroundGeometry(water,groundSizeForExtent(groundExtent));
  const kinds={};for(const e of edges)kinds[e.kind]=(kinds[e.kind]||0)+1;
- group.userData={polygons:geometries.length,surfaceHeight:WATER_LEVEL,animated:true,quayEdges:edges.length,quayKinds:kinds,drawCalls:group.children.length,bridges}; // bridges: the deck plates drawn over the water (main.js raises the ground under them)
+ // The railings and the wall shade were one city-wide mesh each (84k and 57k triangles), never frustum-culled: cut into 500 m cells.
+ for(const m of [...group.children])if(m.isMesh&&/^(Bridge railings|Quay shade on water)$/.test(m.name)&&(m.geometry.index?.count??m.geometry.attributes.position.count)>60000){
+  const parts=splitByCell(m.geometry,500);if(parts.length<2){parts.forEach(g=>g.dispose());continue;}
+  for(const g of parts){const c=new THREE.Mesh(g,m.material);c.name=m.name;c.castShadow=m.castShadow;c.receiveShadow=m.receiveShadow;c.renderOrder=m.renderOrder;group.add(c);}
+  group.remove(m);m.geometry.dispose();}
+ group.userData={polygons:geometries.length,surfaceHeight:WATER_LEVEL,animated:true,quayEdges:edges.length,quayKinds:kinds,drawCalls:group.children.length,bridges,raised}; // bridges: the deck plates drawn over the water (main.js raises the ground under them)
  return {group,groundGeometry,edges,material,
   update(seconds){if(Number.isFinite(seconds))time.value=seconds;},
   setSky(horizon,zenith){manualSky=true;u.uSkyHorizon.value.set(horizon);if(zenith)u.uSkyZenith.value.set(zenith);else skyZenith(u.uSkyHorizon.value,u.uSkyZenith.value);skyMid(u.uSkyHorizon.value,u.uSkyZenith.value,u.uSkyMid.value);}};

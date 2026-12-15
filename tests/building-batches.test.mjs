@@ -48,3 +48,19 @@ test('batches split into cells and draw only while one of their parts is shown',
  b.setNear(false);assert.ok(b.meshes.every(m=>!m.visible),'a far tile draws no detail');b.setNear(true);assert.ok(b.meshes[0].visible);
  b.set(0,0);assert.ok(b.meshes.every(m=>!m.visible));
 });
+
+test('a batch frees its CPU arrays after the upload that follows its last building landing',()=>{
+ const buildings=[0,1].map(i=>({part:part(i),windows:0,meshes:[mesh(i,{})]}));
+ const b=createBuildingBatches(buildings,new Map(),x=>buildings.indexOf(x)),g=b.meshes[0].geometry,seen=new Map(),up=()=>{for(const a of Object.values(g.attributes))if(a.version!==(seen.get(a)??0)){seen.set(a,a.version);a.onUploadCallback();}}; // like WebGLAttributes: only changed attributes upload
+ b.land(buildings[0]);up();assert.ok(g.attributes.position.array,'kept while a building is still to land');
+ b.land(buildings[1]);assert.equal(b.batched(buildings[1].meshes[0]),true,'still known as batched after landing');
+ assert.equal(g.attributes.position.array[9],1,'the last building is copied before anything is freed');
+ up();assert.equal(g.attributes.position.array,null);assert.equal(g.attributes.aBid.array,null);
+ assert.ok(g.boundingSphere.radius>0,'culling bounds survive');
+});
+
+test('batch bounds follow the ground a part stands on (terrain cities), so culling never drops a sunken or raised building',()=>{
+ const low={...part(0),base:-9},high={...part(1),base:60},buildings=[low,high].map((p,i)=>({part:p,windows:0,meshes:[mesh(i,{})]}));
+ const box=createBuildingBatches(buildings,new Map(),x=>buildings.indexOf(x)).meshes[0].geometry.boundingBox;
+ assert.ok(box.min.y<=-9,'the sunken part\'s foot is inside');assert.ok(box.max.y>=60+12,'the raised part\'s roof is inside');
+});

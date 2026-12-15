@@ -54,9 +54,16 @@ function subdivide(r,step){const out=[];for(let i=0;i<r.length;i++){const a=r[i]
 // the map boundary, edges shared with other water, and edges hidden under
 // paved quays mapped over the water are skipped. Paved (non-bridge) surfaces
 // that extend over the water get their own walls along their water edges.
+// Under a bridge deck the shoreline gets a 'deck' wall: its top stays under the deck's paving. Draped on the
+// ground like the others, a granite coping or rock edge lay 13 cm proud across the bridge's carriageway (Langebro's
+// Islands Brygge end: a 36 m bar across both carriageways and the island between them).
 export function extractQuayEdges(water,land={},{extent=WORLD_EXTENT}={}){
  const inWater=waterLocator(water);
  const paved=[...(land.roads||[]),...(land.pavement||[])].filter(p=>p.rings?.[0]?.length>2&&!BRIDGE.test(`${p.kind||''} ${p.name||''}`));
+ const decks=[...(land.roads||[]),...(land.pavement||[])].filter(p=>p.rings?.[0]?.length>2&&BRIDGE.test(`${p.kind||''} ${p.name||''}`)),deckIndex=new SpatialIndex(decks),bridgeIndex=deckIndex;
+ // Shore segments passing under a deck are cut every 2 m, so the part under the deck changes kind where the deck ends.
+ const nearDeck=(a,b)=>{const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),z0=Math.min(a[1],b[1]),z1=Math.max(a[1],b[1]);for(const d of decks){const q=d.bbox;if(q[0]<=x1&&q[2]>=x0&&q[1]<=z1&&q[3]>=z0)return true;}return false;};
+ const refine=r=>{if(!decks.length)return r;const out=[];for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];out.push(a);if(!nearDeck(a,b))continue;const m=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2);for(let k=1;k<m;k++)out.push([a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m]);}return out;};
  const pavedIndex=new SpatialIndex(paved),buildIndex=new SpatialIndex((land.buildings||[]).filter(p=>p.rings?.[0]?.length>2)),parkIndex=new SpatialIndex((land.parks||[]).filter(p=>p.rings?.[0]?.length>2));
  const classify=(x,z,nx,nz)=>{
   let park=false;
@@ -84,13 +91,14 @@ export function extractQuayEdges(water,land={},{extent=WORLD_EXTENT}={}){
  };
 
  for(const {rings} of water)(rings||[]).forEach((ring,ri)=>{
-  const r=openRing(ring);if(r.length<3)return;
+  const r=refine(openRing(ring));if(r.length<3)return;
   // Outer ring: land is outside it; island holes: land is inside them.
   emit(r,ringNormals(r,ri?1:-1),(a,b,n)=>{
    if(Math.hypot(b[0]-a[0],b[1]-a[1])<.02||onBoundary(a,b,extent))return null;
    const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
    if(inWater(mx+n[0]*.6,mz+n[1]*.6))return null;           // other water
    if(pavedIndex.at(mx-n[0]*.3,mz-n[1]*.3))return null;       // under a paved quay
+   if(deckIndex.at(mx-n[0]*.3,mz-n[1]*.3))return 'deck';      // under a bridge: the wall stops below the deck
    return classify(mx,mz,n[0],n[1]);
   });
  });
@@ -101,6 +109,7 @@ export function extractQuayEdges(water,land={},{extent=WORLD_EXTENT}={}){
    const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2,ox=mx-n[0]*.4,oz=mz-n[1]*.4;
    // Both sides over mapped water: a pier or quay deck, not paving that
    // merely touches the shoreline (which already has its own wall).
+   if([[0,0],[-1.5,0],[1.5,0]].some(([d])=>bridgeIndex.at(mx+n[0]*d,mz+n[1]*d)))return null; // the street's end reaching under or beside a bridge deck (1760: today's Højbro Plads and Holmens Kanal over the wider canals): a wall there stood as a block in the water by the bridge
    return inWater(ox,oz)&&inWater(mx+n[0]*.4,mz+n[1]*.4)&&!pavedIndex.at(ox,oz)&&!buildIndex.at(ox,oz)?'quay':null;
   });
  }
@@ -118,6 +127,7 @@ export const PROFILES={
  quay:{points:QUAY_PROFILE,colors:QUAY_COLORS,skirtStart:0},
  park:{points:rockProfile(.06),colors:ROCK_COLORS,skirtStart:-.45},
  bare:{points:rockProfile(GROUND_Y+.06),colors:ROCK_COLORS,skirtStart:-.45},
+ deck:{points:[[0,QUAY_FOOT],[0,WATER_LEVEL+.22],[0,-.35],[.3,-.35]],colors:QUAY_COLORS.slice(0,3),skirtStart:0}, // the abutment under a bridge: no coping on the carriageway
 };
 
 function linear(hex){const c=new THREE.Color(hex);return [c.r,c.g,c.b];}
@@ -188,35 +198,162 @@ export function createGroundGeometry(water,size=groundSizeForExtent()){
 // stands on its edge (posts every 1.8 m, top and middle rails). Without it a deck over a canal read as a
 // road edge you could drive off into the water. Geometry at y=0 above the deck; drape it onto the ground.
 export function buildBridgeRailings(water,land={},{height=1.05,ground=()=>0}={}){ // ground(x,z): height of the land; a run stands at its higher (quay) end, not on the canal bed
- const inWater=waterLocator(water),decks=[...(land.roads||[]),...(land.pavement||[])].filter(p=>p.rings?.[0]?.length>2); // 'Silta' decks, and any paving mapped across the water (a bridge without the tag)
+ const tagged=p=>BRIDGE.test(`${p.kind||''} ${p.name||''}`),inWater=waterLocator(water),decks=[...(land.roads||[]),...(land.pavement||[])].filter(p=>p.rings?.[0]?.length>2).sort((a,b)=>tagged(b)-tagged(a)); // 'Silta' decks, and any paving mapped across the water (a bridge without the tag); the tagged ones first, so they keep their railings where an untagged deck runs along them
+ const placed=new Map(),cellOf=(x,z)=>Math.floor(x/4)+','+Math.floor(z/4),railedNear=(x,z,self,r=1.2)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const s of placed.get(cellOf(x+i*4,z+j*4))||[]){if(s[4]===self)continue;const dx=s[2]-s[0],dz=s[3]-s[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-s[0])*dx+(z-s[1])*dz)/l)):0;if(Math.hypot(x-s[0]-dx*t,z-s[1]-dz*t)<r)return true;}return false;}; // railing already standing within r m on another deck (two decks' edges along each other: Højbro and Højbro Plads, Holmens Bro and Holmens Kanal had a railing each, side by side)
  const parts=[],box=(w,h,d,x,y,z,yaw)=>{const g=new THREE.BoxGeometry(w,h,d);g.rotateY(yaw);g.translate(x,y,z);parts.push(g.index?g.toNonIndexed():g);};
  const paved=new SpatialIndex(decks),otherPaving=(x,z,self)=>paved.near(x,z).some(p=>p!==self&&x>=p.bbox[0]&&x<=p.bbox[2]&&z>=p.bbox[1]&&z<=p.bbox[3]&&pointInPolygon(x,z,p.rings)); // where the deck meets the next road or footway: no railing across it
- let runs=0;const railed=new Set(),deckY=new Map();
+ // Two decks side by side with a strip of water a few metres wide between them (Langebro's carriageways at the
+ // Islands Brygge end, mapped apart): each got a railing along the slot and the slot stayed open, a dark trench down
+ // to the harbour along the middle of the road. A slot up to SLOT metres wide is decked over instead, without railings
+ // (from the first of the two decks only).
+ const SLOT=4,deckOf=(x,z,self)=>paved.near(x,z).find(p=>p!==self&&x>=p.bbox[0]&&x<=p.bbox[2]&&z>=p.bbox[1]&&z<=p.bbox[3]&&pointInPolygon(x,z,p.rings)),order=new Map(decks.map((d,i)=>[d,i])),fillers=[];let slotLength=0;
+ let runs=0;const railed=new Set(),deckY=new Map(),rails=[],runList=[];
  for(const deck of decks)for(const ring of deck.rings){const n=ring.length;let ringTop=-Infinity;for(const p of ring){const g=ground(p[0],p[1]);if(Number.isFinite(g))ringTop=Math.max(ringTop,g);}
   for(let i=0;i<n;i++){const a=ring[i],b=ring[(i+1)%n],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<1.5)continue;
    const ux=dx/l,uz=dz/l,nx=-uz,nz=ux,steps=Math.max(1,Math.round(l/1.8));let start=-1;
    // outer side: the one off the deck; a railing where that side is water and no other paving continues
    const inRing=(x,z)=>{let c=false;for(let j=0,m=ring.length,k2=m-1;j<m;k2=j++){const p=ring[j],q=ring[k2];if((p[1]>z)!==(q[1]>z)&&x<(q[0]-p[0])*(z-p[1])/(q[1]-p[1])+p[0])c=!c;}return c;};
-   const wet=t=>{const x=a[0]+dx*t,z=a[1]+dz*t,s=inRing(x+nx*.6,z+nz*.6)?-1:1,ox=x+nx*s*1.5,oz=z+nz*s*1.5;if(!inWater(ox,oz)||otherPaving(ox,oz,deck))return false;return BRIDGE.test(`${deck.kind||''} ${deck.name||''}`)||inWater(x-nx*s*1.5,z-nz*s*1.5);};
-   for(let k=0;k<=steps;k++){const ok=k<steps&&wet((k+.5)/steps);
+   const wet=t=>{const x=a[0]+dx*t,z=a[1]+dz*t,s=inRing(x+nx*.6,z+nz*.6)?-1:1,ox=x+nx*s*1.5,oz=z+nz*s*1.5;
+    if(BRIDGE.test(`${deck.kind||''} ${deck.name||''}`)&&inWater(x+nx*s*.3,z+nz*s*.3)&&!otherPaving(x+nx*s*.3,z+nz*s*.3,deck))for(let d=.5;d<=SLOT;d+=.5){const other=deckOf(x+nx*s*d,z+nz*s*d,deck);if(!other)continue;
+     slotLength+=l/steps;if(order.get(deck)<order.get(other)){const h=l/steps/2,w=d+.1,p=[[x-ux*h,z-uz*h],[x+ux*h,z+uz*h]];fillers.push({deck,ring:[p[0],p[1],[p[1][0]+nx*s*w,p[1][1]+nz*s*w],[p[0][0]+nx*s*w,p[0][1]+nz*s*w]]});}return false;}
+    if(!inWater(ox,oz)||otherPaving(ox,oz,deck))return false;
+    return BRIDGE.test(`${deck.kind||''} ${deck.name||''}`)||inWater(x-nx*s*1.5,z-nz*s*1.5);};
+   const shadow=[];for(let k=0;k<=steps;k++){const ok=k<steps&&wet((k+.5)/steps);
+    if(ok){const mx=a[0]+dx*(k+.5)/steps,mz=a[1]+dz*(k+.5)/steps,s=inRing(mx+nx*.6,mz+nz*.6)?-1:1;shadow[k]=railedNear(mx,mz,deck)||otherPaving(mx+nx*s*.3,mz+nz*s*.3,deck); /* or paving right outside the edge: the edge lies on the next deck (a carriageway's rounded end cap inside the next span at Langebro), and its railing stood across the road */if(!shadow[k]){const c=cellOf(mx,mz);if(!placed.has(c))placed.set(c,[]);placed.get(c).push([a[0]+dx*k/steps,a[1]+dz*k/steps,a[0]+dx*(k+1)/steps,a[1]+dz*(k+1)/steps,deck]);}} /* shadowed: the deck still counts as railed (its plate and height), the railing is not drawn twice */
     if(ok&&start<0)start=k;
     else if(!ok&&start>=0){const t0=start/steps,t1=k/steps,x0=a[0]+dx*t0,z0=a[1]+dz*t0,x1=a[0]+dx*t1,z1=a[1]+dz*t1,len=Math.hypot(x1-x0,z1-z0),yaw=Math.atan2(ux,uz);
      // set in 25 cm from the deck edge
      const cx=(x0+x1)/2,cz=(z0+z1)/2,y0=Math.max(ground(x0,z0),ground(x1,z1),ground(a[0],a[1]),ground(b[0],b[1])),y1=y0<ringTop-2?ringTop:y0,y=Number.isFinite(y1)?y1:0; /* all over sunk canal bed: the deck's highest corner */deckY.set(deck,Math.max(deckY.get(deck)??-Infinity,y));
-     box(.07,.07,len,cx,y+height,cz,yaw);box(.05,.05,len,cx,y+height*.5,cz,yaw);
-     for(let p=0;p<=k-start;p++){const t=(start+p)/steps;box(.07,height,.07,a[0]+dx*t,y+height/2,a[1]+dz*t,0);}
-     runs++;railed.add(deck);start=-1;}
+     for(let s=start;s<k;){if(shadow[s]){s++;continue;}let e=s;while(e<k&&!shadow[e])e++; /* the stretches no other deck's railing already lines */
+      const u0=s/steps,u1=e/steps,sx0=a[0]+dx*u0,sz0=a[1]+dz*u0,sx1=a[0]+dx*u1,sz1=a[1]+dz*u1,sl=Math.hypot(sx1-sx0,sz1-sz0),posts=[];
+      for(let p=s;p<=e;p++){const t=p/steps;posts.push(a[0]+dx*t,a[1]+dz*t);}
+      rails.push({deck,cx:(sx0+sx1)/2,cz:(sz0+sz1)/2,len:sl,yaw,y,posts}); // drawn once the deck heights are settled (a span is lifted to the decks it joins)
+      runs++;runList.push([sx0,sz0,sx1,sz1,deck.id||'']);s=e;}
+     railed.add(deck);start=-1;}
    }
   }
  }
- if(!parts.length)return null;
+ // A tagged deck with paving along every side (Langebro's carriageway between its cycle tracks) has no railing of its
+ // own, so it got no plate either: the paving over the water is dropped, and the road had a hole down to the harbour.
+ // It gets a plate at its quay-end height when a fifth of it lies over the water.
+ for(const deck of decks){if(railed.has(deck)||!BRIDGE.test(`${deck.kind||''} ${deck.name||''}`))continue;const ring=deck.rings[0],[x0,z0,x1,z1]=deck.bbox||[Math.min(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[1]))];
+  const step=Math.max(2,Math.sqrt((x1-x0)*(z1-z0)/4000));let n=0,wet=0; /* fine enough for a thin strip lying diagonally */for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step)if(pointInPolygon(x,z,deck.rings)){n++;if(inWater(x,z))wet++;}
+  if(!n||wet<n*.2)continue;let top=-Infinity;for(const p of ring){const g=ground(p[0],p[1]);if(Number.isFinite(g))top=Math.max(top,g);}railed.add(deck);deckY.set(deck,Number.isFinite(top)?top:0);}
+ // A span mapped on its own between two approaches (Langebro's middle, the lifting span of a drawbridge) has every corner
+ // out over the water, where the 1760 canal bed is sunk: its plate and railings lay on the bed, 8 m under the approaches,
+ // a hole in the bridge with the approaches' raised ground standing beyond it as a block. A bridge deck more than a metre
+ // below the bridge decks it touches takes their height (the higher of them), passed along a chain of spans.
+ const lifted=new Set();{const list=[...railed].filter(d=>BRIDGE.test(`${d.kind||''} ${d.name||''}`)),bb=d=>{let a=[Infinity,Infinity,-Infinity,-Infinity];for(const [x,z] of d.rings[0])a=[Math.min(a[0],x),Math.min(a[1],z),Math.max(a[2],x),Math.max(a[3],z)];return a;},boxes=new Map(list.map(d=>[d,bb(d)]));
+  const touch=(d,e)=>{const p=boxes.get(d),q=boxes.get(e);if(p[2]<q[0]-.6||q[2]<p[0]-.6||p[3]<q[1]-.6||q[3]<p[1]-.6)return false;
+   const near=(r,s)=>r.some(([x,z])=>{for(let i=0,m=s.length;i<m;i++){const [ax,az]=s[i],[bx,bz]=s[(i+1)%m],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0;if(Math.hypot(x-ax-dx*t,z-az-dz*t)<.6)return true;}return false;});
+   return near(d.rings[0],e.rings[0])||near(e.rings[0],d.rings[0]);};
+  // Decks mapped side by side along a bridge (footway, cycle track and carriageway, or two of them with a slot of water decked
+  // over between them) each stood at its own highest corner: up to 0.8 m apart (the Papirøen bridge, Bryggebroen, Knippelsbro),
+  // a kerb-high wall along the bridge with dark ramps where the lower plate met the slot plate. A deck alongside a higher one
+  // (within SLOT metres along at least 40% of the shorter one's length) takes its height too.
+  // Only up to 1 m: a deck much higher alongside is a different bridge (Cykelslangen over the Havneholmen footway).
+  const half=d=>{const r=d.rings[0];let l=0;for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];l+=Math.hypot(b[0]-a[0],b[1]-a[1]);}return l/2;},halves=new Map(list.map(d=>[d,half(d)]));
+  const contact=(d,e)=>{const r=d.rings[0],s=e.rings[0];let l=0;for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.ceil(len));for(let j=0;j<k;j++){const x=a[0]+(b[0]-a[0])*(j+.5)/k,z=a[1]+(b[1]-a[1])*(j+.5)/k;for(let m=0,n=s.length;m<n;m++){const [ax,az]=s[m],[bx,bz]=s[(m+1)%n],dx=bx-ax,dz=bz-az,q=dx*dx+dz*dz,t=q?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/q)):0;if(Math.hypot(x-ax-dx*t,z-az-dz*t)<SLOT+.1){l+=len/k;break;}}}}return l;};
+  const beside=new Map(),alongside=(d,e)=>{const p=boxes.get(d),q=boxes.get(e),g=SLOT+.1;if(p[2]<q[0]-g||q[2]<p[0]-g||p[3]<q[1]-g||q[3]<p[1]-g)return false;let row=beside.get(d);if(!row)beside.set(d,row=new Map());if(!row.has(e)){const m=Math.min(halves.get(d),halves.get(e));row.set(e,contact(d,e)>=.4*m||contact(e,d)>=.4*m);}return row.get(e);};
+  for(let pass=0;pass<4;pass++){let moved=false;for(const d of list){let up=-Infinity;for(const e of list)if(e!==d&&(touch(d,e)&&deckY.get(e)>deckY.get(d)+1||deckY.get(e)>deckY.get(d)+.05&&deckY.get(e)<=deckY.get(d)+1&&alongside(d,e)))up=Math.max(up,deckY.get(e));if(up>deckY.get(d)){deckY.set(d,up);lifted.add(d);moved=true;}}if(!moved)break;}}
+ for(const {deck,cx,cz,len,yaw,y:y0,posts} of rails){const y=lifted.has(deck)?deckY.get(deck):y0;
+  box(.07,.07,len,cx,y+height,cz,yaw);box(.05,.05,len,cx,y+height*.5,cz,yaw);
+  for(let p=0;p<posts.length;p+=2)box(.07,height,.07,posts[p],y+height/2,posts[p+1],0);}
+ if(!parts.length&&!fillers.length)return null;
  // Decks of tagged bridges as plates of their own: the surface tiles drop paving that lies inside the water
  // polygons (dropSunkenSurfaces), which left railings standing over open water.
- const deck=[];for(const d of railed){const r=d.rings[0];
-  const flat=r.flat(),ids=earcut(flat),y=deckY.get(d)+.035;for(const i of ids)deck.push(r[i][0],y,r[i][1]);}
+ // Untagged paving over the water is mostly a street along a quay that the water reaches into (1760's Børsgraven under
+ // today's Børskaj, wider canals under Christians Brygge): a plate level with its highest corner stood up to a metre
+ // over the cobbles at its low end, a pale slab on the quay with the canal bed raised under it. Its plate follows the
+ // nearest dry ground of its own outline instead (never above the flat height); tagged bridges stay flat.
+ const plateHeight=new Map();for(const d of railed){const top=deckY.get(d)+.035;if(BRIDGE.test(`${d.kind||''} ${d.name||''}`))continue;
+  const dry=[];for(const ring of d.rings)for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));
+   for(let k=0;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if(inWater(x,z))continue;const g=ground(x,z);if(Number.isFinite(g))dry.push(x,z,g);}}
+  if(dry.length)plateHeight.set(d,(x,z)=>{let best=Infinity,h=top;for(let i=0;i<dry.length;i+=3){const q=(dry[i]-x)**2+(dry[i+1]-z)**2;if(q<best){best=q;h=dry[i+2]+.035;}}return Math.min(top,h);});}
+ // A tagged deck's ends: the plate stood level with its highest end all the way, so where the far end's ground is lower
+ // (the Papirøen footbridge's east end, 1.6 m) the plate met it in one triangle off the last metres over the water, and the
+ // ground raised under it (raiseBridgeDecks) made the same drop a cliff to drive off. The plate now ramps down to every dry
+ // point of its outline: at most its height plus RAMP per metre from there (steeper where its own dry ends need it, so a
+ // short span still meets the ground at both ends), never above the flat height. Over the water it stays flat.
+ const RAMP=.08;for(const d of railed){if(!BRIDGE.test(`${d.kind||''} ${d.name||''}`))continue;const top=deckY.get(d)+.035,dry=[];
+  for(const ring of d.rings)for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));
+   for(let k=0;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if(inWater(x,z))continue;const g=ground(x,z)+.035;if(Number.isFinite(g)&&g<top-.02)dry.push(x,z,g);else if(Number.isFinite(g))dry.push(x,z,top);}}
+  const edge=dry.length;{const [x0,z0,x1,z1]=d.bbox||[Math.min(...d.rings[0].map(p=>p[0])),Math.min(...d.rings[0].map(p=>p[1])),Math.max(...d.rings[0].map(p=>p[0])),Math.max(...d.rings[0].map(p=>p[1]))],S=1.5,nx=Math.ceil((x1-x0)/S)+1,nz=Math.ceil((z1-z0)/S)+1; // and the dry ground inside it along the shore: a wide deck's middle is metres from its outline where it leaves the water
+   if(nx*nz<4e4){const cell=new Int8Array(nx*nz);for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const x=x0+i*S,z=z0+j*S;cell[i*nz+j]=!pointInPolygon(x,z,d.rings)?0:inWater(x,z)?2:1;}
+    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){if(cell[i*nz+j]!==1)continue;let shore=false;for(let a=-2;a<=2&&!shore;a++)for(let b=-2;b<=2;b++){const u=i+a,v=j+b;if(u>=0&&v>=0&&u<nx&&v<nz&&cell[u*nz+v]===2){shore=true;break;}}
+     if(!shore)continue;const x=x0+i*S,z=z0+j*S,g=ground(x,z)+.035;if(Number.isFinite(g))dry.push(x,z,Math.min(g,top));}}}
+  if(!dry.some((v,i)=>i%3===2&&v<top-.02))continue;let k=RAMP;for(let i=0;i<edge;i+=3)for(let j=0;j<edge;j+=3){const dh=dry[j+2]-dry[i+2];if(dh>0){const l=Math.hypot(dry[j]-dry[i],dry[j+1]-dry[i+1]);if(l>.5)k=Math.max(k,dh/l);}} // dry ends at their own height: the steepest climb between two points of its outline
+  const low=[];for(let i=0;i<dry.length;i+=3)if(dry[i+2]<top-.02)low.push([dry[i],dry[i+1],dry[i+2]]);const memo=new Map(),runs=[]; // in outline order, 16 to a run with its box and lowest point: a run that cannot come under the height so far is skipped
+  for(let i=0;i<low.length;i+=16){const pts=low.slice(i,i+16);runs.push({pts,g:Math.min(...pts.map(p=>p[2])),b:[Math.min(...pts.map(p=>p[0])),Math.min(...pts.map(p=>p[1])),Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))]});}
+  plateHeight.set(d,(x,z)=>{const key=x+','+z;let h=memo.get(key);if(h!==undefined)return h;h=top;for(const {pts,g,b} of runs){if(g+k*Math.hypot(Math.max(b[0]-x,0,x-b[2]),Math.max(b[1]-z,0,z-b[3]))>=h)continue;for(const [px,pz,q] of pts)h=Math.min(h,q+k*Math.hypot(px-x,pz-z));}memo.set(key,h);return h;});}
+ // plate triangles; a ramped tagged plate is cut to 2 m so it follows its slope (the drape in sea.js interpolates the heights)
+ const deck=[],tri=(at,a,b,c)=>{const l=[[a,b],[b,c],[c,a]].map(([p,q])=>Math.hypot(p[0]-q[0],p[1]-q[1])),m=l.indexOf(Math.max(...l));
+  const ys=[a,b,c].map(v=>at(v[0],v[1])),bent=()=>[[a,b,0,1],[b,c,1,2],[c,a,2,0],[a,b,0,1,c,2]].some(([p,q,i,j,o,k])=>{const x=o?(p[0]+q[0]+o[0])/3:(p[0]+q[0])/2,z=o?(p[1]+q[1]+o[1])/3:(p[1]+q[1])/2;return Math.abs(at(x,z)-(o?(ys[i]+ys[j]+ys[k])/3:(ys[i]+ys[j])/2))>.03;}); // flat over the water: left whole
+  if(l[m]>2&&(l[m]>40||bent())){const [p,q,o]=[[a,b,c],[b,c,a],[c,a,b]][m],h=[(p[0]+q[0])/2,(p[1]+q[1])/2];tri(at,p,h,o);tri(at,h,q,o);return;}for(let i=0;i<3;i++)deck.push([a,b,c][i][0],ys[i],[a,b,c][i][1]);};
+ for(const d of railed){const r=d.rings[0];
+  const flat=r.flat(),ids=earcut(flat),y=deckY.get(d)+.035,at=plateHeight.get(d);if(at&&BRIDGE.test(`${d.kind||''} ${d.name||''}`)){for(let i=0;i<ids.length;i+=3)tri(at,r[ids[i]],r[ids[i+1]],r[ids[i+2]]);continue;}for(const i of ids)deck.push(r[i][0],at?at(r[i][0],r[i][1]):y,r[i][1]);}
+ // the slots' plates, level with their deck's (or its highest ground where it has none)
+ const slotPlates=fillers.map(({deck:d,ring})=>{let y=deckY.get(d);if(y===undefined){y=-Infinity;for(const p of d.rings[0]){const g=ground(p[0],p[1]);if(Number.isFinite(g))y=Math.max(y,g);}if(!Number.isFinite(y))y=0;}y+=.035;const at=plateHeight.get(d);if(at){tri(at,ring[0],ring[1],ring[2]);tri(at,ring[0],ring[2],ring[3]);}else for(const i of [0,1,2,0,2,3])deck.push(ring[i][0],y,ring[i][1]);return {rings:[ring],y,...(at?{heightAt:at}:{}),name:d.name||'',kind:d.kind||''};});
  const pos=[];for(const g of parts){pos.push(...g.attributes.position.array);g.dispose();}
- const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.computeVertexNormals();geometry.userData.runs=runs;
- geometry.userData.bridges=[...railed].map(d=>({rings:d.rings,y:deckY.get(d)+.035,name:d.name||'',kind:d.kind||''})); // the plates as drawn: what the ground under them must carry (raiseBridgeDecks)
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.computeVertexNormals();geometry.userData.runs=runs;geometry.userData.rails=runList; // [x0,z0,x1,z1,deck id] per run
+ geometry.userData.bridges=[...[...railed].map(d=>({rings:d.rings,y:deckY.get(d)+.035,...(plateHeight.has(d)?{heightAt:plateHeight.get(d)}:{}),name:d.name||'',kind:d.kind||''})),...slotPlates]; // the plates as drawn: what the ground under them must carry (raiseBridgeDecks); heightAt: a plate that follows its quay
+ geometry.userData.slots=slotLength;
  if(deck.length){const g=new THREE.BufferGeometry(),uv=new Float32Array(deck.length/3*2);for(let i=0,j=0;i<deck.length;i+=3,j+=2){uv[j]=deck[i]/2.6;uv[j+1]=deck[i+2]/2.6;}g.setAttribute('position',new THREE.Float32BufferAttribute(deck,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));const base=new Float32Array(deck.length/3);for(let i=0;i<base.length;i++)base[i]=deck[i*3+1];g.setAttribute('deckBase',new THREE.BufferAttribute(base,1));g.computeVertexNormals();geometry.userData.deck=g;}
  return geometry;
+}
+
+// Raised decks: a cycle or foot bridge (tagged, not a carriageway) that runs a long way over the land as well as the water,
+// standing clear of both: Cykelslangen, the orange cycle deck snaking on piers over the Havneholmen quay and the harbour edge
+// between Dybbølsbro and Bryggebroen. The plates above are decks at their quay's height (the ground raised under them over
+// the water, the street's own paving on land): over the land this one lay on the ground with steps up to 2.1 m where it came
+// off the water, and the ground raised under its water part pulled the footway beneath it about. A raised deck stands up to
+// CLEAR metres over the quay (the highest dry ground under it), ramping down at RAMP per metre to the ground at its two ends
+// (the farthest-apart points of its outline), with railings and slim piers (buildRaisedDecks), and is a level of its own for
+// what rides it (terrain.js rideDeck). Not one running alongside another bridge deck (a footway or cycle track beside a
+// carriageway: Langebro, Dybbølsbro), which stays with that bridge.
+export const RAISED={CLEAR:5.8,RAMP:.085,LENGTH:150,DRY:.3,WET:.1,CAP:6};
+export function findRaisedDecks(water,land={},{ground=()=>0}={}){
+ const inWater=waterLocator(water),tagged=[...(land.roads||[]),...(land.pavement||[])].filter(p=>p.rings?.[0]?.length>3&&BRIDGE.test(`${p.kind||''} ${p.name||''}`)),out=[];
+ const seg=(x,z,r)=>{let best=Infinity;for(let i=0,m=r.length;i<m;i++){const [ax,az]=r[i],[bx,bz]=r[(i+1)%m],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0;best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t));}return best;};
+ for(const d of tagged){if(/Ajorata/.test(d.kind||''))continue;const r=openRing(d.rings[0]);let A=0,B=0,far=0;
+  for(let i=0;i<r.length;i++)for(let j=i+1;j<r.length;j++){const q=(r[i][0]-r[j][0])**2+(r[i][1]-r[j][1])**2;if(q>far){far=q;A=i;B=j;}}
+  if(Math.sqrt(far)<RAISED.LENGTH)continue;
+  const [x0,z0,x1,z1]=d.bbox||r.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);
+  const dry=[];let n=0;for(let x=x0+1;x<x1;x+=2)for(let z=z0+1;z<z1;z+=2)if(pointInPolygon(x,z,d.rings)){n++;if(!inWater(x,z)){const g=ground(x,z);if(Number.isFinite(g))dry.push(g);}}
+  if(!n||dry.length<RAISED.DRY*n||dry.length>(1-RAISED.WET)*n)continue; // over the land and the water both: a deck only over dry ground (a footbridge over a railway cutting) is left as it was
+  let half=0;for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];half+=Math.hypot(b[0]-a[0],b[1]-a[1])/2;}
+  const beside=tagged.some(e=>{if(e===d||!e.rings?.[0])return false;const q=e.bbox;if(q&&(q[0]>x1+5||q[2]<x0-5||q[1]>z1+5||q[3]<z0-5))return false;const s=openRing(e.rings[0]);let l=0;
+   for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.ceil(len/2));for(let j=0;j<k;j++)if(seg(a[0]+(b[0]-a[0])*(j+.5)/k,a[1]+(b[1]-a[1])*(j+.5)/k,s)<4.1)l+=len/k;}
+   return l>=.4*half;});
+  if(beside)continue;
+  dry.sort((a,b)=>a-b);const caps=[],fine=subdivide(r,1);for(const e of [A,B])for(const p of fine)if(Math.hypot(p[0]-r[e][0],p[1]-r[e][1])<=RAISED.CAP){const g=ground(p[0],p[1]);caps.push([p[0],p[1],Number.isFinite(g)?g:0,e===A?0:1]);}
+  const top=Math.max(dry[Math.floor(dry.length*.9)]+RAISED.CLEAR,...caps.map(c=>c[2])),memo=new Map();
+  const heightAt=(x,z)=>{const key=x+','+z;let h=memo.get(key);if(h!==undefined)return h;h=top;for(const [px,pz,g] of caps)h=Math.min(h,g+RAISED.RAMP*Math.hypot(px-x,pz-z));const g=ground(x,z);h=Math.max(h,(Number.isFinite(g)?g:-Infinity)+.035)+0;if(memo.size>2e5)memo.clear();memo.set(key,h);return h;};
+  // centreline: the two sides of the outline from end to end, each resampled by length, averaged
+  const chain=(i,j)=>{const c=[];for(let k=i;;k=(k+1)%r.length){c.push(r[k]);if(k===j)break;}return c;},s1=chain(A,B),s2=chain(B,A).reverse(),len=c=>{let l=0;for(let i=1;i<c.length;i++)l+=Math.hypot(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]);return l;};
+  const at=(c,f)=>{let t=f*len(c);for(let i=1;i<c.length;i++){const l=Math.hypot(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]);if(t<=l||i===c.length-1){const u=l?Math.min(1,t/l):0;return [c[i-1][0]+(c[i][0]-c[i-1][0])*u,c[i-1][1]+(c[i][1]-c[i-1][1])*u];}t-=l;}return c[0];};
+  const m=Math.max(2,Math.ceil(Math.max(len(s1),len(s2))/2)),centre=[];for(let k=0;k<=m;k++){const a=at(s1,k/m),b=at(s2,k/m);centre.push([(a[0]+b[0])/2,(a[1]+b[1])/2]);}
+  out.push({deck:d,rings:d.rings,bbox:[x0,z0,x1,z1],heightAt,top,caps,ramp:RAISED.RAMP,centre,name:d.name||'',kind:d.kind||''});}
+ return out;
+}
+// The raised decks drawn: an orange-red riding surface on a pale slab half a metre deep, steel railings along both sides
+// where the deck stands clear of the ground, and slim piers every PIER metres along its centreline down to the ground (the
+// harbour bed over the water). Absolute heights: nothing is draped.
+export function buildRaisedDecks(list,{ground=()=>0,color='#c9522c',slab='#cfcac0',steel='#8e969b',depth=.5,pier=14}={}){
+ const pos=[],col=[],push=(c,...v)=>{for(const p of v){pos.push(p[0],p[1],p[2]);col.push(...c);}},top=linear(color),under=linear(slab),side=shade(linear(slab),.85),rail=linear(steel),UP=new THREE.Vector3(0,1,0);
+ const solid=(g,c)=>{const p=g.toNonIndexed().attributes.position;for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));col.push(...c);}g.dispose();};
+ const beam=(a,b,w,h,c)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),l=A.distanceTo(B);if(l<.01)return;const g=new THREE.BoxGeometry(w,h,l),m=new THREE.Matrix4().lookAt(B,A,Math.abs(B.x-A.x)+Math.abs(B.z-A.z)<1e-3?new THREE.Vector3(1,0,0):UP);m.setPosition(A.add(B).multiplyScalar(.5));g.applyMatrix4(m);solid(g,c);};
+ for(const d of list){const h=(x,z)=>d.heightAt(x,z);const r=openRing(d.rings[0]),flat=r.flat(),ids=earcut(flat);
+  const tri=(a,b,c)=>{const l=[[a,b],[b,c],[c,a]].map(([p,q])=>Math.hypot(p[0]-q[0],p[1]-q[1])),k=l.indexOf(Math.max(...l));
+   if(l[k]>2.5){const [p,q,o]=[[a,b,c],[b,c,a],[c,a,b]][k],m=[(p[0]+q[0])/2,(p[1]+q[1])/2];tri(p,m,o);tri(m,q,o);return;}
+   push(top,...[a,b,c].map(v=>[v[0],h(v[0],v[1]),v[1]]));push(under,...[a,c,b].map(v=>[v[0],h(v[0],v[1])-depth,v[1]]));};
+  for(let i=0;i<ids.length;i+=3)tri(r[ids[i]],r[ids[i+1]],r[ids[i+2]]);
+  for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/1.8));
+   for(let k=0;k<n;k++){const p=[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n],q=[a[0]+(b[0]-a[0])*(k+1)/n,a[1]+(b[1]-a[1])*(k+1)/n],hp=h(...p),hq=h(...q);
+    push(side,[p[0],hp,p[1]],[q[0],hq,q[1]],[q[0],hq-depth,q[1]],[p[0],hp,p[1]],[q[0],hq-depth,q[1]],[p[0],hp-depth,p[1]]); // the slab's edge
+    if(hp-ground(...p)<.6||hq-ground(...q)<.6)continue; // its ends, where it comes down to the ground: open
+    beam([p[0],hp+1.1,p[1]],[q[0],hq+1.1,q[1]],.06,.06,rail);beam([p[0],hp+.55,p[1]],[q[0],hq+.55,q[1]],.04,.04,rail);beam([p[0],hp,p[1]],[p[0],hp+1.1,p[1]],.05,.05,rail);}}
+  let run=pier/2;for(let i=1;i<d.centre.length;i++){const a=d.centre[i-1],b=d.centre[i];run+=Math.hypot(b[0]-a[0],b[1]-a[1]);if(run<pier)continue;const hh=h(...b)-depth,g=ground(...b);if(hh-g<1.6)continue;run=0;
+   const p=new THREE.BoxGeometry(.6,hh-g+.3,.6);p.translate(b[0],(hh+g-.3)/2,b[1]);solid(p,side);}}
+ if(!pos.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g;
 }

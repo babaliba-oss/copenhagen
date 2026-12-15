@@ -7,6 +7,7 @@
 // differences mod 65536, which gzip squeezes well. Ground: min+v*scale. Water (mapped water bodies) and lake
 // (open water found in the elevation model only): 0 = none, else min+(v-1)*scale.
 
+import {pointInPolygon} from './geo.js';
 const MAGIC='TERR';
 export function encodeTerrain({size,cell,extent,base=0,scale=.01,ground,water=null,lake=null,source=''}){
  const layers=[['ground',ground,false],['water',water,true],['lake',lake,true]].filter(l=>l[1]),meta=[];
@@ -97,13 +98,31 @@ export function groundPose(x,z,heading,halfLength=2.2,halfWidth=.9,out={y:0,pitc
 }
 // Building tiles ([x,y,z,u,v] per vertex, parts with start/count): each part stands on the lowest ground
 // under its own vertices, so the downhill side never floats; the uphill side runs into the slope. Parts marked `abs`
-// carry surveyed heights on this terrain and stay where they are.
+// carry surveyed heights on this terrain and stay where they are, but meet the ground as the game shapes it (settleSurveyed).
 export function liftBuildings(array,parts){
  if(field===null)return;
  for(const p of parts){
-  if(p.abs){let lo=Infinity;for(let i=p.start;i<p.start+p.count;i++){const y=array[i*5+1];if(y<lo)lo=y;}p.base=lo;continue;} // surveyed heights on this terrain already (scripts/kk-buildings.py)
+  if(p.abs){settleSurveyed(array,p);let lo=Infinity;for(let i=p.start;i<p.start+p.count;i++){const y=array[i*5+1];if(y<lo)lo=y;}p.base=lo;continue;} // surveyed heights on this terrain already (scripts/kk-buildings.py)
   let low=Infinity;for(let i=p.start;i<p.start+p.count;i++){const h=groundAt(array[i*5],array[i*5+2]);if(h<low)low=h;}
   if(!Number.isFinite(low))continue;p.base=low;for(let i=p.start;i<p.start+p.count;i++)array[i*5+1]+=low;}
+}
+// A surveyed part's walls reach about half a metre under the field (the median in 1760). Where the field differs from the
+// survey (quays levelled, hollows raised, the moat sunk, a model built on its own ground level) a part sank with its
+// ground floor buried (every wall foot over 0.9 m under: raised to 0.5 m under), or a wall foot stood over the street
+// with a gap under it (walls whose foot is up to 1.5 m over the field: that foot taken down to 0.3 m under it; higher
+// ones are walls rising from a lower roof or out over the water). Wall feet: the lower corners of vertical triangles.
+const FOOT=.5,BURIED=.9,GAP=1.5,TUCK=.3;
+export function settleSurveyed(array,p){
+ const end=p.start+p.count,feet=[];let top=-Infinity;
+ for(let v=p.start;v+2<end;v+=3){const o=v*5,ay=array[o+1],by=array[o+6],cy=array[o+11],ux=array[o+5]-array[o],uz=array[o+7]-array[o+2],wx=array[o+10]-array[o],wz=array[o+12]-array[o+2];
+  const ny=ux*wz-uz*wx,nl=Math.hypot((by-ay)*wz-uz*(cy-ay),ny,ux*(cy-ay)-(by-ay)*wx);if(!(nl>1e-6)||Math.abs(ny/nl)>.1)continue; // walls only
+  const lo=Math.min(ay,by,cy);for(let k=0;k<3;k++){const i=o+k*5;if(array[i+1]>lo+.05)continue;const d=array[i+1]-groundAt(array[i],array[i+2]);if(d<GAP){feet.push(i,d);if(d>top)top=d;}}}
+ if(!feet.length)return 0;let lift=0;
+ if(top<-BURIED&&(p.height??9)>2){lift=-FOOT-top;for(let v=p.start;v<end;v++)array[v*5+1]+=lift;for(let n=1;n<feet.length;n+=2)feet[n]+=lift;}
+ const key=i=>Math.round(array[i]*50)+','+Math.round(array[i+1]*50)+','+Math.round(array[i+2]*50),down=new Map();
+ for(let n=0;n<feet.length;n+=2)if(feet[n+1]>-TUCK)down.set(key(feet[n]),feet[n+1]+TUCK);
+ if(down.size)for(let v=p.start;v<end;v++){const i=v*5,d=down.get(key(i));if(d)array[i+1]-=d;} // every copy of the corner (the triangles are not indexed)
+ return lift||down.size;
 }
 // Open water found only in the elevation model (src/terrain.js `lake` layer): its level at x,z, else null.
 export function lakeAt(x,z){
@@ -202,6 +221,7 @@ export function sinkShallowWater(isWet,{depth=1.8,bed=1.3,clearance=1}={},f=fiel
   // the level spread onto the banks around it comes down too (the water surface is drawn from it near the edge)
   for(const k of cells){const r=(k/n)|0,c=k-r*n;for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++){const rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=n||cc>=n)continue;const q=rr*n+cc;if(wet[q]===2&&w[q]>to)w[q]=to;}}
   sunk++;}
+ if(sunk)seaCache=null; // the common level is taken again: cached from before (main.js reads it first), the 1760 harbour's underlay plane stood 17 cm over the sunk sea and the ships sat that much deeper in it
  return sunk;
 }
 // Bridges the elevation model never saw (the 1760 moat and canal crossings, footbridges mapped across a canal): the
@@ -215,12 +235,33 @@ export function raiseBridgeDecks(decks,isWet,f=field){
  if(!f||!decks?.length)return 0;const n=f.size,g=f.ground,cell=f.cell,E=f.extent;let raised=0;
  const segDist=(x,z,r)=>{let best=Infinity;for(let i=0,m=r.length;i<m;i++){const [ax,az]=r[i],[bx,bz]=r[(i+1)%m],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0;best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t));}return best;};
  for(const d of decks){const r=d.rings[0];if(!(r?.length>2)||!Number.isFinite(d.y))continue;let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of r){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
-  const top=d.y-.12,i0=Math.max(0,Math.floor((x0+E)/cell)-1),i1=Math.min(n-1,Math.ceil((x1+E)/cell)+1),j0=Math.max(0,Math.floor((z0+E)/cell)-1),j1=Math.min(n-1,Math.ceil((z1+E)/cell)+1);
-  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*n+i;if(g[k]>=top-1e-3)continue;const x=-E+i*cell,z=-E+j*cell; // (float32 samples: a raised one reads a hair under top)
+  const flat=d.y-.12,i0=Math.max(0,Math.floor((x0+E)/cell)-1),i1=Math.min(n-1,Math.ceil((x1+E)/cell)+1),j0=Math.max(0,Math.floor((z0+E)/cell)-1),j1=Math.min(n-1,Math.ceil((z1+E)/cell)+1);
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*n+i;if(g[k]>=flat-1e-3)continue;const x=-E+i*cell,z=-E+j*cell; // (float32 samples: a raised one reads a hair under top)
    if(!isWet(x,z))continue;let c=false;for(let a=0,m=r.length,b=m-1;a<m;b=a++){const [xa,za]=r[a],[xb,zb]=r[b];if((za>z)!==(zb>z)&&x<(xb-xa)*(z-za)/(zb-za)+xa)c=!c;}
-   if(!c&&segDist(x,z,r)>cell*.9)continue;g[k]=top;raised++;}}
+   if(!c&&segDist(x,z,r)>cell*.9)continue;const top=d.heightAt?d.heightAt(x,z)-.12:flat;if(g[k]>=top-1e-3)continue;g[k]=top;raised++;}} // heightAt: a plate that follows its quay (quay.js), never above the flat one
  return raised;
 }
+// Raised decks (quay.js findRaisedDecks: Cykelslangen, a cycle deck on piers over the quay and the water): a second
+// level over the ground. groundAt stays the ground beneath (the footway under the deck, the harbour under its piers); a
+// body that comes onto the deck where it meets the ground (its ends) rides it: body.deckY holds the deck's height
+// under it until it leaves the outline (at an end; the railings stop it at the sides). Nothing else goes up there.
+let raisedList=[];const raisedSet=new WeakSet();
+export function setRaisedDecks(list){raisedList=(list||[]).filter(d=>d.rings?.[0]?.length>2&&d.heightAt);for(const d of raisedList){d.bbox??=d.rings[0].reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);if(d.deck)raisedSet.add(d.deck);}return raisedList.length;}
+export const raisedDecks=()=>raisedList;
+export const isRaisedDeck=p=>!!p&&raisedSet.has(p); // the map polygon (data.pavement) of a raised deck
+export function raisedDeckAt(x,z){for(const d of raisedList){const b=d.bbox;if(x<b[0]||x>b[2]||z<b[1]||z>b[3])continue;if(pointInPolygon(x,z,d.rings))return d.heightAt(x,z);}return null;}
+const MOUNT=.45,HEADROOM={car:2.3,bike:2.4,walk:2.4};
+// After a move: the deck height under a body that is (or just came) on a raised deck, else null; kept as body.deckY.
+export function rideDeck(body){if(!raisedList.length){if(body.deckY!=null)body.deckY=null;return null;}const h=raisedDeckAt(body.x,body.z);
+ body.deckY=h!==null&&(body.deckY!=null&&Math.abs(h-body.deckY)<1.2||h-groundAt(body.x,body.z)<MOUNT)?h:null;return body.deckY;}
+// Height a body stands at: the deck it rides, else the ground.
+export const surfaceAt=body=>body.deckY??groundAt(body.x,body.z);
+// Whether a step from `from` to `to` is stopped by a raised deck: riding it, by its railing where the step leaves the
+// outline above the ground; under it, by the deck itself where it is lower than headroom (its ramps). Cars never ride
+// one (cycle decks): a car meets it as a kerb even at its foot. mode: 'car' | 'bike' | 'walk'.
+export function deckBlocks(from,to,mode='car'){if(!raisedList.length)return false;const h=raisedDeckAt(to.x,to.z);
+ if(from.deckY!=null)return h===null&&from.deckY-groundAt(to.x,to.z)>MOUNT;
+ if(h===null)return false;const c=h-groundAt(to.x,to.z);return mode==='car'?c<(HEADROOM.car):c>=MOUNT&&c<(HEADROOM[mode]??2.4);}
 export function flattenWaterBodies(f=field){
  if(!f?.water)return 0;const w=f.water,n=f.size,label=new Int32Array(n*n).fill(-1),stack=[];let regions=0;
  for(let s=0;s<n*n;s++){if(Number.isNaN(w[s])||label[s]>=0)continue;
@@ -228,5 +269,5 @@ export function flattenWaterBodies(f=field){
   while(stack.length){const k=stack.pop();cells.push(k);const r=(k/n)|0,c=k-r*n;
    const visit=q=>{if(label[q]<0&&!Number.isNaN(w[q])){label[q]=regions;stack.push(q);}};if(c>0)visit(k-1);if(c<n-1)visit(k+1);if(r>0)visit(k-n);if(r<n-1)visit(k+n);}
   const vals=Float32Array.from(cells,k=>w[k]).sort(),mid=vals[vals.length>>1];for(const k of cells)if(w[k]>mid)w[k]=mid;regions++;} // only bumps come down; nothing is raised
- return regions;
+ seaCache=null;return regions;
 }

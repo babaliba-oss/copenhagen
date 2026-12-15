@@ -16,6 +16,34 @@ export function pointInPolygon(x,z,rings) {
   for(let i=1;i<rings.length;i++) if(pointInRing(x,z,rings[i])) return false;
   return true;
 }
+// Indexed polygons with long rings (1760's town-wide cobble areas and commons: 900-1,900 vertices, under every walker's
+// step) test only the edges crossing the point's 4 m band of z: the same crossings as pointInRing, a few instead of all.
+const RING_BANDS=new WeakMap(),BAND=4;
+// The lookup is its own function: the builder's closures capture `ring`, so a function holding both allocated a context on
+// every call, the cached ones too (~1,000 calls a step from the road tests: ~60 KB of garbage a step).
+const ringBands=ring=>RING_BANDS.get(ring)||buildRingBands(ring);
+function buildRingBands(ring){
+  let t,z0=Infinity,z1=-Infinity;for(const p of ring){if(p[1]<z0)z0=p[1];if(p[1]>z1)z1=p[1];}
+  // Each band holds the indices of its edges (edge i runs from ring[i] to the point before it), packed in one typed array:
+  // an array of four coordinates per band per edge took ~20 MB on a phone (an edge 400 m tall copied into 100 bands).
+  const base=Math.floor(z0/BAND),n=Math.floor(z1/BAND)-base+1,start=new Uint32Array(n+1),span=(i,f)=>{const a=ring[i],b=ring[i?i-1:ring.length-1];if(a[1]===b[1])return; // level edges never cross
+    for(let k=Math.floor(Math.min(a[1],b[1])/BAND)-base,e=Math.floor(Math.max(a[1],b[1])/BAND)-base;k<=e;k++)f(k);};
+  for(let i=0;i<ring.length;i++)span(i,k=>start[k+1]++);
+  for(let k=0;k<n;k++)start[k+1]+=start[k];
+  const edges=new Uint32Array(start[n]),fill=start.slice(0,n);for(let i=0;i<ring.length;i++)span(i,k=>{edges[fill[k]++]=i;});
+  t={base,n,start,edges};RING_BANDS.set(ring,t);return t;
+}
+function pointInLongRing(x,z,ring){
+  if(ring.length<48)return pointInRing(x,z,ring);
+  const t=ringBands(ring),k=Math.floor(z/BAND)-t.base;if(!(k>=0&&k<t.n))return false;let inside=false;
+  for(let m=t.start[k],e=t.start[k+1];m<e;m++){const i=t.edges[m],a=ring[i],b=ring[i?i-1:ring.length-1],az=a[1],bz=b[1];if((az>z)!==(bz>z)&&x<(b[0]-a[0])*(z-az)/(bz-az)+a[0])inside=!inside;}
+  return inside;
+}
+function pointInIndexedPolygon(x,z,rings){
+  if(!pointInLongRing(x,z,rings[0]))return false;
+  for(let i=1;i<rings.length;i++)if(pointInLongRing(x,z,rings[i]))return false;
+  return true;
+}
 export function bounds(rings) {
   let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
   for(const p of rings[0]) { minX=Math.min(minX,p[0]);minZ=Math.min(minZ,p[1]);maxX=Math.max(maxX,p[0]);maxZ=Math.max(maxZ,p[1]); }
@@ -64,8 +92,10 @@ export function collisionBuildings(city){
   const replaced=new Set(c.replaced);return [...city.buildings.filter(b=>!replaced.has(b.id)),...c.buildings];
 }
 const NONE=Object.freeze([]);
-// Numeric cell key (no string allocation); cell coordinates stay well inside ±2^20.
-const cellKey=(x,z)=>(x+1048576)*2097152+(z+1048576);
+// Numeric cell key (no string allocation). Within ±16384 cells (±98 km at the smallest 6 m cells) it is a small
+// integer: the wide key above 2^30 was a heap number boxed for every Map lookup (a 16-byte allocation per at() call,
+// tens of thousands a frame). Outside that, the wide key (cell coordinates well inside ±2^20; the two never collide).
+const cellKey=(x,z)=>x>-16384&&x<16384&&z>-16384&&z<16384?(x+16384)*32768+(z+16384):(x+1048576)*2097152+(z+1048576);
 export class SpatialIndex {
   constructor(items, size=64) {
     this.size=size; this.cells=new Map();this.items=new WeakSet();this.add(items);
@@ -85,10 +115,10 @@ export class SpatialIndex {
     return this;
   }
   near(x,z){return this.cells.get(cellKey(Math.floor(x/this.size),Math.floor(z/this.size)))||NONE;}
-  at(x,z){
+  at(x,z,skip){ // skip: an optional Set of polygons to pass over (the drive camera's own-position obstacles)
     // Hot path: called thousands of times per frame by physics, traffic and pedestrians.
     const list=this.near(x,z); // indexed: for-of allocated an iterator result per polygon tested
-    for(let i=0;i<list.length;i++){const p=list[i];if(p.disabled)continue;const b=p.bbox;if(x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&pointInPolygon(x,z,p.rings))return p;}
+    for(let i=0;i<list.length;i++){const p=list[i];if(p.disabled||(skip!==undefined&&skip.has(p)))continue;const b=p.bbox;if(x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&pointInIndexedPolygon(x,z,p.rings))return p;}
     return undefined;
   }
 }
@@ -98,6 +128,9 @@ export class SpatialIndex {
 const waterIndexes=new WeakMap();
 export function inWaterPolygons(water,x,z){
  if(!water?.length)return false;
+ return wetIn(water,x,z)&&!water.dry?.(x,z); // land a list marks dry inside its polygons (1760: bastions standing in today's lakes)
+}
+function wetIn(water,x,z){
  let entry=waterIndexes.get(water);
  if(!entry||entry.count!==water.length){entry={count:water.length,index:new SpatialIndex(water.filter(w=>w?.rings?.length)),raster:waterRaster(water)};waterIndexes.set(water,entry);}
  // 2 m raster: clearly wet / clearly dry cells answer at once; only cells an edge crosses run the polygon test

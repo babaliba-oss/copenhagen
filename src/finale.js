@@ -72,7 +72,7 @@ export class Finale{
  reset(){
   this.inZone=false;this.triggered=false;this.bigCrashes=0;this.tramHits=0;this.offences=new Map();
   this.stats={elapsed:0,distance:0,topSpeed:0,damage:0,maxLevel:0,knocked:0};this.sampleAt=0;this.time=0;this.contacts=new Map();
-  this.knockedBodies=new WeakSet();this.furnitureIds=new WeakMap();this.obstacleIds=new WeakMap();this.nextIncidentId=0;this.furnitureFrom=null;this.furnitureAt=0;this.furnitureSpeed=0;
+  this.knockedBodies=new Set();this.furnitureIds=new WeakMap();this.obstacleIds=new WeakMap();this.nextIncidentId=0;this.furnitureFrom=null;this.furnitureAt=0;this.furnitureSpeed=0;
   this.cinematic=null;this.ended=false;this.summary=null;this.arrested=false;
   this.doc?.body.classList.remove('finale-zone','arrest-cinematic');
  }
@@ -94,11 +94,12 @@ export class Finale{
  // objects or furniture hit elsewhere by NPCs. One continuous row of objects
  // is one crash; separated impacts can escalate normally.
  sampleFurniture(car,knockables,police,started){
-  const bodies=knockables?.bodies||[];
-  if(!this.furnitureFrom){for(const b of bodies)if(b?.knocked)this.knockedBodies.add(b);this.furnitureFrom={...car};this.furnitureAt=this.time+.15;return;}
+  if(!this.furnitureFrom){for(const b of knockables?.knocked?.()??knockables?.bodies??[])if(b?.knocked)this.knockedBodies.add(b);this.furnitureFrom={...car};this.furnitureAt=this.time+.15;return;}
   this.furnitureSpeed=Math.max(this.furnitureSpeed,Math.abs(car.speed||0));
   if(this.time<this.furnitureAt)return;this.furnitureAt=this.time+.15;
+  const bodies=knockables?.knocked?.()??knockables?.bodies??[]; // knocked items only (the bodies getter gathered every post and bench in the city, ~7 times a second)
   let hit=null;
+  for(const b of this.knockedBodies)if(!b.knocked)this.knockedBodies.delete(b); // reset since (they are no longer in the knocked list)
   for(const b of bodies){
    if(!b)continue;
    if(!b.knocked){this.knockedBodies.delete(b);continue;}
@@ -143,8 +144,8 @@ export class Finale{
   this.stats.maxLevel=Math.max(this.stats.maxLevel,level||0);
   if(level>=4)this.triggered=true;
   if(kind==='pedestrian')this.offence(String(id).startsWith('cyclist')?'cyclist':'pedestrian',String(id).startsWith('cyclist')?'Knocked down a cyclist':'Hit a pedestrian');
-  else if(kind==='police')this.offence('police','Rammed a police car');
-  else if(kind==='vehicle'&&id!=='transit'&&!String(id).startsWith('tram:'))this.offence('vehicle','Crashed into another car');
+  else if(kind==='police')this.offence('police',`Rammed a police ${this.coach?'coach':'car'}`); // coach: 1760, no cars (main.js sets it)
+  else if(kind==='vehicle'&&id!=='transit'&&!String(id).startsWith('tram:'))this.offence('vehicle',`Crashed into another ${this.coach?'coach':'car'}`);
   else if(kind==='reckless')this.offence('reckless','Reckless driving');
   else if(kind==='property')this.offence('property','Damaged street furniture');
  }
@@ -155,7 +156,7 @@ export class Finale{
   if(police)this.stats.maxLevel=Math.max(this.stats.maxLevel,police.level);
   const k=knockables?.snapshot?.();if(k)this.stats.knocked=Math.max(this.stats.knocked,k.knocked||0);
   const offences=[...this.offences.values()].map(o=>o.count>1?`${o.text} × ${o.count}`:o.text);
-  if(this.stats.knocked)offences.push(`Knocked over ${plural(this.stats.knocked,'bollard, bin or scooter','bollards, bins and scooters')}`);
+  if(this.stats.knocked)offences.push(`Knocked over ${this.coach?plural(this.stats.knocked,'thing in the street','things in the street'):plural(this.stats.knocked,'bollard, bin or scooter','bollards, bins and scooters')}`);
   if(!offences.length)offences.push('Failed to stop for the police');
   // Plain arcade-style card: where the arrest happened, what was done, the run's numbers.
   this.summary={finale:this.triggered,title:'BUSTED',kicker:'POLICE',
