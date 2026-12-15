@@ -186,6 +186,13 @@ traffic's side of the kerbs (a lane within 4.5 m with no kerb between, or on the
 or with a kerb following on its far side) is carriageway: drawn as road at 6.8 cm less 0.05 mm, not as paving. Before
 that the gaps between road polygons were pale slabs in the asphalt (the mouth of Nyhavn's first side street, the whole
 of Jarmers Plads). 348 ha paved, 40 ha of carriageway filled; furniture on bare ground 9,017 -> 4,782 items.
+Not a strip along the house fronts, though (`along_houses`, same day): where a narrow street has no kerb mapped on one
+side, the strip between the carriageway and the wall passed for carriageway and the asphalt ran up to the houses (the
+south side of Lille Kongensgade for 130 m). A piece with 60% of its area within 3 m of a house is pavement: 351 ha
+paved, 36.5 ha of carriageway. Whole pieces: cutting them 1.5 m from the walls was tried first and added 50,000
+triangles. A rerun also counted the paint (kk-markings.py, 9.5 cm) as cover and left holes in the fill under every
+zebra on it, 49,000 more triangles each time: the paint is no longer cover, and kk-markings.py must follow every
+surface-fill.py (tests/kk-markings.test.mjs fails on paint over pavement otherwise). 1.95 M surface triangles.
 
 Also since 2026-11-24: kk-markings.py no longer paints the register's blue cycle fields (`Blå cykelfelt`: drawn solid,
 they came out as big blue slabs across junction mouths), surface-fill.py also paves unmapped quays (land within 12 m of

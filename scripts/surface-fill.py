@@ -25,6 +25,7 @@ SRC = _args[1] if len(_args) > 1 else None  # <wfs dir> with vejflade.json: the 
 ROOT = f'public/cities/{CID}/'
 FILL_Y, REACH, CELL = .045, 5.0, 300.0
 ROAD_Y, ROAD_NEAR, KERB_NEAR, KERB_BEYOND, KERB_SIDE = .06795, 4.5, 15.0, 12.0, 8.0  # carriageway holes (below): 6.8 cm less a mark, the road band
+WALL = 3.0  # a piece of carriageway fill mostly this close to a house is its pavement (along_houses, below)
 QUAY, QUAY_REACH = 12.0, 30.0  # quays: land within QUAY of the water and QUAY_REACH of a street
 srgb = lambda h: [((v / 255) / 12.92 if v / 255 <= .04045 else ((v / 255 + .055) / 1.055) ** 2.4) for v in bytes.fromhex(h)]
 COLOR = np.array(srgb('dfdcd1'), np.float32)  # the mapped pavement's colour (world-formats.mjs)
@@ -54,7 +55,8 @@ for rec in index:
     tiles[rec['file']] = a[keep]
 print(CID, len(tiles), 'surface chunks,', sum(len(t) for t in tiles.values()), 'triangles')
 
-roads = polygons(city['roads']); solid = polygons(city['buildings']) + polygons(city['water'])
+roads = polygons(city['roads']); houses = polygons(city['buildings']); solid = houses + polygons(city['water'])
+house_tree = shapely.STRtree(houses)
 water = polygons(city['water']); water_tree = shapely.STRtree(water)
 road_tree, solid_tree = shapely.STRtree(roads), shapely.STRtree(solid)
 # The street areas, facade to facade: Københavns Kommune's vejflade (k101, CC BY 4.0), the public and private streets
@@ -114,7 +116,24 @@ def carriageway(g):
         if side(x, z) * side(cx, cz) > 0: return True
     beyond = shapely.LineString([(x, z), (x + (x - cx) / d * KERB_BEYOND, z + (z - cz) / d * KERB_BEYOND)])
     return bool(len(kerb_tree.query(beyond, predicate='intersects')))
-tri_all = np.concatenate([t[:, :, [0, 2]] for t in tiles.values()])
+# Not a strip along the house fronts, though: where a narrow street has no kerb mapped on one side, the strip between the
+# carriageway and the wall passed for carriageway (a lane within 4.5 m, no kerb between) and the asphalt ran up to the
+# houses (the south side of Lille Kongensgade for 130 m). A piece with most of its area within WALL of a house is the
+# pavement there. Whole pieces, not cut along the houses: cutting them added 100,000 triangles of fill and paint.
+def minus(a, parts):  # a less the union of parts; on a topology error (one cell at Vesterbro once the paint no longer counted as cover) on a millimetre grid
+    try: return a.difference(unary_union(parts))
+    except shapely.errors.GEOSException:
+        cover = shapely.union_all(np.array([shapely.make_valid(g) for g in parts], dtype=object), grid_size=.001)
+        return shapely.difference(shapely.make_valid(a), cover, grid_size=.001)
+def along_houses(g):
+    hi = house_tree.query(g.buffer(WALL))
+    if not len(hi): return False
+    return g.intersection(unary_union([houses[i] for i in hi]).buffer(WALL, quad_segs=2)).area > .6 * g.area
+# What covers the ground: every surface triangle but the paint (kk-markings.py, 9.5 cm). Paint lies on the fill too (the
+# zebras over a filled junction mouth), and a rerun that counted it as cover left holes in the fill under it: 49,000
+# more triangles each time, and bare ground wherever the paint was later redrawn.
+PAINT_Y = .095
+tri_all = np.concatenate([t[~np.all(np.abs(t[:, :, 1] - PAINT_Y) < 1e-4, axis=1)][:, :, [0, 2]] for t in tiles.values()])
 tri_geoms = shapely.polygons(np.concatenate([tri_all, tri_all[:, :1]], axis=1))
 tri_tree = shapely.STRtree(tri_geoms)
 
@@ -140,13 +159,13 @@ for kx in range(math.floor(x0 / CELL), math.floor(x1 / CELL) + 1):
             corridor = corridor.union(rd.buffer(QUAY_REACH, quad_segs=2).intersection(wet.buffer(QUAY, quad_segs=2)).intersection(cell))
         if corridor.is_empty: continue
         covered = [tri_geoms[i] for i in tri_tree.query(corridor)] + [solid[i] for i in solid_tree.query(corridor)]
-        fill = corridor.difference(unary_union(covered)) if covered else corridor
+        fill = minus(corridor, covered) if covered else corridor
         fill = fill.buffer(-.02, quad_segs=1).buffer(.02, quad_segs=1)  # numerical slivers along shared edges
         road_fill = Polygon()
         if kerb_tree is not None and not fill.is_empty:
             ki = kerb_tree.query(cell.buffer(1))
             pieces = fill.difference(unary_union(kerb_segs[ki]).buffer(.03, cap_style='flat', quad_segs=1)) if len(ki) else fill
-            roadish = [g for g in shapely.get_parts(pieces) if g.geom_type == 'Polygon' and g.area > .3 and carriageway(g)]
+            roadish = [g for g in shapely.get_parts(pieces) if g.geom_type == 'Polygon' and g.area > .3 and carriageway(g) and not along_houses(g)]
             if roadish:
                 road_fill = unary_union(roadish).buffer(.04, join_style='mitre', mitre_limit=2).intersection(fill)  # back up to the kerb line
                 fill = fill.difference(road_fill)
