@@ -7,6 +7,7 @@ import {rigOf,measure,pose,RIDE,SIT,POSE_HEIGHT,standSpecFrom} from './people-po
 import {MeshoptSimplifier} from 'meshoptimizer';
 let simplifier=null;MeshoptSimplifier.ready.then(()=>{simplifier=MeshoptSimplifier;}).catch(()=>{});
 import {safeFlatShading} from './safe-flat.js';
+import {gunzip} from './gunzip.js';
 
 // Rigged people for the few pedestrians nearest the camera. Low-poly characters by Quaternius (CC0), one skinned mesh each
 // with the material colours in its vertex colours (public/models/people/<name>.glb.gz, gzipped GLB, rebuilt in the
@@ -20,7 +21,7 @@ import {safeFlatShading} from './safe-flat.js';
 const loader=new GLTFLoader();
 async function glb(url){
  const r=await fetch(url);if(!r.ok)throw Error(`${url}: ${r.status}`);let bytes=await r.arrayBuffer();const m=new Uint8Array(bytes,0,2);
- if(m[0]===31&&m[1]===139)bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); // served as stored (no Content-Encoding): unzip here
+ if(m[0]===31&&m[1]===139)bytes=await gunzip(bytes); // served as stored (no Content-Encoding): unzip here
  return loader.parseAsync(bytes,url.replace(/[^/]*$/,''));
 }
 const HEAD=1.87; // body height of the characters (the King's crown and the Punk's mohawk stand above it)

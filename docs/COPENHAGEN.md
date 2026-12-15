@@ -75,8 +75,8 @@ node scripts/building-sweep.mjs copenhagen-1760 --hide     # 1760: shells you se
 python3 scripts/fit-colliders.py copenhagen && python3 scripts/fit-colliders.py copenhagen-1760   # last: footprints = the houses you see
 node scripts/shed-colliders.mjs copenhagen-1760 --write   # after fit-colliders: the small drawn sheds, booths and pillars it leaves without one
 python3 scripts/era-1760-years.py --again               # after shed-colliders: houses BBR dates to 1760 or earlier in, anachronisms out (below)
-python3 scripts/surface-fill.py copenhagen          # after fit-colliders, and again after any surface-dissolve.mjs: paving for the
-                                                    # unmapped strips between the streets and the houses (below)
+python3 scripts/surface-fill.py copenhagen [<kk data dir>/wfs]   # after fit-colliders, and again after any surface-dissolve.mjs:
+                                                    # paving for the unmapped strips between the streets and the houses (below)
 python3 scripts/kk-surfaces.py <kk data dir>/wfs copenhagen   # after surface-fill: the city's natural stone as setts and its gravel
                                                     # paths as gravel (k101 dp_belaegninger), cut out of roads, houses, water
 python3 scripts/kk-markings.py <kk data dir>/wfs copenhagen  # after kk-surfaces, and again after any surface-dissolve.mjs: the city's
@@ -103,7 +103,9 @@ python3 scripts/kk-roadworks.py <kk data dir>/wfs copenhagen   # the current roa
 python3 scripts/kk-playgrounds.py <kk data dir>/wfs copenhagen   # play equipment (k101 dp_lege_aktivitetselementer_p, below)
 python3 scripts/frb-furniture.py <frb dir> copenhagen   # Frederiksberg's bins, parking machines, toilets, drinking posts and
                                                     # playgrounds (below); after the kk-*.py furniture
-python3 scripts/surface-fill.py copenhagen && python3 scripts/kk-surfaces.py <kk data dir>/wfs copenhagen
+python3 scripts/surface-fill.py copenhagen <kk data dir>/wfs && python3 scripts/kk-surfaces.py <kk data dir>/wfs copenhagen
+                                                    # with the wfs dir: the street areas (vejflade) paved facade to facade and
+                                                    # the carriageway's holes filled as road (below)
 python3 scripts/kk-markings.py <kk data dir>/wfs copenhagen
 node scripts/furniture-ground.mjs copenhagen && node scripts/indoor-items.mjs copenhagen
 python3 scripts/bin-spacing.py copenhagen           # one Mapillary bin per 8 m on each side of a street (below)
@@ -162,11 +164,28 @@ stopped in odd blobs beside it. `kerb-fit.py` takes GeoDanmark's carriageway ker
 time: the road side is the side nearer the traffic's centrelines (mobility.json), and the band beyond it reaches out
 (1-5 m) as far as the way back from it to its nearest centreline still crosses a kerb, so a kerb with traffic on both
 sides cuts nothing. What of the band the drawn carriageway covers, less a strip round each lane (lane offset + 1.2 m),
-is cut: city.pack's road polygons lose it (originals in `cities/copenhagen/kerb-fit.json`), it becomes pavement there
-(`kerb-fit-*`), and the surface chunks draw it over the road at 7.7 cm (the ground shader's pavement band), as cycle
-track where it lies between the kerb and a cycle track's outer edge. Parked cars standing in it are set aside (kept in
-the side file). kk-markings.py keeps its paint off it; kk-kerbs.py undoes it on a rerun. 2026-11-24: 220,600 m² in
-8,744 pieces, 4,006 road polygons cut, 664 parked cars set aside.
+is cut: city.pack's road polygons lose it (originals in `cities/copenhagen/kerb-fit.json`) and it becomes pavement there
+(`kerb-fit-*`). Parked cars standing in it are set aside (kept in the side file). 2026-11-24: 220,600 m² in 8,744
+pieces, 4,006 road polygons cut, 664 parked cars set aside.
+
+In the surface chunks the cut was first drawn over the road at 7.7 cm. That was 317,000 triangles of pure overdraw,
+and on a wide pavement (Kongens Nytorv's east side, Bredgade) it was a pale strip along the road with bare ground
+between it and the houses: surface-fill.py measured its 5 m from the narrowed road. Since 2026-12-15 the road triangles
+themselves are cut: those the cut reaches (7 cm, and kk-kerbs.py's strips at 6.8 cm) are replaced, chunk by chunk and
+colour by colour, by what is left of them, 0.05 mm above their layer so a rerun finds them (the originals are kept in
+`cities/copenhagen/kerb-fit-surfaces.npz`). Between a kerb and a cycle track's outer edge the cut is drawn as cycle
+track (5.2 cm + 0.05 mm). Nothing is drawn over the road; surface-fill.py paves the ground the cut leaves bare, in one
+piece with the pavement beside it. `kerb-fit.py --undo copenhagen` puts everything back (kk-kerbs.py runs it before it
+redraws its strips). 41,400 road triangles became 102,600; the surface chunks hold 1.96 M triangles against 2.03 M.
+
+surface-fill.py with the wfs dir (2026-12-15) reads two more of the city's layers. `vejflade.json` (k101 vejflade, the
+street areas facade to facade, 5,150 of them without the paths and the streets only laid out on paper): all of a
+street's area that nothing else covers is paved, however far from the carriageway, less the mapped lawns and clipped to
+the map's extent. And `vejkant.json` again: the fill is split along the kerb lines, and a piece that lies on the
+traffic's side of the kerbs (a lane within 4.5 m with no kerb between, or on the centreline's side of its nearest kerb,
+or with a kerb following on its far side) is carriageway: drawn as road at 6.8 cm less 0.05 mm, not as paving. Before
+that the gaps between road polygons were pale slabs in the asphalt (the mouth of Nyhavn's first side street, the whole
+of Jarmers Plads). 348 ha paved, 40 ha of carriageway filled; furniture on bare ground 9,017 -> 4,782 items.
 
 Also since 2026-11-24: kk-markings.py no longer paints the register's blue cycle fields (`Blå cykelfelt`: drawn solid,
 they came out as big blue slabs across junction mouths), surface-fill.py also paves unmapped quays (land within 12 m of

@@ -266,6 +266,7 @@ const hdrTargets=renderer.extensions.has('EXT_color_buffer_float')||renderer.ext
 let post=null;if(!OFF.has('post')&&hdrTargets)try{post=createPostPipeline(renderer);}catch(e){console.warn('Post pipeline unavailable, rendering directly:',e);}
 // Past the lowest resolution: ambient occlusion, then bloom and a smaller shadow map, then MSAA, then building detail range.
 let farCity=null; // the far-city skyline group (createFarCity)
+let shadowsHeld=false; // the governor's last step, taken mid-game: the sun's shadow map is left undrawn (below)
 const governor=createQualityGovernor([
  ()=>{if(post)post.options.ao=false;},
  ()=>{if(post)post.options.bloom=false;sun.shadow.mapSize.set(1024,1024);sun.shadow.map?.dispose();sun.shadow.map=null;},
@@ -274,8 +275,12 @@ const governor=createQualityGovernor([
  // and Strøget otherwise stay heavy whatever the resolution). Tiles pick it up on their next LOD pass.
  ()=>{for(const [k,v] of Object.entries({near:170,far:210,detail:130,shadow:70,building:100}))TILE_LOD[k]=Math.min(TILE_LOD[k],v); /* never wider than a phone's own bands */if(farCity)farCity.visible=false;},
  // Phones only get this far: no sun shadows (the whole shadow pass, about 250,000 triangles of a Nyhavn frame, and a shadow lookup per pixel).
- ()=>{sun.castShadow=false;},
-],{cpuStep:3,slowMs:PHONE?19:24}); /* phones: a step as soon as 30 fps is not held at the lowest resolution (24 ms, halved by the 30 fps pacer, was 21 fps: a real phone sat between the two, laggy, with nothing given up) */ // CPU-bound (draw calls): the LOD step first
+ // Mid-game the light keeps its shadow slot: sun.castShadow=false changes every lit material's program, and three compiled
+ // them all again in that one frame (45 programs: a freeze of seconds on a phone, just as it was already struggling).
+ // Instead the shadow map is no longer drawn (frame()), counts for nothing (intensity 0) and its matrix puts every
+ // fragment outside it, so the shader skips its lookups. Before the first frame nothing is compiled yet: plain off.
+ ()=>{if(!renderer.info.programs?.length){sun.castShadow=false;return;}shadowsHeld=true;sun.shadow.intensity=0;sun.shadow.matrix.set(0,0,0,2,0,0,0,2,0,0,0,2,0,0,0,1);},
+],{cpuStep:3,cpuLast:PHONE?4:3,slowMs:PHONE?19:24}); /* phones: a step as soon as 30 fps is not held at the lowest resolution (24 ms, halved by the 30 fps pacer, was 21 fps: a real phone sat between the two, laggy, with nothing given up) */ // CPU-bound (draw calls): the LOD step first
 {const q=new URLSearchParams(location.search).get('quality'),n=q==='low'?9:q==='high'?0:q!==null&&q!==''&&!isNaN(+q)?+q:crashedLastStart?9:(matchMedia('(pointer:coarse)').matches?3:0);for(let i=0;i<n;i++)governor.update(99,{atMin:true,smoothed:99});} // ?quality=low (or 1-3 steps, or high). Phones start without AO, bloom, MSAA and with 1024 shadows: at full desktop quality they spent their first 30-40 s stepping down (resolution first, then one effect every 4-7 s) at a choppy frame rate, just as the player pulled away
 let look=null,sagaLookBefore=null; // the look before a night saga (Fire Watch) turned it to night
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(11000,11000),groundPatches(new THREE.MeshStandardMaterial({color:'#94988b',roughness:1})));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;ground.receiveShadow=true;cityModel.add(ground);
@@ -1213,7 +1218,7 @@ function frame(now){
  }else{camera.position.set(focus.x+Math.sin(heading)*behind,height,focus.z+Math.cos(heading)*behind);camera.lookAt(focus);}
  trimDraws(now);
  {const progs=renderer.info.programs;if(progs&&progs.length!==keptPrograms){for(const pr of progs)if(!pr.__kept){pr.__kept=true;pr.usedTimes++;}keptPrograms=progs.length;}} // compiled shaders are never released: a bus sign, a tile or a landmark leaving and coming back no longer recompiles (100-300 ms stall each)
- {shadowTick=(shadowTick+1)%2;renderer.shadowMap.needsUpdate=started?(captureMode||resolution.smoothed<40||shadowTick===0):(preShadow++%30===0);} /* while loading: every 30th frame, not every frame while tiles and programs land (a GPU-watchdog risk on phones) */ // every frame (alternating heavy and light frames paced unevenly: 1 then 2 vsyncs); every second frame only below ~25 fps
+ {shadowTick=(shadowTick+1)%2;renderer.shadowMap.needsUpdate=!shadowsHeld&&(started?(captureMode||resolution.smoothed<40||shadowTick===0):(preShadow++%30===0));} /* while loading: every 30th frame, not every frame while tiles and programs land (a GPU-watchdog risk on phones) */ // every frame (alternating heavy and light frames paced unevenly: 1 then 2 vsyncs); every second frame only below ~25 fps
  if(inspectionCamera){camera.position.set(...inspectionCamera.eye);camera.lookAt(...inspectionCamera.target);}
  {const pose=roadblock?.cameraPose()||finale.cameraPose(car);if(pose){camera.position.set(...pose.position);camera.lookAt(...pose.target);}} // arrest cinematic orbit
  const wantFov=chaseCamera&&started&&!inspectionCamera?cameraFov:DRIVE_FOV.min;if(camera.fov!==wantFov){camera.fov=wantFov;camera.updateProjectionMatrix();}

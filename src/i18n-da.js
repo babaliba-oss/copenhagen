@@ -58,7 +58,7 @@ export default {
  'Map data © OpenStreetMap contributors':'Kortdata © OpenStreetMap-bidragydere','Mapterhorn elevation':'Mapterhorn-højdedata',
  'You reached the edge of the map.':'Du er nået til kortets kant.',
  "The streets beyond aren't built yet. Want to build them?":'Gaderne længere ude er ikke bygget endnu. Vil du bygge dem?',
- 'Start building on GitHub ↗':'Byg med på GitHub ↗','Join us on Discord ↗':'Kom med på Discord ↗',
+ 'How it was built ↗':'Sådan blev det bygget ↗','Start building on GitHub ↗':'Byg med på GitHub ↗','Join us on Discord ↗':'Kom med på Discord ↗',
  'That’s the edge of the map. Turn back and keep exploring.':'Her slutter kortet. Vend om, og kør videre.',
  'RACE':'LØB',
  '{n} kr':'{1} kr','+{n} kr':'+{1} kr','{n} km':'{1} km',

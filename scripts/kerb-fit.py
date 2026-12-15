@@ -9,19 +9,25 @@ For every kerb segment (1 m), the road side is the side nearer the traffic's cen
 beyond it reaches out as far as the way back from it to its nearest centreline still crosses a kerb line (1 to 5 m): a
 kerb with traffic on both sides (a narrow island between two carriageways, a mapped median) cuts nothing. The cut is
 what of that band the drawn carriageway covers, less a strip round each traffic lane (lane offset + 1.2 m), so no lane,
-job route or parked row is ever cut into.
+job route or parked row is ever cut into; plus what the cut leaves stranded beyond it (a strip of carriageway past the
+band's 5 m with no lane on it, under 150 m2), which lay as a dark stripe between the new pavement and the houses.
 
 Written:
   city.pack roads      the carriageway polygons less the cut (originals in cities/<id>/kerb-fit.json for a rerun);
                        the cut as pavement (id kerb-fit-<n>), so walkers, kerbstones and the map follow it
-  surfaces/*.bin.pack  the cut drawn over the road at 7.7 cm (the ground shader's pavement band above the road's),
-                       as pavement (dfdcd1), or as cycle track (c8b8a5) between a kerb and a cycle track's outer edge
-                       (vejtype Cykelsti langs vej)
+  surfaces/*.bin.pack  the road triangles (7 cm, and kk-kerbs.py's strips at 6.8 cm) that the cut reaches are replaced by
+                       what is left of them (MARK above their layer, so a rerun finds them; the triangles they replace are
+                       kept in cities/<id>/kerb-fit-surfaces.npz). Nothing is drawn over the road: scripts/surface-fill.py
+                       paves the bare ground this leaves, as one piece with the pavement beside it. Between a kerb and a
+                       cycle track's outer edge (vejtype Cykelsti langs vej) the cut is drawn as cycle track (c8b8a5,
+                       5.2 cm + MARK). (Until 2026-12 the cut was drawn over the road at 7.7 cm: 317,000 more triangles,
+                       all of them overdraw, and on a wide pavement a pale strip with bare ground behind it.)
   parked.json          the parked cars standing in the cut set aside (kept in kerb-fit.json, back on a rerun)
-Rerunnable: earlier output is undone first. Run after kk-kerbs.py (which undoes it too), then kerb-walks.mjs and
-kk-markings.py (which keeps its paint off the cut).
+Rerunnable: earlier output is undone first (--undo: only that; kk-kerbs.py runs it before it redraws its strips).
+Run after kk-kerbs.py, then surface-fill.py, kk-markings.py and kerb-walks.mjs.
 
   python3 scripts/kerb-fit.py <wfs dir> copenhagen [--dry]
+  python3 scripts/kerb-fit.py --undo copenhagen
 """
 import gzip, json, math, os, sys
 import numpy as np
@@ -29,13 +35,14 @@ import shapely
 from shapely.geometry import shape, box
 from pyproj import Transformer
 
-args = [a for a in sys.argv[1:] if not a.startswith('--')]; DRY = '--dry' in sys.argv
-SRC, CID = args[0], (args[1] if len(args) > 1 else 'copenhagen')
-ROOT = f'public/cities/{CID}/'; SIDE = f'cities/{CID}/kerb-fit.json'
-STEP, REACH, LANE_CLEAR, MIN_SIDE, CYCLE_MAX = 1.0, 5, 1.2, .5, 3.2
-Y_COVER, CELL, TILE = .077, 100.0, 300.0
+args = [a for a in sys.argv[1:] if not a.startswith('--')]; DRY = '--dry' in sys.argv; UNDO = '--undo' in sys.argv
+SRC, CID = (None, args[0] if args else 'copenhagen') if UNDO else (args[0], args[1] if len(args) > 1 else 'copenhagen')
+ROOT = f'public/cities/{CID}/'; SIDE = f'cities/{CID}/kerb-fit.json'; SIDE_SURF = f'cities/{CID}/kerb-fit-surfaces.npz'
+STEP, REACH, LANE_CLEAR, MIN_SIDE, CYCLE_MAX, STRANDED, PAD = 1.0, 5, 1.2, .5, 3.2, 150.0, 40.0
+LAYERS, MARK, Y_TRACK, Y_OLD_COVER = (.07, .068), 5e-5, .052, .077  # MARK: inside every other script's 1e-4 layer test
+CELL, TILE = 100.0, 300.0
 srgb = lambda h: [((v / 255) / 12.92 if v / 255 <= .04045 else ((v / 255 + .055) / 1.055) ** 2.4) for v in bytes.fromhex(h)]
-PAVE, TRACK = srgb('dfdcd1'), srgb('c8b8a5')
+TRACK = srgb('c8b8a5')
 
 def read(path):
     raw = open(path, 'rb').read()
@@ -57,14 +64,17 @@ def triangles(polys):
     for p in polys:
         for t in shapely.get_parts(shapely.constrained_delaunay_triangles(p)):
             c = np.asarray(t.exterior.coords)[:3]
+            if abs((c[1, 0] - c[0, 0]) * (c[2, 1] - c[0, 1]) - (c[2, 0] - c[0, 0]) * (c[1, 1] - c[0, 1])) < 2e-4: continue  # no area
             if (c[1, 1] - c[0, 1]) * (c[2, 0] - c[0, 0]) - (c[1, 0] - c[0, 0]) * (c[2, 1] - c[0, 1]) < 0: c = c[[0, 2, 1]]  # facing up
             out.append(c)
     return np.asarray(out).reshape(-1, 3, 2)
+def layer(a, y, tol=2e-5): return np.all(np.abs(a[:, :, 1] - y) < tol, axis=1)
 
 city = json.loads(read(ROOT + 'city.pack'))
 parked = json.load(open(ROOT + 'parked.json', encoding='utf8'))
 # undo an earlier run
-if os.path.exists(SIDE):
+had = os.path.exists(SIDE)
+if had:
     old = json.load(open(SIDE, encoding='utf8'))
     city['roads'] = [r for r in city['roads'] if not r.get('kerbFit')] + list(old['roads'].values())
     parked['cars'] += old.get('cars', [])
@@ -74,9 +84,38 @@ tiles, changed = {}, set()
 for rec in index:
     a = np.frombuffer(read(ROOT + rec['file'] + '.pack'), np.float32).reshape(-1, 6)
     a = a[:len(a) // 3 * 3].reshape(-1, 3, 6)
-    keep = ~np.all(np.abs(a[:, :, 1] - Y_COVER) < 1e-4, axis=1)
-    if not keep.all(): changed.add(rec['file'])
-    tiles[rec['file']] = a[keep]
+    mine = layer(a, Y_TRACK + MARK) | layer(a, Y_OLD_COVER, 1e-4)
+    for y in LAYERS: mine |= layer(a, y + MARK)
+    if mine.any(): changed.add(rec['file'])
+    tiles[rec['file']] = a[~mine]
+if os.path.exists(SIDE_SURF):  # the triangles the last run replaced
+    z = np.load(SIDE_SURF)
+    at = 0
+    for file, n in zip(z['files'], z['counts']):
+        file = str(file); t = z['tris'][at:at + n]; at += n
+        tiles[file] = np.concatenate([tiles[file], t]) if file in tiles else t; changed.add(file)
+
+def write_surfaces():
+    by_file = {rec['file']: rec for rec in index}
+    for file in sorted(changed):
+        flat = tiles[file].reshape(-1, 6)
+        if not len(flat):
+            if os.path.exists(ROOT + file + '.pack'): os.remove(ROOT + file + '.pack')
+            by_file.pop(file, None); continue
+        open(ROOT + file + '.pack', 'wb').write(gzip.compress(flat.astype(np.float32).tobytes(), 9, mtime=0))
+        rec = by_file.setdefault(file, {'file': file})
+        rec['bbox'] = [int(v) if v == int(v) else v for v in map(float, (flat[:, 0].min(), flat[:, 2].min(), flat[:, 0].max(), flat[:, 2].max()))]
+    json.dump(list(by_file.values()), open(ROOT + 'surface-index.json', 'w'), separators=(',', ':'))
+def write_city():
+    open(ROOT + 'city.pack', 'wb').write(gzip.compress(json.dumps(city, separators=(',', ':'), ensure_ascii=False).encode(), 9, mtime=0))
+    json.dump(parked, open(ROOT + 'parked.json', 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False)
+
+if UNDO:
+    if had or changed:
+        write_city(); write_surfaces()
+        for f in (SIDE, SIDE_SURF):
+            if os.path.exists(f): os.remove(f)
+    print(f'{CID}: kerb-fit undone' if had or changed else f'{CID}: nothing of kerb-fit to undo'); sys.exit()
 
 to_local = Transformer.from_crs('EPSG:4326', city['projection'], always_xy=True)
 local = lambda g: shapely.transform(g, lambda c: np.column_stack(to_local.transform(c[:, 0], c[:, 1])) * [1, -1])
@@ -149,23 +188,43 @@ ttree = shapely.STRtree(tracks) if len(tracks) else None
 roads = [(i, r, poly(r['rings'])) for i, r in enumerate(city['roads'])]
 roads = [(i, r, g) for i, r, g in roads if g is not None and r.get('kind') != 'traffic_island']
 rgeo = np.array([g for _, _, g in roads]); rtree = shapely.STRtree(rgeo)
-cut_parts = []
 x0, z0, x1, z1 = shapely.total_bounds(bands)
-for kx in range(math.floor(x0 / CELL), math.floor(x1 / CELL) + 1):
-    for kz in range(math.floor(z0 / CELL), math.floor(z1 / CELL) + 1):
-        cell = box(kx * CELL, kz * CELL, (kx + 1) * CELL, (kz + 1) * CELL)
-        bi = btree.query(cell)
-        if not len(bi): continue
-        ri = rtree.query(cell)
-        if not len(ri): continue
-        band = shapely.union_all(bands[bi]).buffer(.06, quad_segs=1)  # the seams between neighbouring segments' bands
-        g = shapely.intersection(band, shapely.union_all(rgeo[ri])).intersection(cell)
-        gi = gtree.query(cell)
-        if len(gi): g = g.difference(shapely.union_all(guard[gi]))
-        g = g.buffer(-.15, quad_segs=1).buffer(.15, quad_segs=1)  # no hairlines
-        cut_parts += parts(shapely.make_valid(g.intersection(cell)), .5)
+cells = [(kx, kz) for kx in range(math.floor(x0 / CELL), math.floor(x1 / CELL) + 1) for kz in range(math.floor(z0 / CELL), math.floor(z1 / CELL) + 1)]
+raw = []
+for kx, kz in cells:
+    cell = box(kx * CELL, kz * CELL, (kx + 1) * CELL, (kz + 1) * CELL)
+    bi = btree.query(cell)
+    if not len(bi): continue
+    ri = rtree.query(cell)
+    if not len(ri): continue
+    band = shapely.union_all(bands[bi]).buffer(.06, quad_segs=1)  # the seams between neighbouring segments' bands
+    g = shapely.intersection(band, shapely.union_all(rgeo[ri])).intersection(cell)
+    gi = gtree.query(cell)
+    if len(gi): g = g.difference(shapely.union_all(guard[gi]))
+    g = g.buffer(-.15, quad_segs=1).buffer(.15, quad_segs=1)  # no hairlines
+    raw += parts(shapely.make_valid(g.intersection(cell)), .5)
+raw = np.array(raw); rawtree = shapely.STRtree(raw)
+# what the cut strands: carriageway past the band with no lane on it
+cut_parts, n_stranded, a_stranded = [], 0, 0.0
+for kx, kz in cells:
+    cell = box(kx * CELL, kz * CELL, (kx + 1) * CELL, (kz + 1) * CELL); ci = rawtree.query(cell, predicate='intersects')
+    if not len(ci): continue
+    mine = [p for p in (shapely.intersection(raw[i], cell) for i in ci) if not p.is_empty]
+    win = cell.buffer(PAD, join_style='mitre'); wi = rawtree.query(win); ri = rtree.query(win)
+    rest = shapely.union_all(rgeo[ri]).intersection(win).difference(shapely.union_all(raw[wi]))
+    extra = []
+    for comp in parts(shapely.make_valid(rest), .3):
+        if comp.area > STRANDED or comp.distance(win.exterior) < .5: continue
+        gi = gtree.query(comp, predicate='intersects')
+        if len(gi) and shapely.intersection(comp, shapely.union_all(guard[gi])).area > .5: continue  # a lane runs on it
+        piece = comp.intersection(cell)
+        if piece.area > .3: extra.append(piece); n_stranded += 1; a_stranded += piece.area
+    g = shapely.union_all(mine + extra).buffer(.02, join_style='mitre').buffer(-.02, join_style='mitre')  # the stranded strips join their band
+    g = shapely.make_valid(shapely.simplify(g, .08, preserve_topology=True)).intersection(cell)  # the kerbs' 1 m samples thinned
+    cut_parts += parts(g, .5)
 cut = np.array(cut_parts); cutree = shapely.STRtree(cut)
-print(f'{CID}: {len(cut)} pieces of carriageway beyond a kerb, {sum(p.area for p in cut):.0f} m2')
+print(f'{CID}: {len(cut)} pieces of carriageway beyond a kerb, {sum(p.area for p in cut):.0f} m2 '
+      f'({n_stranded} stranded strips, {a_stranded:.0f} m2, among them)')
 if DRY: sys.exit()
 
 # 3. city.pack: roads less the cut, the cut as pavement
@@ -182,7 +241,7 @@ for i, r in enumerate(city['roads']):
     for q in parts(shapely.make_valid(rest.simplify(.05)), .2):
         rings = rings_of(q); new_roads.append({**r, 'rings': rings, 'bbox': bbox_of(rings), 'kerbFit': 1})
 city['roads'] = new_roads
-pave_cells = {}  # one pavement polygon per piece and 300 m cell after merging (8,700 small ones made city.pack too big to parse in the tests)
+pave_cells = {}  # merged per 300 m cell (8,700 small polygons made city.pack too big to parse in the tests)
 for p in cut: pave_cells.setdefault((math.floor(p.centroid.x / TILE), math.floor(p.centroid.y / TILE)), []).append(p)
 n = 0
 for ps in pave_cells.values():
@@ -199,33 +258,59 @@ for car in parked['cars']:
 parked['cars'] = keep_cars
 print(f'{CID}: {len(set_aside)} parked cars set aside ({len(keep_cars)} left)')
 
-open(ROOT + 'city.pack', 'wb').write(gzip.compress(json.dumps(city, separators=(',', ':'), ensure_ascii=False).encode(), 9, mtime=0))
-json.dump(parked, open(ROOT + 'parked.json', 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False)
+# 4. surface chunks: the road triangles the cut reaches, replaced by what is left of them. Taken together, chunk by chunk and
+# colour by colour (one polygon, triangulated anew), not triangle by triangle: that cut 41,000 triangles into 144,000.
+saved, n_before, n_after = {}, 0, 0
+for file in list(tiles):
+    a = tiles[file]
+    if not len(a): continue
+    road = np.zeros(len(a), bool)
+    for y in LAYERS: road |= layer(a, y)
+    idx = np.flatnonzero(road)
+    if not len(idx): continue
+    xz = a[idx][:, :, [0, 2]].astype(float); geoms = shapely.polygons(np.concatenate([xz, xz[:, :1]], axis=1))
+    ti, ci = cutree.query(geoms, predicate='intersects')
+    if not len(ti): continue
+    lost = np.bincount(ti, shapely.area(shapely.intersection(geoms[ti], cut[ci])), len(geoms))
+    hit = np.flatnonzero((lost >= 1e-3) & shapely.is_valid(geoms) & (shapely.area(geoms) >= 1e-4))  # cut into, not only touched
+    if not len(hit): continue
+    src = a[idx[hit]]; new = []
+    kinds, of = np.unique(np.round(src[:, 0, [1, 3, 4, 5]].astype(float), 5), axis=0, return_inverse=True)  # layer and colour
+    for g, kind in enumerate(kinds):
+        mine = hit[of.ravel() == g]
+        left = shapely.union_all(geoms[mine]).difference(shapely.union_all(cut[np.unique(ci[np.isin(ti, mine)])]))
+        pieces = triangles(parts(shapely.make_valid(shapely.make_valid(left).simplify(.01)), 4e-3))
+        if not len(pieces): continue
+        v = np.zeros((len(pieces), 3, 6), np.float32); v[:, :, 0] = pieces[:, :, 0]; v[:, :, 2] = pieces[:, :, 1]
+        v[:, :, 1] = kind[0] + MARK; v[:, :, 3:] = kind[1:]; new.append(v)
+    saved[file] = a[idx[hit]]; keep = np.ones(len(a), bool); keep[idx[hit]] = False
+    tiles[file] = np.concatenate([a[keep]] + new); changed.add(file)
+    n_before += len(hit); n_after += sum(len(v) for v in new)
+# cycle track where the cut lies between a kerb and a track's outer edge (the 1 m pieces joined into strips first)
+track_parts = []
+if ttree is not None:
+    for p in cut:
+        ti = ttree.query(p)
+        if len(ti): track_parts += parts(shapely.make_valid(p.intersection(shapely.union_all(tracks[ti]))), .3)
+n_track, a_track = 0, 0.0
+if track_parts:
+    strips = shapely.union_all(shapely.buffer(np.array(track_parts), .03, join_style='mitre')).buffer(-.03, join_style='mitre')
+    for strip in parts(shapely.make_valid(strips.simplify(.05)), .3):
+        x0, z0, x1, z1 = strip.bounds; a_track += strip.area
+        for kx in range(math.floor(x0 / TILE), math.floor(x1 / TILE) + 1):
+            for kz in range(math.floor(z0 / TILE), math.floor(z1 / TILE) + 1):
+                tris = triangles(parts(shapely.make_valid(strip.intersection(box(kx * TILE, kz * TILE, (kx + 1) * TILE, (kz + 1) * TILE))), .05))
+                if not len(tris): continue
+                v = np.zeros((len(tris), 3, 6), np.float32); v[:, :, 0] = tris[:, :, 0]; v[:, :, 2] = tris[:, :, 1]; v[:, :, 1] = Y_TRACK + MARK; v[:, :, 3:] = TRACK
+                file = f'surfaces/{kx}_{kz}.bin'; n_track += len(tris)
+                tiles[file] = np.concatenate([tiles[file], v]) if file in tiles else v; changed.add(file)
+
+write_city(); write_surfaces()
 os.makedirs(os.path.dirname(SIDE), exist_ok=True)
 json.dump({'note': 'carriageway polygons of city.pack before scripts/kerb-fit.py cut them back to the kerb, and the parked cars it set aside',
            'roads': orig, 'cars': set_aside}, open(SIDE, 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False)
-
-# 4. surface chunks: the cut drawn over the road
-tk = [shapely.union_all(tracks[ttree.query(p)]) if ttree is not None and len(ttree.query(p)) else shapely.Polygon() for p in cut]
-groups = {'pave': [], 'track': []}
-for p, t in zip(cut, tk):
-    on_track = shapely.make_valid(p.intersection(t)) if not t.is_empty else shapely.Polygon()
-    groups['track'] += parts(on_track, .3); groups['pave'] += parts(shapely.make_valid(p.difference(on_track)), .05)
-n_tris = 0
-for name, colour in (('pave', PAVE), ('track', TRACK)):
-    if not groups[name]: continue
-    tris = triangles(groups[name]); n_tris += len(tris)
-    v = np.zeros((len(tris), 3, 6), np.float32); v[:, :, 0] = tris[:, :, 0]; v[:, :, 2] = tris[:, :, 1]; v[:, :, 1] = Y_COVER; v[:, :, 3:] = colour
-    kx = np.floor(tris[:, :, 0].mean(1) / TILE).astype(int); kz = np.floor(tris[:, :, 1].mean(1) / TILE).astype(int)
-    for key in set(zip(kx, kz)):
-        file = f'surfaces/{key[0]}_{key[1]}.bin'; s = (kx == key[0]) & (kz == key[1])
-        tiles[file] = np.concatenate([tiles[file], v[s]]) if file in tiles else v[s]; changed.add(file)
-by_file = {rec['file']: rec for rec in index}
-for file in sorted(changed):
-    flat = tiles[file].reshape(-1, 6)
-    if not len(flat): os.remove(ROOT + file + '.pack'); by_file.pop(file, None); continue
-    open(ROOT + file + '.pack', 'wb').write(gzip.compress(flat.astype(np.float32).tobytes(), 9, mtime=0))
-    rec = by_file.setdefault(file, {'file': file})
-    rec['bbox'] = [int(v) if v == int(v) else v for v in map(float, (flat[:, 0].min(), flat[:, 2].min(), flat[:, 0].max(), flat[:, 2].max()))]
-json.dump(list(by_file.values()), open(ROOT + 'surface-index.json', 'w'), separators=(',', ':'))
-print(f'{CID}: {n_tris} triangles ({sum(p.area for p in groups["track"]):.0f} m2 of it cycle track) in {len(changed)} surface chunks written')
+files = sorted(saved)
+np.savez_compressed(SIDE_SURF, files=np.array(files), counts=np.array([len(saved[f]) for f in files]),
+                    tris=np.concatenate([saved[f] for f in files]) if files else np.zeros((0, 3, 6), np.float32))
+print(f'{CID}: {n_before} road triangles replaced by the {n_after} left of them, {n_track} of cycle track '
+      f'({a_track:.0f} m2), in {len(changed)} surface chunks')

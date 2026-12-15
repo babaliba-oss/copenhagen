@@ -62,7 +62,7 @@ for rec in index:
     road = ((np.abs(y - .07) < 1e-4) | (np.abs(y - .068) < 1e-4)) & (a[:, 0, 3] < .6)  # carriageway (asphalt, setts, pavers; out to the kerb, kk-kerbs.py), not the pale islands
     cyc = ((np.abs(y - .05) < 1e-4) | (np.abs(y - .052) < 1e-4)) & (a[:, 0, 3] - a[:, 0, 5] > .15)  # cycle-track asphalt (c8b8a5)
     paved = np.abs(y - .053) < 1e-4  # old track paved over by kk-kerbs.py
-    covered = np.abs(y - .077) < 1e-4  # carriageway past the kerb, drawn over as pavement (kerb-fit.py)
+    covered = np.abs(y - .077) < 1e-4  # kerb-fit.py's old cover over the road (none since 2026-12: it cuts the road triangles instead)
     for sel, out in ((road, road_tris), (cyc, cycle_tris), (paved, paved_tris), (covered, cover_tris)):
         if sel.any(): out.append(a[sel][:, :, [0, 2]])
 mk = lambda arr: shapely.polygons(np.concatenate([arr, arr[:, :1]], axis=1)) if len(arr) else np.array([])

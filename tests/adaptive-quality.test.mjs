@@ -60,3 +60,9 @@ test('quality governor steps down CPU-bound frames too, starting with the draw-c
  for(let i=0;i<3000;i++)g.update(1/60,{atMin:false,smoothed:40,cpuBound:true});assert.deepEqual(done,['lod'],'GPU extras stay while the CPU is the limit');
  for(let i=0;i<3000;i++)g.update(1/60,{atMin:true,smoothed:40});assert.deepEqual(done,['lod','ao','bloom','msaa']);assert.equal(g.level,4);
 });
+
+test('quality governor: a CPU-bound phone takes the shadow step after the draw-call step (cpuLast), never the GPU extras',()=>{
+ const done=[];const g=createQualityGovernor([()=>done.push('ao'),()=>done.push('bloom'),()=>done.push('msaa'),()=>done.push('lod'),()=>done.push('shadows')],{cpuStep:3,cpuLast:4});
+ for(let i=0;i<3000;i++)g.update(1/60,{atMin:false,smoothed:40,cpuBound:true});assert.deepEqual(done,['lod','shadows']);
+ for(let i=0;i<3000;i++)g.update(1/60,{atMin:false,smoothed:40,cpuBound:true});assert.deepEqual(done,['lod','shadows'],'nothing left for the CPU');
+});

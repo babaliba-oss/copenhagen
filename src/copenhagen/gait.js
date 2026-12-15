@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {gunzip} from '../gunzip.js';
 
 // Vertex-shader animation for the 1760 coaches: the horses trot and the wheels turn on the GPU, so the player's coach and
 // every coach in traffic share one merged geometry (one draw per batch) instead of separate swinging parts.
@@ -73,7 +74,7 @@ export function stepMotion(m,speed,dt){const v=Math.min(Math.abs(speed),14);m.ph
 // uncompressed), unzipped here. Null on failure (the caller keeps what it had).
 export async function loadOneMesh(url){
  try{const r=await fetch(url);if(!r.ok)throw Error(`${url}: ${r.status}`);let bytes=await r.arrayBuffer();const m=new Uint8Array(bytes,0,2);
-  if(m[0]===31&&m[1]===139)bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  if(m[0]===31&&m[1]===139)bytes=await gunzip(bytes);
   const gltf=await new GLTFLoader().parseAsync(bytes,'');let geometry=null,map=null;gltf.scene.traverse(o=>{if(o.isMesh&&!geometry){geometry=o.geometry;map=o.material?.map||null;}});
   const json=gltf.parser.json;return geometry?{geometry,map,extras:json.meshes?.[0]?.extras||json.nodes?.[0]?.extras||{}}:null; // map: the mesh's base-colour texture, if it has one
  }catch(e){console.warn('Model not loaded, the old one kept:',url,e?.message||e);return null;}

@@ -18,7 +18,7 @@ const is=(t,h)=>t.rgb.every((c,i)=>Math.abs(c-lin(h)[i])<1e-3),white=paint.filte
 const near=(l,x,z,r)=>l.filter(t=>Math.hypot(t.x-x,t.z-z)<r).length;
 
 test('the city\'s zebra crossings and lane lines are painted at Rådhuspladsen, Kongens Nytorv and Dronning Louises Bro, and no blue fields',()=>{
- assert.ok(paint.length>200000&&paint.length<320000,`${paint.length} triangles of paint`);
+ assert.ok(paint.length>200000&&paint.length<340000,`${paint.length} triangles of paint`); // 322,000 since the carriageway's holes are road (surface-fill.py, 2026-12): the paint on them (Jarmers Plads) is no longer clipped away
  assert.ok(white.length>paint.length*.9&&blue.length===0,`${white.length} white, ${blue.length} blue`); // the blue cycle fields came out as solid slabs (kk-markings.py)
  assert.ok(near(white,-501.9,494.3,4)>=10,'zebra over H.C. Andersens Boulevard at Rådhuspladsen');
  assert.ok(near(white,597.8,36.4,4)>=6,'zebra at Kongens Nytorv');
