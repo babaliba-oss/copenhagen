@@ -1,3 +1,4 @@
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 // Tile streaming without hitches: atlases decode off the main thread, tiles ahead of the car load
 // first, the worker details only nearby tiles, and GPU uploads are rationed across frames.
 
@@ -18,7 +19,7 @@ export async function loadTileImages(files,url=f=>f){
  return new Map(entries.map(e=>e.value));
 }
 
-export function tileDistanceTo(t,p){const b=t.bbox;return Math.hypot(Math.max(b[0]-p.x,0,p.x-b[2]),Math.max(b[1]-p.z,0,p.z-b[3]));}
+export function tileDistanceTo(t,p){const b=t.bbox;return hypot(Math.max(b[0]-p.x,0,p.x-b[2]),Math.max(b[1]-p.z,0,p.z-b[3]));}
 
 // Where the car will be in a few seconds; tiles there matter as much as tiles here.
 export function aheadPoint(car,seconds=4,max=160){

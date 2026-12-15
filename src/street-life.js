@@ -11,6 +11,7 @@ import {createPersonBatch,advanceGait,personLook,smoothHeading} from './person-m
 import {createBreakableSigns} from './breakable-signs.js';
 import {groundAt} from './terrain.js';
 import {drapeGeometry,settleObject} from './terrain-mesh.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSignalNear=null,registerMarkings=null}={}){ // paintedMarkings:false for 1760 (no zebra stripes or centre lines)
  const painted=registerCoverage(registerMarkings); // Copenhagen: where the city's own paint is drawn in the surface chunks (scripts/kk-markings.py), no generated dashes or stripes
@@ -65,7 +66,7 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
  // Raised granite kerbstones (not in 1760: they are 19th-century) follow surveyed pavement boundaries adjacent to a carriageway,
  // dropped across crossings; geometry and shader live in street-furniture.js (createGraniteKerbs).
  if(paintedMarkings)for(const pavement of pavements)for(const ring of pavement.rings)for(let i=1;i<ring.length;i++){
-  const a=ring[i-1],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);if(length<.4||length>30)continue;
+  const a=ring[i-1],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1],length=hypot(dx,dz);if(length<.4||length>30)continue;
   // Road on exactly one side, tested every ~1.5 m (a midpoint test let pavement edges that cut across a
   // carriageway lay a kerb right over the road); each qualifying run becomes kerbstones.
   const nx=-dz/length*.38,nz=dx/length*.38,n=Math.max(1,Math.round(length/1.5)),roads=mobility.world.roads;let run=-1;
@@ -99,13 +100,13 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
   const crowd=baked?baked.update(dt,player,mobility.people,looks,near):null;
   people.begin(player); // distance levels: full body near the player, simplified beyond, none past the batch's hide range
   for(let i=0;i<count;i++){const a=mobility.people[i],v=views[i];advanceGait(a,gaits[i],dt,looks[i]);if(near?.has(a)||crowd?.has(a))continue; // drawn rigged or baked
-   if(!a.edge||Math.hypot(a.x-player.x,a.z-player.z)>=300){gaits[i].yaw=undefined;continue;}
+   if(!a.edge||hypot(a.x-player.x,a.z-player.z)>=300){gaits[i].yaw=undefined;continue;}
    v.x=a.x;v.z=a.z;v.speed=a.speed;v.running=a.running;v.knockdown=a.knockdown;v.groundY=a.groundY;v.pose=a.pose;v.suitcase=a.suitcase;
    v.expression=a.expression;v.speaking=a.speaking;v.mouthOpen=a.mouthOpen;
    v.heading=a.knockdown?(gaits[i].yaw=a.heading):smoothHeading(gaits[i],a.heading,dt);people.draw(v,looks[i],gaits[i]);}
   people.end();
   let lit=0;
-  for(const s of signalObjects){if(s.edge.signal<0||Math.hypot(s.root.position.x-player.x,s.root.position.z-player.z)>=350)continue;const green=signalGreen(s.edge,mobility.time);
+  for(const s of signalObjects){if(s.edge.signal<0||hypot(s.root.position.x-player.x,s.root.position.z-player.z)>=350)continue;const green=signalGreen(s.edge,mobility.time);
    for(let q=0;q<3;q++){lamps.setMatrixAt(lit,m4.multiplyMatrices(s.root.matrix,lampLocal[q]));lamps.setColorAt(lit++,q===0?(green?LAMP.redOff:LAMP.redOn):q===2?(green?LAMP.greenOn:LAMP.greenOff):LAMP.amberOff);}}
   lamps.count=lit;lamps.instanceMatrix.clearUpdateRanges();lamps.instanceColor.clearUpdateRanges();if(lit){lamps.instanceMatrix.addUpdateRange(0,lit*16);lamps.instanceColor.addUpdateRange(0,lit*3);}
   lamps.instanceMatrix.needsUpdate=true;lamps.instanceColor.needsUpdate=true;

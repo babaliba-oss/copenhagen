@@ -7,6 +7,7 @@ import {applyImpactPose} from './impact-pose.js';
 import {createPersonBatch,personLook} from './person-model.js';
 import {drawRider} from './skinned-people.js';
 import {groundAt} from './terrain.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Centreline checked against dedicated municipal cycle polygons 41192/42153.
 // No cyclist route is inferred from the car or pedestrian network.
@@ -30,7 +31,7 @@ export class Cyclists{
    if(r.knockdown){r.speed=0;continue;}
    if(r.wait>0){r.wait=Math.max(0,r.wait-dt);r.speed=0;continue;}
    const p=this.point(r),ahead=this.point(r,Math.max(0,Math.min(this.path.length,r.s+r.direction*4)));
-   const blocked=Math.hypot(ahead.x-player.x,ahead.z-player.z)<3.3||Math.hypot(p.x-player.x,p.z-player.z)<2;
+   const blocked=hypot(ahead.x-player.x,ahead.z-player.z)<3.3||hypot(p.x-player.x,p.z-player.z)<2;
    r.speed+=Math.max(-5*dt,Math.min(1.8*dt,(blocked?0:r.cruise)-r.speed));
    const s=Math.max(1,Math.min(this.path.length-1,r.s+r.direction*r.speed*dt)),q=this.point(r,s);
    if(this.surfaces.at(q.x,q.z)){r.s=s;Object.assign(r,q);}else r.speed=0;
@@ -64,10 +65,10 @@ export function createCyclistRenderer(scene,sim){
  const actors=sim.riders.map((r,i)=>({rider:i,x:0,z:0,heading:0,speed:0,pose:'cycle',groundY:.10,bike:{hipY:1.06,hipZ:.2,crankY:.36,crankZ:.08,crankR:.17,crank:0,barX:.27,barY:1.15,barZ:-.32}}));
  return {group,update(player){
   const level=r=>r.deckY??groundAt(r.x,r.z); // up on a raised deck (city-cyclists.js deckY: the deck's surface under the rider) or on the ground
-  sim.riders.forEach((r,i)=>{const y0=level(r);for(const {mesh,pose} of specs){const [x,y,z,rx]=pose(r),c=Math.cos(r.heading),s=Math.sin(r.heading);tmp.position.set(r.x+x*c+z*s,y+.10+y0,r.z-x*s+z*c);tmp.rotation.set(rx,r.heading,0,'YXZ');tmp.scale.setScalar(!r.playerTaken&&Math.hypot(r.x-player.x,r.z-player.z)<420?1:0);tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix);if(r.knockdown&&!r.playerTaken)applyImpactPose(mesh,i,r);}});
+  sim.riders.forEach((r,i)=>{const y0=level(r);for(const {mesh,pose} of specs){const [x,y,z,rx]=pose(r),c=Math.cos(r.heading),s=Math.sin(r.heading);tmp.position.set(r.x+x*c+z*s,y+.10+y0,r.z-x*s+z*c);tmp.rotation.set(rx,r.heading,0,'YXZ');tmp.scale.setScalar(!r.playerTaken&&hypot(r.x-player.x,r.z-player.z)<420?1:0);tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix);if(r.knockdown&&!r.playerTaken)applyImpactPose(mesh,i,r);}});
   specs.forEach(({mesh})=>mesh.instanceMatrix.needsUpdate=true);
   riders.begin();baked?.begin(player);
-  sim.riders.forEach((r,i)=>{if(r.playerTaken||Math.hypot(r.x-player.x,r.z-player.z)>=420)return;const a=actors[i];a.x=r.x;a.z=r.z;a.heading=r.heading;a.speed=r.speed;a.knockdown=r.knockdown;a.bike.crank=r.phase*.42;const y0=level(r);a.groundY=.10+y0-groundAt(a.x,a.z);
+  sim.riders.forEach((r,i)=>{if(r.playerTaken||hypot(r.x-player.x,r.z-player.z)>=420)return;const a=actors[i];a.x=r.x;a.z=r.z;a.heading=r.heading;a.speed=r.speed;a.knockdown=r.knockdown;a.bike.crank=r.phase*.42;const y0=level(r);a.groundY=.10+y0-groundAt(a.x,a.z);
    if(!a.knockdown&&baked&&drawRider(baked,a,looks[i],a.bike.crank,{y:.10+y0,heading:a.heading}))return; // the character model on the bike
    riders.draw(a,looks[i],a);});
   riders.end();baked?.end();

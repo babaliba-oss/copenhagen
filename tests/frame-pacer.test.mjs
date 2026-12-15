@@ -17,3 +17,8 @@ test('120 Hz screens are held at an even 30 too',()=>{
  const gaps=[];let last=null;for(let t=0;t<2000;t+=8.33)if(!p.skip(t)){if(last!==null)gaps.push(t-last);last=t;}
  const later=gaps.slice(10);assert.ok(later.every(g=>Math.abs(g-33.3)<1),'gaps '+[...new Set(later.map(Math.round))]);
 });
+test('a failed 60 fps trial doubles the wait before the next one',()=>{
+ const p=createFramePacer({retryEvery:2});for(let i=0;i<300;i++)p.record(25,.025);assert.equal(p.half,true);
+ const held=()=>{let t=0;while(p.half&&t<60){p.record(66,.033);t+=.033;}let n=0;while(!p.half&&n++<400)p.record(25,.025);return t;}; // 30 fps frames until the trial, which then fails (still 40 fps)
+ held();const b=held(),c=held(),d=held();assert.ok(c>b*1.8&&c<b*2.2,`${c} s after ${b} s`);assert.ok(d>c*1.8&&d<c*2.2,`${d} s after ${c} s`);
+});

@@ -4,6 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {speciesFamily} from './place-data.js';
 import {createEzTrees,ezKind} from './ez-trees.js';
 import {cullShownOnly} from './batched-cull.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Species-shaped trees for cities with a tree register (any city whose trees carry a species name).
 // Each family's silhouette, colours and proportions were read from current photos of Tampere's
@@ -140,9 +141,9 @@ export function treeInstance(t,i=0){
 export function spaceTrees(trees){
  const C=5,grid=new Map(),key=(x,z)=>Math.floor(x/C)*73856093^Math.floor(z/C)*19349663,kept=[];
  const near=(x,z,f)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=grid.get(key(x+i*C,z+j*C));if(l)for(const o of l)f(o);}};
- for(const t of trees){const [x,z]=t.p;let dup=false;near(x,z,o=>{if(Math.hypot(o.p[0]-x,o.p[1]-z)<3.5)dup=true;});if(dup)continue;
+ for(const t of trees){const [x,z]=t.p;let dup=false;near(x,z,o=>{if(hypot(o.p[0]-x,o.p[1]-z)<3.5)dup=true;});if(dup)continue;
   kept.push(t);const k=key(x,z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(t);}
- for(const t of kept){const [x,z]=t.p;let d=Infinity;near(x,z,o=>{if(o!==t)d=Math.min(d,Math.hypot(o.p[0]-x,o.p[1]-z));});t.space=d<C?d:0;} // 0: none within 5 m, no cap
+ for(const t of kept){const [x,z]=t.p;let d=Infinity;near(x,z,o=>{if(o!==t)d=Math.min(d,hypot(o.p[0]-x,o.p[1]-z));});t.space=d<C?d:0;} // 0: none within 5 m, no cap
  return kept;
 }
 // All species trees of a city in three BatchedMeshes (near, mid, far): one draw call per level, with
@@ -191,8 +192,8 @@ export function createSpeciesTrees(trees,{detailed=false,models=null,lod=SPECIES
  // high: the camera looks down from well above the street (high camera, overhead views). The detailed crowns'
  // leaf cards stand mostly upright and read as bare branches from above, so the procedural 'mid' crowns are used.
  const update=(focus,{high=false}={})=>{
-  if(last&&high===lastHigh&&Math.hypot(focus.x-last.x,focus.z-last.z)<8)return;last={x:focus.x,z:focus.z};lastHigh=high;
-  for(let i=0;i<items.length;i++){const t=items[i].t;const d=Math.hypot(t.p[0]-focus.x,t.p[1]-focus.z);let l=treeLevel(d,lod);if(thinned){if(l==='near'&&thinned.dense[i]&&d>=thinNear)l='mid';else if(l&&l!=='near'&&thinned[l][i]===1)l=null;}if(high&&l==='near')l='mid';if(l===shown[i])continue;
+  if(last&&high===lastHigh&&hypot(focus.x-last.x,focus.z-last.z)<8)return;last={x:focus.x,z:focus.z};lastHigh=high;
+  for(let i=0;i<items.length;i++){const t=items[i].t;const d=hypot(t.p[0]-focus.x,t.p[1]-focus.z);let l=treeLevel(d,lod);if(thinned){if(l==='near'&&thinned.dense[i]&&d>=thinNear)l='mid';else if(l&&l!=='near'&&thinned[l][i]===1)l=null;}if(high&&l==='near')l='mid';if(l===shown[i])continue;
    if(shown[i])vis(shown[i],i,false);if(l)vis(l,i,true);shown[i]=l;}
  };
  const families={};for(const {inst} of items)families[inst.family]=(families[inst.family]||0)+1;

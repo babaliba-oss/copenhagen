@@ -7,6 +7,7 @@ import {signalGreen} from './mobility.js';
 import {groundAt} from './terrain.js';
 import {WEATHER_UNIFORMS} from './weather.js';
 import {signFace,drawSignFace,PLATE_SIZE} from './sign-faces.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Street furniture placed from a city's furniture.json (built by scripts/mapillary-features.mjs from
 // detections in street-level photos, merged with official sign, signal and stop registers by
@@ -55,15 +56,15 @@ export function bringAshore(items,{wet,deck=()=>false,blocked=()=>false,reach=3,
 export function placeBenches(items,{houses,wheels,walk}){
  const kerb=(x,z)=>{let best=null,d=Infinity;const seen=new Set(); // wheels: carriageway and cycle tracks (a bench stood on the cycle track)
   for(const [a,b] of [[0,0],[10,0],[-10,0],[0,10],[0,-10]])for(const p of wheels.near(x+a,z+b)){if(seen.has(p))continue;seen.add(p);if(p.bbox[0]>x+8||p.bbox[2]<x-8||p.bbox[1]>z+8||p.bbox[3]<z-8)continue;
-   for(const r of p.rings)for(let i=0;i<r.length;i++){const [ax,az]=r[i],[bx,bz]=r[(i+1)%r.length],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;if(!l)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)),px=ax+dx*t,pz=az+dz*t,q=Math.hypot(x-px,z-pz);if(q<d){d=q;best={x:px,z:pz,d:q};}}}
+   for(const r of p.rings)for(let i=0;i<r.length;i++){const [ax,az]=r[i],[bx,bz]=r[(i+1)%r.length],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;if(!l)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)),px=ax+dx*t,pz=az+dz*t,q=hypot(x-px,z-pz);if(q<d){d=q;best={x:px,z:pz,d:q};}}}
   return best;};
  // away from the streets (parks, squares) a bench with no heading faces the footway it stands on or beside
  const edgeOf=(index,x,z,r)=>{let best=null,d=r;for(const [a,b] of [[0,0],[10,0],[-10,0],[0,10],[0,-10]])for(const p of index.near(x+a,z+b)){if(p.bbox[0]>x+r||p.bbox[2]<x-r||p.bbox[1]>z+r||p.bbox[3]<z-r)continue;
-   for(const ring of p.rings)for(let i=0;i<ring.length;i++){const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;if(!l)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)),px=ax+dx*t,pz=az+dz*t,q=Math.hypot(x-px,z-pz);if(q<d){d=q;best={x:px,z:pz,d:q};}}}
+   for(const ring of p.rings)for(let i=0;i<ring.length;i++){const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;if(!l)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)),px=ax+dx*t,pz=az+dz*t,q=hypot(x-px,z-pz);if(q<d){d=q;best={x:px,z:pz,d:q};}}}
   return best;};
  let moved=0,turned=0,dropped=0,parked=0;items=items.filter(it=>{if(it.k!=='bench')return true;const e=kerb(it.x,it.z);
   if(!e||e.d>7){if(it.yaw)return true;const w=edgeOf(walk,it.x,it.z,6);if(w&&w.d>.05){const on=!!walk.at(it.x,it.z),sx=(it.x-w.x)/w.d,sz=(it.z-w.z)/w.d;it.yaw=on?Math.atan2(sx,sz):Math.atan2(-sx,-sz);parked++;}return true;}
-  const inside=!!wheels.at(it.x,it.z);let ux=it.x-e.x,uz=it.z-e.z;const l=Math.hypot(ux,uz);if(l<.01)return false;ux/=l;uz/=l;if(inside){ux=-ux;uz=-uz;} // (ux,uz): from the kerb into the pavement
+  const inside=!!wheels.at(it.x,it.z);let ux=it.x-e.x,uz=it.z-e.z;const l=hypot(ux,uz);if(l<.01)return false;ux/=l;uz/=l;if(inside){ux=-ux;uz=-uz;} // (ux,uz): from the kerb into the pavement
   if(inside||e.d<.9){const x=e.x+ux*.9,z=e.z+uz*.9;if(wheels.at(x,z)||houses.at(x,z)){dropped++;return false;}it.x=x;it.z=z;it.bare=it.mb;moved++;} /* mb: off the drawn surfaces where moved (scripts/furniture-ground.mjs) */
   it.yaw=Math.atan2(-ux,-uz);turned++;return true;}); // the seat faces +Z in the bench model: towards the street
  // One bench seen from several photos lands as two or three a metre or two apart, and the kerb snap above lines them
@@ -76,7 +77,7 @@ export function placeBenches(items,{houses,wheels,walk}){
 // Two benches closer than a seat's length and BENCH_GAP (SOLIDS.bench: 1.8 m) are one bench seen twice: end to end they
 // touch, side by side they stand one behind the other.
 export const BENCH_GAP=.6;
-export const benchesOverlap=(a,b,w=SOLIDS.bench[0])=>Math.hypot(a.x-b.x,a.z-b.z)<w+BENCH_GAP;
+export const benchesOverlap=(a,b,w=SOLIDS.bench[0])=>hypot(a.x-b.x,a.z-b.z)<w+BENCH_GAP;
 // Dated furniture (the city's current roadworks, scripts/kk-roadworks.py: since/until as YYYY-MM-DD) stands from a day
 // before its first day to the end of the day after its last; undated furniture always. now: ms since the epoch.
 export function datedNow(it,now=Date.now()){const day=864e5;return !(it.until&&now>Date.parse(it.until)+2*day)&&!(it.since&&now<Date.parse(it.since)-day);}
@@ -125,7 +126,7 @@ function postParts(kind){
 const WIRE_LOW=7.1,WALL_REACH=3;
 export function wireLines(it,out,poles,{poleAllowed=()=>true,wallAt=null,crowded=()=>false}={}){
  const yaw=it.yaw||0,gy=groundAt(it.x,it.z),c=Math.cos(yaw),s=Math.sin(yaw),g=poles.grid??=new Map(),ends=[];
- const standing=(ex,ez)=>{const gx=Math.floor(ex/3),gz=Math.floor(ez/3);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const p=(g.get((gx+i)+','+(gz+j))||[]).find(p=>Math.hypot(p[0]-ex,p[1]-ez)<3);if(p)return p;}return null;};
+ const standing=(ex,ez)=>{const gx=Math.floor(ex/3),gz=Math.floor(ez/3);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const p=(g.get((gx+i)+','+(gz+j))||[]).find(p=>hypot(p[0]-ex,p[1]-ez)<3);if(p)return p;}return null;};
  for(let [len,dir,pole] of [[it.a||7,1,it.pa],[it.b||7,-1,it.pb]]){
   // Every wire must end on something: a wall (searched a few metres either side of the mapped anchor) or a
   // pole that is allowed where it stands (moved back toward the lamp if the mapped spot is in a lane).
@@ -146,7 +147,8 @@ export function wireLines(it,out,poles,{poleAllowed=()=>true,wallAt=null,crowded
  return ends.length;
 }
 const LENSES={'traffic-light':[[3.35,'red'],[3.1,'amber'],[2.85,'green']],'crossing-light':[[2.62,'red'],[2.38,'green']]};
-const LENS_ON={red:'#ff392b',amber:'#ffb43a',green:'#47ec9b'},LENS_OFF={red:'#382927',amber:'#3a3322',green:'#233a32'};
+const lensColours=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,new THREE.Color(v)])); // as colours, not strings: every update parsed a colour string per lens (1.7 MB of garbage a second)
+const LENS_ON=lensColours({red:'#ff392b',amber:'#ffb43a',green:'#47ec9b'}),LENS_OFF=lensColours({red:'#382927',amber:'#3a3322',green:'#233a32'});
 
 // Sign atlas: every face used by the city, front and a grey back silhouette, drawn once on a canvas.
 function signAtlas(faces,cell=128){
@@ -199,7 +201,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  }
  function refillPools(p,force=false){
   for(const pool of pools){
-   if(!force&&pool.at&&Math.hypot(pool.at[0]-p.x,pool.at[1]-p.z)<Math.min(60,pool.range*.2))continue;pool.at=[p.x,p.z];
+   if(!force&&pool.at&&hypot(pool.at[0]-p.x,pool.at[1]-p.z)<Math.min(60,pool.range*.2))continue;pool.at=[p.x,p.z];
    const {mesh,mats,cells,range}=pool,arr=mesh.instanceMatrix.array,r2=range*range;let c=0;
    const i0=Math.floor((p.x-range)/POOL_CELL),i1=Math.floor((p.x+range)/POOL_CELL),j0=Math.floor((p.z-range)/POOL_CELL),j1=Math.floor((p.z+range)/POOL_CELL);
    for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const l=cells.get(i*100000+j);if(!l)continue;
@@ -227,7 +229,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  // (register span to the nearest wall on each side; a slim pole where no wall is in reach).
  const wireLamps=items.filter(it=>it.k==='wire-lamp'),wirePoles=[];
  if(wireLamps.length){
-  {const hung=[],poled=[],crowded=it=>poled.some(q=>Math.hypot(q.x-it.x,q.z-it.z)<24);for(const it of wireLamps){const chunk=chunkOf(it.x,it.z),w=chunk.wires??=[],p0=wirePoles.length;if(!wireLines(it,w,wirePoles,{poleAllowed,wallAt,crowded}))continue;
+  {const hung=[],poled=[],crowded=it=>poled.some(q=>hypot(q.x-it.x,q.z-it.z)<24);for(const it of wireLamps){const chunk=chunkOf(it.x,it.z),w=chunk.wires??=[],p0=wirePoles.length;if(!wireLines(it,w,wirePoles,{poleAllowed,wallAt,crowded}))continue;
    // Open squares (Nørreport, Rådhuspladsen): the register lists a wire lamp every few metres, and with no facade
    // in reach each one stood on its own new poles, a forest of masts. Keep one pole-hung lamp per 24 m there (crowded).
    if(wirePoles.length>p0)poled.push(it);
@@ -271,8 +273,8 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
   if(!signalGrid||signalGrid.count!==roads.edges.length){const g=new Map();roads.edges.forEach((e,i)=>{if(e.signal<0||e.points.length<2)return;const b=e.points.at(-1),k=Math.floor(b[0]/40)+','+Math.floor(b[1]/40);let list=g.get(k);if(!list)g.set(k,list=[]);list.push([i,e]);});signalGrid={count:roads.edges.length,g};}
   const near=[],gx=Math.floor(l.x/40),gz=Math.floor(l.z/40);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const item of signalGrid.g.get((gx+i)+','+(gz+j))||[])near.push(item);
   near.sort((a,b)=>a[0]-b[0]); // edge order, so ties resolve as in a full scan
-  for(const [,e] of near){if(e.signal<0||e.points.length<2)continue;const a=e.points.at(-2),b=e.points.at(-1),d=Math.hypot(b[0]-l.x,b[1]-l.z);if(d>35)continue;
-   const len=Math.hypot(b[0]-a[0],b[1]-a[1])||1,facing=((b[0]-a[0])*fx+(b[1]-a[1])*fz)/len,s=d+12*(1+facing);if(s<score){score=s;best=e;}}
+  for(const [,e] of near){if(e.signal<0||e.points.length<2)continue;const a=e.points.at(-2),b=e.points.at(-1),d=hypot(b[0]-l.x,b[1]-l.z);if(d>35)continue;
+   const len=hypot(b[0]-a[0],b[1]-a[1])||1,facing=((b[0]-a[0])*fx+(b[1]-a[1])*fz)/len,s=d+12*(1+facing);if(s<score){score=s;best=e;}}
   return best;
  }
  const colour=new THREE.Color();
@@ -290,7 +292,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
    if(l.edge===undefined&&sim?.roads)l.edge=signalEdge(l,sim.roads);
    // Vehicle heads show the approach's phase; pedestrian heads show the opposite.
    const green=l.edge&&sim?signalGreen(l.edge,sim.time):null,go=l.kind==='crossing-light'&&green!==null?!green:green;
-   LENSES[l.kind].forEach(([,c],j)=>{lenses.setColorAt(l.slot+j,colour.set((c==='red'&&go===false)||(c==='green'&&go===true)||(c==='amber'&&go===null)?LENS_ON[c]:LENS_OFF[c]));});coloured=true;
+   const kind=LENSES[l.kind];for(let j=0;j<kind.length;j++){const c=kind[j][1];lenses.setColorAt(l.slot+j,(c==='red'&&go===false)||(c==='green'&&go===true)||(c==='amber'&&go===null)?LENS_ON[c]:LENS_OFF[c]);}coloured=true;
   }
   if(coloured&&lenses.instanceColor)lenses.instanceColor.needsUpdate=true;
  }
@@ -335,7 +337,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
   'spring-rider':([w,d,h])=>[cyl(.12,.12,.06,.03,'#5a5f62',8),cyl(.07,.07,.35,.22,'#d9a21f',6),box(.6,.24,.22,0,.52,0,'#c8463a'),box(.16,.22,.2,.26,.72,0,'#c8463a'),box(.04,.04,.34,.2,.78,0,'#3a3f42')],
   sandbox:([w,d,h])=>[box(w,h,.14,0,h/2,-d/2+.07,'#8a6a46'),box(w,h,.14,0,h/2,d/2-.07,'#8a6a46'),box(.14,h,d-.28,-w/2+.07,h/2,0,'#8a6a46'),box(.14,h,d-.28,w/2-.07,h/2,0,'#8a6a46'),box(w-.28,.04,d-.28,0,h*.55,0,'#d8c48e')],
   goal:([w,d,h])=>[box(.08,h,.08,-w/2+.04,h/2,d/2-.04,'#f2f2ee'),box(.08,h,.08,w/2-.04,h/2,d/2-.04,'#f2f2ee'),box(w,.08,.08,0,h-.04,d/2-.04,'#f2f2ee'),box(w,.05,.05,0,.03,-d/2+.03,'#c9ccc8'),
-   slope([-w/2+.04,h,d/2-.04],[-w/2+.04,.03,-d/2+.03],.04,'#c9ccc8'),slope([w/2-.04,h,d/2-.04],[w/2-.04,.03,-d/2+.03],.04,'#c9ccc8'),paint(new THREE.BoxGeometry(w-.12,.01,Math.hypot(h-.03,d-.2)).rotateX(Math.atan2(-(h-.03),d-.2)).translate(0,(h+.03)/2,0),'#d9dbd6')],
+   slope([-w/2+.04,h,d/2-.04],[-w/2+.04,.03,-d/2+.03],.04,'#c9ccc8'),slope([w/2-.04,h,d/2-.04],[w/2-.04,.03,-d/2+.03],.04,'#c9ccc8'),paint(new THREE.BoxGeometry(w-.12,.01,hypot(h-.03,d-.2)).rotateX(Math.atan2(-(h-.03),d-.2)).translate(0,(h+.03)/2,0),'#d9dbd6')],
   // Hot-dog stand (street-food.js) where its model did not load: a white cart under a striped awning.
   'hotdog-stand':([w,d,h])=>[box(w,1,d,0,.5,0,'#e8e4da'),box(w+.2,.08,d+.3,0,2.3,0,'#b8322a'),...[-w/2+.05,w/2-.05].map(x=>box(.05,1.3,.05,x,1.65,-d/2+.1,'#8a8f92'))]};
  // Bicycles standing in the racks (Copenhagen racks are rarely empty): a low-poly bike, two per occupied rack.
@@ -389,14 +391,14 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  function updateLights(p){
   const n=WEATHER_UNIFORMS.night.value;if(!glowMat)return;
   if(Math.abs(n-litShown)>=.01){litShown=n;litOn=n>.03;glowMat.color.setRGB(2.6*n+.2,2.0*n+.17,1.25*n+.12);poolMat.opacity=.2*n;}
-  for(const c of lightChunks){const on=litOn&&(!p||Math.hypot(c.x-p.x,c.z-p.z)<650);c.glow.visible=c.pools.visible=on;}
+  for(const c of lightChunks){const on=litOn&&(!p||hypot(c.x-p.x,c.z-p.z)<650);c.glow.visible=c.pools.visible=on;}
  }
  // Distance culling for post chunks; lenses follow the player.
  function update(){
   const p=player();updateLights(p);if(!p)return;
   // Built a little before they show, freed well after they hide (a hysteresis band, so the edge does not rebuild).
   const show=Math.max(VIEW_RANGE*rangeScale,SIGNAL_RANGE)+C*.71; /* never short of the signal lenses' range: no lit lens without its post */let next=null,nd=Infinity;
-  for(const c of chunks.values()){const d=Math.hypot(c.centre[0]-p.x,c.centre[1]-p.z);c.group.visible=d<show;
+  for(const c of chunks.values()){const d=hypot(c.centre[0]-p.x,c.centre[1]-p.z);c.group.visible=d<show;
    if(!c.built&&d<show+150&&d<nd){next=c;nd=d;}else if((c.built||c.out)&&d>show+450)dropChunk(c);}
   // The nearest chunk only: sliced while it is still out of sight, at once if it is about to show (start, teleport).
   if(next)buildChunk(next,nd<show+20?Infinity:4);

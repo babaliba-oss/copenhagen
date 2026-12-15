@@ -8,6 +8,7 @@ import {MeshoptSimplifier} from 'meshoptimizer';
 let simplifier=null;MeshoptSimplifier.ready.then(()=>{simplifier=MeshoptSimplifier;}).catch(()=>{});
 import {safeFlatShading} from './safe-flat.js';
 import {gunzip} from './gunzip.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Rigged people for the few pedestrians nearest the camera. Low-poly characters by Quaternius (CC0), one skinned mesh each
 // with the material colours in its vertex colours (public/models/people/<name>.glb.gz, gzipped GLB, rebuilt in the
@@ -142,7 +143,7 @@ export function createBakedPeople(lib,{set='walk',capacity=32,range=140,pick=a=>
   begin(v){viewer=v||null;for(const k of kinds)if(k)for(const im of k.ims)im.count=0;},
   kindOf:a=>kinds[Math.abs(pick(a)|0)%kinds.length],
   draw(a,look,f0,w0=1,f1=0,w1=0,{y=null,heading=a.heading||0}={}){
-   const d=viewer?Math.hypot(a.x-viewer.x,a.z-viewer.z):0;
+   const d=viewer?hypot(a.x-viewer.x,a.z-viewer.z):0;
    if(!Number.isFinite(a.x)||!Number.isFinite(a.z)||d>=range)return false;
    const k=kinds[Math.abs(pick(a)|0)%kinds.length];if(!k)return false;const im=k.ims[d>LOD_NEAR&&k.ims.length>1?1:0];if(im.count>=capacity)return false;
    const idx=im.count++,scale=(look?.height||1.72)/k.height;
@@ -195,7 +196,7 @@ export function createSkinnedCrowd(lib,{max=10,range=24,pick=a=>a.id??0,onWalker
   update(dt,viewer,actors,looks=[]){
    drawn.clear();if(!viewer||!actors?.length){for(const [a,s] of slots)release(a,s);return drawn;}
    order.length=0;
-   for(let i=0;i<actors.length;i++){const a=actors[i];if(!a.edge||a.knockdown||a.conversation||a.playerTaken||a.pose||a.suitcase||looks[i]?.accessory==='stroller')continue; /* a pose (phone, chat, bike...), a suitcase or a pram: the procedural figure draws it */const d=Math.hypot(a.x-viewer.x,a.z-viewer.z);if(d<range)order.push([d,i]);}
+   for(let i=0;i<actors.length;i++){const a=actors[i];if(!a.edge||a.knockdown||a.conversation||a.playerTaken||a.pose||a.suitcase||looks[i]?.accessory==='stroller')continue; /* a pose (phone, chat, bike...), a suitcase or a pram: the procedural figure draws it */const d=hypot(a.x-viewer.x,a.z-viewer.z);if(d<range)order.push([d,i]);}
    order.sort((p,q)=>p[0]-q[0]);if(order.length>max)order.length=max;
    const keep=new Set(order.map(([,i])=>actors[i]));
    for(const [a,s] of slots)if(!keep.has(a))release(a,s);

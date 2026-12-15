@@ -5,6 +5,7 @@ import {createKnockables} from './knockables.js';
 import {crossingChains} from './crossing-markings.js';
 import {OPERATORS,createLooseMicromobility} from './parked-micromobility.js';
 import {createParkedCarSource,instancedCarVisibility} from './parked-car-sources.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Street-level detail along the demo route: granite kerbstones, asphalt wheel
 // tracks, manhole covers and gutter grates, parked cars, litter bins, e-scooters
@@ -57,7 +58,7 @@ export function keepLongKerbs(segments,min=3){
  const key=p=>`${Math.round(p[0]*10)},${Math.round(p[1]*10)}`,parent=new Map(),find=k=>{while(parent.get(k)!==k){parent.set(k,parent.get(parent.get(k)));k=parent.get(k);}return k;};
  const add=k=>{if(!parent.has(k))parent.set(k,k);},union=(a,b)=>{add(a);add(b);const ra=find(a),rb=find(b);if(ra!==rb)parent.set(ra,rb);};
  for(const s of segments)union(key(s.a),key(s.b));
- const total=new Map();for(const s of segments){const r=find(key(s.a));total.set(r,(total.get(r)||0)+Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]));}
+ const total=new Map();for(const s of segments){const r=find(key(s.a));total.set(r,(total.get(r)||0)+hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]));}
  return segments.filter(s=>total.get(find(key(s.a)))>=min);
 }
 // segments: [{a:[x,z],b:[x,z],lowered}] in world metres. Returns a group of
@@ -67,9 +68,9 @@ export function createGraniteKerbs(segments,{chunk=300,range=KERB_VIEW_RANGE}={}
  const group=new THREE.Group();group.name='Granite kerbstones';
  const material=kerbStoneMaterial(),chunks=new Map();let along=0,previous=null,count=0;
  for(const s of segments){
-  const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],length=Math.hypot(dx,dz);if(length<.05)continue;
+  const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],length=hypot(dx,dz);if(length<.05)continue;
   // Continue the stone coordinate along touching segments; restart elsewhere.
-  if(!previous||Math.hypot(previous[0]-s.a[0],previous[1]-s.a[1])>.05)along=hash(Math.round(s.a[0]*10),Math.round(s.a[1]*10))*KERB.stone;
+  if(!previous||hypot(previous[0]-s.a[0],previous[1]-s.a[1])>.05)along=hash(Math.round(s.a[0]*10),Math.round(s.a[1]*10))*KERB.stone;
   const h=s.lowered?KERB.loweredHeight:KERB.height,g=new THREE.BoxGeometry(KERB.width,h,length);
   // Drop the never-visible underside: box groups are px,nx,py,ny,pz,nz (6 indices each).
   const idx=g.index.array;g.setIndex([...idx.slice(0,18),...idx.slice(24)]);g.deleteAttribute('uv');
@@ -80,7 +81,7 @@ export function createGraniteKerbs(segments,{chunk=300,range=KERB_VIEW_RANGE}={}
  }
  for(const [key,gs] of chunks){const mesh=new THREE.Mesh(mergeGeometries(gs),material);mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;const [cx,cz]=key.split(',').map(Number);mesh.userData.centre=[(cx+.5)*chunk,(cz+.5)*chunk];group.add(mesh);gs.forEach(g=>g.dispose());}
  // A 16 cm kerb is sub-pixel long before the fog closes: only chunks near the player are submitted.
- group.userData={segments:count,chunks:chunks.size,height:KERB.height,stoneLength:KERB.stone,range,update(player){if(!player)return;for(const m of group.children){const [x,z]=m.userData.centre;m.visible=Math.hypot(x-player.x,z-player.z)<range+chunk*.71;}}};
+ group.userData={segments:count,chunks:chunks.size,height:KERB.height,stoneLength:KERB.stone,range,update(player){if(!player)return;for(const m of group.children){const [x,z]=m.userData.centre;m.visible=hypot(x-player.x,z-player.z)<range+chunk*.71;}}};
  return group;
 }
 
@@ -139,13 +140,13 @@ export function combineKnockables(list){
 
 // ---------------------------------------------------------------------------
 // Planning: pure data in, placement records out (unit-testable without WebGL).
-const edgeLength=e=>{let l=0;for(let i=1;i<e.points.length;i++)l+=Math.hypot(e.points[i][0]-e.points[i-1][0],e.points[i][1]-e.points[i-1][1]);return l;};
+const edgeLength=e=>{let l=0;for(let i=1;i<e.points.length;i++)l+=hypot(e.points[i][0]-e.points[i-1][0],e.points[i][1]-e.points[i-1][1]);return l;};
 function alongEdge(e,s,offset){
- let acc=0;for(let i=1;i<e.points.length;i++){const a=e.points[i-1],b=e.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(acc+l>=s||i===e.points.length-1){const t=l?Math.max(0,Math.min(1,(s-acc)/l)):0,dx=l?(b[0]-a[0])/l:0,dz=l?(b[1]-a[1])/l:0;return {x:a[0]+(b[0]-a[0])*t-dz*offset,z:a[1]+(b[1]-a[1])*t+dx*offset,dx,dz,yaw:Math.atan2(dx,dz)};}acc+=l;}
+ let acc=0;for(let i=1;i<e.points.length;i++){const a=e.points[i-1],b=e.points[i],l=hypot(b[0]-a[0],b[1]-a[1]);if(acc+l>=s||i===e.points.length-1){const t=l?Math.max(0,Math.min(1,(s-acc)/l)):0,dx=l?(b[0]-a[0])/l:0,dz=l?(b[1]-a[1])/l:0;return {x:a[0]+(b[0]-a[0])*t-dz*offset,z:a[1]+(b[1]-a[1])*t+dx*offset,dx,dz,yaw:Math.atan2(dx,dz)};}acc+=l;}
  return null;
 }
 function principalAxis(ring){
- let best=null,bestLength=0;for(let i=1;i<ring.length;i++){const l=Math.hypot(ring[i][0]-ring[i-1][0],ring[i][1]-ring[i-1][1]);if(l>bestLength){bestLength=l;best=[(ring[i][0]-ring[i-1][0])/l,(ring[i][1]-ring[i-1][1])/l];}}
+ let best=null,bestLength=0;for(let i=1;i<ring.length;i++){const l=hypot(ring[i][0]-ring[i-1][0],ring[i][1]-ring[i-1][1]);if(l>bestLength){bestLength=l;best=[(ring[i][0]-ring[i-1][0])/l,(ring[i][1]-ring[i-1][1])/l];}}
  return best;
 }
 export function planStreetFurniture(city,mobility,trams,{obstacles=[],corridor=nearRoute}={}){
@@ -161,12 +162,12 @@ export function planStreetFurniture(city,mobility,trams,{obstacles=[],corridor=n
  const laneSegments=[];const routeEdges=[];
  for(const e of mobility.roads.edges){
   const mid=e.points[Math.floor(e.points.length/2)];if(!corridor(mid[0],mid[1],ROUTE_CORRIDOR+30))continue;routeEdges.push(e);
-  const lane=e.lane||0;for(let i=1;i<e.points.length;i++){const a=e.points[i-1],b=e.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(!l)continue;const dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l;laneSegments.push({a:[a[0]-dz*lane,a[1]+dx*lane],b:[b[0]-dz*lane,b[1]+dx*lane]});}
+  const lane=e.lane||0;for(let i=1;i<e.points.length;i++){const a=e.points[i-1],b=e.points[i],l=hypot(b[0]-a[0],b[1]-a[1]);if(!l)continue;const dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l;laneSegments.push({a:[a[0]-dz*lane,a[1]+dx*lane],b:[b[0]-dz*lane,b[1]+dx*lane]});}
  }
  const laneIndex=new SpatialIndex(laneSegments.map(s=>({...s,rings:[[s.a,s.b]],bbox:pad([[s.a,s.b]],6)})));
  const nearLane=(x,z,margin)=>laneIndex.near(x,z).some(s=>segmentDistance(x,z,s.a,s.b)<margin);
  const clearGround=(x,z)=>!buildings.at(x,z)&&!blocked.at(x,z);
- const placedIndex=[];const farFromPlaced=(x,z,r)=>!placedIndex.some(p=>Math.hypot(p[0]-x,p[1]-z)<r);
+ const placedIndex=[];const farFromPlaced=(x,z,r)=>!placedIndex.some(p=>hypot(p[0]-x,p[1]-z)<r);
  const record=(kind,x,z)=>{placedIndex.push([x,z]);};
 
  // 1. Wheel tracks and manholes on asphalt carriageways followed by traffic.
@@ -176,7 +177,7 @@ export function planStreetFurniture(city,mobility,trams,{obstacles=[],corridor=n
   const lane=e.lane||0;const mid=alongEdge(e,length/2,lane);const surface=mid&&roads.at(mid.x,mid.z);
   if(!surface||!/^Ajorata/.test(surface.kind))continue;
   const asphalt=/Asfaltti/.test(surface.material||'');
-  if(asphalt)for(let i=1;i<e.points.length;i++){const a=e.points[i-1],b=e.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1.5||!corridor((a[0]+b[0])/2,(a[1]+b[1])/2))continue;const dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l;
+  if(asphalt)for(let i=1;i<e.points.length;i++){const a=e.points[i-1],b=e.points[i],l=hypot(b[0]-a[0],b[1]-a[1]);if(l<1.5||!corridor((a[0]+b[0])/2,(a[1]+b[1])/2))continue;const dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l;
    for(const side of [-.78,.78]){const o=lane+side;tracks.push({a:[a[0]-dz*o,a[1]+dx*o],b:[b[0]-dz*o,b[1]+dx*o],edge:e.id});}}
   const spacing=34;for(let s=12+hash(e.from,e.to)*spacing;s<length-6;s+=spacing){
    const p=alongEdge(e,s,lane);if(!p)continue;const here=roads.at(p.x,p.z);
@@ -191,7 +192,7 @@ export function planStreetFurniture(city,mobility,trams,{obstacles=[],corridor=n
  const walkable=(px,pz)=>{const p=pavement.at(px,pz);return !!p&&!/pyör|Portaat/i.test(p.kind);};
  const pavements=city.pavement.filter(p=>corridor(...centre(p),ROUTE_CORRIDOR+20)&&!/pyör|Pyör|Portaat/.test(p.kind));
  for(const polygon of pavements)for(const ring of polygon.rings)for(let i=1;i<ring.length;i++){
-  const a=ring[i-1],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);if(length<2.5)continue;
+  const a=ring[i-1],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1],length=hypot(dx,dz);if(length<2.5)continue;
   const ux=dx/length,uz=dz/length,yaw=Math.atan2(dx,dz),slots=Math.max(1,Math.round(length/9));
   for(let k=0;k<slots;k++){
    const t0=k/slots,t1=(k+1)/slots,x=a[0]+dx*(t0+t1)/2,z=a[1]+dz*(t0+t1)/2,slot=length/slots;
@@ -259,7 +260,7 @@ export function createStreetFurniture(city,mobility,trams,options={}){
  const dummy=new THREE.Object3D();
  // Wheel tracks: translucent dark strips where the NPC fleet actually drives (asphalt only).
  if(plan.tracks.length){
-  const gs=plan.tracks.map(t=>{const l=Math.hypot(t.b[0]-t.a[0],t.b[1]-t.a[1]);const g=new THREE.PlaneGeometry(.62,l+.3);g.rotateX(-Math.PI/2);g.rotateY(Math.atan2(t.b[0]-t.a[0],t.b[1]-t.a[1]));g.translate((t.a[0]+t.b[0])/2,.086,(t.a[1]+t.b[1])/2);return g;});
+  const gs=plan.tracks.map(t=>{const l=hypot(t.b[0]-t.a[0],t.b[1]-t.a[1]);const g=new THREE.PlaneGeometry(.62,l+.3);g.rotateX(-Math.PI/2);g.rotateY(Math.atan2(t.b[0]-t.a[0],t.b[1]-t.a[1]));g.translate((t.a[0]+t.b[0])/2,.086,(t.a[1]+t.b[1])/2);return g;});
   // Soft-edged: the strip fades out across its width (plane uv.x) so tracks read as worn bands, not painted lines.
   const material=new THREE.MeshStandardMaterial({color:'#000000',transparent:true,opacity:.16,depthWrite:false,roughness:1,polygonOffset:true,polygonOffsetFactor:-1});
   material.onBeforeCompile=shader=>{shader.vertexShader='varying vec2 vTrackUv;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTrackUv=uv;');shader.fragmentShader='varying vec2 vTrackUv;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=1.0-smoothstep(0.1,0.5,abs(vTrackUv.x-0.5));');};

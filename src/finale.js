@@ -3,6 +3,7 @@ import {groundAt} from './terrain.js';
 import {displayedSpeedKmh} from './physics.js';
 import {CRASH_MIN_SPEED} from './police.js';
 import {sweptContact} from './contact-geometry.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Helsinki's station area keeps its tram platforms busy. This is scenery
 // scheduling only: collisions and wanted levels follow the same rules everywhere.
@@ -25,7 +26,7 @@ export const CINEMATIC_SECONDS=2.6;
 export const CONTACT_WINDOW=3,MIN_CONTACT_SPEED=2;
 
 // The zone area (circle) a point is in, or null. A zone without `areas` is one circle.
-export const finaleArea=(p,zone=FINALE_ZONE)=>!p||!zone?null:(zone.areas||[zone]).find(a=>Math.hypot(p.x-a.x,p.z-a.z)<=a.radius)||null;
+export const finaleArea=(p,zone=FINALE_ZONE)=>!p||!zone?null:(zone.areas||[zone]).find(a=>hypot(p.x-a.x,p.z-a.z)<=a.radius)||null;
 export const inFinaleZone=(p,zone=FINALE_ZONE)=>finaleArea(p,zone)!==null;
 export const finaleBuilding=record=>record?FINALE_BUILDINGS.find(b=>b.ratu===record.ratu)?.name??null:null;
 export const tramLabel=t=>t?.line?`tram ${t.line}${t.destination?` to ${t.destination}`:''}`:'a tram';

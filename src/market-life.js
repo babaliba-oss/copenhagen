@@ -4,6 +4,7 @@ const THREE_CLAMP=(v,a,b)=>Math.max(a,Math.min(b,v));
 import {createPersonBatch,advanceGait,personLook} from './person-model.js';
 import {createLooseMicromobility} from './parked-micromobility.js';
 import {createBakedPeople,WALK_FRAMES} from './skinned-people.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // The character models for the instanced crowds, once loaded (main.js): each crowd then draws its people within `range`
 // as the baked characters, walking, standing or (café guests) seated, and the procedural figure only for the fallen,
@@ -16,7 +17,7 @@ let crowdRoads=null;export function setCrowdRoads(index){crowdRoads=index;}
 // road scares people within 3.5 m; one off the road, on the square among them, within 7 m.
 export function crowdPanics(p,player){
  if(!player||(player.travelMode??'car')!=='car'||Math.abs(player.speed||0)<=2)return false;
- const d=Math.hypot(p.x-player.x,p.z-player.z);return d<(crowdRoads?.at?.(player.x,player.z)?3.5:7);
+ const d=hypot(p.x-player.x,p.z-player.z);return d<(crowdRoads?.at?.(player.x,player.z)?3.5:7);
 }
 export function setBakedPeople(lib,{range=90,pick=p=>p.id}={}){bakedPeople=lib?{lib,range,pick,version:(bakedPeople?.version||0)+1}:null;}
 
@@ -49,7 +50,7 @@ export function marketLifePlacements(city,stalls=[],options={}){
   }
  }
  const add=(x,z,heading,pose)=>{
-  if(!safe(x,z)||people.some(p=>Math.hypot(p.x-x,p.z-z)<.82)||scooters.some(p=>Math.hypot(p.x-x,p.z-z)<1.3))return false;
+  if(!safe(x,z)||people.some(p=>hypot(p.x-x,p.z-z)<.82)||scooters.some(p=>hypot(p.x-x,p.z-z)<1.3))return false;
   const i=people.length,child=i%17===0;
   people.push({id:`market-${i}`,x,z,homeX:x,homeZ:z,heading,pose,walking:true,edge:{crossing:false,market:true},speed:0,running:0,panicUntil:0,
    ...personLook(6126+i*7,{phase:(random(),random(),random()*Math.PI*2)}),...(child?{height:1.2,body:.92,coat:0,skirt:false,bagType:null,hairStyle:'short'}:{})});return true;
@@ -99,10 +100,10 @@ export function createInstancedPeople(records,options={}){
  function render(){const m=modelsNow();batch.begin(viewer);if(m)for(const r of m.r)r.begin(viewer);
   for(const p of people){if(m&&drawModel(m,p))continue;batch.draw(p,p,p,time);}
   batch.end();if(m)for(const r of m.r)r.end();}
- const clear=(x,z,p)=>safe(x,z)&&!people.some(q=>q!==p&&Math.hypot(q.x-x,q.z-z)<.69)&&!scooters.some(q=>Math.hypot(q.x-x,q.z-z)<1.2);
+ const clear=(x,z,p)=>safe(x,z)&&!people.some(q=>q!==p&&hypot(q.x-x,q.z-z)<.69)&&!scooters.some(q=>hypot(q.x-x,q.z-z)<1.2);
  function update(dt,player){
   const step=clamp(dt||0,0,.08);time+=step;viewer=player||null;
-  const away=player?Math.hypot(player.x-center.x,player.z-center.z):0,shown=options.range??650;group.visible=away<shown;
+  const away=player?hypot(player.x-center.x,player.z-center.z):0,shown=options.range??650;group.visible=away<shown;
   if(!group.visible){if(models&&away>shown+150)releaseModels();return;} // far away: the character models go (rebuilt from the shared bakes on return); kept, every crowd passed added ~30 idle instanced meshes for good
   for(const p of options.externalMotion?[]:people){
    if(p.knockdown){p.speed=0;continue;}
@@ -113,8 +114,8 @@ export function createInstancedPeople(records,options={}){
    if(p.conversation){p.speed=0;continue;}
    // Authored chase (the Andersen easter egg): run at the player until caught or out of breath, then walk home.
    if(p.chaseUntil){p.chaseLeft=(p.chaseLeft??0)-step;const walk=options.walkable||(()=>true);
-    const go=(tx,tz,speed)=>{const dx=tx-p.x,dz=tz-p.z,l=Math.hypot(dx,dz);if(l<.05)return l;const v=Math.min(l,speed*step),x=p.x+dx/l*v,z=p.z+dz/l*v;if(walk(x,z)){p.x=x;p.z=z;}p.speed=speed;p.heading=Math.atan2(-dx,-dz);return l;};
-    const far=Math.hypot(p.x-p.homeX,p.z-p.homeZ)>45; // he stays on his own stretch of quay
+    const go=(tx,tz,speed)=>{const dx=tx-p.x,dz=tz-p.z,l=hypot(dx,dz);if(l<.05)return l;const v=Math.min(l,speed*step),x=p.x+dx/l*v,z=p.z+dz/l*v;if(walk(x,z)){p.x=x;p.z=z;}p.speed=speed;p.heading=Math.atan2(-dx,-dz);return l;};
+    const far=hypot(p.x-p.homeX,p.z-p.homeZ)>45; // he stays on his own stretch of quay
     if(p.chaseLeft>0&&player&&!p.caught&&!far){const l=go(player.x,player.z,3.4);p.running=1;if(l<1.3){p.caught=true;p.chaseLeft=0;options.onEvent?.('caught',p);}continue;}
     if(!p.gaveUp&&!p.caught){p.gaveUp=true;options.onEvent?.('gave-up',p);}
     p.running=0;if(go(p.homeX,p.homeZ,1.2)>.3)continue;
@@ -124,7 +125,7 @@ export function createInstancedPeople(records,options={}){
    let dx=0,dz=0;
    if(p.running&&(p.scared||player)){const from=p.scared||player;dx=p.x-from.x;dz=p.z-from.z;}
    else if(p.pose==='walk'){dx=p.homeX+Math.cos(time*.16+p.phase)*1.3-p.x;dz=p.homeZ+Math.sin(time*.16+p.phase)*1.3-p.z;}
-   const length=Math.hypot(dx,dz),speed=p.running?2.7:.42;
+   const length=hypot(dx,dz),speed=p.running?2.7:.42;
    if(length>.08){const x=p.x+dx/length*Math.min(length,speed*step),z=p.z+dz/length*Math.min(length,speed*step);
     if(clear(x,z,p)){p.x=x;p.z=z;p.speed=speed;p.heading=Math.atan2(-dx,-dz);}
    }
@@ -155,10 +156,10 @@ export function marketGullColony(city,stalls=[],{shore=[],inWater=()=>false,aman
  const fountain=Array.from({length:6},(_,i)=>{const a=i/6*Math.PI*2;return {x:amanda.x+Math.cos(a)*4.6,y:.75,z:amanda.z+Math.sin(a)*4.6,heading:-a-Math.PI/2};});
  const quay=shore.filter(s=>s.x>-70&&s.x<260&&s.z>240&&s.z<420).filter((_,i)=>i%2===0).map(s=>({x:s.x-s.nx*.7,y:.12,z:s.z-s.nz*.7,heading:Math.atan2(-s.nx,-s.nz)}));
  // Walking gulls gather in knots by the stall fronts and the quay end of the square, where the food is.
- const knots=[];for(const st of [...stalls].sort(()=>random()-.5)){const x=st.x+(random()-.5)*st.w*.6,z=st.z+st.d/2+1.8+random()*2.5;if(safe(x,z,.6)&&knots.every(k=>Math.hypot(k.x-x,k.z-z)>12))knots.push({x,z});if(knots.length>=5)break;}
- for(let i=0;i<3000&&knots.length<7;i++){const x=150+random()*55,z=262+random()*60;if(safe(x,z,.6)&&knots.every(k=>Math.hypot(k.x-x,k.z-z)>12))knots.push({x,z});}
+ const knots=[];for(const st of [...stalls].sort(()=>random()-.5)){const x=st.x+(random()-.5)*st.w*.6,z=st.z+st.d/2+1.8+random()*2.5;if(safe(x,z,.6)&&knots.every(k=>hypot(k.x-x,k.z-z)>12))knots.push({x,z});if(knots.length>=5)break;}
+ for(let i=0;i<3000&&knots.length<7;i++){const x=150+random()*55,z=262+random()*60;if(safe(x,z,.6)&&knots.every(k=>hypot(k.x-x,k.z-z)>12))knots.push({x,z});}
  // Over the water off the square's east quay, in view of the Market Square start.
- const east=shore.filter(s=>Math.hypot(s.x-255,s.z-262)<90).sort((a,b)=>Math.hypot(a.x-255,a.z-262)-Math.hypot(b.x-255,b.z-262))[0];
+ const east=shore.filter(s=>hypot(s.x-255,s.z-262)<90).sort((a,b)=>hypot(a.x-255,a.z-262)-hypot(b.x-255,b.z-262))[0];
  const off=east?{x:east.x+east.nx*22,z:east.z+east.nz*22}:{x:150,z:350};
  const colonies=[
   {kind:'gull',name:'Kauppatori canopies',x:112,z:292,radius:20,alt:[3.5,8.5],count:26,perches:[...ridges,...fountain],perchShare:.45},
@@ -167,9 +168,9 @@ export function marketGullColony(city,stalls=[],{shore=[],inWater=()=>false,aman
  ];
  // Flocks over open water in the harbour basin, well off the quays.
  const harbour=[];
- for(let x=60;x<=560;x+=40)for(let z=200;z<=640;z+=40)if(inWater(x,z)&&shore.every(s=>Math.hypot(s.x-x,s.z-z)>35))harbour.push({x,z,d:Math.hypot(x-150,z-330)});
+ for(let x=60;x<=560;x+=40)for(let z=200;z<=640;z+=40)if(inWater(x,z)&&shore.every(s=>hypot(s.x-x,s.z-z)>35))harbour.push({x,z,d:hypot(x-150,z-330)});
  harbour.sort((a,b)=>a.d-b.d);const picked=[];
- for(const h of harbour){if(picked.length>=3)break;if(h.d>90&&picked.every(p=>Math.hypot(p.x-h.x,p.z-h.z)>150))picked.push(h);}
+ for(const h of harbour){if(picked.length>=3)break;if(h.d>90&&picked.every(p=>hypot(p.x-h.x,p.z-h.z)>150))picked.push(h);}
  picked.forEach((h,i)=>colonies.push({kind:'gull',name:`Eteläsatama ${i+1}`,x:h.x,z:h.z,radius:30+i*8,alt:[8,30],count:10,perches:quay,perchShare:.1}));
  return colonies;
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {groundAt} from './terrain.js';
 import {pointInPolygon,pointInRing,bounds} from './geo.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // City birds from each city's own map data, no per-city code:
 //  • gulls circle, glide and flap over the sea, lakes and rivers (water
@@ -45,10 +46,10 @@ export function shoreSamples(water=[],{spacing=14,minArea=900,radius=Infinity,ex
  for(const [body,w] of water.entries()){
   if(/wastewater|basin|fountain/i.test(w.kind||'')||ringArea(w.rings[0])<minArea)continue;
   for(const ring of w.rings)for(let i=0;i<ring.length;i++){
-   const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],L=Math.hypot(bx-ax,bz-az);if(L<.5)continue;
+   const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],L=hypot(bx-ax,bz-az);if(L<.5)continue;
    if(Math.abs(ax)>=edge&&Math.abs(bx)>=edge&&Math.abs(ax-bx)<.5||Math.abs(az)>=edge&&Math.abs(bz)>=edge&&Math.abs(az-bz)<.5)continue;
    for(let s=(i*7.3)%spacing;s<L;s+=spacing){
-    const x=ax+(bx-ax)*s/L,z=az+(bz-az)*s/L;if(Math.hypot(x,z)>radius)continue;
+    const x=ax+(bx-ax)*s/L,z=az+(bz-az)*s/L;if(hypot(x,z)>radius)continue;
     // Water side: inside the outline, or outside an island (hole) ring.
     let nx=-(bz-az)/L,nz=(bx-ax)/L;if(pointInRing(x+nx*1.5,z+nz*1.5,ring)===(ring!==w.rings[0])){nx=-nx;nz=-nz;}
     out.push({x,z,nx,nz,body});
@@ -67,43 +68,43 @@ function spotsIn(rings,n,random,ok=()=>true){
 // Points inside a polygon within `r` of a centre: a flock feeds together.
 const clusterIn=(rings,c,r,n,random)=>{const out=[];for(let i=0;i<n*25&&out.length<n;i++){const a=random()*TAU,d=Math.sqrt(random())*r,x=c.x+Math.cos(a)*d,z=c.z+Math.sin(a)*d;if(pointInPolygon(x,z,rings))out.push({x,z});}return out;};
 // Greedy: keep candidates (best first) at least `gap` apart.
-function spread(items,gap,max){const out=[];for(const c of items){if(out.length>=max)break;if(out.every(o=>Math.hypot(o.x-c.x,o.z-c.z)>=gap))out.push(c);}return out;}
+function spread(items,gap,max){const out=[];for(const c of items){if(out.length>=max)break;if(out.every(o=>hypot(o.x-c.x,o.z-c.z)>=gap))out.push(c);}return out;}
 
 // Flocks for a city from its map data. `colonies` adds data-driven extra flocks
 // (see market-life.js marketGullColony): {kind,x,z,radius,count,alt,spots,perches,walkers}.
 export function planBirds(data,{seed=7,radius=data.radius||Infinity,extent=data.extent||Infinity,colonies=[],density=1,shore:shoreIn=null}={}){
  const random=rng(seed),flocks=[],water=data.water||[],ground=data.ground??.12;
  const shore=shoreIn??shoreSamples(water,{radius,extent});
- const nearShore=(x,z,d)=>shore.some(s=>Math.abs(s.x-x)<d&&Math.abs(s.z-z)<d&&Math.hypot(s.x-x,s.z-z)<d);
+ const nearShore=(x,z,d)=>shore.some(s=>Math.abs(s.x-x)<d&&Math.abs(s.z-z)<d&&hypot(s.x-x,s.z-z)<d);
  const paved=(data.pavement||[]).filter(p=>!/pyör|cycle|Portaat|Silta/i.test(p.kind||''));
  // Gulls: soaring flocks over the water, a few birds on the quay and waterside paving.
  const shuffled=[...shore].sort(()=>random()-.5);
  const gullSites=spread(shuffled,230,Math.round(Math.min(14,4+shore.length/60)*density));
  for(const s of gullSites){
   let cx=s.x+s.nx*30,cz=s.z+s.nz*30;if(!inWater(water,cx,cz)){cx=s.x+s.nx*8;cz=s.z+s.nz*8;}
-  const quay=shore.filter(q=>q.body===s.body&&Math.hypot(q.x-s.x,q.z-s.z)<70).map(q=>({x:q.x-q.nx*.8,y:ground,z:q.z-q.nz*.8,heading:Math.atan2(-q.nx,-q.nz)}));
-  const pave=paved.filter(p=>{const b=p.bbox??=bounds(p.rings);return Math.hypot((b[0]+b[2])/2-s.x,(b[1]+b[3])/2-s.z)<60;}).slice(0,6);
+  const quay=shore.filter(q=>q.body===s.body&&hypot(q.x-s.x,q.z-s.z)<70).map(q=>({x:q.x-q.nx*.8,y:ground,z:q.z-q.nz*.8,heading:Math.atan2(-q.nx,-q.nz)}));
+  const pave=paved.filter(p=>{const b=p.bbox??=bounds(p.rings);return hypot((b[0]+b[2])/2-s.x,(b[1]+b[3])/2-s.z)<60;}).slice(0,6);
   const spots=pave.flatMap(p=>spotsIn(p.rings,3,random,(x,z)=>nearShore(x,z,40)&&!inWater(water,x,z))).slice(0,10);
   flocks.push({kind:'gull',x:cx,z:cz,radius:16+random()*22,alt:[9,26],count:4+Math.floor(random()*4),walkers:spots.length?1+Math.floor(random()*3):0,spots,perches:quay.filter((_,i)=>i%2===0).slice(0,8),ground});
  }
  // Pigeons on squares and pedestrian areas, biggest first.
  const squares=paved.filter(p=>/Aukio|Jalankulkualue|pedestrian|square|Tori/i.test(`${p.kind} ${p.name||''}`)).map(p=>({p,area:ringArea(p.rings[0])})).filter(s=>s.area>350&&s.area<60000)
-  .sort((a,b)=>b.area-a.area).slice(0,120).map(({p,area})=>{const c=spotsIn(p.rings,1,random)[0];return c&&{...c,p,area};}).filter(Boolean).filter(c=>Math.hypot(c.x,c.z)<radius);
+  .sort((a,b)=>b.area-a.area).slice(0,120).map(({p,area})=>{const c=spotsIn(p.rings,1,random)[0];return c&&{...c,p,area};}).filter(Boolean).filter(c=>hypot(c.x,c.z)<radius);
  for(const s of spread(squares,140,Math.round(12*density))){
   const spots=clusterIn(s.p.rings,s,7,10,random);if(spots.length<4)continue;
   flocks.push({kind:'pigeon',x:s.x,z:s.z,radius:9+random()*6,alt:[5,11],count:7+Math.floor(random()*8),walkers:99,spots,perches:[],ground});
  }
  // Hooded crows and jackdaws on park lawns.
  const lawns=(data.parks||[]).filter(p=>/Nurmi|Kenttä|Niitty|grass|Metsä|meadow|park/i.test(p.kind||'')).map(p=>({p,area:ringArea(p.rings[0])})).filter(s=>s.area>1200)
-  .sort(()=>random()-.5).slice(0,240).map(({p})=>{const c=spotsIn(p.rings,1,random)[0];return c&&{...c,p};}).filter(Boolean).filter(c=>Math.hypot(c.x,c.z)<radius);
+  .sort(()=>random()-.5).slice(0,240).map(({p})=>{const c=spotsIn(p.rings,1,random)[0];return c&&{...c,p};}).filter(Boolean).filter(c=>hypot(c.x,c.z)<radius);
  for(const s of spread(lawns,190,Math.round(9*density))){
   const spots=clusterIn(s.p.rings,s,12,8,random);if(spots.length<3)continue;
   flocks.push({kind:random()<.6?'crow':'jackdaw',x:s.x,z:s.z,radius:14,alt:[7,16],count:2+Math.floor(random()*4),walkers:99,spots,perches:[],ground:ground*.5});
  }
  // Sparrows in street trees: perches in the crowns of a few tree groups.
- const trees=(data.trees||[]).filter(t=>Math.hypot(t.p[0],t.p[1])<radius).sort(()=>random()-.5);
+ const trees=(data.trees||[]).filter(t=>hypot(t.p[0],t.p[1])<radius).sort(()=>random()-.5);
  for(const t of spread(trees.map(t=>({x:t.p[0],z:t.p[1],t})),160,Math.round(12*density))){
-  const crowns=trees.filter(o=>Math.hypot(o.p[0]-t.x,o.p[1]-t.z)<22).slice(0,6).map(o=>({x:o.p[0]+(random()-.5)*1.5,y:Math.min(14,(o.height||9)*.75),z:o.p[1]+(random()-.5)*1.5}));
+  const crowns=trees.filter(o=>hypot(o.p[0]-t.x,o.p[1]-t.z)<22).slice(0,6).map(o=>({x:o.p[0]+(random()-.5)*1.5,y:Math.min(14,(o.height||9)*.75),z:o.p[1]+(random()-.5)*1.5}));
   if(crowns.length<2)continue;
   flocks.push({kind:'sparrow',x:t.x,z:t.z,radius:6,alt:[3,6],count:3+Math.floor(random()*3),walkers:0,spots:[],perches:crowns,ground});
  }
@@ -145,17 +146,17 @@ export function createBirdLife(plan,{seed=11}={}){
  function takeOff(b,from=null,delay=0){
   if(b.state==='flee'||b.state==='soar')return;
   const f=b.flock;b.state='flee';b.delay=delay;b.timer=1.2+random()*1.2;
-  let ax=random()-.5,az=random()-.5;if(from){ax=b.x-from.x;az=b.z-from.z;}const l=Math.hypot(ax,az)||1,k=BIRD_KINDS[b.kind];
+  let ax=random()-.5,az=random()-.5;if(from){ax=b.x-from.x;az=b.z-from.z;}const l=hypot(ax,az)||1,k=BIRD_KINDS[b.kind];
   b.vx=ax/l*k.speed*.6;b.vz=az/l*k.speed*.6;b.vy=2.5+random()*1.5;b.heading=Math.atan2(-b.vx,-b.vz);
   b.R=f.radius*(.6+random()*.7);b.theta=Math.atan2(b.z-f.z,b.x-f.x);b.alt=f.alt[0]+random()*(f.alt[1]-f.alt[0]);
  }
  // Steer towards a point at a speed; returns the remaining distance.
  function fly(b,tx,ty,tz,speed,dt,turn=2.5){
-  const dx=tx-b.x,dy=ty-b.y,dz=tz-b.z,d=Math.hypot(dx,dy,dz)||1e-6,s=Math.min(speed,d*1.6+.4);
+  const dx=tx-b.x,dy=ty-b.y,dz=tz-b.z,d=hypot(dx,dy,dz)||1e-6,s=Math.min(speed,d*1.6+.4);
   const a=1-Math.exp(-dt*turn),before=b.heading;
   b.vx+=(dx/d*s-b.vx)*a;b.vy+=(dy/d*s-b.vy)*a;b.vz+=(dz/d*s-b.vz)*a;
   b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
-  const h=Math.hypot(b.vx,b.vz);if(h>.2)b.heading=Math.atan2(-b.vx,-b.vz);
+  const h=hypot(b.vx,b.vz);if(h>.2)b.heading=Math.atan2(-b.vx,-b.vz);
   b.pitch+=(Math.atan2(b.vy,Math.max(.5,h))*.6-b.pitch)*a;b.bank+=(Math.max(-.7,Math.min(.7,wrap(b.heading-before)/Math.max(dt,1e-3)*.35))-b.bank)*a;
   return d;
  }
@@ -190,8 +191,8 @@ export function createBirdLife(plan,{seed=11}={}){
   if(encounter?.id===target.id){encounter.target=target;return;}
   clearEncounter();
   const count=Math.min(GULL_ENCOUNTER.limit,Math.max(0,Math.floor(target.maxBirds??GULL_ENCOUNTER.limit)));
-  const candidates=birds.filter(b=>b.kind==='gull'&&Number.isFinite(b.x)&&Number.isFinite(b.y)&&Number.isFinite(b.z)&&Math.hypot(b.x-target.x,b.y-target.y,b.z-target.z)<=GULL_ENCOUNTER.range)
-   .sort((a,b)=>Math.hypot(a.x-target.x,a.y-target.y,a.z-target.z)-Math.hypot(b.x-target.x,b.y-target.y,b.z-target.z)||a.id-b.id).slice(0,count);
+  const candidates=birds.filter(b=>b.kind==='gull'&&Number.isFinite(b.x)&&Number.isFinite(b.y)&&Number.isFinite(b.z)&&hypot(b.x-target.x,b.y-target.y,b.z-target.z)<=GULL_ENCOUNTER.range)
+   .sort((a,b)=>hypot(a.x-target.x,a.y-target.y,a.z-target.z)-hypot(b.x-target.x,b.y-target.y,b.z-target.z)||a.id-b.id).slice(0,count);
   encounter={id:target.id,target,age:0,phase:target.phase,phaseAge:0,slots:candidates.length,birds:candidates.map((bird,rank)=>{
    const old=returning.get(bird),record={bird,home:old?.home||homeOf(bird),rank,blocked:0};returning.delete(bird);
    bird.encounterId=target.id;bird.encounterPhase='waiting';bird.lured=false;return record;
@@ -204,9 +205,9 @@ export function createBirdLife(plan,{seed=11}={}){
   // Wing tips may cross during a swoop; bodies must not occupy the same spot.
   const vx=to.x-from.x,vy=to.y-from.y,vz=to.z-from.z,L=vx*vx+vy*vy+vz*vz;
   for(const other of encounter?.birds||[]){if(other===record||other.bird.encounterPhase==='waiting')continue;
-   const b=other.bird,dx=b.x-from.x,dy=b.y-from.y,dz=b.z-from.z,start=Math.hypot(dx,dy,dz),u=L?Math.min(1,Math.max(0,(dx*vx+dy*vy+dz*vz)/L)):0;
-   if(start<.38){if(Math.hypot(b.x-to.x,b.y-to.y,b.z-to.z)<start-1e-5)return false;}
-   else if(Math.hypot(dx-vx*u,dy-vy*u,dz-vz*u)<.38)return false;
+   const b=other.bird,dx=b.x-from.x,dy=b.y-from.y,dz=b.z-from.z,start=hypot(dx,dy,dz),u=L?Math.min(1,Math.max(0,(dx*vx+dy*vy+dz*vz)/L)):0;
+   if(start<.38){if(hypot(b.x-to.x,b.y-to.y,b.z-to.z)<start-1e-5)return false;}
+   else if(hypot(dx-vx*u,dy-vy*u,dz-vz*u)<.38)return false;
   }
   return !safeFlight||safeFlight(from,to)!==false;
  }
@@ -216,14 +217,14 @@ export function createBirdLife(plan,{seed=11}={}){
   if(b.y<minY){b.y=minY;b.vy=Math.max(0,b.vy);}
   if(flightClear(record,from,b,safeFlight)){record.blocked=0;return distance;}
   b.x=from.x;b.y=from.y;b.z=from.z;record.blocked+=dt;
-  const dx=target.x-b.x,dz=target.z-b.z,d=Math.hypot(dx,dz)||1,side=record.rank%2?1:-1;
+  const dx=target.x-b.x,dz=target.z-b.z,d=hypot(dx,dz)||1,side=record.rank%2?1:-1;
   const climb={x:b.x,y:b.y+Math.min(3.2*dt,Math.max(0,Math.max(6,target.y+3)-b.y)),z:b.z};
   const left={x:b.x-dz/d*side*speed*.65*dt,y:b.y,z:b.z+dx/d*side*speed*.65*dt};
   const right={x:b.x+dz/d*side*speed*.65*dt,y:b.y,z:b.z-dx/d*side*speed*.65*dt};
   const alternatives=record.blocked<1.5?[climb,left,right]:[left,right,climb];
   b.vx=b.vy=b.vz=0;
   for(const next of alternatives){
-   if(Math.hypot(next.x-b.x,next.y-b.y,next.z-b.z)<1e-8||!flightClear(record,from,next,safeFlight))continue;
+   if(hypot(next.x-b.x,next.y-b.y,next.z-b.z)<1e-8||!flightClear(record,from,next,safeFlight))continue;
    b.x=next.x;b.y=next.y;b.z=next.z;b.vx=(b.x-from.x)/Math.max(dt,1e-6);b.vy=(b.y-from.y)/Math.max(dt,1e-6);b.vz=(b.z-from.z)/Math.max(dt,1e-6);break;
   }
   return distance;
@@ -231,7 +232,7 @@ export function createBirdLife(plan,{seed=11}={}){
  function separated(record,target,spacing=GULL_ENCOUNTER.spacing){
   const b=record.bird;let x=target.x,y=target.y,z=target.z;
   for(const other of encounter.birds){if(other===record||other.bird.encounterPhase==='waiting')continue;
-   const q=other.bird,dx=b.x-q.x,dy=b.y-q.y,dz=b.z-q.z,d=Math.hypot(dx,dy,dz);
+   const q=other.bird,dx=b.x-q.x,dy=b.y-q.y,dz=b.z-q.z,d=hypot(dx,dy,dz);
    if(d>=spacing)continue;
    const a=record.rank*2.4,push=(spacing-d)*2.4;
    x+=(d>1e-4?dx/d:Math.cos(a))*push;y+=(d>1e-4?dy/d:0)*push;z+=(d>1e-4?dz/d:Math.sin(a))*push;
@@ -242,13 +243,13 @@ export function createBirdLife(plan,{seed=11}={}){
   const b=record.bird,t=encounter.target,rank=record.rank,count=encounter.slots;
   if(encounter.age<rank*GULL_ENCOUNTER.stagger){update(b,dt);return;}
   const dx=b.x-t.x,dz=b.z-t.z;
-  if(Math.hypot(dx,dz)>GULL_ENCOUNTER.leash){releaseBird(record);return;}
+  if(hypot(dx,dz)>GULL_ENCOUNTER.leash){releaseBird(record);return;}
   if(t.phase==='dropped'){
    // Two spaced rings leave room for folded wings and readable pecking.
    const inner=Math.min(5,count),ring=rank<inner?0:1,index=ring?rank-inner:rank,n=ring?count-inner:inner;
    const angle=index/Math.max(1,n)*TAU+ring*.37,radius=ring?1.35:.63;
    const spot={x:t.x+Math.cos(angle)*radius,y:t.y+FEET*b.scale,z:t.z+Math.sin(angle)*radius};
-   const d=Math.hypot(b.x-spot.x,b.z-spot.z),h=Math.abs(b.y-spot.y);
+   const d=hypot(b.x-spot.x,b.z-spot.z),h=Math.abs(b.y-spot.y);
    if(b.encounterPhase==='feeding'&&d<.22&&h<.1){
     b.state='ground';b.vx=b.vy=b.vz=0;b.pitch=b.bank=0;wings(b,dt,'ground');
     const settle=1-Math.exp(-dt*10),next={x:b.x+(spot.x-b.x)*settle,y:b.y+(spot.y-b.y)*settle,z:b.z+(spot.z-b.z)*settle};
@@ -259,7 +260,7 @@ export function createBirdLife(plan,{seed=11}={}){
    b.encounterPhase='drop';b.state='fly';b.peck*=Math.exp(-dt*8);
    const destination={...spot,y:d<1.8?spot.y:Math.max(spot.y+2,Math.min(8,d*.32))};
    safeFly(record,separated(record,destination,.72),Math.min(GULL_ENCOUNTER.speed,Math.max(1.2,d*2)),dt,safeFlight,6,spot.y);wings(b,dt,d<3?'land':'fly');
-   if(Math.hypot(b.x-spot.x,b.y-spot.y,b.z-spot.z)<.12)b.encounterPhase='feeding';
+   if(hypot(b.x-spot.x,b.y-spot.y,b.z-spot.z)<.12)b.encounterPhase='feeding';
    return;
   }
   b.state='fly';b.peck*=Math.exp(-dt*8);
@@ -283,9 +284,9 @@ export function createBirdLife(plan,{seed=11}={}){
   const b=record.bird,h=record.home;record.returnAge+=dt;
   const resting=(h.state==='ground'||h.state==='perch')&&h.spot;
   const target=resting?h.spot:{x:b.flock.x+Math.cos(b.theta)*h.R,y:h.alt,z:b.flock.z+Math.sin(b.theta)*h.R};
-  const d=Math.hypot(target.x-b.x,target.z-b.z),destination={...target,y:resting&&d>3?Math.max(target.y+2,Math.min(10,d*.15)):target.y};
+  const d=hypot(target.x-b.x,target.z-b.z),destination={...target,y:resting&&d>3?Math.max(target.y+2,Math.min(10,d*.15)):target.y};
   safeFly(record,destination,BIRD_KINDS[b.kind].speed,dt,safeFlight,resting&&d<3?6:2.5);wings(b,dt,resting&&d<3?'land':'fly');
-  if(Math.hypot(target.x-b.x,target.y-b.y,target.z-b.z)<.16){
+  if(hypot(target.x-b.x,target.y-b.y,target.z-b.z)<.16){
    Object.assign(b,{R:h.R,alt:h.alt,dir:h.dir,timer:Math.max(3,h.timer),lured:h.lured,spot:h.spot,after:h.after,tx:h.tx,ty:h.ty,tz:h.tz});
    b.state=resting?h.state:'soar';b.theta=Math.atan2(b.z-b.flock.z,b.x-b.flock.x);b.walkTo=null;b.peck=0;
    if(resting){b.spot={...h.spot,x:b.x,z:b.z,y:b.y};b.vx=b.vy=b.vz=0;b.pitch=b.bank=0;}
@@ -298,17 +299,17 @@ export function createBirdLife(plan,{seed=11}={}){
   setEncounter(target);
   if(encounter){encounter.age+=dt;if(encounter.phase!==encounter.target.phase){encounter.phase=encounter.target.phase;encounter.phaseAge=0;}else encounter.phaseAge+=dt;}
   for(const f of plan.flocks){
-   f.active=!viewer||Math.hypot(f.x-viewer.x,f.z-viewer.z)<range+f.radius||f.birds.some(b=>b.encounterId!==undefined||returning.has(b)&&Math.hypot(b.x-viewer.x,b.z-viewer.z)<BIRD_KINDS[b.kind].view);if(!f.active)continue;
+   f.active=!viewer||hypot(f.x-viewer.x,f.z-viewer.z)<range+f.radius||f.birds.some(b=>b.encounterId!==undefined||returning.has(b)&&hypot(b.x-viewer.x,b.z-viewer.z)<BIRD_KINDS[b.kind].view);if(!f.active)continue;
    // Threats: the car (quick or close) and walkers near the ground birds, checked a few times a second.
    f.scan-=dt;
    if(f.scan<=0){f.scan=.2;
-    const shy=BIRD_KINDS[f.kind].shy,bold=!!lure&&f.kind==='gull'&&Math.hypot(lure.x-f.x,lure.z-f.z)<f.radius+40;
+    const shy=BIRD_KINDS[f.kind].shy,bold=!!lure&&f.kind==='gull'&&hypot(lure.x-f.x,lure.z-f.z)<f.radius+40;
     if(bold)tempt(f,lure);else if(f.lured){f.lured=false;for(const b of f.birds)b.lured=false;}
     for(const t of threats){const fast=Math.abs(t.speed||0)>1.2,reach=fast?shy*2:bold?1.2:shy*.8;
-     if(Math.hypot(t.x-f.x,t.z-f.z)>reach+f.radius+40)continue;
-     for(const b of f.birds)if(b.encounterId===undefined&&!returning.has(b)&&(b.state==='ground'||b.state==='perch'&&b.spot.y<2.5)&&Math.hypot(b.x-t.x,b.z-t.z)<reach)scatter(f,b,t);}
+     if(hypot(t.x-f.x,t.z-f.z)>reach+f.radius+40)continue;
+     for(const b of f.birds)if(b.encounterId===undefined&&!returning.has(b)&&(b.state==='ground'||b.state==='perch'&&b.spot.y<2.5)&&hypot(b.x-t.x,b.z-t.z)<reach)scatter(f,b,t);}
     if(f.kind!=='sparrow')for(const list of people)for(const p of list){if(p.knocked||Math.abs(p.x-f.x)>f.radius+30||Math.abs(p.z-f.z)>f.radius+30)continue;
-     for(const b of f.birds)if(b.encounterId===undefined&&!returning.has(b)&&b.state==='ground'&&Math.hypot(b.x-p.x,b.z-p.z)<(f.kind==='gull'?1.5:1.9)){
+     for(const b of f.birds)if(b.encounterId===undefined&&!returning.has(b)&&b.state==='ground'&&hypot(b.x-p.x,b.z-p.z)<(f.kind==='gull'?1.5:1.9)){
       // A walker mostly makes them hop aside; sometimes the whole flock goes up.
       if(random()<(f.kind==='pigeon'?.25:.4))scatter(f,b,p);else{b.walkTo={x:b.x+(b.x-p.x)*1.2,z:b.z+(b.z-p.z)*1.2};b.hop=.25;}}}
    }
@@ -320,7 +321,7 @@ export function createBirdLife(plan,{seed=11}={}){
   f.lured=true;let near=0;for(const b of f.birds)if(b.encounterId===undefined&&!returning.has(b)&&b.lured&&(b.state==='ground'||b.state==='fly'))near++;
   for(const b of f.birds){
    if(b.encounterId!==undefined||returning.has(b))continue;
-   if(b.state!=='ground')continue;const d=Math.hypot(b.x-lure.x,b.z-lure.z);
+   if(b.state!=='ground')continue;const d=hypot(b.x-lure.x,b.z-lure.z);
    if(d>16||d<2.4&&b.lured)continue;if(!b.lured&&near>=5)continue;
    // Stop just out of reach, on the side the bird came from.
    const a=Math.atan2(b.z-lure.z,b.x-lure.x)+(b.id%5-2)*.12,r=2+(b.id%3)*.35,x=lure.x+Math.cos(a)*r,z=lure.z+Math.sin(a)*r;
@@ -331,7 +332,7 @@ export function createBirdLife(plan,{seed=11}={}){
  }
  function scatter(f,b,from){
   // Panic spreads: neighbours within a few metres follow within a quarter second.
-  for(const o of f.birds)if(o.encounterId===undefined&&!returning.has(o)&&(o.state==='ground'||o.state==='perch')&&Math.hypot(o.x-b.x,o.z-b.z)<(f.kind==='pigeon'?9:5))takeOff(o,from,o===b?0:random()*.25);
+  for(const o of f.birds)if(o.encounterId===undefined&&!returning.has(o)&&(o.state==='ground'||o.state==='perch')&&hypot(o.x-b.x,o.z-b.z)<(f.kind==='pigeon'?9:5))takeOff(o,from,o===b?0:random()*.25);
   f.calm=time+6+random()*6;
  }
  function update(b,dt){
@@ -340,7 +341,7 @@ export function createBirdLife(plan,{seed=11}={}){
    wings(b,dt,'ground');
    if(b.hop>0)b.hop-=dt;
    const target=b.walkTo;
-   if(target){const dx=target.x-b.x,dz=target.z-b.z,d=Math.hypot(dx,dz),s=k.walk*(b.hop>0?2.5:1);
+   if(target){const dx=target.x-b.x,dz=target.z-b.z,d=hypot(dx,dz),s=k.walk*(b.hop>0?2.5:1);
     if(d<.05){b.walkTo=null;b.pause=.5+random()*2.5;}else{const st=Math.min(d,s*dt);b.x+=dx/d*st;b.z+=dz/d*st;b.heading+=wrap(Math.atan2(-dx,-dz)-b.heading)*Math.min(1,dt*8);}
     b.peck*=.85;b.y=b.spot.y+((b.kind==='crow'||b.kind==='jackdaw'||b.kind==='sparrow')?Math.abs(Math.sin(time*9+b.id))*.05*b.scale:0);
    }else{
@@ -377,7 +378,7 @@ export function createBirdLife(plan,{seed=11}={}){
    return;
   }
   if(b.state==='fly'){
-   const d=Math.hypot(b.tx-b.x,b.tz-b.z),low=d<6;
+   const d=hypot(b.tx-b.x,b.tz-b.z),low=d<6;
    wings(b,dt,low?'land':'fly');
    // Approach from above, then flare and drop onto the spot.
    const ty=low?b.ty:Math.max(b.ty+Math.min(8,d*.35),b.ty+1);
@@ -462,7 +463,7 @@ export function createBirdRenderer(life,{capacity=life.birds.length}={}){
  function update(viewer,camera=null){
   let i=0;
   for(const b of life.birds){
-   if(i>=n)break;const k=BIRD_KINDS[b.kind],d=viewer?Math.hypot(b.x-viewer.x,b.z-viewer.z):0;
+   if(i>=n)break;const k=BIRD_KINDS[b.kind],d=viewer?hypot(b.x-viewer.x,b.z-viewer.z):0;
    if(d>k.view||!b.flock.active&&viewer)continue;
    e.set(b.pitch,b.heading,b.bank);q.setFromEuler(e);p.set(b.x,b.y+groundAt(b.x,b.z),b.z); // heights are above the local ground (src/terrain.js)
    // Far birds are drawn a little larger so a gull still reads at a few hundred metres.
@@ -487,7 +488,7 @@ export function createGullCalls(){
   const active=life.encounterActive;
   if(active!==encounterWasActive){next=clock+(active?.2:3);encounterWasActive=active;}
   clock+=dt;if(clock<next)return;
-  let near=Infinity;for(const b of life.birds)if(b.kind==='gull'&&b.flock.active)near=Math.min(near,Math.hypot(b.x-listener.x,b.y-1.5,b.z-listener.z));
+  let near=Infinity;for(const b of life.birds)if(b.kind==='gull'&&b.flock.active)near=Math.min(near,hypot(b.x-listener.x,b.y-1.5,b.z-listener.z));
   next=clock+(active?1.4+Math.random()*.5:3+Math.random()*7);if(near>90)return;
   const volume=(active?.06:.05)*Math.min(1,18/Math.max(18,near)),t0=context.currentTime,calls=2+Math.floor(Math.random()*2);
   for(let c=0;c<calls;c++){const t=t0+c*(.28+Math.random()*.08),o=context.createOscillator(),f=context.createBiquadFilter(),g=context.createGain();

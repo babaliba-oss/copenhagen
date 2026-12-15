@@ -17,12 +17,13 @@ import {track} from '../track.js';
 import {slug} from '../cities.js';
 import './copenhagen.css';
 import {keyLabel} from '../gamepad.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 const SAVE_KEY='cph-game-v1';
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtKr=n=>Math.round(n).toLocaleString('en-GB'); /* English UI: 1,500 kr (da-DK wrote 1.500, read as 1.5) */let UNIT='kr'; // 1760: skilling (96 to the rigsdaler)
-const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1]);
 const pathLen=P=>(P||[]).reduce((s,p,i,a)=>i?s+dist(p,a[i-1]):0,0);
 // ---------- routing (shortest paths over the city's walk or road graph) ----------
 // ---------- routing (A* over the city's walk or road graph) ----------
@@ -72,12 +73,12 @@ function makeGraph(g,undirected){
  const openedBy=new Map(); /* per predicate: the car's (drive) and the walk's (sight) alternate */
  function nearestOpen(x,z,blocked){if(!blocked)return nearest(x,z);let opened=openedBy.get(blocked);if(!opened){if(openedBy.size>3)openedBy.clear();openedBy.set(blocked,opened=new Map());}const key=x+','+z;let k=opened.get(key);if(k===undefined){k=findOpen(x,z,blocked);if(opened.size>64)opened.clear();opened.set(key,k);}return k;}
  function findOpen(x,z,blocked){const gx=Math.floor(x/C),gz=Math.floor(z/C),c=[];
-  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(const k of cell.get((gx+i)+','+(gz+j))||[])c.push([Math.hypot(g.nodes[k][0]-x,g.nodes[k][1]-z),k]);
+  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(const k of cell.get((gx+i)+','+(gz+j))||[])c.push([hypot(g.nodes[k][0]-x,g.nodes[k][1]-z),k]);
   c.sort((a,b)=>a[0]-b[0]);
   for(let q=0;q<c.length&&q<24;q++)if(clear(c[q][1],x,z,blocked))return c[q][1];
   return nearest(x,z);}
  // A straight run from node k to (x,z) with nothing solid on it (every 25 cm: the model's road walls are 0.6 m thick).
- function clear(k,x,z,blocked){if(k<0)return false;const [nx,nz]=g.nodes[k],m=Math.ceil(Math.hypot(x-nx,z-nz)*4);for(let s=1;s<m;s++)if(blocked(nx+(x-nx)*s/m,nz+(z-nz)*s/m))return false;return true;}
+ function clear(k,x,z,blocked){if(k<0)return false;const [nx,nz]=g.nodes[k],m=Math.ceil(hypot(x-nx,z-nz)*4);for(let s=1;s<m;s++)if(blocked(nx+(x-nx)*s/m,nz+(z-nz)*s/m))return false;return true;}
  // What route(a,b,blocked) needs, a slice at a time (about `ms` a call): b's tree grown as far as a, and every edge on the way
  // tested for walls (a walled one drops the tree, as route does, and the next call grows a fresh one). True once route can
  // run without either. A new target's first line grew its tree and tested ~100-140 new edges for walls in one frame:
@@ -114,7 +115,7 @@ function createRouteLine(scene,{historic=false}={}){
   const Y=[],body={x:0,z:0,deckY:null};for(const [x,z] of P){body.x=x;body.z=z;Y.push((rideDeck(body)??groundAt(x,z))+.22);}
   const pos=[],rd=[],side=[];
   for(let i=0;i<P.length;i++){const a=P[Math.max(0,i-1)],b=P[i],c=P[Math.min(P.length-1,i+1)];
-   const n1=i>0?[-(b[1]-a[1]),b[0]-a[0]]:null,n2=i<P.length-1?[-(c[1]-b[1]),c[0]-b[0]]:null,norm=v=>{const l=Math.hypot(v[0],v[1])||1;return [v[0]/l,v[1]/l];};
+   const n1=i>0?[-(b[1]-a[1]),b[0]-a[0]]:null,n2=i<P.length-1?[-(c[1]-b[1]),c[0]-b[0]]:null,norm=v=>{const l=hypot(v[0],v[1])||1;return [v[0]/l,v[1]/l];};
    const u1=n1&&norm(n1),u2=n2&&norm(n2),sharp=u1&&u2&&u1[0]*u2[0]+u1[1]*u2[1]<-.2,m=sharp?u2:norm(u1&&u2?[u1[0]+u2[0],u1[1]+u2[1]]:(u1||u2)),k=u1&&u2&&!sharp?Math.min(2,1/Math.max(.5,m[0]*u1[0]+m[1]*u1[1])):1;
    side.push([m[0]*.5*k,m[1]*.5*k]);} // a hairpin (over ~100 degrees) gets a plain butt joint, not a mitre that folds the strip
   for(let i=0;i<P.length-1;i++){const [ax,az]=P[i],[bx,bz]=P[i+1],[nax,naz]=side[i],[nbx,nbz]=side[i+1],ya=Y[i],yb=Y[i+1];
@@ -123,7 +124,7 @@ function createRouteLine(scene,{historic=false}={}){
   mesh=new THREE.Mesh(g,mat);mesh.renderOrder=3;mesh.frustumCulled=false;mesh.layers.set(1);scene.add(mesh);};
  // Progress: project the player onto the next few segments; returns the distance off the line.
  out.progress=(x,z)=>{if(!pts||pts.length<2)return Infinity;let best=1e9,bi=seg,bt=0;
-  for(let i=Math.max(0,seg-2);i<Math.min(pts.length-1,seg+40);i++){const [ax,az]=pts[i],[bx,bz]=pts[i+1],dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1,t=clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1),d=Math.hypot(ax+dx*t-x,az+dz*t-z);if(d<best){best=d;bi=i;bt=t;}}
+  for(let i=Math.max(0,seg-2);i<Math.min(pts.length-1,seg+40);i++){const [ax,az]=pts[i],[bx,bz]=pts[i+1],dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1,t=clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1),d=hypot(ax+dx*t-x,az+dz*t-z);if(d<best){best=d;bi=i;bt=t;}}
   out.off=best;if(best<30){seg=bi;u.uProg.value=cum[bi]+(cum[bi+1]-cum[bi])*bt-1.5;}return best;};
  out.remaining=()=>pts?Math.max(0,cum.at(-1)-u.uProg.value):0;
  out.ahead=()=>pts?pts.slice(seg):null;
@@ -294,11 +295,11 @@ export function createCopenhagenGame({scene,city,mobilityData,cityData,toast,sou
  // Called by main.js on N: dir = camera forward (x,z); snap() returns a small JPEG data URL of the view.
  // The postcard view in frame from here, looking along dir (the camera's): 20-280 m away, within about the camera's horizontal half-view.
  function framed(dir,fresh=false){if(!player)return null;let best=null,bd=Infinity;
-  for(const c of postcards){if(fresh&&save.cards[c.id])continue;const dx=c.p[0]-player.x,dz=c.p[1]-player.z,d=Math.hypot(dx,dz);if(d<20||d>280)continue;
-   const cos=(dx*dir[0]+dz*dir[1])/(d*Math.hypot(dir[0],dir[1])||1);if(cos<Math.cos(38*Math.PI/180))continue;if(d<bd){bd=d;best=c;}}
+  for(const c of postcards){if(fresh&&save.cards[c.id])continue;const dx=c.p[0]-player.x,dz=c.p[1]-player.z,d=hypot(dx,dz);if(d<20||d>280)continue;
+   const cos=(dx*dir[0]+dz*dir[1])/(d*hypot(dir[0],dir[1])||1);if(cos<Math.cos(38*Math.PI/180))continue;if(d<bd){bd=d;best=c;}}
   return best;}
  // Which way to turn for a view (dir: the camera's): '' in frame, else 'left' / 'right' / 'behind you' / 'too close'.
- function turnTo(c,dir){const dx=c.p[0]-player.x,dz=c.p[1]-player.z,d=Math.hypot(dx,dz),cos=(dx*dir[0]+dz*dir[1])/(d*Math.hypot(dir[0],dir[1])||1);if(d<20)return 'too close';if(cos>=Math.cos(38*Math.PI/180))return '';if(cos<-.6)return 'behind you';return dir[0]*dz-dir[1]*dx<0?'left':'right';} /* x east, z south: a negative cross is to the left */
+ function turnTo(c,dir){const dx=c.p[0]-player.x,dz=c.p[1]-player.z,d=hypot(dx,dz),cos=(dx*dir[0]+dz*dir[1])/(d*hypot(dir[0],dir[1])||1);if(d<20)return 'too close';if(cos>=Math.cos(38*Math.PI/180))return '';if(cos<-.6)return 'behind you';return dir[0]*dz-dir[1]*dx<0?'left':'right';} /* x east, z south: a negative cross is to the left */
  function photo({dir,snap}){
   if(!player)return false;const best=framed(dir,true)||framed(dir); /* a view not yet taken first: Rådhuset in front of H.C. Andersen said 'Already in your album' */
   flash();
@@ -403,7 +404,7 @@ export function createCopenhagenGame({scene,city,mobilityData,cityData,toast,sou
  // Near the target with nothing in the way (no house, no water), the line runs straight to it: the graph's nearest node was
  // often across a one-way loop or a block, and 25 m from Amalienborg the car's line ran 2.4 km round Frederiksstaden (48 of
  // 160 spots 15-40 m from a job's ends had a line over three times the straight distance plus 30 m).
- const inSight=(x,z,p,see=sight)=>{const m=Math.ceil(Math.hypot(p[0]-x,p[1]-z)*4);for(let s=1;s<m;s++)if(see(x+(p[0]-x)*s/m,z+(p[1]-z)*s/m))return false;return true;};
+ const inSight=(x,z,p,see=sight)=>{const m=Math.ceil(hypot(p[0]-x,p[1]-z)*4);for(let s=1;s<m;s++)if(see(x+(p[0]-x)*s/m,z+(p[1]-z)*s/m))return false;return true;};
  function lineFrom(G,[px,pz],tp){const see=aim(G);if(sight&&dist(tp,[px,pz])<60&&inSight(px,pz,tp,see)){return [[px,pz],tp];}let a=G.nearest(px,pz);if(sight&&!G.clear(a,px,pz,see))a=G.nearestOpen(px,pz,see); /* the start too: the nearest node was often across the water (at the Opera on foot, 160 m over the canal to Papirøen; by car at Kastellet's outer gate, 98 m over the moat), and the line's first stretch ran straight over it */let b=G.nearestOpen(tp[0],tp[1],see),pts=G.route(a,b,blocked)||G.route(a,b);if(!pts){b=G.nearest(tp[0],tp[1]);pts=G.route(a,b,blocked)||G.route(a,b);} /* a one-way node that leads nowhere: the plain nearest; no way round a wall: through it, rather than no line */
   if(pts&&G===road&&dist(road.nodes[b],tp)>25){const wa=walk.nearestOpen(...road.nodes[b],drive),wb=walk.nearestOpen(tp[0],tp[1],drive),tail=walk.clear(wa,...road.nodes[b],drive)&&(walk.route(wa,wb,blocked)||walk.route(wa,wb));if(tail&&(walk.clear(wb,tp[0],tp[1],drive)||!road.clear(b,tp[0],tp[1],drive)))pts=[...pts,...tail];} /* and a footway the car can get onto from there: on Holmen there is none, and the nearest was over the canal on Papirøen */ /* a target off the roads (Købmagergade, the squares, the quays): the last stretch along the footways the car can also take, not straight over the block */if(pts&&G===road&&(!road.clear(a,px,pz,drive)||dist(road.nodes[a],[px,pz])>40)){const ha=walk.nearestOpen(px,pz,sight),hb=walk.nearestOpen(...road.nodes[a],drive),head=walk.clear(ha,px,pz,sight)&&walk.clear(hb,...road.nodes[a],drive)&&(walk.route(ha,hb,blocked)||walk.route(ha,hb));if(head)pts=[...head,...pts];} /* the same at the start: by car at Rundetårn (Købmagergade has no road) the line's first stretch ran 100 m straight through Trinitatis churchyard to the nearest street; from a saga giver in Kongens Have, 150 m over the lawns (from where the car stands to the nearest footway: houses and water only, it may stand on the grass); and from a road node over 40 m off, which a straight run reaches only past the lawns' narrow verges and paths: from Kastellet's outer gate, 158 m across its grounds */
   if(pts&&G===walk&&blocked&&!walk.clear(b,tp[0],tp[1],sight)){const rb=road.nearestOpen(tp[0],tp[1],sight);if(road.clear(rb,tp[0],tp[1],sight))for(let i=pts.length-1,s=25;i>=0;i--){if(i<pts.length-1&&(s+=dist(pts[i],pts[i+1]))<10)continue;s=0;const ra=road.nearest(pts[i][0],pts[i][1]);if(ra<0||dist(road.nodes[ra],pts[i])>40||!road.clear(ra,pts[i][0],pts[i][1],sight))continue;const q=road.route(ra,rb,blocked);if(q){pts=[...pts.slice(0,i+1),...q];break;}}} /* on foot with no footway in clear sight of the target (Tivoli's gate, the Opera): the line went its last stretch through the houses; from the last point along it (every 10 m) with a street node in clear sight, along the streets instead */if(pts&&G===walk&&blocked&&!walk.clear(a,px,pz,sight)){const rs=road.nearestOpen(px,pz,sight);if(road.clear(rs,px,pz,sight))for(let i=0,s=25;i<pts.length;i++){if(i>0&&(s+=dist(pts[i],pts[i-1]))<10)continue;s=0;const ra=road.nearest(pts[i][0],pts[i][1]);if(ra<0||dist(road.nodes[ra],pts[i])>40||!road.clear(ra,pts[i][0],pts[i][1],sight))continue;const q=road.route(rs,ra,blocked);if(q){pts=[...q,...pts.slice(i)];break;}}} /* the same at the start: on foot at the Opera no footway is in clear sight, and the line's first stretch ran 160 m straight over the canal to Papirøen; it starts along the streets to the first point of the walk (every 10 m) with a street node in clear sight */const on=pts&&trimStart(pts,px,pz,see),end=on?.length&&G===road&&!inSight(...on.at(-1),tp,drive)?[]:[tp]; /* by car, a target off the roads and paths (a saga's spot in a park) ends the line where the car can go: its straight last stretch over the lawn led the car into the trees; the beam shows the rest, on foot */return on?[...(on.length&&dist(on[0],[px,pz])>3?[[px,pz]]:[]),...on,...end]:null;}
@@ -420,7 +421,7 @@ export function createCopenhagenGame({scene,city,mobilityData,cityData,toast,sou
  // (a loop around the player). Start from the closest point of the route's first 60 m instead, one in clear sight (see):
  // at Kastellet's outer gate the closest point lay across the moat, and the line's first stretch ran 58 m over it.
  function trimStart(pts,x,z,see){if(pts.length<2)return pts;let best=-1,bd=Infinity,bp=null,run=0;
-  for(let i=0;i<pts.length-1&&run<60;i++){const [ax,az]=pts[i],[bx,bz]=pts[i+1],dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz||1,u=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/L2)),px=ax+dx*u,pz=az+dz*u,d=Math.hypot(px-x,pz-z);
+  for(let i=0;i<pts.length-1&&run<60;i++){const [ax,az]=pts[i],[bx,bz]=pts[i+1],dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz||1,u=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/L2)),px=ax+dx*u,pz=az+dz*u,d=hypot(px-x,pz-z);
    if(d<bd-.5&&(!see||inSight(x,z,[px,pz],see))){bd=d;best=i;bp=[px,pz];}run+=Math.sqrt(L2);}
   return best>0||bp&&best===0?[bp,...pts.slice(best+1)]:pts;}
 
@@ -468,8 +469,8 @@ export function createCopenhagenGame({scene,city,mobilityData,cityData,toast,sou
   player=actor;if(running&&!storyShown){storyShown=true;for(const id of ['cph-job','cph-saga']){const el=$(id);if(el){el.classList.remove('settled');clearTimeout(el.__settle);el.__settle=setTimeout(()=>el.classList.add('settled'),10000);}}} /* the cards' 10 s story ran out behind the start card: job 1's tip was never seen */started=running;if(!actor)return;
   // (The morning paper no longer opens by itself at the start: players found the pop-up confusing. paper() still shows it.)
   {save.nisser??=[];const {m,q,v,one}=NT,now=performance.now()/1000;let shown=0;
-   for(const n of nisser){const got=save.nisser.includes(n.i);if(!got&&running&&!cinematic&&Math.hypot(n.p[0]-actor.x,n.p[1]-actor.z)<2.6){save.nisser.push(n.i);save.money+=ERA==='h'?24:150;persist();banner('Nisse found!',`${save.nisser.length} of ${nisser.length} · +${ERA==='h'?24:150} ${UNIT}`,'pass');}
-    if(got||Math.hypot(n.p[0]-actor.x,n.p[1]-actor.z)>220)continue; // only the nisser near enough to see are drawn: all of them, found or streets away, cost 58,000 triangles a frame (with their shadows)
+   for(const n of nisser){const got=save.nisser.includes(n.i);if(!got&&running&&!cinematic&&hypot(n.p[0]-actor.x,n.p[1]-actor.z)<2.6){save.nisser.push(n.i);save.money+=ERA==='h'?24:150;persist();banner('Nisse found!',`${save.nisser.length} of ${nisser.length} · +${ERA==='h'?24:150} ${UNIT}`,'pass');}
+    if(got||hypot(n.p[0]-actor.x,n.p[1]-actor.z)>220)continue; // only the nisser near enough to see are drawn: all of them, found or streets away, cost 58,000 triangles a frame (with their shadows)
     nisseMesh.setMatrixAt(shown++,m.compose(v.set(n.p[0],groundAt(n.p[0],n.p[1])+.05+Math.abs(Math.sin(now*2+n.i))*.12,n.p[1]),q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP,now*.8+n.i),one));}
    nisseMesh.count=shown;nisseMesh.visible=shown>0;nisseMesh.instanceMatrix.needsUpdate=true;}
   if(pant){const n=pant.update(dt,actor,{collect:running&&!cinematic});if(n){const before=save.pant||0;save.pant=before+n;save.money+=n*PANT_KR;persist();clink();if(!before)toast(`Empty can: +${PANT_KR} kr pant, the bottle deposit. You find them by benches and bins.`); /* the first one: 'pant 1' by the money meant nothing to a newcomer */
@@ -524,7 +525,7 @@ export function createCopenhagenGame({scene,city,mobilityData,cityData,toast,sou
    }
   }
   // Beams fade as you reach them: standing inside one tinted the whole screen.
-  for(const m of [mkA,mkB,mkCp,mkCp2,...mkQ,...mkStart])if(m.visible){const d=Math.hypot(m.position.x-here[0],m.position.z-here[1]),f=Math.min(1,Math.max(0,(d-12)/30));m.children[0].material.opacity=.18*f;m.children[0].visible=f>0;}
+  for(const m of [mkA,mkB,mkCp,mkCp2,...mkQ,...mkStart])if(m.visible){const d=hypot(m.position.x-here[0],m.position.z-here[1]),f=Math.min(1,Math.max(0,(d-12)/30));m.children[0].material.opacity=.18*f;m.children[0].visible=f>0;}
   if(wayTo&&dist(wayTo,here)<8){wayTo=null;routeFor=null;}
   // GPS line
   routeT-=dt;const tg=target();

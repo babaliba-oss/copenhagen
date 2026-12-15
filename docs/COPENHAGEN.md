@@ -671,6 +671,29 @@ figure too. `?procedural` turns the rigged and baked ones off.
 - `?quality=low` (or `?quality=1..3`) starts with the quality governor's steps applied: AO off, then bloom off
   and a 1024 shadow map, then no MSAA. On weak GPUs the governor (src/quality-governor.js) takes the same steps
   by itself once the lowest render scale (.75) is still too slow.
+- The governor's steps, in order: AO, bloom and the 1024 shadow map, MSAA (phones start past these three), the LOD
+  bands with the far skyline hidden, the sun's shadows, then detailed fronts and tiles only close by. Taken mid-game the
+  shadow step keeps the light's shadow slot (the map is left undrawn, intensity 0): `sun.castShadow=false` made
+  three compile every lit program again in one frame. A CPU-bound phone takes the last three too. A phone
+  remembers for a week how far it had to step (`localStorage quality-level`) and starts there. A step takes 4.5 s on a
+  phone, 7 s elsewhere. `?quality=` overrides all of it.
+- Phones, and anyone past the skyline step: the camera's far plane sits 40 m past the fog's end (everything beyond
+  is the fog's colour; 40-60 of a frame's 300 draw calls were lawns, quays, lane dashes and rails out to 1.5 km).
+- The 30 fps pacer (src/frame-pacer.js) retries 60 fps after 45 s; each failed trial doubles the wait (to 10 min).
+- src/still-matrices.js replaces three's per-frame matrix walk: an object whose position, rotation, scale and parent
+  are unchanged keeps its matrices, and `still(root)` families (street furniture, rails, lawns, quays, terrain,
+  kerbstones; flagged by name at the end of boot) are passed by until a child is added below them. An object with
+  matrixAutoUpdate off whose `.matrix` is written by hand must set `matrixWorldNeedsUpdate`: nothing forces it any more.
+- src/batched-cull.js culls the tree batches from the list of shown trees, not all 45,000 a level (three's own way);
+  it reads BatchedMesh internals, and tests/batched-cull.test.mjs holds it against three's result (run it after a three
+  upgrade).
+- Per-frame code uses a local `hypot` (a square root), not `Math.hypot`, which allocates in optimised code. Doubles
+  stored in closure variables or in object fields that once held `undefined` allocate too: person-model.js still
+  makes ~15 MB of garbage a second that way (2026-12), the largest share of 50 MB/s while driving.
+- Measuring a phone's frame without a phone: a Playwright phone profile with the WebGL draw calls stubbed out, so the
+  frame is the game's own code (the software GPU is otherwise 2 fps), a CPU profile and the time inside each
+  requestAnimationFrame callback while holding the accelerator. 2026-12-15, lowest tier, on a 2.3 GHz Xeon core, old
+  against new in turn: median 19 -> 13 ms a frame, 90th percentile 36 -> 27 ms, frames over 33 ms 12% -> 6%.
 - Near tiles draw waiting buildings from the merged shell with a per-part mask (src/tile-lod.js); a tile holds at
   most 256 parts for that to work.
 - Dev helpers (vite dev only): `openCityDrive.pick(nx,ny)` names what is under a screen point,

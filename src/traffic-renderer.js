@@ -4,6 +4,7 @@ import {createVehicle,animateVehicle,VEHICLE_TYPES} from './vehicles.js';
 import {registerEnvMaterial} from './environment.js';
 import {groundPose} from './terrain.js';
 import {finishMaterial,finishGeometry} from './car-finishes.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Keep independent animation transforms, but draw all NPCs together: three batches per body style (paint,
 // the other finishes from one palette material, wheels; car-finishes.js) instead of draws per vehicle.
@@ -56,7 +57,7 @@ export function createTrafficRenderer(actors,{types=VEHICLE_TYPES,paintColors=nu
   let lampN=0,far=0;
   for(const {entries,batches,low,paint,need}of families){let visible=0;
   for(const {actor:a,model,parts}of entries){if(!a.edge)continue;const night=WEATHER_UNIFORMS.night.value>.5;
-   const d=player?Math.hypot(a.x-player.x,a.z-player.z):0;if(d>lod.hide)continue;
+   const d=player?hypot(a.x-player.x,a.z-player.z):0;if(d>lod.hide)continue;
    groundPose(a.x,a.z,a.heading,2.1,.85,slope);model.position.set(a.x,.12+slope.y,a.z);const delta=Math.atan2(Math.sin(a.heading-model.rotation.y),Math.cos(a.heading-model.rotation.y));model.rotation.set(slope.pitch,a.heading,slope.roll);
    if(d>lod.detail){model.updateWorldMatrix(false,false);lowBody.setMatrixAt(far,tmp.multiplyMatrices(model.matrixWorld,low[0]));lowCabin.setMatrixAt(far,tmp.multiplyMatrices(model.matrixWorld,low[1]));if(paint>=0)lowBody.setColorAt(far,parts[paint].material.color);far++;continue;}
    animateVehicle(model,a.speed,Math.max(-1,Math.min(1,delta*3)),dt,a.braking);model.updateWorldMatrix(false,false);for(let k=0;k<need.length;k++)parts[need[k]].updateWorldMatrix(true,false); // only the parts the batches draw (body, trim frame, four wheels) and their chain: the whole model is ~110 objects, walked for every car in view

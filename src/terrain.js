@@ -8,6 +8,7 @@
 // (open water found in the elevation model only): 0 = none, else min+(v-1)*scale.
 
 import {pointInPolygon} from './geo.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 const MAGIC='TERR';
 export function encodeTerrain({size,cell,extent,base=0,scale=.01,ground,water=null,lake=null,source=''}){
  const layers=[['ground',ground,false],['water',water,true],['lake',lake,true]].filter(l=>l[1]),meta=[];
@@ -77,7 +78,7 @@ export function slopeAt(x,z,out=[0,0]){
 // Lowest ground under a footprint (rings of [x,z]): buildings stand on it so no corner floats.
 export function footprintBase(rings,step=4){
  if(field===null)return 0;let low=Infinity;
- for(const ring of rings||[])for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step));
+ for(const ring of rings||[])for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],n=Math.max(1,Math.ceil(hypot(b[0]-a[0],b[1]-a[1])/step));
   for(let k=0;k<n;k++){const h=groundAt(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n);if(h<low)low=h;}}
  return Number.isFinite(low)?low:0;
 }
@@ -115,7 +116,7 @@ const FOOT=.5,BURIED=.9,GAP=1.5,TUCK=.3;
 export function settleSurveyed(array,p){
  const end=p.start+p.count,feet=[];let top=-Infinity;
  for(let v=p.start;v+2<end;v+=3){const o=v*5,ay=array[o+1],by=array[o+6],cy=array[o+11],ux=array[o+5]-array[o],uz=array[o+7]-array[o+2],wx=array[o+10]-array[o],wz=array[o+12]-array[o+2];
-  const ny=ux*wz-uz*wx,nl=Math.hypot((by-ay)*wz-uz*(cy-ay),ny,ux*(cy-ay)-(by-ay)*wx);if(!(nl>1e-6)||Math.abs(ny/nl)>.1)continue; // walls only
+  const ny=ux*wz-uz*wx,nl=hypot((by-ay)*wz-uz*(cy-ay),ny,ux*(cy-ay)-(by-ay)*wx);if(!(nl>1e-6)||Math.abs(ny/nl)>.1)continue; // walls only
   const lo=Math.min(ay,by,cy);for(let k=0;k<3;k++){const i=o+k*5;if(array[i+1]>lo+.05)continue;const d=array[i+1]-groundAt(array[i],array[i+2]);if(d<GAP){feet.push(i,d);if(d>top)top=d;}}}
  if(!feet.length)return 0;let lift=0;
  if(top<-BURIED&&(p.height??9)>2){lift=-FOOT-top;for(let v=p.start;v<end;v++)array[v*5+1]+=lift;for(let n=1;n<feet.length;n+=2)feet[n]+=lift;}
@@ -233,7 +234,7 @@ export function sinkShallowWater(isWet,{depth=1.8,bed=1.3,clearance=1}={},f=fiel
 // number of samples raised.
 export function raiseBridgeDecks(decks,isWet,f=field){
  if(!f||!decks?.length)return 0;const n=f.size,g=f.ground,cell=f.cell,E=f.extent;let raised=0;
- const segDist=(x,z,r)=>{let best=Infinity;for(let i=0,m=r.length;i<m;i++){const [ax,az]=r[i],[bx,bz]=r[(i+1)%m],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0;best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t));}return best;};
+ const segDist=(x,z,r)=>{let best=Infinity;for(let i=0,m=r.length;i<m;i++){const [ax,az]=r[i],[bx,bz]=r[(i+1)%m],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0;best=Math.min(best,hypot(x-ax-dx*t,z-az-dz*t));}return best;};
  for(const d of decks){const r=d.rings[0];if(!(r?.length>2)||!Number.isFinite(d.y))continue;let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of r){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
   const flat=d.y-.12,i0=Math.max(0,Math.floor((x0+E)/cell)-1),i1=Math.min(n-1,Math.ceil((x1+E)/cell)+1),j0=Math.max(0,Math.floor((z0+E)/cell)-1),j1=Math.min(n-1,Math.ceil((z1+E)/cell)+1);
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*n+i;if(g[k]>=flat-1e-3)continue;const x=-E+i*cell,z=-E+j*cell; // (float32 samples: a raised one reads a hair under top)

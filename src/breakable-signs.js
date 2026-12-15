@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {carContact} from './knockables.js';
 import {nearFade} from './near-fade.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 // A post or sign plate within 2.5 m of the drive camera dissolves (near-fade.js): parked at the kerb, the lens sat
 // behind a signal pole or a round sign that filled a third of the screen.
 export const SIGN_NEAR={from:1,to:2.5};
@@ -102,7 +103,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
  function aimFrom(s,car,contact){
   const dir=Math.sign(car.speed)||1,fx=-Math.sin(car.heading)*dir,fz=-Math.cos(car.heading)*dir;
   const side=Math.sign(contact.lateral)*Math.min(.6,Math.abs(contact.lateral)/1.2),sx=Math.cos(car.heading)*side,sz=-Math.sin(car.heading)*side;
-  const dx=fx+sx,dz=fz+sz,l=Math.hypot(dx,dz)||1;s.axis.set(dz/l,0,-dx/l);return [dx/l,dz/l];
+  const dx=fx+sx,dz=fz+sz,l=hypot(dx,dz)||1;s.axis.set(dz/l,0,-dx/l);return [dx/l,dz/l];
  }
  function snap(s,car,contact,speed){
   const [dx,dz]=aimFrom(s,car,contact),boost=.9+s.rand()*.25;
@@ -145,7 +146,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
     s.rate+=(90*(s.target-s.theta)-11*s.rate)*dt;s.theta=Math.min(MAX_BEND,Math.max(0,s.theta+s.rate*dt));bendPose(s);dirty=true;
     if(Math.abs(s.rate)<.01&&Math.abs(s.target-s.theta)<.004&&!s.touching)s.settled=true;
    }else if(s.state==='flying')fly(s,dt,world);
-   if(s.knocked&&s.settled&&car&&(s.restTime+=dt)>RESPAWN_AFTER&&Math.hypot(car.x-s.x,car.z-s.z)>RESPAWN_CLEAR)reset(s);
+   if(s.knocked&&s.settled&&car&&(s.restTime+=dt)>RESPAWN_AFTER&&hypot(car.x-s.x,car.z-s.z)>RESPAWN_CLEAR)reset(s);
    if(!s.knocked&&!s.touching&&s.settled&&s.state!=='flying'&&!(car&&Math.abs(car.x-s.x)<8&&Math.abs(car.z-s.z)<8))active.delete(s);
   }
  }
@@ -170,7 +171,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
    // Settle flat: pole horizontal, plate face down or up, resting on its lowest corner.
    s.w.set(0,0,0);s.v.y=0;s.q.slerp(s.qRest,1-Math.exp(-dt*6));s.c.y+=ground-lowest(s);
    const f=Math.exp(-dt*3.5);s.v.x*=f;s.v.z*=f;
-   if(s.q.angleTo(s.qRest)<.01&&Math.hypot(s.v.x,s.v.z)<.05){s.q.copy(s.qRest);s.c.y+=ground-lowest(s);s.v.set(0,0,0);s.state='down';s.settled=true;}
+   if(s.q.angleTo(s.qRest)<.01&&hypot(s.v.x,s.v.z)<.05){s.q.copy(s.qRest);s.c.y+=ground-lowest(s);s.v.set(0,0,0);s.state='down';s.settled=true;}
   }
  }
  function restingOrientation(s){

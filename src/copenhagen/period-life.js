@@ -5,6 +5,7 @@ import {pointInPolygon,SpatialIndex} from '../geo.js';
 import {createInstancedPeople} from '../market-life.js';
 import {solidBox} from '../world-objects.js';
 import {createKnockables} from '../knockables.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 const WAGONS=/^(handcart|haywagon|farm-wagon|covered-wagon)$/;
 
 // Copenhagen 1760 street life the traffic simulation does not give: crowds on the squares, sailors and
@@ -60,9 +61,9 @@ export function createPeriodLife({city,world,water=[],squares=[],gates=[],animal
  const NO=/lake|moat|pond|basin|reflect|fountain/,NONAME=/grav|sø|spring|dam/i;
  let quayN=0;
  for(const w of water){if(NO.test(w.kind||'')||NONAME.test(w.name||''))continue;
-  for(const ring of w.rings)for(let i=1;i<ring.length&&quayN<420;i++){const a=ring[i-1],b=ring[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<6)continue;
+  for(const ring of w.rings)for(let i=1;i<ring.length&&quayN<420;i++){const a=ring[i-1],b=ring[i],L=hypot(b[0]-a[0],b[1]-a[1]);if(L<6)continue;
    const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;
-   for(let s=r()*20;s<L;s+=22+r()*10){const x=a[0]+ux*s,z=a[1]+uz*s;if(Math.hypot(x,z)>2100)continue;
+   for(let s=r()*20;s<L;s+=22+r()*10){const x=a[0]+ux*s,z=a[1]+uz*s;if(hypot(x,z)>2100)continue;
     for(const side of [1,-1]){const px=x-uz*3.2*side,pz=z+ux*3.2*side;if(!free(px,pz))continue;
      if(r()<.55){person(px,pz,{heading:Math.atan2(uz*side,-ux*side),pose:r()<.5?'chat':'browse',shirt:['#2a3a5a','#3a2f25','#5a2a22','#e6dcc4'][Math.floor(r()*4)]});quayN++;}
      const ox=px+ux*1.6,oz=pz+uz*1.6;const k=r();prop(k<.45?'barrel':k<.75?'crate':'sack',ox,oz);if(r()<.5)prop('barrel',ox+ux*.7,oz+uz*.7);if(r()<.3)prop('sack',ox-ux*.6,oz-uz*.6);
@@ -79,7 +80,7 @@ export function createPeriodLife({city,world,water=[],squares=[],gates=[],animal
  const bodies=[]; // the market's carts and wagons are solid (main.js gathers group.worldObjects): you drove through them
  // walks (mobility footways): a wagon standing across one had walkers pass through it (7 of 25 on the squares; dropping the footways instead took 722 m of them)
  const paths=new Map();if(walks?.edges)for(const e of walks.edges){if(e.crossing)continue;const P=e.points;for(let i=1;i<P.length;i++){const a=P[i-1],q=P[i];for(let gx=Math.floor(Math.min(a[0],q[0])/10);gx<=Math.floor(Math.max(a[0],q[0])/10);gx++)for(let gz=Math.floor(Math.min(a[1],q[1])/10);gz<=Math.floor(Math.max(a[1],q[1])/10);gz++){const k=gx*100003+gz;let l=paths.get(k);if(!l)paths.set(k,l=[]);l.push([a,q]);}}}
- const onFootway=(x,z,yaw,hw,hd)=>{const c=Math.cos(yaw),s=Math.sin(yaw),r=Math.hypot(hw,hd),loc=([px,pz])=>{const dx=px-x,dz=pz-z;return [dx*c-dz*s,dx*s+dz*c];}; /* solidBox's frame: width along a, depth along b */
+ const onFootway=(x,z,yaw,hw,hd)=>{const c=Math.cos(yaw),s=Math.sin(yaw),r=hypot(hw,hd),loc=([px,pz])=>{const dx=px-x,dz=pz-z;return [dx*c-dz*s,dx*s+dz*c];}; /* solidBox's frame: width along a, depth along b */
   for(let gx=Math.floor((x-r)/10);gx<=Math.floor((x+r)/10);gx++)for(let gz=Math.floor((z-r)/10);gz<=Math.floor((z+r)/10);gz++)for(const [a,q] of paths.get(gx*100003+gz)||[]){const p=loc(a),e=loc(q),dx=e[0]-p[0],dz=e[1]-p[1];let t0=0,t1=1,hit=true;
    for(const [pp,qq] of [[-dx,p[0]+hw],[dx,hw-p[0]],[-dz,p[1]+hd],[dz,hd-p[1]]]){if(pp===0){if(qq<0){hit=false;break;}continue;}const t=qq/pp;if(pp<0){if(t>t1){hit=false;break;}if(t>t0)t0=t;}else{if(t<t0){hit=false;break;}if(t<t1)t1=t;}}if(hit)return true;}
   return false;};
@@ -104,12 +105,12 @@ export function createPeriodLife({city,world,water=[],squares=[],gates=[],animal
  function update(dt,player){
   t+=dt;acc+=dt;for(const b of batches)b.update(dt,player);
   if(acc<.05)return;acc=0;
-  for(const c of chunks)c.im.visible=!player||Math.hypot(c.x-player.x,c.z-player.z)<520;
+  for(const c of chunks)c.im.visible=!player||hypot(c.x-player.x,c.z-player.z)<520;
   for(const f of flocks){const sp=f.kind==='pig'?.25:.45;let any=false;
-   f.members.forEach((m,i)=>{const near=!player||Math.hypot(m.x-player.x,m.z-player.z)<160;if(near){any=true;
+   f.members.forEach((m,i)=>{const near=!player||hypot(m.x-player.x,m.z-player.z)<160;if(near){any=true;
      // wander: a slow circle around home, a peck now and then
      m.a+=(Math.sin(t*.3+m.ph)*.6)*.05;const nx=m.x+Math.cos(m.a)*sp*.05,nz=m.z+Math.sin(m.a)*sp*.05;
-     if(Math.hypot(nx-m.hx,nz-m.hz)>3.5||world.buildings.at(nx,nz))m.a+=Math.PI*.7;else{m.x=nx;m.z=nz;}}
+     if(hypot(nx-m.hx,nz-m.hz)>3.5||world.buildings.at(nx,nz))m.a+=Math.PI*.7;else{m.x=nx;m.z=nz;}}
     const peck=f.kind==='pig'?0:Math.max(0,Math.sin(t*3+m.ph))*.35;
     f.im.setMatrixAt(i,m4.compose(v.set(m.x,groundAt(m.x,m.z),m.z),q.setFromEuler(EU.set(0,-m.a,-peck)),one));});
    f.im.visible=any;if(any)f.im.instanceMatrix.needsUpdate=true;}

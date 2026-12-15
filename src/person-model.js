@@ -4,6 +4,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {applyImpactPose} from './impact-pose.js';
 import {groundAt} from './terrain.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // Shared low-poly person: one rounded torso, head, hair cap, coat/skirt and bag
 // batch plus a single "segment" batch (thighs, shins, feet, arms, hands,
@@ -160,10 +161,10 @@ export const FRONT=.85,HEEL=.09,HEEL_OFF=.55;
 const V=new Float64Array(12);
 // Two-bone IK in body space; writes elbow/knee to out[o..o+2] and the reachable end to out[e..e+2].
 function ik(out,s,o,e,tx,ty,tz,a,b,hx,hy,hz){
- let dx=tx-out[s],dy=ty-out[s+1],dz=tz-out[s+2],d=Math.hypot(dx,dy,dz)||1e-6;dx/=d;dy/=d;dz/=d;
+ let dx=tx-out[s],dy=ty-out[s+1],dz=tz-out[s+2],d=hypot(dx,dy,dz)||1e-6;dx/=d;dy/=d;dz/=d;
  d=Math.min(a+b-1e-4,Math.max(Math.abs(a-b)+1e-4,d));
  const ca=(a*a+d*d-b*b)/(2*a*d),sa=Math.sqrt(Math.max(0,1-ca*ca));
- const hd=hx*dx+hy*dy+hz*dz;let px=hx-hd*dx,py=hy-hd*dy,pz=hz-hd*dz;const pl=Math.hypot(px,py,pz)||1;px/=pl;py/=pl;pz/=pl;
+ const hd=hx*dx+hy*dy+hz*dz;let px=hx-hd*dx,py=hy-hd*dy,pz=hz-hd*dz;const pl=hypot(px,py,pz)||1;px/=pl;py/=pl;pz/=pl;
  out[o]=out[s]+a*(dx*ca+px*sa);out[o+1]=out[s+1]+a*(dy*ca+py*sa);out[o+2]=out[s+2]+a*(dz*ca+pz*sa);
  out[e]=out[s]+dx*d;out[e+1]=out[s+1]+dy*d;out[e+2]=out[s+2]+dz*d;
 }
@@ -246,7 +247,7 @@ export function posePerson(actor,look,gait,out,time=0){
  const browseW=weights.browse*(1-smooth(.35,.6,w)),chatW=weights.chat*(1-smooth(.1,.4,w));
  const stoop=cycle?0:(look.stoop||0)+(actor.lean||0),lean=cycle?(actor.bike.lean??.62):scooter?.25:.035*w+.2*r+.03*phoneLook+(1-w)*.01*Math.sin(clock*1.1)+stoop,twist=cycle?0:-.11*w*(1-.4*r)*Math.sin(phase);
  const yy=Math.cos(lean),yz=-Math.sin(lean);let xx=Math.cos(twist),xy=0,xz=Math.sin(twist);
- const d=xy*yy+xz*yz;xy-=d*yy;xz-=d*yz;const xl=Math.hypot(xx,xy,xz);xx/=xl;xy/=xl;xz/=xl;
+ const d=xy*yy+xz*yz;xy-=d*yy;xz-=d*yz;const xl=hypot(xx,xy,xz);xx/=xl;xy/=xl;xz/=xl;
  const zx=xy*yz-xz*yy,zy=xz*0-xx*yz,zz=xx*yy-xy*0;
  set(out,JOINT.spineX,xx,xy,xz);set(out,JOINT.spineY,0,yy,yz);set(out,JOINT.spineZ,zx,zy,zz);
  const bx=out[JOINT.pelvis],by=py-.026*H,bz=out[JOINT.pelvis+2];set(out,JOINT.base,bx,by,bz);
@@ -296,11 +297,11 @@ export function posePerson(actor,look,gait,out,time=0){
    if(actor.grip&&(cycle||scooter)){
     // Put the palm around the bar. A normal outstretched hand continues well
     // past its wrist target, which made riders look as if they missed the grips.
-    const dx=out[ej]-target[0],dy=out[ej+1]-target[1],dz=out[ej+2]-target[2],d=Math.hypot(dx,dy,dz)||1,back=Lh*.40;
+    const dx=out[ej]-target[0],dy=out[ej+1]-target[1],dz=out[ej+2]-target[2],d=hypot(dx,dy,dz)||1,back=Lh*.40;
     ik(out,sj,ej,wj,target[0]+dx/d*back,target[1]+dy/d*back,target[2]+dz/d*back,Lu,Lf,sgn*.35,-.6,.75);
     set(out,hj,target[0]-dx/d*.028,target[1]-dy/d*.028,target[2]-dz/d*.028);continue;
    }
-   const fx=out[wj]-out[ej],fy=out[wj+1]-out[ej+1],fz=out[wj+2]-out[ej+2],fl=Math.hypot(fx,fy,fz)||1;
+   const fx=out[wj]-out[ej],fy=out[wj+1]-out[ej+1],fz=out[wj+2]-out[ej+2],fl=hypot(fx,fy,fz)||1;
    set(out,hj,out[wj]+fx/fl*Lh,out[wj+1]+fy/fl*Lh,out[wj+2]+fz/fl*Lh);continue;
   }
   // Right hand held in front of the chest (phone) or reaching to a stall (browse):
@@ -311,9 +312,9 @@ export function posePerson(actor,look,gait,out,time=0){
   const beta=.18+w*(1-r)*(.14+.25*Math.max(0,alpha))+w*r*(1.12+.12*Math.sin(ph+.4))+chat*(side?.95+.25*Math.sin(clock*2.6):.1);
   const abd=.13+.03*(build-1)+r*.04;
   const ua=alpha+lean*.6,fa=ua+beta,sa=Math.sin(abd);
-  let ux=sgn*sa,uy=-Math.cos(ua),uz=-Math.sin(ua);const ul=Math.hypot(ux,uy,uz);ux/=ul;uy/=ul;uz/=ul;
+  let ux=sgn*sa,uy=-Math.cos(ua),uz=-Math.sin(ua);const ul=hypot(ux,uy,uz);ux/=ul;uy/=ul;uz/=ul;
   set(out,ej,out[sj]+ux*Lu,out[sj+1]+uy*Lu,out[sj+2]+uz*Lu);
-  let fx=sgn*sa*.4,fy=-Math.cos(fa),fz=-Math.sin(fa);const fl=Math.hypot(fx,fy,fz);fx/=fl;fy/=fl;fz/=fl;
+  let fx=sgn*sa*.4,fy=-Math.cos(fa),fz=-Math.sin(fa);const fl=hypot(fx,fy,fz);fx/=fl;fy/=fl;fz/=fl;
   set(out,wj,out[ej]+fx*Lf,out[ej+1]+fy*Lf,out[ej+2]+fz*Lf);
   set(out,hj,out[wj]+fx*Lh,out[wj+1]+fy*Lh,out[wj+2]+fz*Lh);
   if(hold>1e-3){
@@ -326,14 +327,14 @@ export function posePerson(actor,look,gait,out,time=0){
    if(hold<1){
     // Lerp the chain, then restore bone lengths from the shoulder down.
     for(let i=0;i<3;i++){out[ej+i]=S[i]+(out[ej+i]-S[i])*hold;out[wj+i]=S[3+i]+(out[wj+i]-S[3+i])*hold;out[hj+i]=S[6+i]+(out[hj+i]-S[6+i])*hold;}
-    relength(out,sj,ej,Lu);relength(out,ej,wj,Lf);relength(out,wj,hj,Math.min(Lh,Math.hypot(out[hj]-out[wj],out[hj+1]-out[wj+1],out[hj+2]-out[wj+2])));
+    relength(out,sj,ej,Lu);relength(out,ej,wj,Lf);relength(out,wj,hj,Math.min(Lh,hypot(out[hj]-out[wj],out[hj+1]-out[wj+1],out[hj+2]-out[wj+2])));
    }
   }
  }
  return out;
 }
 const S=new Float64Array(9);
-function relength(out,a,b,L){let dx=out[b]-out[a],dy=out[b+1]-out[a+1],dz=out[b+2]-out[a+2];const d=Math.hypot(dx,dy,dz)||1e-6;dx*=L/d;dy*=L/d;dz*=L/d;out[b]=out[a]+dx;out[b+1]=out[a+1]+dy;out[b+2]=out[a+2]+dz;}
+function relength(out,a,b,L){let dx=out[b]-out[a],dy=out[b+1]-out[a+1],dz=out[b+2]-out[a+2];const d=hypot(dx,dy,dz)||1e-6;dx*=L/d;dy*=L/d;dz*=L/d;out[b]=out[a]+dx;out[b+1]=out[a+1]+dy;out[b+2]=out[a+2]+dz;}
 
 // ---------- geometry ----------
 function lathe(profile,segments){const g=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),segments);g.computeVertexNormals();return g;}
@@ -612,9 +613,9 @@ export function createPersonBatch(capacity,options={}){
  }
  // Capsule segment from a to b (body space) with side-axis hint; ends extended to overlap joints.
  function seg(ax,ay,az,bx,by,bz,rx,rz,hx,hy,hz,ea,eb,rgb){
-  let yx=bx-ax,yy=by-ay,yz=bz-az;const L=Math.hypot(yx,yy,yz)||1e-6;yx/=L;yy/=L;yz/=L;
-  const d=hx*yx+hy*yy+hz*yz;let xx=hx-d*yx,xy=hy-d*yy,xz=hz-d*yz,xl=Math.hypot(xx,xy,xz);
-  if(xl<1e-5){xx=0;xy=0;xz=1;const d2=yz;xx-=d2*yx;xy-=d2*yy;xz-=d2*yz;xl=Math.hypot(xx,xy,xz)||1;}
+  let yx=bx-ax,yy=by-ay,yz=bz-az;const L=hypot(yx,yy,yz)||1e-6;yx/=L;yy/=L;yz/=L;
+  const d=hx*yx+hy*yy+hz*yz;let xx=hx-d*yx,xy=hy-d*yy,xz=hz-d*yz,xl=hypot(xx,xy,xz);
+  if(xl<1e-5){xx=0;xy=0;xz=1;const d2=yz;xx-=d2*yx;xy-=d2*yy;xz-=d2*yz;xl=hypot(xx,xy,xz)||1;}
   xx/=xl;xy/=xl;xz/=xl;const zx=xy*yz-xz*yy,zy=xz*yx-xx*yz,zz=xx*yy-xy*yx,len=L+ea+eb;
   if(far)write(meshes.lowSeg,cursor[LOW_SEG]++,xx*rx,xy*rx,xz*rx,yx*len,yy*len,yz*len,zx*rz,zy*rz,zz*rz,ax-yx*ea,ay-yy*ea,az-yz*ea,rgb);
   else write(meshes.seg,cursor[SEG]++,xx*rx,xy*rx,xz*rx,yx*len,yy*len,yz*len,zx*rz,zy*rz,zz*rz,ax-yx*ea,ay-yy*ea,az-yz*ea,rgb);
@@ -624,7 +625,7 @@ export function createPersonBatch(capacity,options={}){
  // `viewer` ({x,z}) selects each person's level by distance; without one everybody is drawn in full.
  function begin(viewer=null){cursor.fill(0);dogs.n=0;minX=minZ=minY=Infinity;maxX=maxZ=maxY=-Infinity;focus=viewer&&Number.isFinite(viewer.x)&&Number.isFinite(viewer.z)?viewer:null;}
  function draw(actor,look=actor,gait=actor,time=0){
-  const distance=focus?Math.hypot(actor.x-focus.x,actor.z-focus.z):0;
+  const distance=focus?hypot(actor.x-focus.x,actor.z-focus.z):0;
   if(distance>lod.hide)return false;
   far=distance>lod.detail;
   posePerson(actor,look,gait,J,time);start.set(cursor);
@@ -770,7 +771,7 @@ export function createPersonBatch(capacity,options={}){
    mesh.instanceMatrix.clearUpdateRanges?.();mesh.instanceColor.clearUpdateRanges?.();
    if(mesh.count){mesh.instanceMatrix.addUpdateRange?.(0,mesh.count*16);mesh.instanceColor.addUpdateRange?.(0,mesh.count*3);}
    // Bounds from body positions (+ reach of a fallen/striding person) instead of per-instance scans.
-   if(culled){mesh.boundingSphere??=new THREE.Sphere();if(minX>maxX)mesh.boundingSphere.makeEmpty();else{mesh.boundingSphere.center.set((minX+maxX)/2,(minY+maxY)/2+1,(minZ+maxZ)/2);mesh.boundingSphere.radius=Math.hypot(maxX-minX,maxZ-minZ,maxY-minY)/2+2.5;}}}
+   if(culled){mesh.boundingSphere??=new THREE.Sphere();if(minX>maxX)mesh.boundingSphere.makeEmpty();else{mesh.boundingSphere.center.set((minX+maxX)/2,(minY+maxY)/2+1,(minZ+maxZ)/2);mesh.boundingSphere.radius=hypot(maxX-minX,maxZ-minZ,maxY-minY)/2+2.5;}}}
   for(const attribute of [faceState,faceShape]){attribute.clearUpdateRanges();if(meshes.head.count)attribute.addUpdateRange(0,meshes.head.count*4);attribute.needsUpdate=true;}
  }
  const batch={group,meshes,list,begin,draw,end,joints:J,drawCalls:list.length,segmentsPerPerson:segPer,lod};

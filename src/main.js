@@ -1,5 +1,6 @@
 import './cache-bust.js';
 import {still} from './still-matrices.js';
+const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed)
 import {installBootArt} from './boot-art.js';import {expandCity} from './city-pack.js';import {createCinematic,pickShots} from './cinematic.js';import {createPerfOverlay} from './perf-overlay.js';import {surfaceTile,setSurfaceBridges} from './surface-tiles.js';import {expandMobility,dropWalksThroughBuildings,dropLateBridges,trimDeadEndsAtHouses,cutWalksAtKerbs} from './mobility-pack.js';installBootArt();
 import './style.css';
 import './loading-screen.css';
@@ -170,7 +171,7 @@ const driveCamera=createDriveCameraState();let cameraFov=DRIVE_FOV.min,cameraRol
 const roadRumble=createRumbleState();let cameraRumble=[0,0,0],surfaceNow={surface:'off',roughness:0},rumbleNow={bob:0,roll:0,pitch:0,intensity:0};
 // Photo-mapped traffic-light heads, for street-life to skip its generic per-approach posts where one already stands.
 const mappedSignalNear=f=>{const ls=(f?.lights||[]).filter(l=>l.kind==='traffic-light');if(!ls.length)return null;const g=new Map(),k=(x,z)=>Math.floor(x/10)+','+Math.floor(z/10);for(const l of ls){const key=k(l.x,l.z);if(!g.has(key))g.set(key,[]);g.get(key).push(l);}
- return (x,z)=>{const gx=Math.floor(x/10),gz=Math.floor(z/10);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const l of g.get((gx+i)+','+(gz+j))||[])if(Math.hypot(l.x-x,l.z-z)<9)return true;return false;};};
+ return (x,z)=>{const gx=Math.floor(x/10),gz=Math.floor(z/10);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const l of g.get((gx+i)+','+(gz+j))||[])if(hypot(l.x-x,l.z-z)<9)return true;return false;};};
 const blenderModels=()=>city?.id?.startsWith('copenhagen')&&new URLSearchParams(location.search).get('car')!=='classic'; // ?car=classic: the procedural models throughout
 let seasonCafes=null,cineRadio=false,cineRadioTimer=0,seasonal=null,vehicleBodies=null,blenderLoads=null,treeTrunks=null,cityModelPromise,surfaceStreamer=null,extensionStreamer=null,switchingStart=false,startVisitVersion=0,places=[],speciesTrees=null;const placeHidden=new Set();
 let birds=null,birdColonies=[],crowd=null; // gulls, pigeons, crows and sparrows from the city's map data (birds.js)
@@ -268,6 +269,9 @@ let post=null;if(!OFF.has('post')&&hdrTargets)try{post=createPostPipeline(render
 // Past the lowest resolution: ambient occlusion, then bloom and a smaller shadow map, then MSAA, then building detail range.
 let farCity=null; // the far-city skyline group (createFarCity)
 let shadowsHeld=false; // the governor's last step, taken mid-game: the sun's shadow map is left undrawn (below)
+// A phone remembers for a week how far down it had to step, and starts there: the stepping itself is the choppy part
+// (seconds of slow frames before each step), and it came back on every visit.
+const learntLevel=()=>{try{const [level,at]=(localStorage.getItem('quality-level')||'').split('|').map(Number);return Date.now()-at<7*864e5&&level>0&&level<=9?level:0;}catch{return 0;}};
 const governor=createQualityGovernor([
  ()=>{if(post)post.options.ao=false;},
  ()=>{if(post)post.options.bloom=false;sun.shadow.mapSize.set(1024,1024);sun.shadow.map?.dispose();sun.shadow.map=null;},
@@ -285,8 +289,8 @@ const governor=createQualityGovernor([
  // houses keep their detailed fronts, and the tiles their detailed level, only close by. Fewer triangles, draw calls
  // and uploads while driving; the street 100 m ahead is plainer.
  ()=>{for(const [k,v] of Object.entries({near:75,far:100,detail:75,shadow:50,building:60}))TILE_LOD[k]=Math.min(TILE_LOD[k],v);},
-],{cpuStep:3,cpuLast:PHONE?5:3,slowMs:PHONE?19:24}); /* phones: a step as soon as 30 fps is not held at the lowest resolution (24 ms, halved by the 30 fps pacer, was 21 fps: a real phone sat between the two, laggy, with nothing given up) */ // CPU-bound (draw calls): the LOD step first
-{const q=new URLSearchParams(location.search).get('quality'),n=q==='low'?9:q==='high'?0:q!==null&&q!==''&&!isNaN(+q)?+q:crashedLastStart?9:(matchMedia('(pointer:coarse)').matches?3:0);for(let i=0;i<n;i++)governor.update(99,{atMin:true,smoothed:99});} // ?quality=low (or 1-3 steps, or high). Phones start without AO, bloom, MSAA and with 1024 shadows: at full desktop quality they spent their first 30-40 s stepping down (resolution first, then one effect every 4-7 s) at a choppy frame rate, just as the player pulled away
+],{cpuStep:3,cpuLast:PHONE?5:3,slowMs:PHONE?19:24,holdSeconds:PHONE?2.5:4,settleSeconds:PHONE?2:3}); /* phones: 4.5 s a step, not 7 (a phone that needs every step spent its first 20 s of driving getting there) */ /* phones: a step as soon as 30 fps is not held at the lowest resolution (24 ms, halved by the 30 fps pacer, was 21 fps: a real phone sat between the two, laggy, with nothing given up) */ // CPU-bound (draw calls): the LOD step first
+{const q=new URLSearchParams(location.search).get('quality'),n=q==='low'?9:q==='high'?0:q!==null&&q!==''&&!isNaN(+q)?+q:crashedLastStart?9:(matchMedia('(pointer:coarse)').matches?Math.max(3,learntLevel()):0);for(let i=0;i<n;i++)governor.update(99,{atMin:true,smoothed:99});} // ?quality=low (or 1-3 steps, or high). Phones start without AO, bloom, MSAA and with 1024 shadows: at full desktop quality they spent their first 30-40 s stepping down (resolution first, then one effect every 4-7 s) at a choppy frame rate, just as the player pulled away
 let look=null,sagaLookBefore=null; // the look before a night saga (Fire Watch) turned it to night
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(11000,11000),groundPatches(new THREE.MeshStandardMaterial({color:'#94988b',roughness:1})));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;ground.receiveShadow=true;cityModel.add(ground);
 // Unmapped ground (yards, lots, verges): soft patches of worn grass and gravel instead of one flat grey.
@@ -466,12 +470,12 @@ function createFarCity(buildings){
   if(!cap)return;const P=new Float32Array(cap*3),F=new Float32Array(cap*3),Q=new Uint8Array(cap*3);let v=0,fx=0,fz=0,fr=0;
   const put=(x,y,z,nx,ny,nz,c)=>{const o=v*3;P[o]=x;P[o+1]=y;P[o+2]=z;F[o]=fx;F[o+1]=fz;F[o+2]=fr;Q[o]=c.r*255+.5;Q[o+1]=c.g*255+.5;Q[o+2]=c.b*255+.5;v++;};
   for(const b of list){const bb=b.bbox,cx=(bb[0]+bb[2])/2,cz=(bb[1]+bb[3])/2,ring=b.rings[0];if(!ring||ring.length<4)continue;
-   fx=cx;fz=cz;fr=Math.hypot(bb[2]-bb[0],bb[3]-bb[1])/2+1;let m=ring.length;if(ring[0][0]===ring[m-1][0]&&ring[0][1]===ring[m-1][1])m--;if(m<3)continue;
+   fx=cx;fz=cz;fr=hypot(bb[2]-bb[0],bb[3]-bb[1])/2+1;let m=ring.length;if(ring[0][0]===ring[m-1][0]&&ring[0][1]===ring[m-1][1])m--;if(m<3)continue;
    const flat=new Array(m*2);for(let i=0;i<m;i++){flat[i*2]=cx+(ring[i][0]-cx)*.985;flat[i*2+1]=cz+(ring[i][1]-cz)*.985;} // a hair inside the measured walls
    let area=0;for(let i=0,j=m-1;i<m;j=i++)area+=flat[j*2]*flat[i*2+1]-flat[i*2]*flat[j*2+1];if(Math.abs(area)<1e-6)continue;
    const h=Math.max(3,(b.height>2?Math.min(60,b.height):12)-.6),base=footprintBase(b.rings),top=base+h,s=area>0?1:-1;
    const k=Math.abs(Math.sin(bb[0]*12.9898+bb[1]*78.233)*43758.5453)%1,wall=wallColour.set(FALLBACK_WALLS[Math.floor(k*FALLBACK_WALLS.length)]);
-   for(let i=0;i<m;i++){const j=(i+1)%m,ax=flat[i*2],az=flat[i*2+1],bx=flat[j*2],bz=flat[j*2+1],dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz);if(l<1e-4)continue;
+   for(let i=0;i<m;i++){const j=(i+1)%m,ax=flat[i*2],az=flat[i*2+1],bx=flat[j*2],bz=flat[j*2+1],dx=bx-ax,dz=bz-az,l=hypot(dx,dz);if(l<1e-4)continue;
     const nx=s*dz/l,nz=-s*dx/l; // outward
     if(s>0){put(ax,base,az,nx,0,nz,wall);put(bx,top,bz,nx,0,nz,wall);put(bx,base,bz,nx,0,nz,wall);put(ax,base,az,nx,0,nz,wall);put(ax,top,az,nx,0,nz,wall);put(bx,top,bz,nx,0,nz,wall);}
     else{put(ax,base,az,nx,0,nz,wall);put(bx,base,bz,nx,0,nz,wall);put(bx,top,bz,nx,0,nz,wall);put(ax,base,az,nx,0,nz,wall);put(bx,top,bz,nx,0,nz,wall);put(ax,top,az,nx,0,nz,wall);}}
@@ -565,7 +569,7 @@ async function detailTile(group){
  let buildings;try{buildings=await buildTileInWorker(pending.array,pending.parts,pending.images);}catch(e){if(loadedTiles.get(t.file)===group){dropTile(t,group);tileFailedAt.set(t.file,performance.now());}throw e;}
  if(loadedTiles.get(t.file)!==group)return;
  // Nearest buildings land first; each lands on its own (no walk over the whole tile).
- const dist=b=>{const q=b.part.bbox;return Math.hypot((q[0]+q[2])/2-focus.x,(q[1]+q[3])/2-focus.z);};
+ const dist=b=>{const q=b.part.bbox;return hypot((q[0]+q[2])/2-focus.x,(q[1]+q[3])/2-focus.z);};
  const shells=new Map(group.userData.waiting.map(w=>[w.start,w])); // ids repeat within a tile; vertex starts do not
  // The tile's detailed buildings draw as a few batches (building-batches.js): allocated now, filled as buildings land.
  const batches=createBuildingBatches(buildings,textures,b=>shells.get(b.part.start)?.i??-1);batches.parts=[];
@@ -610,10 +614,10 @@ let trimAt=0,shadowTick=0,preShadow=0,keptPrograms=0,lastCpuMs=0;
 const surfaceMeshes=new Set(),SURFACE_RANGE=1000;
 function trimDraws(now){
  if(now<trimAt)return;trimAt=now+500;
- {const c=camera.position,range=SURFACE_RANGE+Math.max(0,c.y-30)*3;for(const m of surfaceMeshes){const b=m.geometry.boundingSphere;if(b)m.visible=Math.hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<range;}} // further from high up (aerial shots)
+ {const c=camera.position,range=SURFACE_RANGE+Math.max(0,c.y-30)*3;for(const m of surfaceMeshes){const b=m.geometry.boundingSphere;if(b)m.visible=hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<range;}} // further from high up (aerial shots)
  scene.traverse(o=>{if(o.castShadow&&(o.isMesh||o.isInstancedMesh)){let n=o.name,p=o.parent;while(!n&&p){n=p.name;p=p.parent;}if(n&&NO_SHADOW.test(n)&&!o.userData.keepShadow){o.castShadow=false;o.userData.castShadowWanted=false;}}}); /* castShadowWanted: the tile shadow culler turned them back on between trims */
  if(farCity){const cx=camera.position.x,cz=camera.position.z;for(const m of farCity.children){const b=m.geometry.boundingBox||(m.geometry.computeBoundingBox(),m.geometry.boundingBox);
-  const fx=Math.max(Math.abs(b.min.x-cx),Math.abs(b.max.x-cx)),fz=Math.max(Math.abs(b.min.z-cz),Math.abs(b.max.z-cz));m.visible=Math.hypot(fx,fz)>FAR_START;}}
+  const fx=Math.max(Math.abs(b.min.x-cx),Math.abs(b.max.x-cx)),fz=Math.max(Math.abs(b.min.z-cz),Math.abs(b.max.z-cz));m.visible=hypot(fx,fz)>FAR_START;}}
 }
 // The chase camera fades buildings in its way by switching their material to transparent: a different shader.
 // Both versions are compiled when a building arrives, so the first fade no longer stalls a frame.
@@ -638,7 +642,7 @@ async function loadPhoto(t){
 async function updatePhotos(){
  if(!aerialIndex)return;
  const range=Math.max(260,viewSpan*Math.max(1,captureFrame.w/captureFrame.h)*.55+120);
- const dist=t=>Math.hypot(Math.max(t.x-focus.x,0,focus.x-t.x-t.size),Math.max(t.z-focus.z,0,focus.z-t.z-t.size));
+ const dist=t=>hypot(Math.max(t.x-focus.x,0,focus.x-t.x-t.size),Math.max(t.z-focus.z,0,focus.z-t.z-t.size));
  await pool(aerialIndex.tiles.filter(t=>dist(t)<range).sort((a,b)=>dist(a)-dist(b)),4,loadPhoto);
  for(const t of aerialIndex.tiles){const m=photoTiles.get(t.file);if(m&&dist(t)>range+650){aerialGroup.remove(m);m.geometry.dispose();m.material.map.dispose();m.material.dispose();photoTiles.delete(t.file);}}
 }
@@ -696,7 +700,7 @@ async function visitStart(destination,button){
  }catch(error){console.error(error);toast(`Could not load ${destination.name}. Choose it again to retry.`,{important:true});}
  finally{switchingStart=false;button.textContent=label;button.removeAttribute('aria-busy');for(const b of buttons)b.disabled=false;}
 }
-function tileDistance(t,at=focus){const b=t.bbox;return Math.hypot(Math.max(b[0]-at.x,0,at.x-b[2]),Math.max(b[1]-at.z,0,at.z-b[3]));}
+function tileDistance(t,at=focus){const b=t.bbox;return hypot(Math.max(b[0]-at.x,0,at.x-b[2]),Math.max(b[1]-at.z,0,at.z-b[3]));}
 // One tile pass at a time. A call while one runs (e.g. stepping through starts) asks for one more pass after it.
 let tilePass=null,tilePassAgain=false;
 function updateTiles(){
@@ -821,7 +825,7 @@ function heldFoodTarget(){const hand=travelRenderer.hand();return hand?{x:hand.x
 function applyGullDrop(event){if(event?.drop)marketShop?.drop({hand:event.hand});}
 function announceGulls(){for(const message of gullEncounter.drainMessages())marketUI.say(message,{seconds:4});}
 // Once per snack: a gull that walks right up gets a mention.
-function noticeGulls(){const h=marketShop?.hand;if(!h||h.item.encounter==='gulls'||h.gull||!marketShop.lure()||!birds)return;if(birds.life.birds.some(b=>b.lured&&b.state==='ground'&&Math.hypot(b.x-car.x,b.z-car.z)<3.6)){h.gull=true;marketUI.say(`A gull has its eye on your ${h.item.name.toLowerCase()}.`);}}
+function noticeGulls(){const h=marketShop?.hand;if(!h||h.item.encounter==='gulls'||h.gull||!marketShop.lure()||!birds)return;if(birds.life.birds.some(b=>b.lured&&b.state==='ground'&&hypot(b.x-car.x,b.z-car.z)<3.6)){h.gull=true;marketUI.say(`A gull has its eye on your ${h.item.name.toLowerCase()}.`);}}
 function marketAction(){
  if(!canTalk()||!marketShop)return;
  if(gullEncounter.snapshot().phase==='chase'&&marketShop.hand?.item.encounter==='gulls'){
@@ -859,7 +863,7 @@ async function prefetchOtherEra(){
  const files=['city.pack','mobility.json','surface-index.json','landcover.json','trams.json','terrain.pack','anchors.json','boats.json','furniture.json','bus-corridors.json','duplicates.json','insets.json','recolour.json',...(other.era===1760?['era.json','stalls.json']:['parked.json','cafes.json','facades.json','rails.json'])]; // only what that era has (no 404s)
  for(const f of files)await get(f);
  const idx=await get('buildings3d-index.json').then(r=>r?.json()).catch(()=>null);
- const near=(idx?.tiles||[]).filter(t=>Math.hypot((t.bbox[0]+t.bbox[2])/2-car.x,(t.bbox[1]+t.bbox[3])/2-car.z)<500);
+ const near=(idx?.tiles||[]).filter(t=>hypot((t.bbox[0]+t.bbox[2])/2-car.x,(t.bbox[1]+t.bbox[3])/2-car.z)<500);
  for(const t of near)await get(t.file);
 }
 function eraJump(){
@@ -875,7 +879,7 @@ function showEraCard(era,hold=false){
  el.className='show';if(!hold)return;setTimeout(()=>{el.className='';},3200);
 }
 // An era arrival is named after the nearest place: the URL (?start=) and "Back on the road at …" need a real start, not "1760".
-const nearestPlaceName=(list=[],p)=>list.reduce((best,l)=>!best||Math.hypot(l.x-p.x,l.z-p.z)<Math.hypot(best.x-p.x,best.z-p.z)?l:best,null)?.name;
+const nearestPlaceName=(list=[],p)=>list.reduce((best,l)=>!best||hypot(l.x-p.x,l.z-p.z)<hypot(best.x-p.x,best.z-p.z)?l:best,null)?.name;
 function setStart(l){mobileControls?.release();if(started)cph?.teleported?.();peopleInteraction?.reset(world);marketShop?.reset();gullEncounter.reset();birds?.clearEncounter();cameraTransition=null;impacts.reset();crowd?.reset();finale.reset();startPoint=l;car=makeCar(l.x,l.z,l.heading??(l.name==='Senate Square'?0:-Math.PI/2+.17));if(city?.era===1760){car.front=3.3;car.back=3;} /* the coach and horses are 6.3 m: the horses' heads went into walls */car.distance=distance;if(travel)travel.reset(car,world);else travel=new PlayerTravel(car,world,{cars:()=>[...staticCars,...trafficCars],rides:()=>[...(knockables?.rideSources||[]),...(cyclists?.rideSources||[]),...(npcScooters?.rideSources||[])],obstacles:travelObstacles});peopleInteraction??=new PeopleInteraction(world,{context:()=>({cityName:city.name,era:city.era,landmarks:data?.landmarks||[]}),voiceEnabled:sound});playerCars.sync(travel);focus.set(car.x,0,car.z);cameraHeading=car.heading;tramSim?.reset(car);buses?.reset(car,tramSim?.obstacles);if(mobility){mobility.externalBodies=transitBodies();mobility.reset(car);}npcScooters?.reset(car);roadblock?.reset();police?.reset();marketLife?.reset();universityLife?.reset();terminalLife?.reset();$('district-label').textContent=(l.district||city.name||'').toUpperCase();carGroup.position.set(car.x,.1+groundAt(car.x,car.z),car.z);carGroup.rotation.y=car.heading;if(ready)updateTiles().catch(handleTileError);drawMinimap();}
 const aborted=e=>e?.name==='AbortError'||/abort/i.test(e?.message||''); // a download cancelled on purpose (the player jumped away), not a failure
 function handleTileError(e){if(aborted(e))return;console.error(e);if(!document.body.classList.contains('booting'))toast('Some scenery could not load. Nearby streets will retry.');} // not over the welcome card
@@ -1069,7 +1073,7 @@ function padTap(name){
 const gamepad=createGamepad({keys,tap:padTap,use:padUse,walk:()=>travel?.mode==='walk',active:()=>ready&&started&&!paused&&!mapOpen&&!police?.busted&&!cph?.blocking?.()});
 const prompts=createPrompts({storage:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},show:toast});
 function promptState(){
- let target=null;if(cph&&car)for(const t of cph.minimapTargets())if(!t.small){const d=Math.hypot(t.p[0]-car.x,t.p[1]-car.z);if(target===null||d<target)target=d;}
+ let target=null;if(cph&&car)for(const t of cph.minimapTargets())if(!t.small){const d=hypot(t.p[0]-car.x,t.p[1]-car.z);if(target===null||d<target)target=d;}
  return {started:started&&!cinematic&&!captureMode,busy:paused||mapOpen||!!police?.busted||!!police?.level||!!cph?.blocking?.()||cph?.timed?.()==='race'||!!peopleInteraction?.session||!!$('cph-paper'), /* never over a race (its countdown), a conversation or a chase */
   toast:$('toast').classList.contains('visible'),device:padInUse()?'pad':touchScreen?'touch':'keys',era:city?.era,mode:travel?.mode,speed:car?.speed||0,target,person:!!peopleInteraction?.snapshot()?.nearby,delivered:cph?.delivered?.()||0,canEra:!$('era-btn').hidden&&!cph?.timed?.()};
 }
@@ -1103,7 +1107,7 @@ function updateHUD(now){
  if(car.damage>.02)$('gear').textContent=`DAMAGE ${Math.round(car.damage*100)}% · R TO RECOVER`;
  if(!driving){$('gear').textContent=TRAVEL_MODES[travel.mode].label.toUpperCase();$('speed').title='Speed in kilometres per hour';}
  {const coach=city?.era===1760&&driving,g=$('coach-gait');if(g){if(g.hidden===coach)g.hidden=!coach;if(coach){const k=speed>60?4:speed>45?3:speed>25?2:speed>1?1:0,pace=['At rest','Walk','Trot','Canter','Gallop'][k];if(english($('coach-pace'))!==pace){$('coach-pace').textContent=pace;g.querySelectorAll('.coach-gait-shoes i').forEach((e,i)=>e.classList.toggle('on',i<k));}}}} // 1760: the horses' pace instead of a speedometer
- let nearest=data.landmarks[0],best=Infinity;for(const l of data.landmarks){const d=Math.hypot(l.x-car.x,l.z-car.z);if(d<best){best=d;nearest=l;}}$('district-label').textContent=nearest.district.toUpperCase();
+ let nearest=data.landmarks[0],best=Infinity;for(const l of data.landmarks){const d=hypot(l.x-car.x,l.z-car.z);if(d<best){best=d;nearest=l;}}$('district-label').textContent=nearest.district.toUpperCase();
  if(areaLabel){const caption=document.querySelector('.minimap-caption')?.firstChild,text=`${areaLabel(car.x,car.z,now)} `;if(caption&&caption.textContent!==text)caption.textContent=text;}
  const location=currentLocation();locationReadout.update(location);
  $('coordinates').textContent=`${location.coordinates.latitude.toFixed(6)}° N · ${location.coordinates.longitude.toFixed(6)}° E`;
@@ -1249,7 +1253,7 @@ function frame(now){
  {const sunOffset=look?look.current.sunOffset:new THREE.Vector3(-160,260,160),sf=shadowFrame(sunOffset);
   if(Math.abs(sun.shadow.camera.top-sf.halfHeight)>.5||Math.abs(sun.shadow.camera.right-sf.halfWidth)>.5){Object.assign(sun.shadow.camera,{left:-sf.halfWidth,right:sf.halfWidth,top:sf.halfHeight,bottom:-sf.halfHeight});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=sf.normalBias;}
   stableShadowTarget({x:focus.x-Math.sin(cameraHeading)*50,y:groundAt(focus.x,focus.z),z:focus.z-Math.cos(cameraHeading)*50},{width:sf.halfWidth*2,height:sf.halfHeight*2},sun.shadow.mapSize.x,sun.target.position,sunOffset);sun.position.copy(sun.target.position).add(sunOffset);}
- const cp=new THREE.Vector3(0,photoMode?0:65,-31).project(camera);$('cathedral-label').style.left=`${(cp.x*.5+.5)*captureFrame.w}px`;$('cathedral-label').style.top=`${(-cp.y*.5+.5)*captureFrame.h-15}px`;$('cathedral-label').style.opacity=car&&Math.hypot(car.x,car.z+31)<280&&cp.x>-1&&cp.x<1&&cp.y>-.65&&cp.y<.8&&cp.z<1?1:0;
+ const cp=new THREE.Vector3(0,photoMode?0:65,-31).project(camera);$('cathedral-label').style.left=`${(cp.x*.5+.5)*captureFrame.w}px`;$('cathedral-label').style.top=`${(-cp.y*.5+.5)*captureFrame.h-15}px`;$('cathedral-label').style.opacity=car&&hypot(car.x,car.z+31)<280&&cp.x>-1&&cp.x<1&&cp.y>-.65&&cp.y<.8&&cp.z<1?1:0;
  if(ready&&now-lastUI<=140)drawMinimap(); /* between HUD ticks: slide the minimap with the car every frame */
  if(now-lastUI>140&&ready){prompts.update(Math.min(.5,(now-lastUI)/1000),promptState());updateHUD(now);travelUI.update(travel,{started,paused,mapOpen,busted:police?.busted,hidden:captureMode});peopleUI.update(peopleInteraction?.snapshot(),{hidden:!canTalk()||captureMode||gullEncounter.snapshot().phase==='chase'});refreshMarketUI();noticeGulls();lastUI=now;}
  uploads.step(); // rationed GPU uploads for streamed tiles
@@ -1276,7 +1280,7 @@ function frame(now){
  // Resize before drawing: changing the pixel ratio clears the canvas, which flashed a blank frame when done after.
  if(started&&!FIXED)pacer.record(frameMs,dt);
  if(ready&&!FIXED&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
- if(ready&&!captureMode&&!FIXED&&governor.update(dt,resolution))console.info('Quality step',governor.level,'to hold the frame rate');
+ if(ready&&!captureMode&&!FIXED&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}
  look.update(dt,now/1000); // blends the active look and re-applies its sun offset after the shadow target above
  flushPeople(scene); // every crowd's instances into the shared person batches (person-model.js)
  const cpu1=performance.now();
@@ -1339,7 +1343,7 @@ async function boot(){
    // Photo-matched places (squares with their tram stop, trees and landmarks; scripts/place-build.mjs): measured heights,
    // register trees with species heights, and the buildings their landmarks replace.
    places=(await Promise.all((city.places||[]).map(p=>json(dataUrl(`places/${p}.json`)).catch(()=>null)))).filter(Boolean);
-   for(const pl of places){const inPlace=t=>Math.hypot(t.p[0]-pl.centre[0],t.p[1]-pl.centre[1])<pl.radius;
+   for(const pl of places){const inPlace=t=>hypot(t.p[0]-pl.centre[0],t.p[1]-pl.centre[1])<pl.radius;
     data.trees=[...data.trees.filter(t=>!inPlace(t)),...pl.trees.filter(inPlace)];for(const id of pl.hideBuildings||[])placeHidden.add(id);
     for(const t of roofIndex.tiles)for(const part of t.parts)if(pl.heights?.[part.id]&&!part.facade?.height)part.measuredHeight=pl.heights[part.id];}
    // The catalog lists every destination; only the requested region blocks startup.
@@ -1484,7 +1488,7 @@ async function boot(){
    await breathe();
    {const pd=parkedData&&await parkedData;if(pd){if(vehicleBodies)await vehicleBodies;parkedCars=createParkedCars(pd,{skip:(()=>{const bridges=new SpatialIndex(data.roads.filter(r=>/Silta/.test(r.kind||'')));return (x,z)=>!!bridges.at(x,z)||inWaterPolygons(data.water||[],x,z);})() /* none parked on bridges (Knippelsbro) or over water */,bodies:['hatchback','sedan','estate','crossover'].map(t=>({parts:vehicleBodyParts(t),spec:VEHICLE_SPECS[t]})).filter(b=>b.parts)});cityModel.add(parkedCars.group);}} /* not static obstacles: the car pushes them (parkedCars.step), walkers get their boxes (nearFurniture) */
    const mapped=furnitureData&&await furnitureData;let mappedFurniture=null;
-   if(mapped?.items)for(const pl of places)mapped.items=mapped.items.filter(i=>!(pl.dropFurniture||[]).some(([x,z,r])=>Math.hypot(i.x-x,i.z-z)<r)); // replaced by the place's own lamps and masts
+   if(mapped?.items)for(const pl of places)mapped.items=mapped.items.filter(i=>!(pl.dropFurniture||[]).some(([x,z,r])=>hypot(i.x-x,i.z-z)<r)); // replaced by the place's own lamps and masts
    if(mapped?.items&&city.id==='copenhagen')mapped.items.push(...hotdogItems()); // hot-dog stands on the squares (street-food.js)
    tidyFurniture(mapped,city,data,sea); // src/main-furniture.js
    await breathe();
@@ -1522,7 +1526,7 @@ async function boot(){
    let arrival=firstStart;if(eraArrival?.to===city.id){const {x,z}=firstStart,probe={x,z,heading:firstStart.heading??0,...(city.era===1760?{front:3.3,back:3}:{})},wet=(a,b)=>!world.roads.at(a,b)&&inWaterPolygons(world.water||[],a,b),open=!world.buildings.at(x,z)&&!wet(x,z),wedged=carSamples(probe).some(([a,b])=>world.collisionBuildings.at(a,b)||wet(a,b))||!!world.objects.overlap(probe);
     /* the street is open but the car's body is not (a corner in a house of the other century, or the coach's longer nose): the nearest clear lane spot within 60 m (12 of 1,500 spots driven today wedged the 1760 coach) */
     if(open&&wedged){const p=clearLaneSpot(probe,mobilityData.roads.edges);if(p)arrival={...firstStart,x:p.x,z:p.z,heading:p.heading};}
-    if(arrival===firstStart&&(!open||wedged)){const d=l=>Math.hypot(l.x-x,l.z-z);arrival=[...data.landmarks].sort((a,b)=>d(a)-d(b))[0]||firstStart;afterStart(1500,()=>toast(`That spot was ${city.era===1760?'harbour or houses in 1760':'built over by now'}: you arrive at ${arrival.name}.`));}}
+    if(arrival===firstStart&&(!open||wedged)){const d=l=>hypot(l.x-x,l.z-z);arrival=[...data.landmarks].sort((a,b)=>d(a)-d(b))[0]||firstStart;afterStart(1500,()=>toast(`That spot was ${city.era===1760?'harbour or houses in 1760':'built over by now'}: you arrive at ${arrival.name}.`));}}
    setStart(arrival);history.replaceState(null,'',startUrl(location,city,arrival));
    progress(58,'Preparing the driving map');await new Promise(r=>setTimeout(r,30));drawMapBase();
    progress(68,'Loading buildings and textures');focus.set(car.x,0,car.z);await Promise.all([ensureCityModel(),updateTiles()]);
@@ -1569,11 +1573,11 @@ async function boot(){
        for(const it of objs.items){if(!round(it)&&!it.rings?.length)continue;const b=round(it)?[it.x-it.radius,it.z-it.radius,it.x+it.radius,it.z+it.radius]:(it.bbox||bounds(it.rings));list.push({it,b,top:it.height??(it.tree?8:3),bbox:[b[0]-2.2,b[1]-2.2,b[2]+2.2,b[3]+2.2]});}
        index=new SpatialIndex(list,8);}
       const g=groundAt(x,z);for(const e of index.near(x,z)){const it=e.it;if(it.disabled||it.playerTaken||it.knocked||it.state==='down'||it.state==='flying')continue;if(y>g+e.top+.4)continue;
-       if(round(it)?Math.hypot(x-it.x,z-it.z)<it.radius+d:x>e.b[0]-d&&x<e.b[2]+d&&z>e.b[1]-d&&z<e.b[3]+d)return true;}
+       if(round(it)?hypot(x-it.x,z-it.z)<it.radius+d:x>e.b[0]-d&&x<e.b[2]+d&&z>e.b[1]-d&&z<e.b[3]+d)return true;}
       return false;};})(),
     setSky:name=>{if(look&&look.name!==name)look.set(name,{instant:true});},setSeason:name=>{switchSeason(name).catch(e=>console.warn('Season switch failed',e));},hud:cineHud,clearRoute:points=>parkedCars?.hideAlong?.(points),wait:(w=>w>0?[w,w]:[2.5,14])(+new URLSearchParams(location.search).get('cinewait')||0), /* ?cinewait=0.6: start each shot without waiting for the tiles (headless checks) */find:name=>{if(name.startsWith('tree:'))return seasonal?.anchors?.[name.slice(5)]||null;const p=detailPeople.find(p=>p.script===name);return p?[p.x,p.z]:null;}, /* tree:<square>: where its Christmas tree stands (seasons.js) */
     teleport:(x,z,heading)=>{if(heading===undefined){let best=null,d=Infinity;for(const n of mobility?.roads?.nodes||[]){const q=(n[0]-x)**2+(n[1]-z)**2;if(q<d){d=q;best=n;}}if(best)[x,z]=best;}setStart({name:'Cinematic',district:city.name,x,z,heading:heading??0});steerFrom=null;car.cinematic=true;},
-    place:(x,z,heading,speed)=>{const turn=steerFrom===null?0:Math.atan2(Math.sin(heading-steerFrom),Math.cos(heading-steerFrom));steerFrom=heading;car.steer+=(Math.max(-1,Math.min(1,turn*12))-car.steer)*.25;car.distance=(car.distance||0)+Math.hypot(x-car.x,z-car.z);car.x=x;car.z=z;car.heading=heading;car.speed=speed;car.cinematic=true;}});
+    place:(x,z,heading,speed)=>{const turn=steerFrom===null?0:Math.atan2(Math.sin(heading-steerFrom),Math.cos(heading-steerFrom));steerFrom=heading;car.steer+=(Math.max(-1,Math.min(1,turn*12))-car.steer)*.25;car.distance=(car.distance||0)+hypot(x-car.x,z-car.z);car.x=x;car.z=z;car.heading=heading;car.speed=speed;car.cinematic=true;}});
     cinematic.start();window.__cine=cinematic;if(FIXED)window.__cineFrame=(n=1,draw=true)=>{for(let k=0;k<n;k++){fixedNow+=1000/FIXED;fixedCall=true;skipRender=!draw||k<n-1&&draw==='last';try{frame(fixedNow);}finally{fixedCall=false;skipRender=false;}}return cinematic.debug;};},400); /* ?cinematic: trailer shots (cinematic.js); ?fixed=30: window.__cineFrame() steps them for a frame-by-frame capture */
    if(!helsinki)$('boot-place-label').textContent=`Your starting point in ${city.name}`;
    startPicker=createStartPicker({starts:data.landmarks,current:startPoint,onChange:previewStart});
