@@ -50,7 +50,6 @@ test('the painted bicycles lie on a track, and hardly a tree stands in one',()=>
 test('small pieces of paving in the carriageway are carriageway, and marked so they get no kerbstones',()=>{
  const road=new SpatialIndex(asphalt);
  for(const [x,z] of [[689.4,-104.8],[657.2,-119.9],[640.4,-127.8],[605.2,-144.5]])assert.ok(road.at(x,z),`asphalt over the piece at ${x}, ${z} on the north side of Kongens Nytorv`);
- const marked=city.pavement.filter(p=>p.inRoad),area=r=>Math.abs(r.reduce((s,p,i)=>s+p[0]*r[(i+1)%r.length][1]-r[(i+1)%r.length][0]*p[1],0))/2;
- assert.ok(marked.length>500&&marked.length<1500,`${marked.length} pavement polygons marked inRoad`);
- assert.ok(marked.every(p=>area(p.rings[0])<40),'only small ones');
+ const marked=city.pavement.filter(p=>p.inRoad); // the small pieces, and what kerb-fit.py cut off as pavement where the fill draws a lay-by
+ assert.ok(marked.length>800&&marked.length<3000,`${marked.length} of ${city.pavement.length} pavement polygons marked inRoad`);
 });

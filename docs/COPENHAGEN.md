@@ -245,6 +245,34 @@ frame rate). Three things were left that read as pieces:
 - **The track's shade.** The ground shader drew a track's asphalt at 1.9 against the carriageway's 1.6; on a phone at dusk
   every uneven meeting of the two was a brown patch. Now 1.72: the kerb and the painted bicycles mark the track.
 
+### The ground sweep (scripts/ground-sweep.py)
+
+2026-12-16, evening. Read-only: draws the surface chunks from above as the game shows them (top layer wins, 25 cm a
+pixel, paint left out, houses and water from city.pack) and counts, cell by cell, what reads as broken pavement.
+`--spots=<file>` writes every find with its place. 3.5 minutes. The whole map, this morning (e0d7215) against now:
+
+| find | what it is | morning | now |
+|---|---|---|---|
+| blob | paving under 20 m2 with carriageway or track on 80% of its edge | 2,390 | 851 |
+| stub | a piece of cycle track under 30 m2 | 3,799 | 410 |
+| sliver | paving under 1 m wide with carriageway or track along 60% of its edge | 4,244 (2.2 ha) | 1,938 (1.4 ha) |
+| hole | bare ground under 60 m2 shut in by surfaces, half its edge paving or road | 2,454 (3.5 ha) | 731 (1.1 ha) |
+| spike | carriageway under 1 m wide reaching into the paving | 2,861 | 2,200 |
+| speck | carriageway under 20 m2 with paving on 80% of its edge | 1,201 | 1,406 |
+| kerb | kerbstones with carriageway drawn on both sides | 10.8 km | 9.9 km |
+
+What the sweep led to in surface-fill.py, beside the small pieces above:
+- **Thin strips**: paving under 0.7 m wide with asphalt along 80% of its edge and nothing standing on it is carriageway,
+  whatever its length (3,154 strips): the rim of a road polygon cut back to a kerb, the line between a lane and a lay-by.
+- **Holes**: bare ground under 60 m2 beyond the fill's corridor, shut in by surfaces and houses and with paving or road
+  (not lawn) along half its edge, is paved: 5,800 patches, 7.7 ha. The terrain showed there, a dark dip between a
+  mapped pavement and a house front.
+- **inRoad** also marks a pavement polygon of which the fill draws 60% as carriageway: what kerb-fit.py cut off as
+  pavement where the fill then finds a lay-by. 1,486 polygons, no kerbstones along them.
+What is left is mostly under a metre: a line of asphalt just inside a pavement's edge (the spikes and specks, and most of
+the kerb metres: the kerb is in the right place there, the asphalt line behind it is not), blobs with a sign or a lamp
+on them, thin dividers kept whole. 1.90 M surface triangles.
+
 Also since 2026-11-24: kk-markings.py no longer paints the register's blue cycle fields (`Blå cykelfelt`: drawn solid,
 they came out as big blue slabs across junction mouths), surface-fill.py also paves unmapped quays (land within 12 m of
 the water and 30 m of a street; Nyhavn's canal head was bare ground), and `bin-spacing.py` keeps one Mapillary bin of
