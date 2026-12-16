@@ -25,7 +25,7 @@ Written:
                        track), or dropped where there is no room (wire lamps hang over the street and stay)
 Rerunnable: earlier output (kk-kerb-* roads, the 6.8 / 5.2 cm triangles, the cut pavements) is undone first.
 Then, in this order: road-walls, kk-shelters, kk-water-toilets, parked-cars + parked-lanes, surface-fill, kk-surfaces,
-kk-markings, furniture-ground, indoor-items, kerb-walks (docs/COPENHAGEN.md).
+cycle-tidy + surface-fill again, kk-markings, furniture-ground, indoor-items, kerb-walks (docs/COPENHAGEN.md).
 
   python3 scripts/kk-kerbs.py <wfs dir> copenhagen [--dry]
 """

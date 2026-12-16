@@ -125,6 +125,9 @@ def minus(a, parts):  # a less the union of parts; on a topology error (one cell
     except shapely.errors.GEOSException:
         cover = shapely.union_all(np.array([shapely.make_valid(g) for g in parts], dtype=object), grid_size=.001)
         return shapely.difference(shapely.make_valid(a), cover, grid_size=.001)
+def safe(op, a, b):  # the same for one geometry against another (a cell by Rigshospitalet once cycle-tidy.py had redrawn the tracks)
+    try: return op(a, b)
+    except shapely.errors.GEOSException: return op(shapely.make_valid(a), shapely.make_valid(b), grid_size=.001)
 def along_houses(g):
     hi = house_tree.query(g.buffer(WALL))
     if not len(hi): return False
@@ -164,11 +167,11 @@ for kx in range(math.floor(x0 / CELL), math.floor(x1 / CELL) + 1):
         road_fill = Polygon()
         if kerb_tree is not None and not fill.is_empty:
             ki = kerb_tree.query(cell.buffer(1))
-            pieces = fill.difference(unary_union(kerb_segs[ki]).buffer(.03, cap_style='flat', quad_segs=1)) if len(ki) else fill
+            pieces = safe(shapely.difference, fill, unary_union(kerb_segs[ki]).buffer(.03, cap_style='flat', quad_segs=1)) if len(ki) else fill
             roadish = [g for g in shapely.get_parts(pieces) if g.geom_type == 'Polygon' and g.area > .3 and carriageway(g) and not along_houses(g)]
             if roadish:
-                road_fill = unary_union(roadish).buffer(.04, join_style='mitre', mitre_limit=2).intersection(fill)  # back up to the kerb line
-                fill = fill.difference(road_fill)
+                road_fill = safe(shapely.intersection, unary_union(roadish).buffer(.04, join_style='mitre', mitre_limit=2), fill)  # back up to the kerb line
+                fill = safe(shapely.difference, fill, road_fill)
         v_all = []
         for geom, y, colour in ((fill, FILL_Y, COLOR), (road_fill, ROAD_Y, ASPHALT)):
             if geom.is_empty: continue

@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync,readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {SpatialIndex} from '../src/geo.js';
+
+// The cycle tracks as one layer (scripts/cycle-tidy.py): taken from the city's track edges and kerbs (Københavns Kommune's
+// WFS k101 vejkant), in place of the three overlapping layers the earlier scripts drew. Inside the map there is one
+// track layer at 5.2 cm less a mark; beyond its edge the tracks stay as surface-dissolve.mjs drew them.
+const dir=new URL('../public/cities/copenhagen/',import.meta.url),unzip=b=>b[0]===31&&b[1]===139?gunzipSync(b):b;
+const city=JSON.parse(unzip(readFileSync(new URL('city.pack',dir)))),E=city.extent;
+const lin=h=>[0,2,4].map(i=>{const c=parseInt(h.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;}),TRACK=lin('c8b8a5');
+const tracks=[];let old=0,cover=0;
+for(const r of JSON.parse(readFileSync(new URL('surface-index.json',dir)))){const b=unzip(readFileSync(new URL(r.file+'.pack',dir))),a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
+ for(let i=0;i+17<a.length;i+=18){const y=a[i+1],x=(a[i]+a[i+6]+a[i+12])/3,z=(a[i+2]+a[i+8]+a[i+14])/3,inside=Math.abs(x)<E-300&&Math.abs(z)<E-300;
+  const tan=[0,1,2].every(k=>Math.abs(a[i+3+k]-TRACK[k])<2e-3);
+  if(tan&&Math.abs(y-.05195)<2e-5)tracks.push({x,z,rings:[[[a[i],a[i+2]],[a[i+6],a[i+8]],[a[i+12],a[i+14]],[a[i],a[i+2]]]]});
+  else if(inside&&tan&&Math.abs(y-.05)<1e-4)old++;
+  else if(inside&&Math.abs(y-.053)<1e-4)cover++;}}
+const index=new SpatialIndex(tracks),on=(x,z)=>!!index.at(x,z);
+
+test('one layer of cycle track inside the map: none of the three it replaces, nor the paving laid over them',()=>{
+ assert.ok(tracks.length>35000&&tracks.length<80000,`${tracks.length} track triangles`); // 150,000 before, most of them overlapping
+ assert.equal(old,0,'OpenStreetMap strips at 5 cm');assert.equal(cover,0,'paving over old track at 5.3 cm');
+ assert.ok(existsSync(new URL('../cities/copenhagen/cycle-tidy-surfaces.npz',import.meta.url)),'the triangles it replaced are kept for a rerun');
+});
+
+test('one track where there were two side by side, none on the island beside a separated track or in a junction',()=>{
+ assert.ok(on(563.5,-48),'the track on the west side of Kongens Nytorv');
+ assert.ok(!on(566,-48),'the island between that track and the road');
+ assert.ok(on(365,-262.5),'the track on the south side of Gothersgade');
+ assert.ok(!on(365,-259.5),'the second strip that lay beside it');
+ assert.ok(!on(386.5,380.5),'the junction by Holmens Kanal');
+ assert.ok(!on(-686,148),'the junction at Jarmers Plads');
+ assert.ok(on(-760,-750),'Dronning Louises Bro');
+});
+
+test('the painted bicycles lie on a track, and hardly a tree stands in one',()=>{
+ const marks=JSON.parse(readFileSync(new URL('cycle-marks.json',dir))).marks.filter(([x,z])=>Math.abs(x)<E-300&&Math.abs(z)<E-300);
+ const off=marks.filter(([x,z])=>!on(x,z));
+ assert.ok(marks.length>2000&&off.length===0,`${off.length} of ${marks.length} painted bicycles off the track: ${JSON.stringify(off.slice(0,5))}`);
+ const trees=city.trees.filter(t=>on(t.p[0],t.p[1])).length;
+ assert.ok(trees<300,`${trees} trees on a track`); // 1,126 on the old strips: the city's edges pass the tree pits
+});

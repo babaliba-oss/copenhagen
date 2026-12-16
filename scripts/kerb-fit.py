@@ -24,7 +24,7 @@ Written:
                        all of them overdraw, and on a wide pavement a pale strip with bare ground behind it.)
   parked.json          the parked cars standing in the cut set aside (kept in kerb-fit.json, back on a rerun)
 Rerunnable: earlier output is undone first (--undo: only that; kk-kerbs.py runs it before it redraws its strips).
-Run after kk-kerbs.py, then surface-fill.py, kk-markings.py and kerb-walks.mjs.
+Run after kk-kerbs.py, then surface-fill.py, cycle-tidy.py, surface-fill.py again, kk-markings.py and kerb-walks.mjs.
 
   python3 scripts/kerb-fit.py <wfs dir> copenhagen [--dry]
   python3 scripts/kerb-fit.py --undo copenhagen
@@ -70,6 +70,9 @@ def triangles(polys):
     return np.asarray(out).reshape(-1, 3, 2)
 def layer(a, y, tol=2e-5): return np.all(np.abs(a[:, :, 1] - y) < tol, axis=1)
 
+if not DRY and os.path.exists(f'cities/{CID}/cycle-tidy-surfaces.npz'):  # scripts/cycle-tidy.py made one layer of the tracks: undone first (run it again after this)
+    import subprocess
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cycle-tidy.py'), '--undo', CID], check=True)
 city = json.loads(read(ROOT + 'city.pack'))
 parked = json.load(open(ROOT + 'parked.json', encoding='utf8'))
 # undo an earlier run

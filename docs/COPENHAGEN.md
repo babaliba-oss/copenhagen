@@ -106,6 +106,9 @@ python3 scripts/frb-furniture.py <frb dir> copenhagen   # Frederiksberg's bins, 
 python3 scripts/surface-fill.py copenhagen <kk data dir>/wfs && python3 scripts/kk-surfaces.py <kk data dir>/wfs copenhagen
                                                     # with the wfs dir: the street areas (vejflade) paved facade to facade and
                                                     # the carriageway's holes filled as road (below)
+python3 scripts/cycle-tidy.py <kk data dir>/wfs copenhagen && python3 scripts/surface-fill.py copenhagen <kk data dir>/wfs
+                                                    # the cycle tracks as one layer from the city's track edges (below);
+                                                    # the fill again paves what that drops
 python3 scripts/kk-markings.py <kk data dir>/wfs copenhagen
 node scripts/furniture-ground.mjs copenhagen && node scripts/indoor-items.mjs copenhagen
 python3 scripts/bin-spacing.py copenhagen           # one Mapillary bin per 8 m on each side of a street (below)
@@ -193,6 +196,38 @@ paved, 36.5 ha of carriageway. Whole pieces: cutting them 1.5 m from the walls w
 triangles. A rerun also counted the paint (kk-markings.py, 9.5 cm) as cover and left holes in the fill under every
 zebra on it, 49,000 more triangles each time: the paint is no longer cover, and kk-markings.py must follow every
 surface-fill.py (tests/kk-markings.test.mjs fails on paint over pavement otherwise). 1.95 M surface triangles.
+
+### The cycle tracks as one layer (scripts/cycle-tidy.py)
+
+2026-12-16. The tracks were drawn three times over: surface-dissolve.mjs's 2.2 m strip beside every road tagged
+cycleway=track (5 cm, off a carriageway as wide as its road class), kk-kerbs.py's track from the new kerb (5.2 cm, with
+paving at 5.3 cm over the old strip where it knew better) and kerb-fit.py's (the carriageway it cuts away, where a track
+edge lies beyond the kerb). Side by side they read as broken pavement: two strips with a sliver of paving between them
+(Gothersgade), track on the island between a separated track and the road (the west side of Kongens Nytorv), a strip
+left inside the carriageway between a road and its widening, loose pieces in junction mouths (Holmens Kanal, Jarmers
+Plads) and on wide pavements. 5,400 visible pieces of track inside the map, 2,650 of them under 15 m long.
+
+`cycle-tidy.py` takes the track from the city's own lines (k101 vejkant again): every track edge (`Cykelsti langs vej`),
+sampled each metre, looks 4.5 m to both sides. Another track edge there is the track's other side (a track set apart
+from the road has two edges); failing that the carriageway's kerb (`Kørevej`) is. The band between is the track: 33 ha.
+Of what was drawn before, it drops what lies within 3 m of a band and the far edge of a second strip beside one; what
+lies in a traffic lane, or has carriageway nearly all round it (70% of its edge) once cut along the kerbs; and the
+pieces under 20 m that those cuts leave or that the kerb scripts made. 12 ha in all, 19 ha stay as drawn. Only where
+surface-fill.py repaves the ground (5 m round a road, the street areas), so nothing is left bare: bridges over water,
+cycle paths through the parks, mapped cycle streets over 4.5 m wide (Dybbølsbro), Frederiksberg (no edges) and
+everything beyond the map's edge are untouched. One layer at 5.2 cm less 0.05 mm replaces the three and the 5.3 cm
+paving: 150,000 triangles became 54,000, the surface chunks 1.87 M (1.95 M). 2,660 visible pieces, 430 under 15 m.
+The painted bicycles follow (865 moved onto the track beside them, 236 dropped). Trees standing in a track: 1,126 ->
+176, the city's edges pass the tree pits; furniture on a track 3,965 -> 3,370 items, though the road signs among them
+went from 181 to 484 (kk-signs.py placed them on the 5.3 cm paving; it has not been rerun).
+
+It reads the fill's carriageway holes (6.8 cm less 0.05 mm) to tell a junction mouth, so it runs after a surface-fill.py
+and is followed by another, then kk-markings.py. The triangles it replaces are kept in
+`cities/copenhagen/cycle-tidy-surfaces.npz`; `cycle-tidy.py --undo copenhagen` puts them back exactly, and kerb-fit.py
+(so kk-kerbs.py too) runs that before its own undo. Two GEOS traps on the way: shrinking a buffered multipolygon back
+with mitred joins and a mitre limit of 2 dropped whole strips (the closing is rounded now and never returns less than
+it was given), and one fill cell threw a topology error on the redrawn tracks (surface-fill.py's differences fall back
+to a millimetre grid). tests/cycle-tidy.test.mjs.
 
 Also since 2026-11-24: kk-markings.py no longer paints the register's blue cycle fields (`Blå cykelfelt`: drawn solid,
 they came out as big blue slabs across junction mouths), surface-fill.py also paves unmapped quays (land within 12 m of
