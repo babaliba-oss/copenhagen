@@ -242,9 +242,12 @@ const gpuLostRecently=(()=>{try{return Date.now()-Number(localStorage.getItem('g
 const crashedLastStart=(()=>{try{const q=new URLSearchParams(location.search).has('quality'),t=Number(localStorage.getItem('boot-pending')||0);localStorage.setItem('boot-pending',String(Date.now()));return !q&&Date.now()-t<3*60e3;}catch{return false;}})();
 addEventListener('pagehide',()=>{try{localStorage.removeItem('boot-pending');}catch{}});
 const lowMemoryStart=gpuLostRecently||crashedLastStart;
-const PHONE=matchMedia('(pointer:coarse)').matches,maxPixelRatio=Math.min(devicePixelRatio,PHONE?2:1.5) /* phones: up to x2, reached only a step at a time while the frame rate holds (the sharpener, below) */,resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,PHONE?1:.75),start:PHONE?1.25:undefined,downCooldown:PHONE?1:1.5,downAfter:PHONE?1.5:0}); /* phones begin at 1.25 and come down a step a second: at 1.5 Daniel's phone (Android, Brave) drew its first seconds at 20 fps (x1.38 in its ?fps line) */ /* phones: never below 1 (0.75 on a 2.6x screen was a blur) */
+const PHONE=matchMedia('(pointer:coarse)').matches,SHARP=/[?&]sharp\b/.test(location.search),maxPixelRatio=Math.min(devicePixelRatio,PHONE&&SHARP?2:1.5) /* ?sharp on a phone: up to x2, a step at a time while the frame rate holds (the sharpener, below) */,resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,PHONE?1:.75),start:PHONE?1.25:undefined,downCooldown:PHONE?1:1.5,downAfter:PHONE?1.5:0}); /* phones begin at 1.25 and come down a step a second: at 1.5 Daniel's phone (Android, Brave) drew its first seconds at 20 fps (x1.38 in its ?fps line) */ /* phones: never below 1 (0.75 on a 2.6x screen was a blur) */
 const pacer=createFramePacer({enabled:PHONE&&!/[?&]fps60\b/.test(location.search)}); /* phones: the fastest even rate the game holds on this screen (60 or 30; on a 120 Hz screen 120, 60, 40 or 30), not a mix of frame lengths (frame-pacer.js) */
-const sharpener=createSharpener(resolution); // a phone holding its rate with room to spare gets its resolution back, a step at a time (adaptive-quality.js)
+// ?sharp: a phone holding its rate with room to spare gets its resolution back, a step at a time (adaptive-quality.js).
+// Asked for, not the default: it went live for an hour on 2026-12-16 while the pacer still held Daniel's phone at 40 fps
+// for other reasons, and whether a phone's graphics chip has the room is not known until one has shown its gpu time.
+const sharpener=createSharpener(resolution);
 renderer.setPixelRatio(resolution.scale);
 if(FIXED){captureMode=true;resolution.lock(1);renderer.setPixelRatio(1);globalThis.__skyClock=()=>frameNow;} /* frame-by-frame capture: full quality at the window's size, clouds on the trailer's clock */
 renderer.setSize(captureFrame.w,captureFrame.h);
@@ -644,8 +647,9 @@ function trimGround(now){
  for(const root of groundRoots)root.traverse(m=>{if(!m.isMesh||m.isInstancedMesh||m.isBatchedMesh)return;const b=m.geometry.boundingSphere;if(!b)return;const e=m.matrixWorld.elements;
   if(hypot(b.center.x+e[12]-c.x,b.center.z+e[14]-c.z)-b.radius>range){if(m.visible){m.visible=false;m.userData.groundTrim=true;}}else if(m.userData.groundTrim){m.visible=true;m.userData.groundTrim=false;}});
 }
+const reachProps=[]; // phones: single heavy models with a reach of their own (userData.reach, metres), hidden past it at street level
 function trimDraws(now){
- if(now<trimAt)return;trimAt=now+500;if(PHONE)trimGround(now);
+ if(now<trimAt)return;trimAt=now+500;if(PHONE){trimGround(now);const c=camera.position,low=c.y<25&&!captureMode&&!inspectionCamera&&!cinematic;for(const m of reachProps)m.visible=!low||hypot(m.position.x-c.x,m.position.z-c.z)<m.userData.reach;}
  {const c=camera.position,range=REACH.surface+Math.max(0,c.y-30)*3;for(const m of surfaceMeshes){const b=m.geometry.boundingSphere;if(b)m.visible=hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<range;}} // further from high up (aerial shots)
  scene.traverse(o=>{if(o.castShadow&&(o.isMesh||o.isInstancedMesh)){let n=o.name,p=o.parent;while(!n&&p){n=p.name;p=p.parent;}if(n&&NO_SHADOW.test(n)&&!o.userData.keepShadow){o.castShadow=false;o.userData.castShadowWanted=false;}}}); /* castShadowWanted: the tile shadow culler turned them back on between trims */
  if(farCity){const cx=camera.position.x,cz=camera.position.z;for(const m of farCity.children){const b=m.geometry.boundingBox||(m.geometry.computeBoundingBox(),m.geometry.boundingBox);
@@ -1317,9 +1321,9 @@ function frame(now){
   // A phone that has just fallen back from 60 fps to 30 gives something up for it, so that the next try at 60 can hold:
   // first the resolution, then the governor's next step. (Held at 30 the frame looks fast enough to both of them: an
   // Android phone sat at 30 with shadows and x1.13, and went back and forth between 30 and 60 as the street got heavier.)
-  if(pacer.slow>was&&!captureMode){sharpener.failed();if(!resolution.cpuBound&&resolution.drop()){renderer.setPixelRatio(resolution.scale);pacer.soon();} /* not the resolution when the processor is the limit: fewer pixels would only blur the picture */else if(governor.step()){console.info('Quality step',governor.level,'for 60 fps');pacer.soon();try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}}
+  if(pacer.slow>was&&!captureMode){if(SHARP)sharpener.failed();if(!resolution.cpuBound&&resolution.drop()){renderer.setPixelRatio(resolution.scale);pacer.soon();} /* not the resolution when the processor is the limit: fewer pixels would only blur the picture */else if(governor.step()){console.info('Quality step',governor.level,'for 60 fps');pacer.soon();try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}}
   // And the other way: at its full rate, on time and with the processor to spare, a sharper picture is tried.
-  else if(!captureMode&&!paused&&!mapOpen&&!cinematic){const move=sharpener.update(dt,{calm:pacer.slow?0:pacer.calm,late:pacer.late,frames:pacer.frames,cpu:cpuShown/pacer.interval});if(move){if(move!=='settled')renderer.setPixelRatio(resolution.scale);pacer.forgive();}}}
+  else if(SHARP&&!captureMode&&!paused&&!mapOpen&&!cinematic){const move=sharpener.update(dt,{calm:pacer.slow?0:pacer.calm,late:pacer.late,frames:pacer.frames,cpu:cpuShown/pacer.interval});if(move){if(move!=='settled')renderer.setPixelRatio(resolution.scale);pacer.forgive();}}}
  if(ready&&!FIXED&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
  if(ready&&!captureMode&&!FIXED&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}
  look.update(dt,now/1000); // blends the active look and re-applies its sun offset after the shadow target above
@@ -1329,7 +1333,7 @@ function frame(now){
  // Behind the opaque title art (loading and the start card, until the art is set aside) a frame every 400 ms is enough:
  // it still compiles and uploads what appears, without drawing the whole city 60 times a second under a picture.
  const covered=bootArtEl&&document.body.classList.contains('booting')&&!bootArtEl.classList.contains('aside')&&!CINEMATIC;
- if(holdDraw>0)holdDraw--;else if(!skipRender&&!(covered&&now-coveredDrawAt<400)){coveredDrawAt=now;if(post)post.render(scene,camera);else renderer.render(scene,camera);} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */
+ if(holdDraw>0)holdDraw--;else if(!skipRender&&!(covered&&now-coveredDrawAt<400)){coveredDrawAt=now;fpsMeter?.begin();if(post)post.render(scene,camera);else renderer.render(scene,camera);fpsMeter?.end();} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */
  const cpu2=performance.now();lastCpuMs=cpu2-cpu0;cpuShown+=(lastCpuMs-cpuShown)*.05;
  if(perfOverlay)perfOverlay.split(cpu1-cpu0,cpu2-cpu1); // game code vs. render submission: CPU- or GPU-bound
 }
@@ -1505,7 +1509,7 @@ async function boot(){
    await breathe();
    const GORM={x:1468,z:-256,yaw:1.134,half:[39,9]},gc=Math.cos(GORM.yaw),gs=Math.sin(GORM.yaw),inBerth=(x,z)=>{const dx=x-GORM.x,dz=z-GORM.z;return Math.abs(dx*gc-dz*gs)<GORM.half[0]+3&&Math.abs(dx*gs+dz*gc)<GORM.half[1]+3;};
    {const bd=boatData&&await boatData;if(bd){if(city.id==='copenhagen'&&Array.isArray(bd.boats))bd.boats=bd.boats.filter(b=>!inBerth(b[0],b[1]));boats=createBoats(bd,{waterY:CPH_WATER+(sea?.group?.position?.y||0),era:city.era,models:blenderLoads?await blenderLoads.boats:{},wet:(x,z)=>inWaterPolygons(data.water,x,z),bridge:city.era===1760?(()=>{const r=new SpatialIndex((data.roads||[]).filter(r=>r?.rings?.length));return (x,z)=>!!r.at(x,z);})():null /* the big 1760 ships keep clear of bridges */});cityModel.add(boats.group);}}
-   if(city.id==='copenhagen'){const here=city;afterStart(8000,()=>city===here&&loadColouredModel('/models/boats/hdms-gorm.glb').then(g=>{if(!g||city!==here){g?.dispose();return;}const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.15}));m.name='HDMS Gorm (easter egg)';
+   if(city.id==='copenhagen'){const here=city;afterStart(8000,()=>city===here&&loadColouredModel('/models/boats/hdms-gorm.glb').then(g=>{if(!g||city!==here){g?.dispose();return;}const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.15}));m.name='HDMS Gorm (easter egg)';m.userData.reach=600; /* phones: her 37k triangles were drawn from any street that looks her way, a kilometre of houses between (trimDraws) */reachProps.push(m);
     m.position.set(GORM.x,(waterAt(GORM.x,GORM.z)??CPH_WATER)-.1,GORM.z);m.rotation.y=GORM.yaw;m.castShadow=true;m.receiveShadow=true;cityModel.add(m);}).catch(e=>console.warn('HDMS Gorm:',e.message)));} /* 2 MB, uncompressed: after the start, not competing with the city's download */
    harbourBath=city.id==='copenhagen'?createHarbourBath({createPeople:createInstancedPeople}):null;if(harbourBath)cityModel.add(harbourBath.group);
    {const cd=cafeData&&await cafeData;if(cd){const c=createCafes(cd);cityModel.add(c.group);streetObstacles.push(...(c.obstacles||[]));

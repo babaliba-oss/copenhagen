@@ -703,13 +703,15 @@ figure too. `?procedural` turns the rigged and baked ones off.
   (17, 25 and 33 ms at 120 Hz), which reads as stutter at any average. Daniel's phone has a 120 Hz screen: it
   read "63 FPS, 15.9 ms (worst 17)" with frames of 8 and 17 ms mixed, and after the first fix (an even 60 when it is
   held) "58 FPS, 17.2 ms (worst 25)" and "43 FPS, 23.1 ms (worst 33)" on heavier streets, the same thing one step
-  down. It steps down when the last 3 s were late by more than a quarter of a refresh on average where the step
-  halves the rate, by a twentieth where it does not (60 to 40, 40 to 30), tries the rate above after 45 s and
-  doubles that wait (to 10 min) each time the trial fails. The screen's rate is read from the intervals between
+  down. It steps down when more than a quarter of the last 3 s of frames missed their slot where the step halves
+  the rate, more than a twentieth where it does not (60 to 40, 40 to 30), tries the rate above after 15 s and
+  doubles that wait (to 2 min) each time the trial fails. Late frames are counted, and a frame three refreshes
+  over or more is left out as a one-off (see 2026-12-16 below). The screen's rate is read from the intervals between
   callbacks (not multiples of 16.7 ms on a faster screen); callback times that jitter by more than a millisecond
   are taken for a 60 Hz screen. `?fps` shows the rate held ("40 cap") and "cpu": the game's own milliseconds per
-  frame, which next to the frame time says whether the processor or the graphics chip is the limit. `?fps60` turns
-  the pacer off. Fast desktop screens get no pacing: nothing was measured there.
+  frame, and "gpu": the graphics chip's milliseconds for it where the browser gives them
+  (EXT_disjoint_timer_query_webgl2, src/fps-meter.js). `?fps60` turns the pacer off. Fast desktop screens get no
+  pacing: nothing was measured there.
 - Shaders are compiled ahead for the target the scene is drawn into (`compileWhenReady(..., renderTarget)`,
   src/render-stability.js; main.js passes the post pipeline's scene target). three keys a program on the bound
   target (linear and untoned for a render target, sRGB and tone-mapped for the screen): compiled with the screen
@@ -784,17 +786,31 @@ figure too. `?procedural` turns the rigged and baked ones off.
   real phone here; the next thing to cut, if this is not enough, is the processor's share (traffic and walkers on
   alternate frames with their positions carried forward in between).
 - 2026-12-16: with that his phone held 60 at Kongens Have ("60 FPS, 16.7 ms (worst 17), 175 draws, 0.73M tris,
-  cpu 9.1, 60 cap, x1.00, q7"), and still "missing something to be more fluid". What was left to give back was
-  the picture: x1.00 is 840 x 380 pixels on a 2400 x 1080 screen, given up in the first heavy seconds and never
-  regained, because under a frame cap no frame is ever shorter than the cap and the resolution governor only
-  climbs on frames under 13 ms (true of any 60 Hz screen, desktops too: not changed there). The sharpener
-  (`createSharpener`, src/adaptive-quality.js) tries instead: rate held on time for 10 s and the game's code under
-  75% of the frame, then +0.25; frames late within 6 s (the pacer's `late`, from 0.6 s after the resize), back at
-  once and twice the wait before the next try (1 ... 10 min); a scale that failed twice is left alone for the
-  visit. Phones may now reach x2 (was x1.5). A frame-rate step down still drops the resolution to x1 first. On
-  phones one long frame no longer costs the old governor's 0.125 step (`downAfter` 1.5 s). In the test profile
-  (draws stubbed, so the graphics chip never objects): x1.25 twelve seconds after 60 fps is held, x1.5 at 33 s.
-  Also: a 25-60 ms buzz on a hard knock (`navigator.vibrate`, Android), when the camera's impact shake starts.
+  cpu 9.1, 60 cap, x1.00, q7"), and an hour later sat at "40 FPS, 25.0 ms (worst 25), 209 draws, 0.97M tris,
+  cpu 12.2, 40 cap" in Lille Kongensgade: "laggy again". The phone is a Pixel 10 Pro XL, which the day before had
+  drawn 1.7M triangles at 63 fps and 1.8M at 58. **The pacer was holding it down** (own bug, in since b3d890e on
+  the evening of the 15th, and the likelier cause of that evening's "30 cap" than the triangles): it compared the
+  mean lateness of a window, so one 45-70 ms frame (a tile landing, a collection) weighed as much as six that each
+  slipped a refresh. Two such frames in 3 s stepped 60 down to 40, one early in a trial of 60 ended the trial, and
+  the wait doubled to ten minutes. Simulated, a phone that draws its frames in 11-14 ms with one long frame every
+  6 s spent 81% of ten minutes below 60 fps (every 3 s: 95%); with late frames counted and one-offs left out, 0%.
+  Waits are 15 s doubling to 2 min. Tests: tests/frame-pacer.test.mjs ("long one-off frames ...").
+- Same day. `?sharp` (phones): the resolution comes back while the rate holds. Under a frame cap no frame is
+  shorter than the cap, so the resolution governor (which climbs on frames under 13 ms) never climbs: a phone
+  that gave its resolution up in its first heavy seconds stays at x1.00, about 840 x 400 pixels on a 2400 x 1080
+  screen (true of any 60 Hz screen, desktops too). The sharpener (`createSharpener`, src/adaptive-quality.js)
+  tries: rate held on time for 10 s and the game's code under 75% of the frame, then +0.25 (to x2); frames late
+  within 6 s (the pacer's `late`, from 0.6 s after the resize), back at once and twice the wait before the next
+  try; a scale that failed twice is left alone for the visit. It was the default for an hour, at the same time as
+  the pacer bug, and is asked for with `?sharp` until a phone's gpu time has been seen. On phones one long frame
+  no longer costs the old governor's 0.125 step (`downAfter` 1.5 s).
+- Same day, phones: moored boats are drawn to 420 m (650), and HDMS Gorm to 600 m at street level (`reachProps`):
+  85k and 37k triangles that every street pointing at Nyhavn or the Opera drew with houses between. A 25-60 ms
+  buzz on a hard knock (`navigator.vibrate`). What a phone frame in Lille Kongensgade is otherwise made of, every
+  step taken (1.19M): detailed fronts 300k (397k drawn, a third of it tops and undersides, and half of the rest
+  facing away from the camera: courtyard sides and far reveals), far tiles 108k, street surfaces 91k, post chunks
+  and pooled furniture 108k, terrain 66k; at Kongens Nytorv the square's crowd 86k and character models 80k.
+  `?keeparrays` (dev) keeps vertex arrays readable for such probes.
 - Near tiles draw waiting buildings from the merged shell with a per-part mask (src/tile-lod.js); a tile holds at
   most 256 parts for that to work.
 - Dev helpers (vite dev only): `openCityDrive.pick(nx,ny)` names what is under a screen point,

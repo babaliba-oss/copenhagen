@@ -73,6 +73,7 @@ export function floatMoorings(list,wet=(x,z)=>{const w=waterAt(x,z);return w!==n
  }
  return out;
 }
+const SHOWN=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches?420:650; // how far a chunk of moored boats is drawn (m, to its centre)
 export function createBoats(data,{waterY=-1.2,era=null,models={},wet=undefined,bridge=null}={}){
  const group=new THREE.Group();group.name='Boats';
  // The sea surface is drawn at the terrain's water level (sea.js drapes it 10 cm under waterAt); a fixed level
@@ -93,7 +94,8 @@ export function createBoats(data,{waterY=-1.2,era=null,models={},wet=undefined,b
  if(era===1760)for(const b of boats){if(b[3]!=='ship'&&!(b[3]==='wooden'&&b[4]>1.05))continue;const h=Math.abs(Math.sin(b[0]*12.9898+b[1]*78.233)*43758.5453)%1;
   if(models.amphion&&b[3]==='ship'&&h<.18)b[3]='amphion';else if(models.schooner&&(b[3]==='ship'?h<.6:h<.35))b[3]='schooner';
   else if(b[3]==='ship'){const big=h<.8?'frigate':'galleon';if(models[big]&&room(b,shipLen[big])&&clear(b,shipLen[big]))b[3]=big;}}
- // Chunked by 300 m and kind: chunks frustum-cull, hide past 1 km, and only those near the player bob.
+ // Chunked by 300 m and kind: chunks frustum-cull, hide past 650 m (phones 420: Nyhavn's 85k triangles of hulls were
+ // drawn from every street that points at it, houses between), and only those near the player bob.
  const chunks=new Map(),geos={...models}; // Blender models (scripts/blender/boats.py) where loaded
  for(const bt of boats){if(!BUILD[bt[3]])continue;const k=`${Math.floor(bt[0]/300)},${Math.floor(bt[1]/300)}`;if(!chunks.has(k))chunks.set(k,{list:{},x:0,z:0,n:0});const c=chunks.get(k);(c.list[bt[3]]??=[]).push(bt);c.x+=bt[0];c.z+=bt[1];c.n++;}
  const meshes=[],m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),s=new THREE.Vector3();
@@ -112,7 +114,7 @@ export function createBoats(data,{waterY=-1.2,era=null,models={},wet=undefined,b
  const ferryAt=(f,s)=>{let k=1;while(k<f.cum.length-1&&f.cum[k]<s)k++;const a=f.pts[k-1],b=f.pts[k],u=(s-f.cum[k-1])/Math.max(.01,f.cum[k]-f.cum[k-1]);return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,Math.atan2(-(b[0]-a[0]),-(b[1]-a[1]))];};
  let t=0;
  function placeMesh(im,list){const sink=im.userData.sink??.35;for(let i=0;i<list.length;i++){const b=list[i],x=b[0],z=b[1],sc=b[4],ph=x*.13+z*.07;e.set(Math.sin(t*.9+ph)*.025,b[2],Math.sin(t*.7+ph)*.035);b.wl??=level(x,z);m4.compose(v.set(x,b.wl-sink+Math.sin(t*1.1+ph)*.06,z),q.setFromEuler(e),s.set(sc,sc,sc));im.setMatrixAt(i,m4);}im.instanceMatrix.needsUpdate=true;}
- function place(player){for(const c of chunks.values()){const d=player?Math.hypot(c.x-player.x,c.z-player.z):0;const vis=d<650;for(const en of c.meshes){en.im.visible=vis;en.im.castShadow=d<350;if(vis&&d<400)placeMesh(en.im,en.list);}}}
+ function place(player){for(const c of chunks.values()){const d=player?Math.hypot(c.x-player.x,c.z-player.z):0;const vis=d<SHOWN;for(const en of c.meshes){en.im.visible=vis;en.im.castShadow=d<350;if(vis&&d<400)placeMesh(en.im,en.list);}}}
  for(const {im,list} of meshes){placeMesh(im,list);im.computeBoundingSphere();}
  let acc=0;
  return {group,update(dt,player){

@@ -5,14 +5,21 @@
 // and that reads as stutter whatever the average says. The pacer draws on every n-th refresh, the smallest n the game
 // keeps up with, and skips the refreshes between:
 //   60 Hz screen: 60 or 30 fps.   120 Hz: 120, 60, 40 or 30.   90 Hz: 90, 45 or 30.   144 Hz: 144, 72, 48 or 36.
-// It steps down when too many frames of the last few seconds were late, and after 45 s tries the next rate up for a
-// few seconds, keeping it if it holds. A trial that fails is itself a stutter, so each failure doubles the wait before
-// the next (45 s, 90 s, ... 10 min).
+// It steps down when too many frames of the last few seconds were late, and after 15 s tries the next rate up for a
+// few seconds, keeping it if it holds. A trial that fails is itself a stutter (half a second of it), so each failure
+// doubles the wait before the next (15 s, 30 s, 1 min, 2 min: no longer, the street ahead is a different load from the
+// one that failed, and the first step down of a visit is the start-up's own load).
 // How many late frames are too many depends on what the step costs: halving the rate (60 to 30) takes a quarter of
-// the frames late (frames averaging slowMs), a smaller step (60 to 40, 40 to 30) one in twenty (stepTol).
+// the frames late, a smaller step (60 to 40, 40 to 30) one in twenty (stepTol).
+// Late frames are counted, not timed. Until 2026-12-16 it was the mean lateness that was compared, and one 60 ms frame
+// (a tile landing, a collection) weighed as much as six that each slipped a refresh: two such frames in three seconds
+// took a phone from 60 to 40, one or two failed a trial of 60, and with the waits doubling to ten minutes a Pixel 10
+// Pro XL sat at "40 cap" in a street it had drawn at 60 the day before with twice the triangles. A frame three
+// refreshes over or more is a one-off, not the rate: it is left out, unless a tenth of the frames are like it (then
+// that is the rate).
 // On a fast screen the top rate is given up for good once it has not been held: no trials above ~60 fps.
 // even: use the screen's real rate (else every screen is taken for 60 Hz). main.js turns the pacer on for phones only.
-export function createFramePacer({enabled=true,even=true,slowMs=21,stepTol=.05,holdFor=3,retryEvery=45,retryMax=600,trialFor=4}={}){
+export function createFramePacer({enabled=true,even=true,slowMs=21,stepTol=.05,holdFor=3,retryEvery=15,retryMax=120,trialFor=4}={}){
  const halfTol=slowMs/16.7-1;
  let n=1,base=16.7,known=false,floor=1, // a frame on every n-th refresh of `base` ms; known: base is the screen's measured refresh; floor: no trials faster than this
   vsync=16.7,prev=0,last=0, // shortest callback interval seen (slowly forgotten), the previous callback, the last drawn frame
@@ -25,7 +32,11 @@ export function createFramePacer({enabled=true,even=true,slowMs=21,stepTol=.05,h
  const RATES=[75,90,100,120,144,165,240].map(hz=>({ms:1000/hz,on:0,off:0})),miss=(d,ms)=>Math.abs(d-Math.max(1,Math.round(d/ms))*ms);
  const sixty=()=>Math.max(1,Math.round(16.7/base)), // the n nearest 60 fps
   next=k=>k<sixty()?sixty():k+1,tol=k=>next(k)/k>=1.9?halfTol:stepTol,
-  window=()=>{wMs=wN=wT=0;};
+  buf=new Float32Array(720),window=()=>{wMs=wN=wT=0;};
+ // The share of the window's frames that would miss their slot at every k-th refresh (over it by 0.4 of a refresh or more).
+ const share=k=>{const count=Math.min(wN,buf.length);if(!count)return 0;const T=k*base,v=known?base:16.7;let late=0,jolt=0;
+  for(let i=0;i<count;i++){const over=(buf[i]-T)/v;if(over>2.5)jolt++;else if(over>.4)late++;}
+  return (late+(jolt>count*.1?jolt:0))/count;};
  return {
   // Held below about 60 fps (main.js gives quality up for it), and by how many steps.
   get half(){return n>sixty();},
@@ -33,13 +44,12 @@ export function createFramePacer({enabled=true,even=true,slowMs=21,stepTol=.05,h
   // The frame interval being held (ms), 0 when every refresh is drawn.
   get cap(){return n>1?n*base:0;},
   // For the sharpener (adaptive-quality.js). calm: seconds the rate has been held since it last changed or was put on
-  // trial. late: how late the frames of the current window are on average, in screen refreshes (0 on time; 1 when
-  // every frame slips a refresh), over `frames` frames. forgive(): start that window afresh, so the late frames of a
-  // resolution that was tried and taken back do not also cost a rate.
+  // trial. late: the share of the current window's `frames` frames that missed their slot (0 to 1). forgive(): start
+  // that window afresh, so the late frames of a resolution that was tried and taken back do not also cost a rate.
   get calm(){return trial>0?0:calm;},
   get interval(){return n*base;}, // ms between drawn frames at the rate being held
   get frames(){return wN;},
-  get late(){return wN?Math.max(0,(wMs-wN*n*base)/(wN*(known?base:16.7))):0;},
+  get late(){return share(n);},
   forgive(){window();},
   // true: skip this refresh (nothing is simulated or drawn). A frame is due half a refresh before its slot, so jitter in
   // the callback times does not push it to the next one.
@@ -54,16 +64,16 @@ export function createFramePacer({enabled=true,even=true,slowMs=21,stepTol=.05,h
   // frameMs: time since the last drawn frame; dt in seconds.
   record(frameMs,dt){
    if(!enabled||!(frameMs>0)||frameMs>250)return;
-   const T=n*base,v=known?base:16.7;wMs+=frameMs;wN++;wT+=dt;calm+=dt; // v: what a late frame slips by
-   if(trial>0){ // trying the next rate up: back down at once when it is clearly not held, or when the lateness allowed for the whole trial is used up
-    trial-=dt;const late=wMs-wN*T,t=tol(n);
-    if(late>t*v*trialFor*1000/T||wN>=20&&late/wN/v>t*1.5){n=next(n);trial=0;since=0;last=0;retry=Math.min(retry*2,retryMax);window();}
+   const T=n*base;if(wN<buf.length)buf[wN]=frameMs;wMs+=frameMs;wN++;wT+=dt;calm+=dt;
+   if(trial>0){ // trying the next rate up: back down at once when it is clearly not held, or when the late frames allowed for the whole trial are used up
+    trial-=dt;const t=tol(n),f=share(n),count=Math.min(wN,buf.length);
+    if(f*count>t*trialFor*1000/T||count>=30&&f>t*3){n=next(n);trial=0;since=0;last=0;retry=Math.min(retry*2,retryMax);window();}
     else if(trial<=0){trial=0;since=0;retry=retryEvery;window();}
     calm=0;return;
    }
-   if(wT>=holdFor){const mean=wMs/wN,was=n;window();
-    while((mean-n*base)/v>tol(n)&&next(n)*base<=35)n=next(n); // straight to the rate these frames fit: 20 ms frames on a 120 Hz screen go from 120 to 40, not by way of 60
-    if(n!==was){if(known)floor=sixty();since=0;last=0;calm=0;return;}}
+   if(wT>=holdFor){const was=n;
+    while(share(n)>tol(n)&&next(n)*base<=35)n=next(n); // straight to the rate these frames fit: 20 ms frames on a 120 Hz screen go from 120 to 40, not by way of 60
+    window();if(n!==was){if(known)floor=sixty();since=0;last=0;calm=0;return;}}
    if(n>floor&&(since+=dt)>retry){n=n-1<sixty()?1:n-1;trial=trialFor;last=0;calm=0;window();}
   },
   // Something was given up for the frame rate since the step down (main.js): the rate above is worth trying again soon.

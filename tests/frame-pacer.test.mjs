@@ -79,3 +79,21 @@ test('the pacer says how long its rate has been held and how late its frames are
  for(let i=0;i<30;i++)p.record(33.4,.0334);assert.ok(p.late>.9&&p.late<1.1,`every frame a refresh late: ${p.late}`);assert.equal(p.frames,30);
  feed(33.4,200);assert.equal(p.slow,1,'held at 30');assert.ok(p.calm<5,'and the count starts again');
 });
+test('long one-off frames (a tile landing) do not cost the rate; frames that keep slipping a refresh do',()=>{
+ // 12 ms frames on a 120 Hz screen (an even 60), and a 60 ms frame every second and a half: two in every 3 s window
+ const jolts=i=>i%90===89?60:i%11===0?7:12,p=createFramePacer(); // (an odd 7 ms frame shows the screen is a 120 Hz one)
+ play(p,{hz:120,cost:jolts,seconds:40});assert.ok(near(p.cap,16.7),`held at ${p.cap}`);assert.equal(p.slow,0,'still 60');
+ // one frame in fourteen takes 18 ms and is shown a refresh late (7%): that is the rate, and it goes to an even 40
+ const slips=i=>i%14===13?18:i%11===0?7:12,q=createFramePacer();
+ play(q,{hz:120,cost:slips,seconds:12});assert.equal(q.slow,1,'40');assert.ok(near(q.cap,25)); // (60 is tried again 15 s after the step down)
+ // but a tenth of the frames that long is the rate too (a device that only manages 15 fps is not "hitching")
+ const crawl=createFramePacer();for(let i=0;i<400;i++)crawl.record(66,.066);assert.equal(crawl.half,true);
+});
+test('a trial of the next rate up survives a long frame, and the waits stop doubling at two minutes',()=>{
+ // held at 40 by a heavy stretch, then light again with a 60 ms frame every second and a half
+ const p=createFramePacer({retryEvery:5});play(p,{hz:120,cost:i=>18+(i*7%5),seconds:10});assert.equal(p.slow,1);
+ play(p,{hz:120,cost:i=>i%90===89?60:12,seconds:12});assert.equal(p.slow,0,'60 again, the long frames notwithstanding');
+ const q=createFramePacer(),heavy=i=>15+(i*7%8),g=play(q,{hz:120,cost:heavy,seconds:520}),short=g.filter(x=>x[0]>9000&&Math.round(x[1])===17).map(x=>x[0]);
+ const trials=short.filter((t,i,a)=>!i||t-a[i-1]>1000).map(t=>Math.round(t/1000)),gaps=trials.slice(1).map((t,i)=>t-trials[i]);
+ assert.ok(gaps.length>=4,`trials at ${trials}`);assert.ok(Math.max(...gaps)<=125,`never more than two minutes apart: ${gaps}`);assert.ok(gaps[0]<gaps[1],'the first waits double');
+});
