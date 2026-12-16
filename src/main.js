@@ -22,7 +22,7 @@ import {setTramLivery} from './tram-model.js';
 import {setBusLivery,setBusBodies} from './bus-renderer.js';
 import {selectCity,useCity,pickStart,renameStarts,startUrl,dataUrl,registerCities,CITIES} from './cities.js';
 import {createStartPicker,pickerStep} from './start-picker.js';
-import {createAdaptiveResolution} from './adaptive-quality.js';
+import {createAdaptiveResolution,createSharpener} from './adaptive-quality.js';
 import {createQualityGovernor} from './quality-governor.js';
 import {makeCar,driveStep,simulationSteps,settleOnGround,carSamples,PLAYER_MAX_SPEED,displayedSpeedKmh} from './physics.js';
 import {startSurfaces,laneStart} from './start-placement.js';
@@ -166,7 +166,7 @@ const $=id=>document.getElementById(id);
 const keys=new Set();
 let data,world,car,startPoint,roofIndex,surfaceIndex,aerialIndex,ready=false,started=false,paused=false,mapOpen=false;
 let angryDrivers=null,photoMode=false,captureMode=false,captureBadgeTimer=0,highCamera=false,chaseCamera=true,cameraLook=0,mobility,streetLife,tramSim,tramRenderer,cameraHeading=0,cathedralModel,harbour;
-const driveCamera=createDriveCameraState();let cameraFov=DRIVE_FOV.min,cameraRoll=0,cameraShake=[0,0,0];
+const driveCamera=createDriveCameraState();let cameraFov=DRIVE_FOV.min,cameraRoll=0,cameraShake=[0,0,0],shakeWas=0;
 // Cobblestone rumble (src/road-surface.js): mapped sett polygons bounce the car body and, at half amplitude, the drive camera.
 const roadRumble=createRumbleState();let cameraRumble=[0,0,0],surfaceNow={surface:'off',roughness:0},rumbleNow={bob:0,roll:0,pitch:0,intensity:0};
 // Photo-mapped traffic-light heads, for street-life to skip its generic per-approach posts where one already stands.
@@ -242,8 +242,9 @@ const gpuLostRecently=(()=>{try{return Date.now()-Number(localStorage.getItem('g
 const crashedLastStart=(()=>{try{const q=new URLSearchParams(location.search).has('quality'),t=Number(localStorage.getItem('boot-pending')||0);localStorage.setItem('boot-pending',String(Date.now()));return !q&&Date.now()-t<3*60e3;}catch{return false;}})();
 addEventListener('pagehide',()=>{try{localStorage.removeItem('boot-pending');}catch{}});
 const lowMemoryStart=gpuLostRecently||crashedLastStart;
-const PHONE=matchMedia('(pointer:coarse)').matches,maxPixelRatio=Math.min(devicePixelRatio,1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,PHONE?1:.75),start:PHONE?1.25:undefined,downCooldown:PHONE?1:1.5}); /* phones begin at 1.25 and come down a step a second: at 1.5 Daniel's phone (Android, Brave) drew its first seconds at 20 fps (x1.38 in its ?fps line) */ /* phones: never below 1 (0.75 on a 2.6x screen was a blur) */
+const PHONE=matchMedia('(pointer:coarse)').matches,maxPixelRatio=Math.min(devicePixelRatio,PHONE?2:1.5) /* phones: up to x2, reached only a step at a time while the frame rate holds (the sharpener, below) */,resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,PHONE?1:.75),start:PHONE?1.25:undefined,downCooldown:PHONE?1:1.5,downAfter:PHONE?1.5:0}); /* phones begin at 1.25 and come down a step a second: at 1.5 Daniel's phone (Android, Brave) drew its first seconds at 20 fps (x1.38 in its ?fps line) */ /* phones: never below 1 (0.75 on a 2.6x screen was a blur) */
 const pacer=createFramePacer({enabled:PHONE&&!/[?&]fps60\b/.test(location.search)}); /* phones: the fastest even rate the game holds on this screen (60 or 30; on a 120 Hz screen 120, 60, 40 or 30), not a mix of frame lengths (frame-pacer.js) */
+const sharpener=createSharpener(resolution); // a phone holding its rate with room to spare gets its resolution back, a step at a time (adaptive-quality.js)
 renderer.setPixelRatio(resolution.scale);
 if(FIXED){captureMode=true;resolution.lock(1);renderer.setPixelRatio(1);globalThis.__skyClock=()=>frameNow;} /* frame-by-frame capture: full quality at the window's size, clouds on the trailer's clock */
 renderer.setSize(captureFrame.w,captureFrame.h);
@@ -1243,6 +1244,9 @@ function frame(now){
    marker.position.set(car.x,.14+(car.deckY??groundAt(car.x,car.z)),car.z);marker.material.opacity=started?.18:.4;
    // Drive-camera feel (src/driving-camera.js): springy heading lag, Q/E look, roll, speed FOV and impact shake.
    driveCamera.heading=cameraHeading;const cam=stepDriveCamera(driveCamera,car,dt,{lookTarget:keys.has('KeyQ')?1.4:keys.has('KeyE')?-1.4:0,drive:chaseCamera&&started,maxSpeed:PLAYER_MAX_SPEED,rumble:{bob:(rumbleNow.cameraBob||0)*(captureMode?.6:1),roll:(rumbleNow.cameraRoll||0)*(captureMode?.6:1)}}); // camera gets its own gentle sway, not the body's jiggle
+   // A hard knock is felt in the hand too (phones that can: Android): a 25-60 ms buzz when the camera's impact shake starts.
+   if(PHONE&&started&&!paused&&driveCamera.shake>shakeWas+.1&&!matchMedia('(prefers-reduced-motion:reduce)').matches)try{navigator.vibrate?.(Math.round(20+driveCamera.shake*40));}catch{}
+   shakeWas=driveCamera.shake;
    cameraHeading=driveCamera.heading;cameraLook=cam.look;cameraFov=cam.fov;cameraRoll=cam.roll;cameraShake=captureMode?[0,0,0]:cam.offset;cameraRumble=cam.rumble; // capture mode keeps 60% cobble rumble, no impact shake
    const ahead=started?11+Math.abs(car.speed)*.5:0;
    const target=new THREE.Vector3(car.x-Math.sin(cameraHeading)*ahead,0,car.z-Math.cos(cameraHeading)*ahead);
@@ -1313,7 +1317,9 @@ function frame(now){
   // A phone that has just fallen back from 60 fps to 30 gives something up for it, so that the next try at 60 can hold:
   // first the resolution, then the governor's next step. (Held at 30 the frame looks fast enough to both of them: an
   // Android phone sat at 30 with shadows and x1.13, and went back and forth between 30 and 60 as the street got heavier.)
-  if(pacer.slow>was&&!captureMode){if(!resolution.cpuBound&&resolution.drop()){renderer.setPixelRatio(resolution.scale);pacer.soon();} /* not the resolution when the processor is the limit: fewer pixels would only blur the picture */else if(governor.step()){console.info('Quality step',governor.level,'for 60 fps');pacer.soon();try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}}}
+  if(pacer.slow>was&&!captureMode){sharpener.failed();if(!resolution.cpuBound&&resolution.drop()){renderer.setPixelRatio(resolution.scale);pacer.soon();} /* not the resolution when the processor is the limit: fewer pixels would only blur the picture */else if(governor.step()){console.info('Quality step',governor.level,'for 60 fps');pacer.soon();try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}}
+  // And the other way: at its full rate, on time and with the processor to spare, a sharper picture is tried.
+  else if(!captureMode&&!paused&&!mapOpen&&!cinematic){const move=sharpener.update(dt,{calm:pacer.slow?0:pacer.calm,late:pacer.late,frames:pacer.frames,cpu:cpuShown/pacer.interval});if(move){if(move!=='settled')renderer.setPixelRatio(resolution.scale);pacer.forgive();}}}
  if(ready&&!FIXED&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
  if(ready&&!captureMode&&!FIXED&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}
  look.update(dt,now/1000); // blends the active look and re-applies its sun offset after the shadow target above

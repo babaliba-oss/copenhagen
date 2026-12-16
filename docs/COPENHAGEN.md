@@ -783,6 +783,18 @@ figure too. `?procedural` turns the rigged and baked ones off.
   surfaces 114k, terrain 97k (indexed), post chunks 87k, moored boats 75k, far parked cars 47k. Not measured on a
   real phone here; the next thing to cut, if this is not enough, is the processor's share (traffic and walkers on
   alternate frames with their positions carried forward in between).
+- 2026-12-16: with that his phone held 60 at Kongens Have ("60 FPS, 16.7 ms (worst 17), 175 draws, 0.73M tris,
+  cpu 9.1, 60 cap, x1.00, q7"), and still "missing something to be more fluid". What was left to give back was
+  the picture: x1.00 is 840 x 380 pixels on a 2400 x 1080 screen, given up in the first heavy seconds and never
+  regained, because under a frame cap no frame is ever shorter than the cap and the resolution governor only
+  climbs on frames under 13 ms (true of any 60 Hz screen, desktops too: not changed there). The sharpener
+  (`createSharpener`, src/adaptive-quality.js) tries instead: rate held on time for 10 s and the game's code under
+  75% of the frame, then +0.25; frames late within 6 s (the pacer's `late`, from 0.6 s after the resize), back at
+  once and twice the wait before the next try (1 ... 10 min); a scale that failed twice is left alone for the
+  visit. Phones may now reach x2 (was x1.5). A frame-rate step down still drops the resolution to x1 first. On
+  phones one long frame no longer costs the old governor's 0.125 step (`downAfter` 1.5 s). In the test profile
+  (draws stubbed, so the graphics chip never objects): x1.25 twelve seconds after 60 fps is held, x1.5 at 33 s.
+  Also: a 25-60 ms buzz on a hard knock (`navigator.vibrate`, Android), when the camera's impact shake starts.
 - Near tiles draw waiting buildings from the merged shell with a per-part mask (src/tile-lod.js); a tile holds at
   most 256 parts for that to work.
 - Dev helpers (vite dev only): `openCityDrive.pick(nx,ny)` names what is under a screen point,

@@ -76,3 +76,40 @@ test('quality governor: step() takes the next step at once, until none is left',
  const done=[];const g=createQualityGovernor([()=>done.push('a'),()=>done.push('b')]);
  assert.equal(g.step(),true);assert.equal(g.step(),true);assert.equal(g.step(),false);assert.deepEqual(done,['a','b']);assert.equal(g.level,2);
 });
+
+test('sharpener: a held frame rate with the processor to spare gets its resolution back a step at a time',async()=>{
+ const {createSharpener}=await import('../src/adaptive-quality.js');
+ const r=createAdaptiveResolution({max:2,min:1,start:1}),s=createSharpener(r);
+ const tick=(seconds,pace,dt=1/60)=>{const seen=[];for(let t=0;t<seconds;t+=dt){const m=s.update(dt,pace);if(m)seen.push(m);}return seen;};
+ assert.deepEqual(tick(5,{calm:5,late:0,frames:100,cpu:.5}),[],'not before the rate has been held for 10 s');
+ assert.deepEqual(tick(5,{calm:12,late:0,frames:100,cpu:.9}),[],'nor with the processor short');
+ assert.deepEqual(tick(.5,{calm:12,late:0,frames:100,cpu:.5}),['up']);assert.equal(r.scale,1.25);assert.equal(s.trying,true);
+ {const seen=[];for(let t=0;t<.3;t+=1/60){const m=s.update(1/60,seen.length?{calm:12,late:0,frames:5,cpu:.5}:{calm:12,late:2,frames:30,cpu:.5});if(m)seen.push(m);} // main.js starts the pacer's window afresh on 'settled'
+  assert.deepEqual(seen,['settled'],'the long frame of the resize itself does not count');}
+ assert.deepEqual(tick(8,{calm:12,late:.02,frames:150,cpu:.5}),[],'an odd late frame is not a failure');assert.equal(s.trying,false);assert.equal(r.scale,1.25,'kept');
+ let seen=tick(60,{calm:30,late:0,frames:150,cpu:.5});assert.deepEqual(seen.filter(m=>m==='up'),['up','up','up'],'on up to the maximum, a step every 17 s');assert.equal(r.scale,2);
+ assert.deepEqual(tick(30,{calm:30,late:0,frames:150,cpu:.5}),[],'and no further');
+});
+test('sharpener: a step that makes frames late is taken back at once, and the next try waits twice as long',async()=>{
+ const {createSharpener}=await import('../src/adaptive-quality.js');
+ const r=createAdaptiveResolution({max:2,min:1,start:1}),s=createSharpener(r);
+ const tick=(seconds,pace,dt=1/60)=>{const seen=[];for(let t=0;t<seconds;t+=dt){const m=s.update(dt,pace);if(m)seen.push(m);}return seen;};
+ const good={calm:30,late:0,frames:150,cpu:.5};
+ assert.deepEqual(tick(1,good),['up','settled']);assert.equal(r.scale,1.25);
+ assert.deepEqual(tick(.1,{calm:0,late:.1,frames:60,cpu:.5}),[],'too few frames to tell');
+ assert.deepEqual(tick(.1,{calm:0,late:.1,frames:95,cpu:.5}),['down']);assert.equal(r.scale,1,'back');assert.equal(s.trying,false);
+ assert.deepEqual(tick(115,good),[],'two minutes before the next try');assert.deepEqual(tick(10,good).slice(0,1),['up']);
+ tick(1,good);assert.deepEqual(tick(.1,{calm:0,late:.6,frames:22,cpu:.5}),['down'],'plainly too much shows in a third of a second');
+ assert.deepEqual(tick(235,good),[],'four minutes now');
+ assert.deepEqual(tick(700,good),[],'x1.25 was too much twice: not tried again this visit');
+ const q=createAdaptiveResolution({max:2,min:1,start:1}),u=createSharpener(q);u.failed();assert.equal(u.update(1/60,good),'up','a rate lost before anything was gained (the first heavy seconds) costs no wait');
+ for(let t=0;t<8;t+=1/60)u.update(1/60,good);u.failed();let ups=0;for(let t=0;t<110;t+=1/60)if(u.update(1/60,good)==='up')ups++;assert.equal(ups,0,'a frame-rate step down after a step up counts as a failed try');
+ const l=createAdaptiveResolution({max:2,min:1,start:1});l.lock(1);const v=createSharpener(l);assert.equal(v.update(1,good),null,'not while a capture holds the scale');
+});
+
+test('downAfter: one long frame does not cost a step, a second and a half of slow frames does',()=>{
+ const r=createAdaptiveResolution({max:2,min:1,start:1.5,downAfter:1.5,downCooldown:1});
+ run(r,16.7,5);r.update(50,.05);run(r,16.7,3);assert.equal(r.scale,1.5,'a landing tile');
+ run(r,22,1);assert.equal(r.scale,1.5,'not yet');run(r,22,1.5);assert.ok(r.scale<1.5,'sustained');
+ const d=createAdaptiveResolution({max:2,min:1,start:1.5,downCooldown:1});run(d,16.7,5);d.update(50,.05);d.update(16.7,.0167);assert.ok(d.scale<1.5,'without it (desktop) the same frame steps down, as before');
+});

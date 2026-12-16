@@ -72,3 +72,10 @@ test('90 Hz is held at 45, which neither the pacer nor the resolution takes for 
  const p=createFramePacer({slowMs:19});assert.deepEqual(after(play(p,{hz:90,cost:i=>9+(i*7%6),seconds:20}),8),[22]);
  assert.equal(p.half,false);assert.ok(near(p.effective(22.2),16.7),`effective ${p.effective(22.2)}`);
 });
+test('the pacer says how long its rate has been held and how late its frames are (for the sharpener)',()=>{
+ const p=createFramePacer();let t=0;const feed=(ms,count)=>{for(let i=0;i<count;i++){t+=ms;p.skip(t);p.record(ms,ms/1000);}};
+ feed(16.7,300);assert.ok(p.calm>4.9&&p.calm<5.1,`calm ${p.calm}`);assert.ok(p.late<.01);assert.equal(p.interval,16.7);
+ feed(16.7,30);p.forgive();assert.equal(p.frames,0);
+ for(let i=0;i<30;i++)p.record(33.4,.0334);assert.ok(p.late>.9&&p.late<1.1,`every frame a refresh late: ${p.late}`);assert.equal(p.frames,30);
+ feed(33.4,200);assert.equal(p.slow,1,'held at 30');assert.ok(p.calm<5,'and the count starts again');
+});
