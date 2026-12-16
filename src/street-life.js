@@ -37,6 +37,11 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
  const growLamps=n=>{if(lamps.instanceMatrix.count>=n)return;const cap=Math.max(n,lamps.instanceMatrix.count*2); // capacity grows in place: the batch object stays the same
   lamps.instanceMatrix=new THREE.InstancedBufferAttribute(new Float32Array(cap*16),16).setUsage(THREE.DynamicDrawUsage);lamps.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3),3).setUsage(THREE.DynamicDrawUsage);};
  const m4=new THREE.Matrix4(),place=new THREE.Matrix4();
+ // kerbSkip (city.pack, written by scripts/ground-sweep.py --mark-kerbs): the kerbstone places where the drawn ground is one
+ // surface 1.2 m to both sides. The stones follow the pavement polygons, the ground the city's surface data; where the two
+ // disagree a row of stones lay in the asphalt metres from the pavement. No stone within 0.4 m of such a place.
+ const skipCells=new Map();{const ks=mobility.world.kerbSkip||[];for(let i=0;i+1<ks.length;i+=2){const x=ks[i]/10,z=ks[i+1]/10,c=Math.floor(x)+','+Math.floor(z);let l=skipCells.get(c);if(!l)skipCells.set(c,l=[]);l.push(x,z);}}
+ const skipKerb=(x,z)=>{if(!skipCells.size)return false;const cx=Math.floor(x),cz=Math.floor(z);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=skipCells.get((cx+i)+','+(cz+j));if(l)for(let k=0;k<l.length;k+=2)if(Math.abs(l[k]-x)<.4&&Math.abs(l[k+1]-z)<.4)return true;}return false;};
  // Append only static detail; traffic and person renderers retain their actors.
  // References make a retry safe without duplicating markings, kerbs or posts.
  function append({roads=mobility.roads.edges,walks=mobility.walks.edges,pavement=[...new Set([...mobility.world.pavement?.cells.values()||[]].flat())]}={}){
@@ -73,12 +78,14 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
   // carriageway lay a kerb right over the road); each qualifying run becomes kerbstones.
   const nx=-dz/length*.38,nz=dx/length*.38,n=Math.max(1,Math.round(length/1.5)),roads=mobility.world.roads;let run=-1;
   for(let k=0;k<=n;k++){
-   let ok=false;if(k<n){const x=a[0]+dx*(k+.5)/n,z=a[1]+dz*(k+.5)/n;ok=!roads.at(x+nx,z+nz)!==!roads.at(x-nx,z-nz);}
+   let ok=false;if(k<n){const x=a[0]+dx*(k+.5)/n,z=a[1]+dz*(k+.5)/n;ok=!roads.at(x+nx,z+nz)!==!roads.at(x-nx,z-nz)&&!skipKerb(x,z);}
    if(ok&&run<0)run=k;
    else if(!ok&&run>=0){const p=t=>[a[0]+dx*t/n,a[1]+dz*t/n];if(k-run>=1)kerbs.push(...kerbSegments(p(run),p(k),crossingData.chains));run=-1;}
   }
  }
- const longKerbs=keepLongKerbs(kerbs),kerbGroup=longKerbs.length&&paintedMarkings?settleObject(createGraniteKerbs(longKerbs)):null;if(kerbGroup){group.add(kerbGroup);kerbGroups.push(kerbGroup);} // stray stubs (bricks in the road) left out; the add was swallowed by this comment, so no kerbs were drawn
+ // Runs under 5 m in all are left out (3 m before): of the 3,300 runs of 3-5 m nearly all were the end of a footway polygon
+ // lying across a carriageway or a stray piece at a crossing, a bar of stones on its own in the road (12 km of them).
+ const longKerbs=keepLongKerbs(kerbs,5),kerbGroup=longKerbs.length&&paintedMarkings?settleObject(createGraniteKerbs(longKerbs)):null;if(kerbGroup){group.add(kerbGroup);kerbGroups.push(kerbGroup);} // stray stubs (bricks in the road) left out; the add was swallowed by this comment, so no kerbs were drawn
  const signalPosts=createBreakableSigns('Traffic signal posts');
  // One post per approach that stops at the signal (lane-model.js), showing that approach's own phase.
  for(const e of mobility.roads.edges){if(e.signal<0||e.length<4)continue;const key=`${e.signal}:${Math.round(routePoint(e,e.length-3).heading/1.6)}`;if(used.has(key))continue;

@@ -110,6 +110,8 @@ python3 scripts/cycle-tidy.py <kk data dir>/wfs copenhagen && python3 scripts/su
                                                     # the cycle tracks as one layer from the city's track edges (below);
                                                     # the fill again paves what that drops
 python3 scripts/kk-markings.py <kk data dir>/wfs copenhagen
+python3 scripts/ground-sweep.py copenhagen --mark-kerbs   # last of the ground steps: the places where a kerbstone would lie
+                                                    # in the carriageway (city.pack kerbSkip, below)
 node scripts/furniture-ground.mjs copenhagen && node scripts/indoor-items.mjs copenhagen
 python3 scripts/bin-spacing.py copenhagen           # one Mapillary bin per 8 m on each side of a street (below)
 node scripts/shelter-walks.mjs copenhagen --fix && node scripts/kerb-walks.mjs copenhagen   # footways round the bus shelters, then the walkers' cut
@@ -272,6 +274,31 @@ What the sweep led to in surface-fill.py, beside the small pieces above:
 What is left is mostly under a metre: a line of asphalt just inside a pavement's edge (the spikes and specks, and most of
 the kerb metres: the kerb is in the right place there, the asphalt line behind it is not), blobs with a sign or a lamp
 on them, thin dividers kept whole. 1.90 M surface triangles.
+
+**Kerbstones in the asphalt (the same evening).** The kerbstones follow city.pack's pavement polygons (street-life.js: a
+polygon's edge with a road polygon on one side), the drawn ground the city's surface data, and the two disagree in
+places: a cycle track cycle-tidy.py redrew, a strip the fill made carriageway. At the Christiansborg Slotsplads junction
+16 m of stones lay in the asphalt a metre and a half out from the track. Of 126 km of kerb, 9.9 km had carriageway drawn
+0.6 m to both sides. `ground-sweep.py --mark-kerbs` writes those places (7,281, and 63 m with cycle track on both sides)
+to city.pack as `kerbSkip`, whole decimetres `[x, z, x, z, ...]`; street-life.js lays no stone within 0.4 m of one. Paving
+on both sides is not marked: that class holds slabs, pale plazas and gravel, with real kerbs between them. The sweep's own
+kerb count leaves the marked places out, so a second run shows what is still laid in the road. Run it after anything that
+changes the surface chunks or the pavement polygons. Kerb runs under 5 m are also left out now (3 m before): of the 3,300
+runs of 3-5 m (12.5 km) nearly all were the end of a footway polygon lying across a carriageway. The stones are still in
+pieces: half their length is in runs under 20 m. Laying them along the city's own kerb lines (vejkant) would fix that
+and has not been done.
+
+**A railing down the middle of a bridge, and tall buildings without fronts (the same evening).**
+- src/quay.js `buildBridgeRailings`: a slot of water up to 4 m wide between a tagged bridge deck (`Silta`) and paving
+  mapped beside it was already decked over without a railing on the tagged deck's side. The paving's own edge along the
+  slot kept one: on Holmens Bro the two cycle tracks, mapped 2 m off the carriageway, each stood between two railings,
+  one of them between the track and the cars. An untagged deck now leaves that edge bare too when what lies across the
+  slot is a tagged deck. Two pieces of untagged paving across a slot (a jetty along a quay) keep their railings.
+  Checked over the whole map: 9 runs changed, 62 m of railing gone, all at such slots.
+- src/facade-data.js `estimateFacades`: a part over 60 m high got no estimated front (meant for masts and chimneys), so
+  Christiansborg (one part, 98 m to the top of its tower), the Town Hall, Rigshospitalet and the tall hotels were plain
+  walls close up. Now only a slender part (under 14 m across), a church by name or a silo stays plain; 31 parts were
+  over 60 m, 18 of them now get a front. On those the guess gives no shop fronts and no balconies, and up to 28 storeys instead of 18.
 
 Also since 2026-11-24: kk-markings.py no longer paints the register's blue cycle fields (`Blå cykelfelt`: drawn solid,
 they came out as big blue slabs across junction mouths), surface-fill.py also paves unmapped quays (land within 12 m of

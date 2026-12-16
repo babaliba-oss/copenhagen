@@ -115,3 +115,16 @@ test('photo matching: street line, views, buildings shown and spacing',()=>{
  const many=[0,10,20,40].map((s,i)=>({id:String(i),s,view:'forward',captured:i===1?'2024-07-01':'2015-07-01',hourUtc:10}));
  assert.deepEqual(pickPhotos(many,{spacing:35}).map(p=>p.id),['1','3']);
 });
+
+test('a tall building gets an estimated front; a mast, a chimney and a church tower stay plain',async()=>{
+ // Parts over 60 m had none: Christiansborg (98 m to the top of its tower), the Town Hall and the tall hotels stood as
+ // blank walls, close up and from the bridge.
+ const {estimateFacades}=await import('../src/facade-data.js');
+ const part=(id,height,w,extra={})=>({id,height,bbox:[0,0,w,w*2],color:[.6,.6,.6],roofColor:[.3,.4,.35],count:100,...extra});
+ const index={tiles:[{parts:[part('palace',98,250),part('hotel',70,24),part('chimney',80,6),part('tower',90,20,{name:'Nikolaj Kunsthal'}),part('house',18,12),part('church',70,30,{noFacade:true})]}]};
+ estimateFacades(index);const [palace,hotel,chimney,tower,house,church]=index.tiles[0].parts;
+ assert.ok(palace.facade?.estimated&&hotel.facade?.estimated&&house.facade?.estimated);
+ assert.equal(chimney.facade,undefined);assert.equal(tower.facade,undefined);assert.equal(church.facade,undefined);
+ assert.equal(palace.facade.ground.type,'solid','no shop fronts guessed onto a palace');assert.ok(!palace.facade.balconies);
+ assert.ok(hotel.facade.storeys>=16&&hotel.facade.storeys<=28,`${hotel.facade.storeys} storeys`);
+});

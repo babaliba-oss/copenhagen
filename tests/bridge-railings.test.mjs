@@ -73,3 +73,17 @@ test('decks alongside each other share the higher one\'s height',()=>{
  const s=buildBridgeRailings(water,{pavement:[west,east]},{ground:x=>x<0?0:-.6}),ys=s.userData.bridges.filter(b=>b.rings===west.rings||b.rings===east.rings).map(b=>b.y);
  assert.ok(Math.abs(ys[0]-ys[1])>.5,'spans in a row keep their own heights: '+ys);
 });
+test('a cycle track mapped 2 m beside a bridge carriageway is railed on its outer edge only',()=>{
+ // Holmens Bro: the track is paving without the bridge tag, so its edge along the slot kept a railing: one between the
+ // carriageway and the track, down the middle of the bridge.
+ const track={kind:'Erotettu pyörätie',rings:[[[-30,7],[30,7],[30,9],[-30,9]]]};
+ const g=buildBridgeRailings(water,{roads:[deck],pavement:[track]}),runs=g.userData.rails;
+ assert.ok(runs.some(r=>Math.abs(r[1]-9)<.01&&Math.abs(r[3]-9)<.01),'the track\'s outer edge');
+ assert.ok(!runs.some(r=>Math.abs(r[1]-7)<.01&&Math.abs(r[3]-7)<.01),'no railing along the slot on the track\'s side');
+ assert.ok(!runs.some(r=>Math.abs(r[1]-5)<.01&&Math.abs(r[3]-5)<.01),'nor on the carriageway\'s');
+ assert.ok(runs.some(r=>Math.abs(r[1]+5)<.01&&Math.abs(r[3]+5)<.01),'the open side keeps its railing');
+ // a jetty along another piece of untagged paving keeps both its edges
+ const quay={kind:'Jalkakäytävä',rings:[[[-10,20],[10,20],[10,26],[-10,26]]]},jetty={kind:'Jalkakäytävä',rings:[[[-10,28],[10,28],[10,30],[-10,30]]]};
+ const j=buildBridgeRailings(water,{pavement:[quay,jetty]}).userData.rails;
+ assert.ok(j.some(r=>Math.abs(r[1]-28)<.01&&Math.abs(r[3]-28)<.01),'untagged paving on both sides of a slot: unchanged');
+});

@@ -53,3 +53,13 @@ test('small pieces of paving in the carriageway are carriageway, and marked so t
  const marked=city.pavement.filter(p=>p.inRoad); // the small pieces, and what kerb-fit.py cut off as pavement where the fill draws a lay-by
  assert.ok(marked.length>800&&marked.length<3000,`${marked.length} of ${city.pavement.length} pavement polygons marked inRoad`);
 });
+
+// Kerbstones follow the pavement polygons, the drawn ground the city's surface data. Where the two disagree a row of stones
+// lay in the asphalt: at the Christiansborg Slotsplads junction 16 m of them, a metre and a half out from the cycle track.
+// scripts/ground-sweep.py --mark-kerbs lists those places in city.pack (kerbSkip, decimetres) and street-life.js skips them.
+test('the places where a kerbstone would lie in the carriageway are listed',()=>{
+ const k=city.kerbSkip;assert.ok(Array.isArray(k)&&k.length%2===0&&k.every(Number.isInteger),'pairs of whole decimetres');
+ assert.ok(k.length/2>5000&&k.length/2<10000,`${k.length/2} places`);
+ let junction=0;for(let i=0;i<k.length;i+=2){const x=k[i]/10,z=k[i+1]/10;if(x>371&&x<375&&z>418&&z<442)junction++;}
+ assert.ok(junction>=10,`${junction} places along the row at the junction`);
+});

@@ -201,7 +201,12 @@ export function buildBridgeRailings(water,land={},{height=1.05,ground=()=>0}={})
    // outer side: the one off the deck; a railing where that side is water and no other paving continues
    const inRing=(x,z)=>{let c=false;for(let j=0,m=ring.length,k2=m-1;j<m;k2=j++){const p=ring[j],q=ring[k2];if((p[1]>z)!==(q[1]>z)&&x<(q[0]-p[0])*(z-p[1])/(q[1]-p[1])+p[0])c=!c;}return c;};
    const wet=t=>{const x=a[0]+dx*t,z=a[1]+dz*t,s=inRing(x+nx*.6,z+nz*.6)?-1:1,ox=x+nx*s*1.5,oz=z+nz*s*1.5;
-    if(BRIDGE.test(`${deck.kind||''} ${deck.name||''}`)&&inWater(x+nx*s*.3,z+nz*s*.3)&&!otherPaving(x+nx*s*.3,z+nz*s*.3,deck))for(let d=.5;d<=SLOT;d+=.5){const other=deckOf(x+nx*s*d,z+nz*s*d,deck);if(!other)continue;
+    // The same slot seen from the other side: a cycle track or footway mapped on its own along a tagged bridge (Holmens Bro's
+    // tracks, 2 m off the carriageway) is not tagged itself, so it kept a railing along the slot: a railing between the
+    // carriageway and the cycle track, down the middle of the bridge, next to the one on its outer edge.
+    const isTagged=BRIDGE.test(`${deck.kind||''} ${deck.name||''}`);
+    if((isTagged||inWater(x-nx*s*1.5,z-nz*s*1.5))&&inWater(x+nx*s*.3,z+nz*s*.3)&&!otherPaving(x+nx*s*.3,z+nz*s*.3,deck))for(let d=.5;d<=SLOT;d+=.5){const other=deckOf(x+nx*s*d,z+nz*s*d,deck);if(!other)continue;
+     if(!isTagged){if(tagged(other))return false;continue;} // untagged paving on both sides of a strip of water: a jetty along a quay, each keeps its edge
      slotLength+=l/steps;if(order.get(deck)<order.get(other)){const h=l/steps/2,w=d+.1,p=[[x-ux*h,z-uz*h],[x+ux*h,z+uz*h]];fillers.push({deck,ring:[p[0],p[1],[p[1][0]+nx*s*w,p[1][1]+nz*s*w],[p[0][0]+nx*s*w,p[0][1]+nz*s*w]]});}return false;}
     if(!inWater(ox,oz)||otherPaving(ox,oz,deck))return false;
     return BRIDGE.test(`${deck.kind||''} ${deck.name||''}`)||inWater(x-nx*s*1.5,z-nz*s*1.5);};

@@ -125,16 +125,20 @@ function periodWindows(p,r,storeys){
 export function estimatedFacade(p,{era=null}={}){
  let seed=0;for(const ch of String(p.id))seed=(seed*31+ch.charCodeAt(0))>>>0;
  const r=k=>{const x=Math.sin(seed*.0001+k*12.9898)*43758.5453;return x-Math.floor(x);};
- const wallH=p.height*(p.height>14?.8:.86),storeys=Math.max(1,Math.min(18,Math.round((wallH-.4)/3.15)));
+ const wallH=p.height*(p.height>14?.8:.86),storeys=Math.max(1,Math.min(p.height>60?28:18,Math.round((wallH-.4)/3.15)));
  const brick=p.color[0]>.5&&p.color[1]<.42&&p.color[2]<.36,lighter=p.color.map(v=>v+(1-v)*.45);
  return normaliseFacade({
   wall:hexOf(p.color),roof:hexOf(p.roofColor||[.3,.32,.34]),material:brick?'brick':'render',storeys,estimated:true,door:['#3a2a20','#1f3a2c','#2d3550','#5a2a22','#2b2b2b'][Math.floor(r(13)*5)],
-  groundStorey:storeys>1?3.3+r(1)*.7:undefined,cornice:hexOf(lighter),surround:brick?['#d8ccb4','#e6dfd0','#cbbfa6'][Math.floor(r(14)*3)]:hexOf(p.color.map(v=>v+(1-v)*.6)),plinth:['#5d5a55','#6b6660','#4f4d4a','#7a7068'][Math.floor(r(15)*4)],modern:!!p.modern,balconies:era!==1760&&(!!p.modern||(p.year||0)>=1950)&&storeys>=4&&r(16)<.6,balconyGlass:r(17)<.4,
+  groundStorey:storeys>1?3.3+r(1)*.7:undefined,cornice:hexOf(lighter),surround:brick?['#d8ccb4','#e6dfd0','#cbbfa6'][Math.floor(r(14)*3)]:hexOf(p.color.map(v=>v+(1-v)*.6)),plinth:['#5d5a55','#6b6660','#4f4d4a','#7a7068'][Math.floor(r(15)*4)],modern:!!p.modern,balconies:era!==1760&&p.height<=60&&(!!p.modern||(p.year||0)>=1950)&&storeys>=4&&r(16)<.6,balconyGlass:r(17)<.4,
   windows:era===1760?{shape:'rect',pitch:2.1+r(3)*.3,width:.9+r(4)*.12,height:1.45+r(5)*.2,frame:'#efe9dc',glass:'#27343c',shutters:r(18)<.45?['#2f4a3c','#5a2a22','#3a4a5a','#6b4a2a'][Math.floor(r(19)*4)]:null}:periodWindows(p,r,storeys),
-  ground:era===1760?{type:'solid'}:storeys>=3&&r(7)<.68?{type:r(10)<.2?'glass':'shops',band:['#2e3134','#5a2a22','#1f3a2c','#2a3550','#3d2b1f'][Math.floor(r(8)*5)],...(r(11)<.35?{awning:['#7a2a20','#1f3a2c','#2d3550','#c8a24a','#e9e3d4'][Math.floor(r(12)*5)]}:{})}:{type:'solid'}
+  ground:era===1760||p.height>60 /* a palace, a town hall, a hospital: no shop fronts guessed onto them */?{type:'solid'}:storeys>=3&&r(7)<.68?{type:r(10)<.2?'glass':'shops',band:['#2e3134','#5a2a22','#1f3a2c','#2a3550','#3d2b1f'][Math.floor(r(8)*5)],...(r(11)<.35?{awning:['#7a2a20','#1f3a2c','#2d3550','#c8a24a','#e9e3d4'][Math.floor(r(12)*5)]}:{})}:{type:'solid'}
  },p.height);
 }
 export function estimateFacades(index,{era=null}={}){
- let n=0;for(const t of index.tiles)for(const p of t.parts){if(p.texture||p.noFacade)continue;if(!p.roofColor)ensurePartColours(p,era);if(!p.facade&&p.height>=4&&p.height<=60){p.facade=estimatedFacade(p,{era});n++;}}
+ // Over 60 m a part used to get no front at all: meant for masts and chimneys, it left Christiansborg (98 m to the top of
+ // its tower), the Town Hall, Rigshospitalet and the tall hotels as blank grey walls. Now only what is slender (a mast, a
+ // chimney, the telecom tower: under 14 m across), a church by name or a silo stays plain.
+ const plainTower=p=>p.height>60&&(Math.min(p.bbox[2]-p.bbox[0],p.bbox[3]-p.bbox[1])<14||/kirke|kapel|nikolaj|silo/i.test(p.name||''));
+ let n=0;for(const t of index.tiles)for(const p of t.parts){if(p.texture||p.noFacade)continue;if(!p.roofColor)ensurePartColours(p,era);if(!p.facade&&p.height>=4&&!plainTower(p)){p.facade=estimatedFacade(p,{era});n++;}}
  return n;
 }
