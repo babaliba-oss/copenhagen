@@ -10,11 +10,12 @@ import {SpatialIndex} from '../src/geo.js';
 const dir=new URL('../public/cities/copenhagen/',import.meta.url),unzip=b=>b[0]===31&&b[1]===139?gunzipSync(b):b;
 const city=JSON.parse(unzip(readFileSync(new URL('city.pack',dir)))),E=city.extent;
 const lin=h=>[0,2,4].map(i=>{const c=parseInt(h.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;}),TRACK=lin('c8b8a5');
-const tracks=[];let old=0,cover=0;
+const tracks=[],asphalt=[];let old=0,cover=0;
 for(const r of JSON.parse(readFileSync(new URL('surface-index.json',dir)))){const b=unzip(readFileSync(new URL(r.file+'.pack',dir))),a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
  for(let i=0;i+17<a.length;i+=18){const y=a[i+1],x=(a[i]+a[i+6]+a[i+12])/3,z=(a[i+2]+a[i+8]+a[i+14])/3,inside=Math.abs(x)<E-300&&Math.abs(z)<E-300;
   const tan=[0,1,2].every(k=>Math.abs(a[i+3+k]-TRACK[k])<2e-3);
   if(tan&&Math.abs(y-.05195)<2e-5)tracks.push({x,z,rings:[[[a[i],a[i+2]],[a[i+6],a[i+8]],[a[i+12],a[i+14]],[a[i],a[i+2]]]]});
+  else if(y>.065&&y<.075&&Math.abs(x-650)<80&&Math.abs(z+125)<60)asphalt.push({x,z,rings:[[[a[i],a[i+2]],[a[i+6],a[i+8]],[a[i+12],a[i+14]],[a[i],a[i+2]]]]}); // the north side of Kongens Nytorv
   else if(inside&&tan&&Math.abs(y-.05)<1e-4)old++;
   else if(inside&&Math.abs(y-.053)<1e-4)cover++;}}
 const index=new SpatialIndex(tracks),on=(x,z)=>!!index.at(x,z);
@@ -41,4 +42,15 @@ test('the painted bicycles lie on a track, and hardly a tree stands in one',()=>
  assert.ok(marks.length>2000&&off.length===0,`${off.length} of ${marks.length} painted bicycles off the track: ${JSON.stringify(off.slice(0,5))}`);
  const trees=city.trees.filter(t=>on(t.p[0],t.p[1])).length;
  assert.ok(trees<300,`${trees} trees on a track`); // 1,126 on the old strips: the city's edges pass the tree pits
+});
+
+// scripts/surface-fill.py: a small piece of paving with carriageway or track nearly all round it and nothing standing on
+// it is drawn as carriageway (what kerb-fit.py cut off a road polygon that overran a kerb, the ends of thin dividers):
+// pale blobs in the asphalt before. Their pavement polygons are marked, so no kerbstones are laid round them.
+test('small pieces of paving in the carriageway are carriageway, and marked so they get no kerbstones',()=>{
+ const road=new SpatialIndex(asphalt);
+ for(const [x,z] of [[689.4,-104.8],[657.2,-119.9],[640.4,-127.8],[605.2,-144.5]])assert.ok(road.at(x,z),`asphalt over the piece at ${x}, ${z} on the north side of Kongens Nytorv`);
+ const marked=city.pavement.filter(p=>p.inRoad),area=r=>Math.abs(r.reduce((s,p,i)=>s+p[0]*r[(i+1)%r.length][1]-r[(i+1)%r.length][0]*p[1],0))/2;
+ assert.ok(marked.length>500&&marked.length<1500,`${marked.length} pavement polygons marked inRoad`);
+ assert.ok(marked.every(p=>area(p.rings[0])<40),'only small ones');
 });

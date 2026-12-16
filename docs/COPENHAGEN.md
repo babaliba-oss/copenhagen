@@ -229,6 +229,22 @@ with mitred joins and a mitre limit of 2 dropped whole strips (the closing is ro
 it was given), and one fill cell threw a topology error on the redrawn tracks (surface-fill.py's differences fall back
 to a millimetre grid). tests/cycle-tidy.test.mjs.
 
+Same day, later (Daniel: "still choppy" on the north side of Kongens Nytorv, 60 fps on the meter: the ground, not the
+frame rate). Three things were left that read as pieces:
+- **Slivers between track and carriageway.** The band ends at the city's kerb line, the drawn road at its own edge, a few
+  decimetres apart: a pale wedge of paving along the asphalt, 3,025 of them (1.4 ha). cycle-tidy.py now makes a strip of
+  paving under 1 m wide between a track and the carriageway track. 287 left (0.09 ha); 66,300 track triangles.
+- **Blobs of paving in the asphalt.** 1,470 pieces under 40 m2 and at least 0.6 m wide with carriageway on 80% of their
+  edge. Not traffic islands: 16 of them lie where the city registers one (k101 helle; its 1,014 islands inside the map are
+  not drawn at all, a job of its own). They are what kerb-fit.py cut off a road polygon that overran a kerb by a metre,
+  the ends of thin dividers, the fill's leftovers. surface-fill.py (second pass, over all cells' fill at once) draws a
+  piece under 20 m2 and 10 m long with carriageway or track on 80% of its edge and nothing standing on it (furniture,
+  trees) as carriageway: 1,701 pieces, 0.7 ha. A mapped piece is covered at the carriageway fill's height and its
+  polygon in city.pack is marked `inRoad` (859), which street-life.js reads: no kerbstones round it (they lay as loose
+  bars in the road). Long thin dividers stay whole.
+- **The track's shade.** The ground shader drew a track's asphalt at 1.9 against the carriageway's 1.6; on a phone at dusk
+  every uneven meeting of the two was a brown patch. Now 1.72: the kerb and the painted bicycles mark the track.
+
 Also since 2026-11-24: kk-markings.py no longer paints the register's blue cycle fields (`Blå cykelfelt`: drawn solid,
 they came out as big blue slabs across junction mouths), surface-fill.py also paves unmapped quays (land within 12 m of
 the water and 30 m of a street; Nyhavn's canal head was bare ground), and `bin-spacing.py` keeps one Mapillary bin of

@@ -15,6 +15,8 @@ between them is the track. Of what was drawn before, this goes:
   - what lies in a traffic lane (mobility.json), or has carriageway nearly all round it once cut along the kerbs (the
     drawn roads, the lanes, and the holes surface-fill.py filled as road): a junction mouth, a strip inside the road;
   - pieces under 20 m long that these cuts leave, or that the kerb scripts made.
+And a sliver of paving under 1 m wide between a track and the carriageway (the kerb line and the drawn road's edge a few
+decimetres apart: a pale wedge along the asphalt) is track.
 Only where surface-fill.py repaves the ground (5 m round a road, the street areas of k101 vejflade, not over water), so
 nothing is left bare: the bridges, the cycle paths through the parks and everything beyond the map's edge stay as drawn,
 as do mapped cycle streets wider than 4.5 m and the tracks where the city has no edge (Frederiksberg).
@@ -44,6 +46,7 @@ MARK, Y_OLD, Y_KK, Y_PAVE, Y_PAINT, Y_ROADFILL = 5e-5, .05, .052, .053, .095, .0
 Y_OUT = Y_KK - MARK
 STEP, MIN_W, MAX_W, SELF = 1.0, 1.2, 4.5, 8.0  # edge sampling; a track's width; a line's own bends are not its other side
 NEAR, SHORT, THIN, WIDE, TILE, PAD = 3.0, 20.0, .5, 4.5, 300.0, 40.0
+SLIVER = 1.0  # paving narrower than this between a track and the carriageway is track
 LANE, ROUND, FILLS = 1.0, .7, 4.9  # round a lane (inside kerb-fit.py's LANE_CLEAR); the share of a piece's edge that is carriageway; surface-fill.py's REACH of a road, just short
 srgb = lambda h: [((v / 255) / 12.92 if v / 255 <= .04045 else ((v / 255 + .055) / 1.055) ** 2.4) for v in bytes.fromhex(h)]
 TRACK = np.array(srgb('c8b8a5'), np.float32)
@@ -206,7 +209,7 @@ quads = shapely.make_valid(polys(np.concatenate(quads))); quads = quads[shapely.
 print(f'{CID}: {len(lines["Cykelsti langs vej"])} track edges ({S.size} samples), {len(lines["Kørevej"])} kerb lines: '
       f'{int(by_edge.any(1).sum())} samples with a second edge across, {int(by_kerb.any(1).sum())} with the kerb, {int((~by_edge.any(1) & ~by_kerb.any(1)).sum())} with neither')
 
-new, done, n_cells, a_band, a_kept, a_dropped = {}, set(), 0, 0.0, 0.0, 0.0
+new, done, n_cells, a_band, a_kept, a_dropped, a_sliver = {}, set(), 0, 0.0, 0.0, 0.0, 0.0
 final = []
 for kx in range(math.floor(x0 / TILE), math.floor(x1 / TILE) + 1):
     for kz in range(math.floor(z0 / TILE), math.floor(z1 / TILE) + 1):
@@ -224,7 +227,8 @@ for kx in range(math.floor(x0 / TILE), math.floor(x1 / TILE) + 1):
         by_band = both(band.buffer(NEAR, quad_segs=3), fills)
         lane = union(lanes[lane_tree.query(pad)])
         zone = minus(both(plus(by_band, lane), fills), opened(from_osm, WIDE / 2).buffer(.3, quad_segs=1))  # not a mapped cycle street's whole width
-        carriage = plus(union(list(road[drawn_tree.query(pad)]) + list(hole[hole_tree.query(pad)])).buffer(.02, quad_segs=1), lane).buffer(.25, quad_segs=1)
+        asphalt = union(list(road[drawn_tree.query(pad)]) + list(hole[hole_tree.query(pad)])).buffer(.02, quad_segs=1)
+        carriage = plus(asphalt, lane).buffer(.25, quad_segs=1)
         rest = minus(was, zone); keep, joins = parts(minus(rest, fills), .05), []  # out of the fill's reach: all of it
         rest = both(rest, fills.buffer(.5, quad_segs=1)); ei = kerb[5].query(pad)
         if len(ei):  # on the traffic's side of a kerb: cut along the kerbs, a piece with carriageway nearly all round it lies in a junction mouth or between a road and its widening
@@ -240,7 +244,11 @@ for kx in range(math.floor(x0 / TILE), math.floor(x1 / TILE) + 1):
         kept = union(keep)
         if joins: kept = plus(kept, both(both(was, minus(both(by_band, zone), lane)), union(joins).buffer(NEAR + .5, quad_segs=3)))  # a track that runs on has its end beside the band back, up to it
         kept = minus(kept, band)
-        out = both(closed(plus(band, kept), .3).simplify(.05), cell)
+        track = plus(band, kept)
+        # a sliver of paving between the track and the carriageway, where the kerb line and the drawn road's edge lie under SLIVER apart, is track
+        laid = plus(track, asphalt); slivers = [g for g in parts(minus(minus(closed(laid, SLIVER / 2), laid), plus(cover, wet)), .2) if g.distance(track) < .05 and g.distance(asphalt) < .05]
+        if slivers: track = plus(track, union(slivers).buffer(.03, quad_segs=1)); a_sliver += both(union(slivers), cell).area
+        out = both(closed(track, .3).simplify(.05), cell)
         ps = parts(shapely.make_valid(out), .5)
         a_band += both(band, cell).area; a_kept += both(kept, cell).area; a_dropped += minus(both(was, cell), out.buffer(.05)).area
         if ps: new[(kx, kz)] = ps; final += ps
@@ -263,7 +271,7 @@ for x, zz, yaw in marks_doc['marks']:
 n_old = sum(int((m[0] | m[1] | m[2]).sum()) for f, m in sel.items() if f in done)
 n_new = sum(len(shapely.get_parts(shapely.constrained_delaunay_triangles(p))) for ps in new.values() for p in ps) if DRY else 0
 if DRY:
-    print(f'{CID}: {n_cells} cells: {a_band:.0f} m2 of track from the city\'s edges, {a_kept:.0f} m2 kept as drawn, {a_dropped:.0f} m2 dropped; '
+    print(f'{CID}: {n_cells} cells: {a_band:.0f} m2 of track from the city\'s edges, {a_kept:.0f} m2 kept as drawn, {a_dropped:.0f} m2 dropped, {a_sliver:.0f} m2 of slivers beside the carriageway made track; '
           f'{n_old} triangles would become {n_new}; painted bicycles: {len(marks) - moved} stay, {moved} moved, {dropped} dropped'); sys.exit()
 
 saved = {}
@@ -281,5 +289,5 @@ np.savez_compressed(SIDE, files=np.array(files), counts=np.array([len(saved[f]) 
                     marks=np.array(marks_doc['marks'], float).reshape(-1, 3))
 marks_doc['marks'] = marks
 write()
-print(f'{CID}: {n_cells} cells: {a_band:.0f} m2 of track from the city\'s edges, {a_kept:.0f} m2 kept as drawn, {a_dropped:.0f} m2 dropped; '
+print(f'{CID}: {n_cells} cells: {a_band:.0f} m2 of track from the city\'s edges, {a_kept:.0f} m2 kept as drawn, {a_dropped:.0f} m2 dropped, {a_sliver:.0f} m2 of slivers beside the carriageway made track; '
       f'{n_old} triangles replaced by {n_new} in {len(changed)} surface chunks; painted bicycles: {len(marks) - moved} stay, {moved} moved, {dropped} dropped')

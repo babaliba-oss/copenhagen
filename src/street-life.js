@@ -66,7 +66,8 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
  const kerbs=[];
  // Raised granite kerbstones (not in 1760: they are 19th-century) follow surveyed pavement boundaries adjacent to a carriageway,
  // dropped across crossings; geometry and shader live in street-furniture.js (createGraniteKerbs).
- if(paintedMarkings)for(const pavement of pavements)for(const ring of pavement.rings)for(let i=1;i<ring.length;i++){
+ // (not round a small piece of paving that the surface chunks draw as carriageway: inRoad, scripts/surface-fill.py)
+ if(paintedMarkings)for(const pavement of pavements)if(!pavement.inRoad)for(const ring of pavement.rings)for(let i=1;i<ring.length;i++){
   const a=ring[i-1],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1],length=hypot(dx,dz);if(length<.4||length>30)continue;
   // Road on exactly one side, tested every ~1.5 m (a midpoint test let pavement edges that cut across a
   // carriageway lay a kerb right over the road); each qualifying run becomes kerbstones.

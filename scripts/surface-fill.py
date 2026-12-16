@@ -12,6 +12,9 @@ the mapped pavement (5 cm), so it never covers a mapped surface. Rerunnable: ear
 
 With <wfs dir> (vejflade.json, Københavns Kommune's street areas), all of a street's area that nothing else covers is
 paved too, facade to facade. Without it that part of the fill is dropped by a rerun.
+
+Last, a small piece of paving left in the carriageway (mapped or filled, nothing standing on it) is drawn as carriageway and
+its polygon in city.pack marked inRoad (below).
 """
 import gzip, json, math, os, sys
 import numpy as np
@@ -26,10 +29,12 @@ ROOT = f'public/cities/{CID}/'
 FILL_Y, REACH, CELL = .045, 5.0, 300.0
 ROAD_Y, ROAD_NEAR, KERB_NEAR, KERB_BEYOND, KERB_SIDE = .06795, 4.5, 15.0, 12.0, 8.0  # carriageway holes (below): 6.8 cm less a mark, the road band
 WALL = 3.0  # a piece of carriageway fill mostly this close to a house is its pavement (along_houses, below)
+ISLAND, ISLAND_LONG, ISLAND_ROUND = 20.0, 10.0, .8  # a piece of paving in the carriageway that is carriageway (below): under 20 m2 and 10 m long, 80% of its edge on asphalt
 QUAY, QUAY_REACH = 12.0, 30.0  # quays: land within QUAY of the water and QUAY_REACH of a street
 srgb = lambda h: [((v / 255) / 12.92 if v / 255 <= .04045 else ((v / 255 + .055) / 1.055) ** 2.4) for v in bytes.fromhex(h)]
 COLOR = np.array(srgb('dfdcd1'), np.float32)  # the mapped pavement's colour (world-formats.mjs)
 ASPHALT = np.array(srgb('919d98'), np.float32)  # the carriageway's (kk-kerbs.py)
+TRACK = np.array(srgb('c8b8a5'), np.float32)  # the cycle tracks' (world-formats.mjs, cycle-tidy.py)
 
 def read(path):
     raw = open(path, 'rb').read()
@@ -142,6 +147,7 @@ tri_tree = shapely.STRtree(tri_geoms)
 
 x0, z0, x1, z1 = shapely.total_bounds(roads)
 added, area, street_area, road_area = {}, 0.0, 0.0, 0.0
+cells, pack_changed = {}, False
 for kx in range(math.floor(x0 / CELL), math.floor(x1 / CELL) + 1):
     for kz in range(math.floor(z0 / CELL), math.floor(z1 / CELL) + 1):
         cell = box(kx * CELL, kz * CELL, (kx + 1) * CELL, (kz + 1) * CELL)
@@ -172,6 +178,58 @@ for kx in range(math.floor(x0 / CELL), math.floor(x1 / CELL) + 1):
             if roadish:
                 road_fill = safe(shapely.intersection, unary_union(roadish).buffer(.04, join_style='mitre', mitre_limit=2), fill)  # back up to the kerb line
                 fill = safe(shapely.difference, fill, road_fill)
+        cells[(kx, kz)] = [cell, fill, road_fill]
+
+# A small piece of paving with carriageway or cycle track nearly all round it and nothing standing on it is carriageway.
+# 2,800 such pieces lay in the roads, 16 of them where the city registers a traffic island (k101 helle): the rest is
+# what kerb-fit.py cut off a road polygon that overran a kerb by a metre (1,950 of them), the ends of thin dividers, the
+# fill's own leftovers. Pale blobs in the asphalt, each with a few kerbstones. Mapped paving among them is covered at the
+# carriageway's height and its polygon in city.pack is marked inRoad, so no kerbstones are laid round it (street-life.js).
+def geoms_of(mask_of):
+    t = np.concatenate([a[mask_of(a)][:, :, [0, 2]] for a in tiles.values()]).astype(np.float64)
+    g = shapely.polygons(np.concatenate([t, t[:, :1]], axis=1)); return g[shapely.area(g) > 1e-4]
+level = lambda a, y, tol=1e-4: np.all(np.abs(a[:, :, 1] - y) < tol, axis=1)
+is_track = lambda a: np.all(np.abs(a[:, 0, 3:] - TRACK) < 2e-3, axis=1) & (level(a, .05) | level(a, .052, 1.2e-4))
+mapped = geoms_of(lambda a: level(a, .05) & ~is_track(a)); laid = geoms_of(lambda a: level(a, .07, 1.2e-4) | level(a, .068, 1.2e-4) | is_track(a))
+above = geoms_of(lambda a: (a[:, 0, 1] > .055) & ~level(a, .07, 1.2e-4) & ~level(a, .068, 1.2e-4) & ~level(a, PAINT_Y))  # gravel, setts, the ground under the houses
+mapped_tree, laid_tree, above_tree = shapely.STRtree(mapped), shapely.STRtree(laid), shapely.STRtree(above)
+keys = list(cells); cell_tree = shapely.STRtree([cells[k][0] for k in keys])
+fills = [(g, k) for k in keys for g in shapely.get_parts(cells[k][1]) if g.geom_type == 'Polygon' and g.area > .05]
+holes = [g for k in keys for g in shapely.get_parts(cells[k][2]) if g.geom_type == 'Polygon' and g.area > .05]
+fill_tree, hole_tree = shapely.STRtree([g for g, _ in fills]), shapely.STRtree(holes)
+stands = shapely.STRtree(shapely.points([(i['x'], i['z']) for i in json.load(open(ROOT + 'furniture.json', encoding='utf8'))['items']] + [tuple(t['p']) for t in city.get('trees', [])]))
+u = lambda gs: shapely.union_all(np.asarray(gs, dtype=object)) if len(gs) else Polygon()
+islands = []
+for k in keys:
+    cell = cells[k][0]; pad = cell.buffer(15, join_style='mitre')
+    mi, fi = mapped_tree.query(pad), fill_tree.query(pad)
+    li, hi = laid_tree.query(pad), hole_tree.query(pad)
+    if not len(li) and not len(hi) or not len(mi) and not len(fi): continue
+    asphalt = u(list(laid[li]) + [holes[i] for i in hi]).buffer(.02, quad_segs=1)
+    paving = safe(shapely.difference, u(list(shapely.buffer(mapped[mi], .02, quad_segs=1)) + [fills[i][0] for i in fi]), safe(shapely.union, asphalt, u(list(above[above_tree.query(pad)]) + [solid[i] for i in solid_tree.query(pad)])))
+    edge = asphalt.buffer(.25, quad_segs=1)
+    for g in shapely.get_parts(paving):
+        if g.geom_type != 'Polygon' or not .3 < g.area < ISLAND or not cell.contains(g.representative_point()): continue
+        c = np.asarray(g.minimum_rotated_rectangle.exterior.coords)
+        if max(np.hypot(*(c[1] - c[0])), np.hypot(*(c[2] - c[1]))) > ISLAND_LONG: continue  # a thin divider along a lane stays whole
+        if shapely.intersection(g.boundary, edge).length < ISLAND_ROUND * g.boundary.length or len(stands.query(g.buffer(.3), predicate='intersects')): continue
+        islands.append(g.buffer(.06, join_style='mitre', mitre_limit=2))
+n_marked = 0
+if islands:
+    for g in islands:
+        for i in cell_tree.query(g, predicate='intersects'):
+            c = cells[keys[i]]; c[2] = safe(shapely.union, c[2], g.intersection(c[0])); c[1] = safe(shapely.difference, c[1], g)
+    island_tree = shapely.STRtree(islands)
+    for p_ in city['pavement']:
+        had = p_.pop('inRoad', None); g = polygons([p_])
+        ii = island_tree.query(g[0], predicate='intersects') if g and g[0].area < 2 * ISLAND else []
+        if len(ii) and g[0].intersection(u([islands[i] for i in ii])).area > .6 * g[0].area: p_['inRoad'] = 1; n_marked += 1
+        if had != p_.get('inRoad'): pack_changed = True
+else:
+    for p_ in city['pavement']:
+        if p_.pop('inRoad', None): pack_changed = True
+
+for (kx, kz), (cell, fill, road_fill) in cells.items():
         v_all = []
         for geom, y, colour in ((fill, FILL_Y, COLOR), (road_fill, ROAD_Y, ASPHALT)):
             if geom.is_empty: continue
@@ -191,7 +249,7 @@ for kx in range(math.floor(x0 / CELL), math.floor(x1 / CELL) + 1):
             v[:, :, 1] = y; v[:, :, 3:] = colour; v_all.append(v)
         if v_all: added[f'surfaces/{kx}_{kz}.bin'] = np.concatenate(v_all)
 
-if DRY: print(f'{CID}: {area:.0f} m2 would be paved and {road_area:.0f} m2 of carriageway holes filled as road ({sum(len(v) for v in added.values())} triangles in {len(added)} chunks)'); sys.exit()
+if DRY: print(f'{CID}: {area:.0f} m2 would be paved and {road_area:.0f} m2 of carriageway holes filled as road ({sum(len(v) for v in added.values())} triangles in {len(added)} chunks); {len(islands)} small pieces of paving in the carriageway would be carriageway'); sys.exit()
 for file, v in added.items():
     tiles[file] = np.concatenate([tiles[file], v]) if file in tiles else v
     changed.add(file)
@@ -204,4 +262,6 @@ for file in sorted(changed):
     rec = by_file.setdefault(file, {'file': file})
     rec['bbox'] = [int(v) if v == int(v) else v for v in map(float, (flat[:, 0].min(), flat[:, 2].min(), flat[:, 0].max(), flat[:, 2].max()))]  # as surfaceBounds writes them
 json.dump(list(by_file.values()), open(ROOT + 'surface-index.json', 'w'), separators=(',', ':'))
-print(f'{CID}: {area:.0f} m2 of unmapped street edge paved, {road_area:.0f} m2 of carriageway holes filled as road, {sum(len(v) for v in added.values())} triangles in {len(added)} chunks')
+if pack_changed: open(ROOT + 'city.pack', 'wb').write(gzip.compress(json.dumps(city, separators=(',', ':'), ensure_ascii=False).encode(), 9, mtime=0))  # as kerb-fit.py writes it
+print(f'{CID}: {area:.0f} m2 of unmapped street edge paved, {road_area:.0f} m2 of carriageway holes filled as road, {sum(len(v) for v in added.values())} triangles in {len(added)} chunks; '
+      f'{len(islands)} small pieces of paving in the carriageway made carriageway ({sum(g.area for g in islands):.0f} m2), {n_marked} pavement polygons marked inRoad')
