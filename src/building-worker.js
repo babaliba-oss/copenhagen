@@ -13,13 +13,18 @@ async function decodePixels(image){
  const {data}=ctx.getImageData(0,0,canvas.width,canvas.height);return {data,width:canvas.width,height:canvas.height};
 }
 
-async function handle({id,array,parts,pixels}){
+async function handle({id,array,parts,pixels,shellOver=0}){
  try{
   const images={};for(const [file,image] of Object.entries(pixels||{}))images[file]=await decodePixels(image);
   const buildings=[],transfer=new Set(),heroes=new Set();
   for(const part of parts){
    const texture=part.texture?new THREE.Texture():null;
    const detail=createModelledBuilding(array,part,images[part.texture],texture,!heroes.has(part.ratu));heroes.add(part.ratu);
+   // Phones (main.js): a detailed building is shown whole or not at all, and a big one is hundreds of thousands of
+   // triangles whenever any wall of it is near (Christiansborg 225k, Rigshospitalet 230k, Panum 280k: a third of a
+   // phone's frame). Over the limit it is not handed over: the tile's merged shell keeps drawing it, windows painted on.
+   if(shellOver&&!detail.meshes.some(m=>m.userData.role==='detail')){let n=0;for(const m of detail.meshes)n+=(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3;
+    if(n>shellOver){buildings.push({part,meshes:[],windows:0,shellOnly:true});texture?.dispose();detail.meshes.forEach(m=>{m.geometry.dispose();m.material.dispose();});continue;}}
    const meshes=detail.meshes.map(m=>{
     const attributes={};for(const [name,a] of Object.entries(m.geometry.attributes)){attributes[name]={array:a.array,itemSize:a.itemSize,normalized:a.normalized};transfer.add(a.array.buffer);}
     const index=m.geometry.index?.array;if(index)transfer.add(index.buffer);

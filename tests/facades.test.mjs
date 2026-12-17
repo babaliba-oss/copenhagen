@@ -128,3 +128,11 @@ test('a tall building gets an estimated front; a mast, a chimney and a church to
  assert.equal(palace.facade.ground.type,'solid','no shop fronts guessed onto a palace');assert.ok(!palace.facade.balconies);
  assert.ok(hotel.facade.storeys>=16&&hotel.facade.storeys<=28,`${hotel.facade.storeys} storeys`);
 });
+
+test('a window\'s surround carries no faces that cannot be seen',async()=>{
+ // jambs without their top and bottom ends, the head without its top: 10 of a window's 58 triangles
+ const {createFacade,FaceFrame}=await import('../src/facade-renderer.js');const src=(await import('node:fs')).readFileSync(new URL('../src/facade-renderer.js',import.meta.url),'utf8');
+ assert.match(src,/const jamb=.*i\.slice\(0,12\),\.\.\.i\.slice\(24,30\)/);assert.match(src,/const head=.*i\.slice\(0,12\),\.\.\.i\.slice\(18,30\)/);
+ assert.match(src,/for\(const dx of \[-1,1\]\)jamb\(F,B,s\+dx\*\(w\/2\+\.07\),sideY,0,\.14,sideH\+\.14,\.16,c\.surround\);\n   if\(!arch\)head\(/);
+ assert.ok(typeof createFacade==='function'&&typeof FaceFrame==='function');
+});

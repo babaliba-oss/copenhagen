@@ -23,17 +23,29 @@ const G=4,grid=new Map(),cell=(x,z)=>Math.floor(x/G)*100003+Math.floor(z/G);
 const wanted=index.filter(t=>layer.items.some(it=>it.x>=t.bbox[0]-5&&it.x<=t.bbox[2]+5&&it.z>=t.bbox[1]-5&&it.z<=t.bbox[3]+5));
 for(const t of wanted){const a=read(`${dir}/${t.file}.pack`);
  for(let i=0;i+17<a.length;i+=18){const ax=a[i],az=a[i+2],bx=a[i+6],bz=a[i+8],cx=a[i+12],cz=a[i+14];
-  for(let gx=Math.floor(Math.min(ax,bx,cx)/G);gx<=Math.floor(Math.max(ax,bx,cx)/G);gx++)for(let gz=Math.floor(Math.min(az,bz,cz)/G);gz<=Math.floor(Math.max(az,bz,cz)/G);gz++){const k=gx*100003+gz;let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push([ax,az,bx,bz,cx,cz]);}}}
+  for(let gx=Math.floor(Math.min(ax,bx,cx)/G);gx<=Math.floor(Math.max(ax,bx,cx)/G);gx++)for(let gz=Math.floor(Math.min(az,bz,cz)/G);gz<=Math.floor(Math.max(az,bz,cz)/G);gz++){const k=gx*100003+gz;let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push([ax,az,bx,bz,cx,cz,a[i+1],a[i+3]]);}}}
 const covered=(x,z)=>(grid.get(cell(x,z))||[]).some(([ax,az,bx,bz,cx,cz])=>{const d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)<1e-9)return false;const u=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d,v=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d;return u>=-1e-6&&v>=-1e-6&&u+v<=1+1e-6;});
+// Third: `rd:1` on what stands in the drawn carriageway, a metre and more from its edge all round. The game drops what stands
+// on a carriageway polygon of city.pack, but the drawn carriageway is wider: the fill's carriageway holes in the junctions
+// (scripts/surface-fill.py) and what OpenStreetMap leaves out. 1,600 traffic lights, signs, posts, lamps and bins stood
+// in the asphalt there, most of them placed from street photos a few metres off, or on an island the game cannot draw
+// because its own lanes run over it. Only the kinds that never stand in a carriageway: bicycle racks (the corrals in
+// old parking bays), bollards and the trees of the parking lanes stay.
+const inside=(t,x,z)=>{const [ax,az,bx,bz,cx,cz]=t,d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)<1e-9)return false;const u=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d,v=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d;return u>=-1e-6&&v>=-1e-6&&u+v<=1+1e-6;};
+const asphalt=(x,z)=>{let top=-1,dark=false;for(const t of grid.get(cell(x,z))||[]){const y=t[6];if(y>top&&Math.abs(y-.095)>1e-4&&inside(t,x,z)){top=y;dark=t[7]<.35;}}return top>.065&&top<.0715&&dark;}; // the top layer under the paint, as the ground shader reads it (scripts/ground_raster.py)
+const NEVER=new Set(['traffic-light','crossing-light','sign','pole','lamp','mast-lamp','park-lamp','junction-box','bench','bin','hydrant','parking-meter','drinking-post','toilet','shelter']),RING=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[.7,-.7],[-.7,.7],[-.7,-.7]];
+let inRoad=0;const roadKinds={};
+for(const it of layer.items){delete it.rd;if(!NEVER.has(it.k)||it.src==='kk-roadworks')continue;if(RING.every(([a,b])=>asphalt(it.x+a,it.z+b))){it.rd=1;inRoad++;roadKinds[it.k]=(roadKinds[it.k]||0)+1;}}
 let bare=0;const kinds={};
 for(const it of layer.items){delete it.bare;delete it.mb;if(it.k==='wire-lamp')continue; /* hung over the carriageway */if(covered(it.x,it.z))continue;it.bare=1;bare++;kinds[it.k]=(kinds[it.k]||0)+1;}
 // Where the game moves items (main.js: lane items dropped, benches set along the kerb, items out on the water dropped, the quay edge brought ashore).
 let moved=0,movedBare=0;{let c=readFileSync(`${dir}/city.pack`);if(c[0]===31&&c[1]===139)c=gunzipSync(c);const data=expandCity(JSON.parse(c.toString()));
- const lanes=new SpatialIndex(data.roads.filter(r=>/^Ajorata/.test(r.kind))),islands=new SpatialIndex(data.roads.filter(r=>/Koroke/.test(r.kind))),walk=new SpatialIndex(data.pavement||[]),houses=new SpatialIndex(data.buildings||[]),wet=(x,z)=>inWaterPolygons(data.water||[],x,z);
- let items=layer.items.map(it=>({...it,src:it}));items=items.filter(it=>it.k==='wire-lamp'||!(lanes.at(it.x,it.z)&&!islands.at(it.x,it.z)));
+ const lanes=new SpatialIndex(data.roads.filter(r=>/^Ajorata/.test(r.kind))),islands=new SpatialIndex(data.roads.filter(r=>/Koroke/.test(r.kind)||r.kind==='traffic_island'&&/^kk-helle-/.test(r.id||''))),walk=new SpatialIndex(data.pavement||[]),houses=new SpatialIndex(data.buildings||[]),wet=(x,z)=>inWaterPolygons(data.water||[],x,z);
+ let items=layer.items.map(it=>({...it,src:it}));items=items.filter(it=>it.k==='wire-lamp'||!(lanes.at(it.x,it.z)&&!islands.at(it.x,it.z))&&!it.rd);
  items=placeBenches(items,{houses,wheels:new SpatialIndex(data.roads.filter(r=>!/Koroke/.test(r.kind))),walk}).items;
  items=items.filter(it=>!([[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]].every(([a,b])=>wet(it.x+a,it.z+b))&&!lanes.at(it.x,it.z)&&!walk.at(it.x,it.z)));
  items=bringAshore(items,{wet,blocked:(x,z)=>!!houses.at(x,z)||lanes.at(x,z)&&!islands.at(x,z)}).items;
  for(const it of items){if(it.k==='wire-lamp'||it.x===it.src.x&&it.z===it.src.z)continue;moved++;if(!covered(it.x,it.z)){it.src.mb=1;movedBare++;}}}
 writeFileSync(`${dir}/furniture.json`,JSON.stringify(layer));
+console.log(`${id}: ${inRoad} items a metre and more inside the drawn carriageway`,roadKinds);
 console.log(`${id}: ${bare} of ${layer.items.length} items off the drawn street surfaces (${wanted.length} surface tiles); ${movedBare} of the ${moved} the game moves end up off them`,kinds);

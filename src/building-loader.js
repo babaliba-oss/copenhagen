@@ -15,10 +15,12 @@ export function createSourceShell(array,part,texture){
 }
 // `images` maps an atlas file to either its encoded bytes (ArrayBuffer, decoded in the worker) or
 // already-read pixels {data,width,height}. Both are transferred, not copied.
-export function buildTileInWorker(array,parts,images){
+// shellOver: a part whose detailed building would be more than this many triangles is not built (its entry comes back
+// with shellOnly and no meshes) and stays the tile's merged shell with its painted windows. 0: every part is built.
+export function buildTileInWorker(array,parts,images,{shellOver=0}={}){
  if(!worker){worker=new Worker(new URL('./building-worker.js',import.meta.url),{type:'module'});worker.onmessage=({data})=>{const job=pending.get(data.id);if(!job)return;pending.delete(data.id);data.error?job.reject(Error(data.error)):job.resolve(data.buildings);};worker.onerror=event=>{for(const job of pending.values())job.reject(Error(event.message));pending.clear();worker.terminate();worker=null;};}
  const jobId=++id,pixels=Object.fromEntries(images),transfer=[array.buffer,...[...images.values()].map(p=>p instanceof ArrayBuffer?p:p.data.buffer)];
- return new Promise((resolve,reject)=>{pending.set(jobId,{resolve,reject});worker.postMessage({id:jobId,array,parts,pixels},[...new Set(transfer)]);});
+ return new Promise((resolve,reject)=>{pending.set(jobId,{resolve,reject});worker.postMessage({id:jobId,array,parts,pixels,shellOver},[...new Set(transfer)]);});
 }
 export function materialiseBuilding(data,textures){
  const p=data.part,box=new THREE.Box3(new THREE.Vector3(p.bbox[0]-.5,(p.base||0)-.5,p.bbox[1]-.5),new THREE.Vector3(p.bbox[2]+.5,(p.base||0)+p.height+.5,p.bbox[3]+.5)),occlusion={opacity:1,clearTime:1};

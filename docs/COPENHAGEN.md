@@ -110,8 +110,9 @@ python3 scripts/cycle-tidy.py <kk data dir>/wfs copenhagen && python3 scripts/su
                                                     # the cycle tracks as one layer from the city's track edges (below);
                                                     # the fill again paves what that drops
 python3 scripts/kk-markings.py <kk data dir>/wfs copenhagen
+python3 scripts/kk-islands.py <kk data dir>/wfs copenhagen  # the traffic islands, over the carriageway (after the markings: it takes the paint off them)
 python3 scripts/kerb-rows.py <kk data dir>/wfs copenhagen   # last of the ground steps: the kerbstones' rows (city.pack kerbs, below)
-node scripts/furniture-ground.mjs copenhagen && node scripts/indoor-items.mjs copenhagen
+node scripts/furniture-ground.mjs copenhagen && node scripts/indoor-items.mjs copenhagen   # after the islands: what stands on one is not in the road
 python3 scripts/bin-spacing.py copenhagen           # one Mapillary bin per 8 m on each side of a street (below)
 node scripts/shelter-walks.mjs copenhagen --fix && node scripts/kerb-walks.mjs copenhagen   # footways round the bus shelters, then the walkers' cut
 ```
@@ -297,6 +298,54 @@ cell: 79,000 straight pieces).
   triangles. A phone frame on Kongens Nytorv has 13,000 kerb triangles in 11 chunks (59,000 with the old range).
 - The sweep's kerb class now measures the rows as laid: 5 km of 691 with asphalt on both sides (closed gaps).
 - `ground-sweep.py --mark-kerbs` and `kerbSkip` are gone.
+
+**Traffic islands, and what stood in the road (2026-12-17).** Counted against the drawn ground, 3,600 pieces of street
+furniture and trees stood half a metre and more inside the carriageway (after the game's own rule, which drops what
+stands on a carriageway polygon of city.pack): 690 traffic lights, 490 signs, 400 posts, 340 crossing lights. Four in
+five stood on the fill's carriageway holes (surface-fill.py: the gaps between road polygons in the junctions).
+- `scripts/kk-islands.py`: the register's traffic islands (k101 helle, credited in index.json; 1,011 inside the map; their
+  outlines are not among the kerb lines) and OpenStreetMap's island areas beside them (city.pack roads, kind
+  traffic_island: 145, all drawn as asphalt until now). An island is drawn where the game's traffic does not cross it:
+  what lies within 1.2 m of a lane's path (mobility.json, each edge moved out by its lane offset) is cut away, and an
+  island that loses more than 40% is left out (216: the game's lanes do not follow the real ones there). 771 islands,
+  2.2 ha, 20,000 triangles at 7.09 cm in a pale paving (c8c4ba: inside the road band, over the carriageway, where the
+  ground shader draws pale as small setts; no new band). The road paint on them is taken away (548 triangles; a rerun
+  of kk-markings.py brings it back, so the islands run after it). Each drawn island is in city.pack roads as
+  `kk-helle-<n>`, kind traffic_island: main-furniture.js keeps what stands on one, kerb-rows.py lays stones round them
+  (22 km; 712 km of kerb in all now). `--undo` takes it all out.
+- `scripts/furniture-ground.mjs` now also flags `rd:1`: a traffic light, sign, post, lamp, bin, bench or the like whose
+  spot and eight points a metre round it are all drawn asphalt (the top layer under the paint). 1,627 items; the game
+  drops them (main-furniture.js). Most were placed from street photos a few metres off, or stand on an island that is
+  not drawn. Bicycle racks (the corrals in old parking bays), bollards, roadworks and the trees of the parking lanes
+  stay: 735 trees still stand half a metre and more inside drawn asphalt, most of them in beds between parked cars
+  (the game already keeps trees out of the traffic lanes, tree-trunks.js).
+- Not done: the 216 islands under a lane; cutting the islands out of the carriageway triangles (they are drawn over
+  them: 20,000 triangles of overdraw); zebra stripes that should stop at an island's edge are cut by triangle, not by
+  line.
+
+**Performance (2026-12-17).** Measured on the phone profile with the draws stubbed, lowest quality (`?quality=low`), by
+family of what is in view (a probe that walks the scene as the renderer does).
+- **A detailed building is shown whole or not at all, and a big one is enormous.** building-batches.js puts a part's
+  detail in the cell of the part's centre, tile-lod.js shows it when the part's box is within the band: near any wall of
+  Christiansborg (one part, 308 m across) all 272,000 triangles of its fronts were drawn. Of 20,547 parts, 35 have over
+  100,000 detail triangles (Panum 333k, Rigshospitalet 278k, B&W Hallerne 183k, the Town Hall 125k), 164 have 50-100k,
+  541 have 20-50k; estimated fronts are most of it (58 triangles a window). Two changes:
+  - facade-renderer.js: a window's jambs without their top and bottom ends and its head without its top (faces
+    nothing sees): 10 triangles a window, 16-17% of a detailed front, on every device.
+  - Phones only: building-worker.js does not hand over a part whose detail would be over 60,000 triangles (89 parts,
+    none with an authored front). It stays in its tile's merged shell, windows painted on (main.js: `shellOver`,
+    `shellOnly`). The junction by Christiansborg, same spot, same level: 1.37 M triangles before, 1.09 M after
+    (detailed fronts in view 349k -> 65k). On desktops nothing changes.
+  The real fix is still open: split big parts so their detail is shown by the stretch of wall that is near.
+- **Terrain on phones in 600 m chunks** (1.8 km before): five chunks of bare ground in view were 81,000 triangles,
+  nearly all past the fog; now 32,000 in 18 chunks.
+- **Sign and lamp posts on phones in 125 m chunks** (250 m): 47,000 -> 15,000 triangles in view.
+- Kongens Nytorv at the lowest level, same spot: 720,000 triangles in 189 draws before, 627,000 in 211 after. The draw
+  calls went up by 22 (smaller chunks); his phone was short of vertex work, not of draw calls, when last measured.
+- What a lowest-level phone frame is made of now (Kongens Nytorv, 627k): merged building shells 95k (64k of it in
+  tiles centred past 250 m), street surfaces ~80k, detailed fronts 58k, boats 62k, terrain 32k+10k, far walkers ~50k,
+  trees 30k, wire lamp shades 19k, far parked cars 18k, signal posts 17k, posts 15k, kerbstones 9k. The shells past
+  250 m are the next thing to cut (a coarser far level; a new asset).
 
 **A railing down the middle of a bridge, and tall buildings without fronts (the same evening).**
 - src/quay.js `buildBridgeRailings`: a slot of water up to 4 m wide between a tagged bridge deck (`Silta`) and paving

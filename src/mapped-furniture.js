@@ -181,7 +181,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  const atlas=canvas&&layer.faces?.length?signAtlas(layer.faces):null;layer.faces??=[];
  const plates=new THREE.MeshStandardMaterial({map:atlas?.texture||null,alphaTest:.5,roughness:.55,side:THREE.FrontSide});
  const templates=new Map(),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),UP=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1),zero=new THREE.Vector3(),v=new THREE.Vector3();
- const C=rangeScale<1?250:CHUNK; /* phones: 250 m post chunks shown to the shorter range (posts were drawn ~560 m out, 170k triangles) */
+ const C=rangeScale<1?125:CHUNK; /* phones: 125 m post chunks shown to the shorter range (posts were drawn ~560 m out, 170k triangles; with 250 m chunks 47k of a 720k frame were still posts, most of them in the far half of a chunk) */
  const chunkOf=(x,z)=>{const key=`${Math.floor(x/C)},${Math.floor(z/C)}`;
   if(!chunks.has(key)){const signs=createBreakableSigns(`Mapped furniture posts ${key}`),g=new THREE.Group();g.name='Mapped furniture chunk';group.add(g);
    chunks.set(key,{key,group:g,signs,recipes:[],meshes:[],centre:[(Math.floor(x/C)+.5)*C,(Math.floor(z/C)+.5)*C]});}

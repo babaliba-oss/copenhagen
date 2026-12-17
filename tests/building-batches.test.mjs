@@ -63,3 +63,14 @@ test('batch bounds follow the ground a part stands on (terrain cities), so culli
  const box=createBuildingBatches(buildings,new Map(),x=>buildings.indexOf(x)).meshes[0].geometry.boundingBox;
  assert.ok(box.min.y<=-9,'the sunken part\'s foot is inside');assert.ok(box.max.y>=60+12,'the raised part\'s roof is inside');
 });
+
+// Phones: a part whose detailed building would be over 60,000 triangles is not handed over (Christiansborg 225k,
+// Rigshospitalet 230k, Panum 280k whenever any wall of them was near): it stays the tile's merged shell.
+test('on phones a very large building stays its tile\'s shell',async()=>{
+ const {readFileSync}=await import('node:fs');const src=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
+ assert.match(src('main.js'),/buildTileInWorker\(pending\.array,pending\.parts,pending\.images,\{shellOver:PHONE\?60000:0\}\)/);
+ assert.match(src('main.js'),/if\(b\.shellOnly\)return;/,'nothing lands, so the part\'s mask stays on');
+ const worker=src('building-worker.js');assert.match(worker,/if\(n>shellOver\)\{buildings\.push\(\{part,meshes:\[\],windows:0,shellOnly:true\}\)/);
+ assert.match(worker,/!detail\.meshes\.some\(m=>m\.userData\.role==='detail'\)/,'never a building with an authored front');
+ assert.match(src('building-loader.js'),/worker\.postMessage\(\{id:jobId,array,parts,pixels,shellOver\}/);
+});

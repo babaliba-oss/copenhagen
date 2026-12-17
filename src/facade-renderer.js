@@ -60,6 +60,11 @@ function pane(F,G,s,y,w,h,glass,arch=false,tone=null){
 }
 const flat=(F,B,s,y,e,w,h,color)=>B.add(F.place(new THREE.PlaneGeometry(w,h),s,y,e),color);
 const slab=(F,B,s,y,e,w,h,depth,color)=>{const g=new THREE.BoxGeometry(w,h,depth),i=g.index.array;g.setIndex([...i.slice(0,30)]);B.add(F.place(g,s,y,e+depth/2),color);}; // no back face (it lies on the wall)
+// A window's surround without the faces nothing can see (a box's faces come as its two ends, top, underside, front, back):
+// a jamb's top and bottom ends lie inside the head above it and on the sill below, and a head's top is seen only from
+// over the roof. 10 of a window's 58 triangles; the windows are most of what a detailed front is made of.
+const jamb=(F,B,s,y,e,w,h,depth,color)=>{const g=new THREE.BoxGeometry(w,h,depth),i=g.index.array;g.setIndex([...i.slice(0,12),...i.slice(24,30)]);B.add(F.place(g,s,y,e+depth/2),color);};
+const head=(F,B,s,y,e,w,h,depth,color)=>{const g=new THREE.BoxGeometry(w,h,depth),i=g.index.array;g.setIndex([...i.slice(0,12),...i.slice(18,30)]);B.add(F.place(g,s,y,e+depth/2),color);};
 const ledge=(F,B,s,y,e,w,h,depth,color)=>{const g=new THREE.BoxGeometry(w,h,depth),i=g.index.array;g.setIndex([...i.slice(0,12),...i.slice(18,30)]);B.add(F.place(g,s,y,e+depth/2),color);}; // nor a top: a plinth's 8 cm top, lit from above, drew a white line along the street at knee height
 
 // Evenly spaced bay centres across [a,b] with at least `margin` at each end.
@@ -88,8 +93,8 @@ function upperStorey(F,G,B,band,st,c,avoid=null){
   if(deep){
    // A real reveal: the surround stands 16 cm proud of the wall, so the glass sits back in a recess that
    // catches light and shadow; plus the sash frame and the Danish cross bar (post and transom).
-   for(const dx of [-1,1])slab(F,B,s+dx*(w/2+.07),sideY,0,.14,sideH+.14,.16,c.surround);
-   if(!arch)slab(F,B,s,y+hh/2+.07,0,w+.28,.14,.16,c.surround);
+   for(const dx of [-1,1])jamb(F,B,s+dx*(w/2+.07),sideY,0,.14,sideH+.14,.16,c.surround);
+   if(!arch)head(F,B,s,y+hh/2+.07,0,w+.28,.14,.16,c.surround);
    else for(let k=0;k<5;k++){const a=Math.PI*(k+.5)/5,r=w/2+.07;B.add(F.place(new THREE.BoxGeometry(.14,w*.34,.16).rotateZ(a),s+Math.cos(a)*r,y+hh/2-w/2+Math.sin(a)*r,.08),c.surround);}
    for(const dx of [-w/2+.04,w/2-.04])flat(F,B,s+dx,sideY,.09,.08,sideH,c.frame);
    if(!arch){flat(F,B,s,y+hh/2-.04,.09,w,.08,c.frame);flat(F,B,s,y-hh/2+.04,.09,w,.08,c.frame);}
@@ -98,7 +103,7 @@ function upperStorey(F,G,B,band,st,c,avoid=null){
    if(c.shutter&&!arch)for(const dx of [-1,1])slab(F,B,s+dx*(w/2+.16+w*.25),y,0,w*.48,hh,.05,c.shutter);
    // Sill: projecting stone ledge; a hood moulding over the main-floor windows of older fronts.
    slab(F,B,s,y-hh/2-.1,0,w+.42,.1,.24,c.trim);
-   if(st.hood&&!arch)slab(F,B,s,y+hh/2+.26,0,w+.5,.12,.22,c.cornice);
+   if(st.hood&&!arch)head(F,B,s,y+hh/2+.26,0,w+.5,.12,.22,c.cornice);
   }else{
    for(const dx of [-w/2,w/2])flat(F,B,s+dx,sideY,.1,.1,sideH,c.frame);
    if(!arch)flat(F,B,s,y+hh/2,.1,w+.1,.1,c.frame);

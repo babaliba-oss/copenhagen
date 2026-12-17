@@ -7,7 +7,8 @@ line, and they no longer match the ground the city's surface data draws: rows la
 and half the length was in runs under 20 m.
 
 Now the rows are data. Every metre of GeoDanmark's kerb lines (Københavns Kommune's WFS k101 vejkant, CC BY 4.0, already
-credited: vejtype Kørevej, the carriageway's edge, and Cykelsti langs vej, a cycle track's outer edge) is looked up in the
+credited: vejtype Kørevej, the carriageway's edge, and Cykelsti langs vej, a cycle track's outer edge), and of the drawn
+traffic islands' outlines (kk-islands.py; the register keeps the islands in a layer of their own), is looked up in the
 drawn ground (ground_raster.py: the surface chunks from above, 25 cm a pixel) half a metre to either side. A stone goes
 where the two sides differ and one of them is carriageway or cycle track: asphalt against paving, track, setts or lawn,
 a track against its pavement. Not where the line runs through one surface (the drawn road is wider or narrower than the
@@ -42,6 +43,14 @@ for f in json.load(open(f'{SRC}/vejkant.json', encoding='utf8'))['features']:
     for part in shapely.get_parts(local(shape(f['geometry']))):
         c = np.asarray(part.coords)[:, :2]
         if len(c) > 1 and (np.abs(c) < E).all(1).any(): lines.append(c)
+# and the outlines of the drawn traffic islands (scripts/kk-islands.py): the register keeps those in a layer of their own
+n_reg = len(lines)
+for r in city['roads']:
+    if r.get('kind') == 'traffic_island' and str(r.get('id', '')).startswith('kk-helle-'):
+        for ring in r['rings']:
+            c = np.asarray(ring, float)[:, :2]
+            if len(c) > 2: lines.append(c)
+
 # every metre of every line, and the drawn ground half a metre to either side
 S = []
 for li, c in enumerate(lines):
@@ -86,7 +95,7 @@ for g in kept:
     c = c[np.r_[True, np.any(c[1:] != c[:-1], axis=1)]]
     if len(c) > 1: out.append(np.concatenate([c[0], np.diff(c, axis=0).ravel()]).tolist())  # the first point, then steps: a third smaller zipped
 total = sum(g.length for g in kept); segs = sum(len(r) // 2 - 1 for r in out)
-print(f'kerb lines: {len(lines)} of the register inside the map; {len(S)} m looked up, {valid.sum()} with a change of surface across them')
+print(f'kerb lines: {n_reg} of the register inside the map and {len(lines) - n_reg} island outlines; {len(S)} m looked up, {valid.sum()} with a change of surface across them')
 print(f'rows: {len(rows)} runs, {len(merged)} after joining, {len(kept)} of 5 m and more: {total / 1000:.1f} km in {segs} straight pieces')
 if not DRY:
     city.pop('kerbSkip', None); city['kerbs'] = out
