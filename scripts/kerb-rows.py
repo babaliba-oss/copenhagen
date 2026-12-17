@@ -16,6 +16,8 @@ register there), not against a house or water. Gaps of up to 2 m in a row are cl
 
 Written: city.pack `kerbs`, one list per row in whole centimetres: the first point, then the step to each next one
 [x, z, dx, dz, dx, dz, ...] (and `kerbSkip`, the stopgap list of 2026-12-16, is removed). street-life.js lays the stones along them and lowers them at crossings as before.
+Frederiksberg has no lines in this copy of the register and so no kerbstones (the old rule laid 0.3 km there and along
+the map's rim: OpenStreetMap maps hardly any sidewalk polygons in it).
 Run last of the ground steps, after everything that changes the surface chunks.
 
   python3 scripts/kerb-rows.py <wfs dir> copenhagen [--dry]
@@ -36,7 +38,7 @@ G = gr.Ground(CID); city = G.city; E = G.extent
 to_local = Transformer.from_crs('EPSG:4326', city['projection'], always_xy=True)
 local = lambda g: shapely.transform(g, lambda c: np.column_stack(to_local.transform(c[:, 0], c[:, 1])) * [1, -1])
 
-# the register's lines inside the map (they cover Frederiksberg too)
+# the register's lines inside the map (none in Frederiksberg: Københavns Kommune's copy stops at the border)
 lines = []
 for f in json.load(open(f'{SRC}/vejkant.json', encoding='utf8'))['features']:
     if f['properties'].get('vejtype') not in ('Kørevej', 'Cykelsti langs vej') or not f['geometry']: continue

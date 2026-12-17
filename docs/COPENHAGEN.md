@@ -280,13 +280,14 @@ pavement polygons (an edge with a road polygon on one side). Those exist where O
 kerb in a map with 986 km of registered kerb line, half of it in runs under 20 m, and no longer where the surface data
 draws the road's edge (rows lay in the asphalt; a stopgap list of places to skip, `kerbSkip`, lasted one day). Now the
 rows are data: `scripts/kerb-rows.py` takes every metre of the register's lines (k101 vejkant, already credited: Kørevej,
-the carriageway's edge, 811 km inside the map, and Cykelsti langs vej, a cycle track's outer edge, 175 km; they cover
-Frederiksberg too), looks up the drawn ground half a metre to either side (`scripts/ground_raster.py`, the raster the
+the carriageway's edge, 811 km inside the map, and Cykelsti langs vej, a cycle track's outer edge, 175 km; none in
+Frederiksberg, where Københavns Kommune's copy of the register stops), looks up the drawn ground half a metre to either side (`scripts/ground_raster.py`, the raster the
 sweep uses, now shared) and keeps the metres where the two sides differ and one is carriageway or cycle track. Gaps of
 up to 2 m are closed, rows under 5 m dropped: **691 km in 10,600 rows, 81% of it in rows of 50 m and more.** Written to
 city.pack as `kerbs` (one list per row, whole centimetres: the first point, then the step to each next one; 0.35 MB
 zipped). street-life.js lays the stones along them and lowers them at crossings as before (crossings looked up by 60 m
 cell: 79,000 straight pieces).
+- Frederiksberg gets no kerbstones (the old rule laid 0.3 km there and along the map's rim, now gone).
 - What the lines do not get: 95 km of carriageway kerb run through drawn asphalt (the drawn road is wider than the
   register there; in 58 km the pavement begins within 1.5 m) and 109 km through drawn paving (pedestrian streets, pale
   plazas, private roads the fill paved). No stones there, so a row can stop and start again. Moving the stones to the
