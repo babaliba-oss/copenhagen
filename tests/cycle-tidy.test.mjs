@@ -54,12 +54,18 @@ test('small pieces of paving in the carriageway are carriageway, and marked so t
  assert.ok(marked.length>800&&marked.length<3000,`${marked.length} of ${city.pavement.length} pavement polygons marked inRoad`);
 });
 
-// Kerbstones follow the pavement polygons, the drawn ground the city's surface data. Where the two disagree a row of stones
-// lay in the asphalt: at the Christiansborg Slotsplads junction 16 m of them, a metre and a half out from the cycle track.
-// scripts/ground-sweep.py --mark-kerbs lists those places in city.pack (kerbSkip, decimetres) and street-life.js skips them.
-test('the places where a kerbstone would lie in the carriageway are listed',()=>{
- const k=city.kerbSkip;assert.ok(Array.isArray(k)&&k.length%2===0&&k.every(Number.isInteger),'pairs of whole decimetres');
- assert.ok(k.length/2>5000&&k.length/2<10000,`${k.length/2} places`);
- let junction=0;for(let i=0;i<k.length;i+=2){const x=k[i]/10,z=k[i+1]/10;if(x>371&&x<375&&z>418&&z<442)junction++;}
- assert.ok(junction>=10,`${junction} places along the row at the junction`);
+// The kerbstones' rows are data (city.pack kerbs, scripts/kerb-rows.py): the city's registered kerb lines where the drawn
+// ground changes across them. Before, the stones followed the pavement polygons: an eighth of the kerbs, half of that in
+// runs under 20 m, and rows lying in the asphalt (16 m of them at the Christiansborg Slotsplads junction).
+test('kerbstones follow the registered kerb lines in long rows',()=>{
+ const rows=city.kerbs;assert.ok(Array.isArray(rows)&&rows.length>8000&&rows.length<14000,`${rows?.length} rows`);
+ assert.ok(rows.every(r=>r.length>=4&&r.length%2===0&&r.every(Number.isInteger)),'a first point and steps, whole centimetres');
+ assert.equal(city.kerbSkip,undefined,'the stopgap list of 16 Dec is gone');
+ const near=(px,pz)=>{let best=Infinity;for(const r of rows){let x=r[0]/100,z=r[1]/100;for(let i=2;i<r.length;i+=2){const ax=x,az=z;x+=r[i]/100;z+=r[i+1]/100;
+   const dx=x-ax,dz=z-az,t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-az)*dz)/(dx*dx+dz*dz||1)));best=Math.min(best,Math.hypot(ax+dx*t-px,az+dz*t-pz));}}return best;};
+ let total=0,short=0;for(const r of rows){let l=0;for(let i=2;i<r.length;i+=2)l+=Math.hypot(r[i],r[i+1])/100;total+=l;if(l<20)short+=l;assert.ok(l>=4.9,'no row under 5 m');}
+ assert.ok(total>600e3&&total<800e3,`${Math.round(total/1000)} km of kerb`);assert.ok(short/total<.1,`${Math.round(short/total*100)}% in rows under 20 m`);
+ assert.ok(near(373.6,430)>1.5,'no row in the asphalt at the junction by Christiansborg');
+ assert.ok(near(703,-105)<.5,'the cycle track\'s kerb on the north side of Kongens Nytorv');
+ assert.ok(near(-900,-1500)<.6,'a side street in Nordvest');
 });

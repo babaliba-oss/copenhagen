@@ -43,6 +43,17 @@ test('parking polygons already filled by another module are skipped',()=>{
  assert.ok(withObstacle.cars.length<=plan.cars.length);
 });
 
+test('a kerb row has no end faces inside it, and its chunks can be built as the player comes near',()=>{
+ const tris=g=>g.children.reduce((n,m)=>n+m.geometry.index.count/3,0);
+ // three pieces in a line, a right-angle turn, and a piece on its own: 6 triangles each, 2 more for each end face shown
+ const row=[{a:[0,0],b:[10,0]},{a:[10,0],b:[20,.5]},{a:[20,.5],b:[30,.5]},{a:[30,.5],b:[30,10]},{a:[60,0],b:[70,0]}];
+ assert.equal(tris(createGraniteKerbs(row)),5*6+2*(1+1+1+1+2),'end faces only at the row\'s ends and at the turn');
+ const far=[...row,{a:[900,0],b:[910,0]}],settled=[],lazy=createGraniteKerbs(far,{chunk:150,range:170,lazy:true,settle:m=>settled.push(m)});
+ assert.equal(lazy.children.length,0,'nothing built before the player is known');assert.equal(lazy.userData.chunks,2);
+ lazy.userData.update({x:0,z:0});assert.equal(lazy.children.length,1);assert.equal(settled.length,1,'a new chunk is put on the terrain');assert.equal(tris(lazy),5*6+2*(1+1+1+1+2));
+ lazy.userData.update({x:900,z:0});assert.equal(lazy.children.length,1,'the chunk left behind is let go, the one ahead built');assert.ok(Math.abs(lazy.children[0].userData.centre[0]-975)<1);
+});
+
 test('granite kerbs are chunked, carry a running stone coordinate and drop at crossings',()=>{
  const group=createGraniteKerbs([{a:[0,0],b:[3,0],lowered:false},{a:[3,0],b:[5,0],lowered:true},{a:[600,0],b:[603,0],lowered:false}]);
  assert.equal(group.children.length,2,'segments 600 m apart land in separate chunks');

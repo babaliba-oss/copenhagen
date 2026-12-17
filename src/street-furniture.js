@@ -63,25 +63,54 @@ export function keepLongKerbs(segments,min=3){
 }
 // segments: [{a:[x,z],b:[x,z],lowered}] in world metres. Returns a group of
 // chunked merged meshes so distant kerbs are frustum-culled instead of drawn.
-export const KERB_VIEW_RANGE=520;
-export function createGraniteKerbs(segments,{chunk=300,range=KERB_VIEW_RANGE}={}){
+export const KERB_VIEW_RANGE=320; // was 520 while the stones covered an eighth of the kerbs; with every registered kerb laid (690 km) the far chunks were 59k triangles of a phone's frame
+// Each piece is two sides and a top (the underside is never seen), with an end face where the row stops, turns or
+// changes height. Chunks are merged meshes; only those near the player are submitted (a 16 cm kerb is under a pixel long
+// before the fog closes).
+// lazy: a chunk's mesh is built when the player first comes within range and let go once well out of it (settle(mesh)
+// puts a new one on the terrain). With every registered kerb laid (690 km, 79,000 pieces) building them all at the
+// start was 0.9 M triangles and some 60 MB that a drive never came near.
+export function createGraniteKerbs(segments,{chunk=300,range=KERB_VIEW_RANGE,lazy=false,settle=null}={}){
  const group=new THREE.Group();group.name='Granite kerbstones';
  const material=kerbStoneMaterial(),chunks=new Map();let along=0,previous=null,count=0;
- for(const s of segments){
-  const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],length=hypot(dx,dz);if(length<.05)continue;
+ // An end face is hidden where the row goes on in the same line at the same height: the next piece starts where this
+ // one ends and turns less than 15 degrees.
+ const goesOn=(s,t)=>{if(!s||!t||!s.lowered!==!t.lowered||hypot(s.b[0]-t.a[0],s.b[1]-t.a[1])>.05)return false;const ax=s.b[0]-s.a[0],az=s.b[1]-s.a[1],bx=t.b[0]-t.a[0],bz=t.b[1]-t.a[1],la=hypot(ax,az),lb=hypot(bx,bz);return la>.05&&lb>.05&&(ax*bx+az*bz)/(la*lb)>.966;};
+ for(let n=0;n<segments.length;n++){const s=segments[n];
+  const length=hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]);if(length<.05)continue;
   // Continue the stone coordinate along touching segments; restart elsewhere.
   if(!previous||hypot(previous[0]-s.a[0],previous[1]-s.a[1])>.05)along=hash(Math.round(s.a[0]*10),Math.round(s.a[1]*10))*KERB.stone;
-  const h=s.lowered?KERB.loweredHeight:KERB.height,g=new THREE.BoxGeometry(KERB.width,h,length);
-  // Drop the never-visible underside: box groups are px,nx,py,ny,pz,nz (6 indices each).
-  const idx=g.index.array;g.setIndex([...idx.slice(0,18),...idx.slice(24)]);g.deleteAttribute('uv');
-  const p=g.attributes.position,a=new Float32Array(p.count);for(let i=0;i<p.count;i++)a[i]=along+p.getZ(i)+length/2;g.setAttribute('along',new THREE.BufferAttribute(a,1));
-  g.rotateY(Math.atan2(dx,dz));g.translate((s.a[0]+s.b[0])/2,KERB.base+h/2,(s.a[1]+s.b[1])/2);
-  const key=`${Math.floor((s.a[0]+s.b[0])/2/chunk)},${Math.floor((s.a[1]+s.b[1])/2/chunk)}`;if(!chunks.has(key))chunks.set(key,[]);chunks.get(key).push(g);
+  const cx=Math.floor((s.a[0]+s.b[0])/2/chunk),cz=Math.floor((s.a[1]+s.b[1])/2/chunk),key=`${cx},${cz}`;let c=chunks.get(key);if(!c)chunks.set(key,c={centre:[(cx+.5)*chunk,(cz+.5)*chunk],pieces:[],mesh:null});
+  // ax, az, bx, bz, the stone coordinate at a, and flags: 1 lowered, 2 end face at a, 4 end face at b
+  c.pieces.push(s.a[0],s.a[1],s.b[0],s.b[1],along,(s.lowered?1:0)|(goesOn(segments[n-1],s)?0:2)|(goesOn(s,segments[n+1])?0:4));
   along+=length;previous=s.b;count++;
  }
- for(const [key,gs] of chunks){const mesh=new THREE.Mesh(mergeGeometries(gs),material);mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;const [cx,cz]=key.split(',').map(Number);mesh.userData.centre=[(cx+.5)*chunk,(cz+.5)*chunk];group.add(mesh);gs.forEach(g=>g.dispose());}
- // A 16 cm kerb is sub-pixel long before the fog closes: only chunks near the player are submitted.
- group.userData={segments:count,chunks:chunks.size,height:KERB.height,stoneLength:KERB.stone,range,update(player){if(!player)return;for(const m of group.children){const [x,z]=m.userData.centre;m.visible=hypot(x-player.x,z-player.z)<range+chunk*.71;}}};
+ const build=c=>{
+  const q=c.pieces,P=[],N=[],A=[],I=[];
+  // a quad given as a loop of four corners [x,y,z,along], facing (nx,ny,nz)
+  const quad=(p0,p1,p2,p3,nx,ny,nz)=>{
+   const ux=p1[0]-p0[0],uy=p1[1]-p0[1],uz=p1[2]-p0[2],vx=p2[0]-p0[0],vy=p2[1]-p0[1],vz=p2[2]-p0[2];
+   const out=(uy*vz-uz*vy)*nx+(uz*vx-ux*vz)*ny+(ux*vy-uy*vx)*nz>0,base=P.length/3;
+   for(const p of [p0,p1,p2,p3]){P.push(p[0],p[1],p[2]);N.push(nx,ny,nz);A.push(p[3]);}
+   if(out)I.push(base,base+1,base+2,base,base+2,base+3);else I.push(base,base+2,base+1,base,base+3,base+2);
+  };
+  for(let i=0;i<q.length;i+=6){
+   const ax=q[i],az=q[i+1],bx=q[i+2],bz=q[i+3],a0=q[i+4],flags=q[i+5],dx=bx-ax,dz=bz-az,L=hypot(dx,dz),ux=dx/L,uz=dz/L,sx=uz*KERB.width/2,sz=-ux*KERB.width/2;
+   const y0=KERB.base,y1=y0+(flags&1?KERB.loweredHeight:KERB.height),a1=a0+L;
+   const aR0=[ax+sx,y0,az+sz,a0],aR1=[ax+sx,y1,az+sz,a0],aL0=[ax-sx,y0,az-sz,a0],aL1=[ax-sx,y1,az-sz,a0],bR0=[bx+sx,y0,bz+sz,a1],bR1=[bx+sx,y1,bz+sz,a1],bL0=[bx-sx,y0,bz-sz,a1],bL1=[bx-sx,y1,bz-sz,a1];
+   quad(aR0,bR0,bR1,aR1,uz,0,-ux);quad(aL0,bL0,bL1,aL1,-uz,0,ux);quad(aL1,aR1,bR1,bL1,0,1,0);
+   if(flags&2)quad(aL0,aR0,aR1,aL1,-ux,0,-uz);if(flags&4)quad(bL0,bR0,bR1,bL1,ux,0,uz);
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('along',new THREE.Float32BufferAttribute(A,1));g.setIndex(I);
+  const mesh=new THREE.Mesh(g,material);mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.userData.centre=c.centre;settle?.(mesh);mesh.geometry.computeBoundingSphere();
+  group.add(mesh);c.mesh=mesh;return mesh;
+ };
+ const list=[...chunks.values()];if(!lazy)for(const c of list)build(c);
+ group.userData={segments:count,chunks:chunks.size,height:KERB.height,stoneLength:KERB.stone,range,update(player){if(!player)return;
+  const reach=group.userData.range+chunk*.71;let budget=2; // at most two chunks built a call: a fraction of a millisecond each
+  for(const c of list){const d=hypot(c.centre[0]-player.x,c.centre[1]-player.z);
+   if(d<reach){if(!c.mesh&&lazy&&budget-->0)build(c);if(c.mesh)c.mesh.visible=true;}
+   else if(c.mesh){if(lazy&&d>reach+90){group.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null;}else c.mesh.visible=false;}}}};
  return group;
 }
 

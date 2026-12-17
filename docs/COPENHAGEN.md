@@ -110,8 +110,7 @@ python3 scripts/cycle-tidy.py <kk data dir>/wfs copenhagen && python3 scripts/su
                                                     # the cycle tracks as one layer from the city's track edges (below);
                                                     # the fill again paves what that drops
 python3 scripts/kk-markings.py <kk data dir>/wfs copenhagen
-python3 scripts/ground-sweep.py copenhagen --mark-kerbs   # last of the ground steps: the places where a kerbstone would lie
-                                                    # in the carriageway (city.pack kerbSkip, below)
+python3 scripts/kerb-rows.py <kk data dir>/wfs copenhagen   # last of the ground steps: the kerbstones' rows (city.pack kerbs, below)
 node scripts/furniture-ground.mjs copenhagen && node scripts/indoor-items.mjs copenhagen
 python3 scripts/bin-spacing.py copenhagen           # one Mapillary bin per 8 m on each side of a street (below)
 node scripts/shelter-walks.mjs copenhagen --fix && node scripts/kerb-walks.mjs copenhagen   # footways round the bus shelters, then the walkers' cut
@@ -275,18 +274,29 @@ What is left is mostly under a metre: a line of asphalt just inside a pavement's
 the kerb metres: the kerb is in the right place there, the asphalt line behind it is not), blobs with a sign or a lamp
 on them, thin dividers kept whole. 1.90 M surface triangles.
 
-**Kerbstones in the asphalt (the same evening).** The kerbstones follow city.pack's pavement polygons (street-life.js: a
-polygon's edge with a road polygon on one side), the drawn ground the city's surface data, and the two disagree in
-places: a cycle track cycle-tidy.py redrew, a strip the fill made carriageway. At the Christiansborg Slotsplads junction
-16 m of stones lay in the asphalt a metre and a half out from the track. Of 126 km of kerb, 9.9 km had carriageway drawn
-0.6 m to both sides. `ground-sweep.py --mark-kerbs` writes those places (7,281, and 63 m with cycle track on both sides)
-to city.pack as `kerbSkip`, whole decimetres `[x, z, x, z, ...]`; street-life.js lays no stone within 0.4 m of one. Paving
-on both sides is not marked: that class holds slabs, pale plazas and gravel, with real kerbs between them. The sweep's own
-kerb count leaves the marked places out, so a second run shows what is still laid in the road. Run it after anything that
-changes the surface chunks or the pavement polygons. Kerb runs under 5 m are also left out now (3 m before): of the 3,300
-runs of 3-5 m (12.5 km) nearly all were the end of a footway polygon lying across a carriageway. The stones are still in
-pieces: half their length is in runs under 20 m. Laying them along the city's own kerb lines (vejkant) would fix that
-and has not been done.
+**Kerbstones along the city's kerb lines (2026-12-17).** Until now street-life.js laid the stones along city.pack's
+pavement polygons (an edge with a road polygon on one side). Those exist where OpenStreetMap maps a sidewalk: 126 km of
+kerb in a map with 986 km of registered kerb line, half of it in runs under 20 m, and no longer where the surface data
+draws the road's edge (rows lay in the asphalt; a stopgap list of places to skip, `kerbSkip`, lasted one day). Now the
+rows are data: `scripts/kerb-rows.py` takes every metre of the register's lines (k101 vejkant, already credited: Kørevej,
+the carriageway's edge, 811 km inside the map, and Cykelsti langs vej, a cycle track's outer edge, 175 km; they cover
+Frederiksberg too), looks up the drawn ground half a metre to either side (`scripts/ground_raster.py`, the raster the
+sweep uses, now shared) and keeps the metres where the two sides differ and one is carriageway or cycle track. Gaps of
+up to 2 m are closed, rows under 5 m dropped: **691 km in 10,600 rows, 81% of it in rows of 50 m and more.** Written to
+city.pack as `kerbs` (one list per row, whole centimetres: the first point, then the step to each next one; 0.35 MB
+zipped). street-life.js lays the stones along them and lowers them at crossings as before (crossings looked up by 60 m
+cell: 79,000 straight pieces).
+- What the lines do not get: 95 km of carriageway kerb run through drawn asphalt (the drawn road is wider than the
+  register there; in 58 km the pavement begins within 1.5 m) and 109 km through drawn paving (pedestrian streets, pale
+  plazas, private roads the fill paved). No stones there, so a row can stop and start again. Moving the stones to the
+  drawn edge there, or cutting the road back, is not done: kerb-fit.py leaves that asphalt on purpose (a traffic lane
+  runs within 1.2 m of it).
+- The mesh (street-furniture.js `createGraniteKerbs`): two sides and a top per piece, end faces only where a row stops,
+  turns more than 15 degrees or changes height. With the rows as data the chunks are 150 m and built when the player
+  comes within range (170 m on phones, 320 m elsewhere; 520 m before) and let go behind: all of them at once were 0.94 M
+  triangles. A phone frame on Kongens Nytorv has 13,000 kerb triangles in 11 chunks (59,000 with the old range).
+- The sweep's kerb class now measures the rows as laid: 5 km of 691 with asphalt on both sides (closed gaps).
+- `ground-sweep.py --mark-kerbs` and `kerbSkip` are gone.
 
 **A railing down the middle of a bridge, and tall buildings without fronts (the same evening).**
 - src/quay.js `buildBridgeRailings`: a slot of water up to 4 m wide between a tagged bridge deck (`Silta`) and paving
