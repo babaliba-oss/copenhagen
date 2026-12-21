@@ -275,6 +275,31 @@ What is left is mostly under a metre: a line of asphalt just inside a pavement's
 the kerb metres: the kerb is in the right place there, the asphalt line behind it is not), blobs with a sign or a lamp
 on them, thin dividers kept whole. 1.90 M surface triangles.
 
+**Daylight as the starting look (2026-12-21).** Daniel, on another builder's desktop video of his own Copenhagen
+game: "his looks much better". Side by side in Daniel's Chrome (real GPU, full quality), what that video had and ours
+did not was light: a high sun, long shadows, near-black asphalt. Ours started in golden evening, where the sun is at
+16 degrees and most streets lie in the shade of their own houses: pale and flat.
+- **The game starts on a clear afternoon** (`midday`; weather.js `startLook`). `?look=<name>` starts in another
+  (golden, whitenight, night, overcast, rain); T cycles them as before. The trailer keeps its own skies (cinematic.js).
+- **Deeper shade in that look:** sun 2.55 and sky fill 1.12 (the shared values are 2.25 and 1.3), contrast 1.06,
+  saturation 1.04. The ground's share of the fill is a warm grey (`#8d877a`), which is what a wall in the shade gets
+  from sunlit paving. Tried and not kept: sun 2.6 with fill 1.0, where a house front in the shade was a dark blue-grey
+  slab.
+- **Darker road and pavement** (main-ground.js): asphalt 1.3 x the scan (1.6 before), cycle tracks 1.4 (1.72, the same
+  ratio), concrete slabs 0.58 (0.66), unmapped paving to match. Both went down together on purpose: asphalt alone
+  would have raised the contrast along every uneven edge between road and pavement.
+- **Headlights** (player-car-renderer.js): the beam is 34 m of road fading to nothing (it was 16 m, half as bright at
+  its far end as at the car, where it stopped: a white trapezoid on the road). Still no real light: houses and people
+  ahead are not lit by it. Lamp pools on the road 0.32 (0.2).
+- Not touched: the camera, the panels on screen and the purple route strip (they change how it plays: Daniel's call),
+  the car and the people (new models).
+- Checked on the software GPU: Amalienborg, Kongens Nytorv and Christiansborg by day at full quality, Amalienborg at
+  night, Kongens Nytorv in golden evening (the darker asphalt does not read purple-black there), and two phone-profile
+  shots (no sun shadows on phones, so there the change is the brighter sky, sunlit fronts and darker road).
+- Test tooling: the commands here share 6 GB. A full-quality desktop page sits at about 4.5 GB, and switching the look
+  in it (the sky's reflection map is drawn again) takes it past the limit. Start each look with `?look=` instead
+  (gtc-tools/look.py).
+
 **Kerbstones along the city's kerb lines (2026-12-17).** Until now street-life.js laid the stones along city.pack's
 pavement polygons (an edge with a road polygon on one side). Those exist where OpenStreetMap maps a sidewalk: 126 km of
 kerb in a map with 986 km of registered kerb line, half of it in runs under 20 m, and no longer where the surface data

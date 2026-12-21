@@ -113,7 +113,7 @@ import {gameIsStopped,onGameStop,reportGameError} from './game-resilience.js';
 import {createSky} from './sky.js';
 import {createPostPipeline} from './post.js';
 import {safeFlatShading} from './safe-flat.js';
-import {createLook,WEATHER_UNIFORMS} from './weather.js';
+import {createLook,startLook,WEATHER_UNIFORMS} from './weather.js';
 import {facadeGrain} from './facade-grain.js';
 import {createStreetFurniture,combineKnockables} from './street-furniture.js';
 import {breakableSigns} from './breakable-signs.js';
@@ -321,7 +321,7 @@ function tintSea(s){const u=s?.material?.uniforms;if(!u||!city?.id?.startsWith('
 const surfaceMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide});
 surfaceShader(surfaceMaterial); // src/main-ground.js
 const buildingMaterial=facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}));
-look=createLook({scene,sky,hemi,sun,post,surfaces:[surfaceMaterial],getSea:()=>sea,initial:'golden'}); // golden evening is the default look; T cycles the others
+look=createLook({scene,sky,hemi,sun,post,surfaces:[surfaceMaterial],getSea:()=>sea,initial:startLook(location.search)}); // a clear afternoon, or ?look=<name> (weather.js); T cycles the others
 $('look-label').textContent=look.label;look.onChange((name,label)=>{$('look-label').textContent=label;});$('look-btn').addEventListener('click',()=>{look.cycle();toast(look.label);$('world').focus();});
 window.helsinkiLook={set:(name,opts)=>look.set(name,opts),cycle:()=>look.cycle(),get name(){return look.name;},post};
 cutLowerYard(ground.material);cutLowerYard(surfaceMaterial);

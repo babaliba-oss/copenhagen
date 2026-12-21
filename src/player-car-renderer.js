@@ -27,8 +27,15 @@ export function createPlayerCarRenderer(scene){
  // light would recompile every material and cost every pixel). Forward is -Z in the car's frame.
  const lights=new THREE.Group();lights.name='Headlights';lights.visible=false;active.add(lights);
  {const c=typeof document!=='undefined'?document.createElement('canvas'):null;let tex=null;
-  if(c){c.width=64;c.height=128;const g=c.getContext('2d'),img=g.createImageData(64,128);for(let y=0;y<128;y++)for(let x=0;x<64;x++){const t=1-y/127,w=.18+.82*t,u=(x-31.5)/31.5/w,v=Math.max(0,1-u*u)*(1-t*.5)*Math.min(1,t*4+.25),k=(y*64+x)*4,b=Math.round(255*v);img.data[k]=img.data[k+1]=img.data[k+2]=b;img.data[k+3]=255;}g.putImageData(img,0,0);tex=new THREE.CanvasTexture(c); /* a beam widening and fading away from the car (canvas top = far end) */}
-  const pool=new THREE.Mesh(new THREE.PlaneGeometry(7,16).rotateX(-Math.PI/2).translate(0,.22,-10.5),new THREE.MeshBasicMaterial({color:'#fff1d6',alphaMap:tex,transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-4}));pool.name='Headlight beam';
+  if(c){const W=96,H=192;c.width=W;c.height=H;const g=c.getContext('2d'),img=g.createImageData(W,H),ss=(a,b,x)=>{const k=Math.min(1,Math.max(0,(x-a)/(b-a)));return k*k*(3-2*k);};
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=1-y/(H-1),w=.2+.8*t,u=(x-(W-1)/2)/((W-1)/2)/w,a=Math.abs(u), // t: 0 at the car, 1 at the far end (canvas top); u: across the beam, +-1 at its edge
+     one=Math.max(0,1-u*u)**2,two=Math.exp(-(((a-.5)/.3)**2))*(a<1?1:0),side=one+(two-one)*(1-ss(0,.28,t)), // two lamps' pools just ahead of the bumper, one beam further out
+     along=(1-t)**1.7*Math.min(1,t*10+.12)*Math.sqrt(.2/w), // brightest a few metres ahead, gone at the far end: no edge where it stops
+     k=(y*W+x)*4,b=Math.round(255*Math.min(1,side*along*1.25));img.data[k]=img.data[k+1]=img.data[k+2]=b;img.data[k+3]=255;}
+   g.putImageData(img,0,0);tex=new THREE.CanvasTexture(c);}
+  // 34 m of road lit, fading out (2026-12-21). Before: 16 m at 70%, half as bright at its far end as at the car, where it stopped
+  // dead: a white trapezoid lying on the road.
+  const pool=new THREE.Mesh(new THREE.PlaneGeometry(12,34).rotateX(-Math.PI/2).translate(0,.22,-19.2),new THREE.MeshBasicMaterial({color:'#ffe6bf',alphaMap:tex,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-4}));pool.name='Headlight beam';
   const glowMat=new THREE.MeshBasicMaterial({color:'#fff6e4',toneMapped:false});
   for(const x of [-.62,.62]){const m=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),glowMat);m.position.set(x,.72,-2.18);lights.add(m);}
   lights.add(pool);}

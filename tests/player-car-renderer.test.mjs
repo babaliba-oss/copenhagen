@@ -60,3 +60,17 @@ test('the active car stays aligned with the same slope when its heading changes'
   }
  }finally{setTerrain(previous);}
 });
+
+test('the headlight beam lights a long stretch of road ahead of the car and is only on after dark',async()=>{
+ const {WEATHER_UNIFORMS}=await import('../src/weather.js');
+ const scene=new Scene(),renderer=createPlayerCarRenderer(scene),home=car(0,0),travel=state(home);
+ const lights=renderer.group.getObjectByName('Headlights'),beam=lights.getObjectByName('Headlight beam');
+ WEATHER_UNIFORMS.night.value=0;renderer.sync(travel);assert.equal(lights.visible,false,'off by day');
+ WEATHER_UNIFORMS.night.value=1;renderer.sync(travel);assert.equal(lights.visible,true,'on at night');
+ WEATHER_UNIFORMS.night.value=0;
+ beam.geometry.computeBoundingBox();const b=beam.geometry.boundingBox;
+ assert.ok(b.max.z<-1.5&&b.max.z>-3.5,`starts at the bumper (${b.max.z})`); // forward is -Z
+ assert.ok(b.min.z<-32,`reaches ${(-b.min.z).toFixed(0)} m ahead`);assert.ok(b.max.x-b.min.x>=10&&b.max.x-b.min.x<=14,'as wide as a street at its far end');
+ assert.ok(b.min.y>.1&&b.max.y<.4,'lies just over the road');
+ assert.equal(beam.material.depthWrite,false);assert.equal(beam.material.transparent,true);assert.ok(beam.material.opacity<.7,'a light, not a white sheet');
+});

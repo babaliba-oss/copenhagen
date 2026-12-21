@@ -397,7 +397,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  let litShown=-1,litOn=false;
  function updateLights(p){
   const n=WEATHER_UNIFORMS.night.value;if(!glowMat)return;
-  if(Math.abs(n-litShown)>=.01){litShown=n;litOn=n>.03;glowMat.color.setRGB(2.6*n+.2,2.0*n+.17,1.25*n+.12);poolMat.opacity=.2*n;}
+  if(Math.abs(n-litShown)>=.01){litShown=n;litOn=n>.03;glowMat.color.setRGB(2.6*n+.2,2.0*n+.17,1.25*n+.12);poolMat.opacity=.32*n; /* .2 until 2026-12-21: the pools under the lamps were hard to see on the dark road */}
   for(const c of lightChunks){const on=litOn&&(!p||hypot(c.x-p.x,c.z-p.z)<650);c.glow.visible=c.pools.visible=on;}
  }
  // Distance culling for post chunks; lenses follow the player.

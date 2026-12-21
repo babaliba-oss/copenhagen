@@ -15,11 +15,14 @@ export const WEATHER_UNIFORMS=Object.freeze({wetness:{value:0},rain:{value:0},ni
 const midday={
  label:'Midday',
  sky:{zenith:'#2b64bd',mid:'#6d9dd6',horizon:SKY_PALETTE.horizon,sunGlow:SKY_PALETTE.sunGlow,cloudLit:SKY_PALETTE.cloudLit,cloudShade:SKY_PALETTE.cloudShade,coverage:.5,sunDisc:1},
- sunOffset:[...SUN_OFFSET],sunColor:LIGHTING.sunColor,sunIntensity:LIGHTING.sunIntensity,
- hemiSky:LIGHTING.hemiSky,hemiGround:LIGHTING.hemiGround,hemiIntensity:LIGHTING.hemiIntensity,
+ // The look the game starts in (2026-12-21). More sun and less sky fill than the shared LIGHTING values (2.25 and 1.3):
+ // the shaded side of a street and the shadows on the ground are about a quarter darker, so the sunlit side stands out.
+ // (At 2.6 and 1.0 a house front in the shade was a dark blue-grey slab.)
+ sunOffset:[...SUN_OFFSET],sunColor:LIGHTING.sunColor,sunIntensity:2.55,
+ hemiSky:LIGHTING.hemiSky,hemiGround:'#8d877a',hemiIntensity:1.12, // the ground's share is what a wall in the shade gets from the sunlit paving: warmer and lighter than the shared green-grey, which left shaded house fronts a cold blue-grey
  fog:{color:FOG_COLOR,near:330,far:850},
  sea:{deep:'#28332f',shore:'#434a42',sunColor:'#fff1d6'},
- grade:{...GRADE_DEFAULTS},
+ grade:{...GRADE_DEFAULTS,contrast:1.06,saturation:1.04},
  wetness:0,rain:0,
 };
 // Low north-western sun (~16 deg), long shadows, warm light against a cool shaded side.
@@ -80,6 +83,10 @@ export const LOOKS=Object.freeze({midday,golden,whitenight,overcast,rain,night})
 // Fog reach relative to the presets above: the skyline now runs past the measured building tiles.
 export const FOG_REACH=[1.2,1.55];
 export const LOOK_ORDER=Object.freeze(['midday','golden','whitenight','night','overcast','rain']);
+// The look a visit starts in: a clear afternoon, or ?look=<name> (golden, night, ...). Golden evening was the default
+// until 2026-12-21: with the sun at 16 degrees most streets lie in the shade of their own houses, and the picture
+// was pale and flat next to a daylight one. T still cycles through all of them.
+export const startLook=(search='')=>{const n=new URLSearchParams(search).get('look');return n&&Object.hasOwn(LOOKS,n)?n:'midday';};
 
 // Rain: one draw call of short line segments falling through a box that wraps around the camera.
 const RAIN_COUNT=2600,RAIN_BOX=new THREE.Vector3(44,26,44);

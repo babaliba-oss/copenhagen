@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {LOOKS,LOOK_ORDER,FOG_REACH,WEATHER_UNIFORMS,createLook,createRain} from '../src/weather.js';
-import {createSky,SUN_OFFSET} from '../src/sky.js';
+import {readFileSync} from 'node:fs';
+import {LOOKS,LOOK_ORDER,FOG_REACH,WEATHER_UNIFORMS,createLook,createRain,startLook} from '../src/weather.js';
+import {createSky,SUN_OFFSET,LIGHTING} from '../src/sky.js';
 import {GRADE_DEFAULTS} from '../src/post.js';
 
 const hex=/^#[0-9a-f]{6}$/i;
@@ -76,4 +77,16 @@ test('a look transition fires skychange while blending and once more when it set
   for(let i=0;i<600;i++){t+=1/60;look.update(1/60,t);}
   assert.equal(events.length,during,'quiet again once settled');
  }finally{delete globalThis.window;}
+});
+
+test('a visit starts on a clear afternoon with deeper shade than the shared light values, or in the look the address names',()=>{
+ assert.equal(startLook(''),'midday');assert.equal(startLook('?city=copenhagen&start=Nyhavn'),'midday');
+ for(const name of LOOK_ORDER)assert.equal(startLook(`?city=copenhagen&look=${name}`),name);
+ for(const bad of ['snow','','toString','constructor','__proto__'])assert.equal(startLook(`?look=${bad}`),'midday',bad);
+ const m=LOOKS.midday,ratio=m.sunIntensity/m.hemiIntensity;
+ assert.ok(m.sunIntensity>LIGHTING.sunIntensity&&m.hemiIntensity<LIGHTING.hemiIntensity,'more sun, less sky fill');
+ assert.ok(ratio>2&&ratio<2.7,`sun to sky fill ${ratio.toFixed(2)}: shade that reads as shade, house fronts not black`);
+ assert.ok(ratio>LOOKS.golden.sunIntensity/LOOKS.golden.hemiIntensity*1.5,'far more contrast than the evening look');
+ assert.ok(m.sunOffset[1]/Math.hypot(...m.sunOffset)>Math.sin(40*Math.PI/180),'sun high enough to reach the street between the houses');
+ assert.match(readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/initial:startLook\(location\.search\)/,'the game asks for it at the start');
 });
