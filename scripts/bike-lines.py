@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Where the cyclists ride on each street: on the drawn cycle track.
+
+  python3 scripts/bike-lines.py [copenhagen] [--dry]
+
+src/copenhagen/city-cyclists.js rode every street at a guessed distance right of its centreline (the car lane's offset plus
+3.9, 3.2 or 1.7 m). On a street with two or three car lanes each way that is the second car lane, with the cycle track
+empty beside it (Grønningen, 21 Dec 2026).
+
+For every road edge of mobility.json this looks across the drawn ground (scripts/ground_raster.py, the same picture the
+kerb rows are laid from) on the edge's right, every 5 m along it, for the first strip of cycle track at least a metre wide
+with no house or water before it. Where most of the edge has one, the track's middle is the edge's riding line: mobility.json
+`bikeLine`, one entry per edge, null or the distance right of the centreline in decimetres at every 10 m from the edge's
+start (the last value is at its end). Junction mouths, where the track is not drawn, take the value beside them.
+A track 3.2 m and wider is ridden both ways: the line is right of its middle.
+
+A street with no track is ridden on its carriageway, 0.9 m in from where the drawn asphalt or setts end on the right
+(`bikeKerb`, same form; never less than 0.6 m right of the car lane's line). Before, the guess put the riders on the
+pavement of every narrow street. The game moves in beside the parked cars where they fill that strip, and does not ride
+a street where that leaves a rider under 1.4 m from the car lane's line (city-cyclists.js).
+An entry is one number where the line is the same along the whole edge (within 30 cm).
+
+Run after the ground pipeline (anything that redraws the cycle tracks: cycle-tidy.py, surface-fill.py). Rerunning replaces
+the list.
+"""
+import json, math, sys
+import numpy as np
+sys.path.insert(0, __file__.rsplit('/', 1)[0])
+import ground_raster as gr
+
+CID = next((a for a in sys.argv[1:] if not a.startswith('-')), 'copenhagen'); DRY = '--dry' in sys.argv
+OUT = f'public/cities/{CID}'
+STEP, SCAN, REACH, WIDTH, SHARE, TWO_WAY, EVERY = 5.0, .25, 14.0, 1.0, .6, 3.2, 10.0
+SWERVE = .12  # metres sideways per metre ridden, at most
+KERB_IN, LANE_OUT = .9, .6  # a street with no track: this far in from the carriageway's edge, and at least this far right of the car lane's line
+CORNER = 2.5  # mobility.js CORNER_BLEND: the direction turns over the last 2.5 m before and after a bend
+
+text = open(f'{OUT}/mobility.json', encoding='utf8').read()
+mob = json.loads(text)
+mob.pop('bikeLine', None); mob.pop('bikeKerb', None)
+if 'bikeLine' not in text: assert json.dumps(mob, separators=(',', ':'), ensure_ascii=False) == text, 'mobility.json would be rewritten differently'
+edges = mob['roads']['edges']
+
+def route_point(pts, cum, s, off):
+    """mobility.js routePoint: the point `off` metres right of the centreline at distance s."""
+    i = 1
+    while i < len(pts) - 1 and cum[i] < s: i += 1
+    a, b = pts[i - 1], pts[i]; L = (cum[i] - cum[i - 1]) or 1; t = (s - cum[i - 1]) / L
+    dx, dz = (b[0] - a[0]) / L, (b[1] - a[1]) / L; to_next, from_prev = cum[i] - s, s - cum[i - 1]
+    if i < len(pts) - 1 and to_next < CORNER:
+        c = pts[i + 1]; l = (cum[i + 1] - cum[i]) or 1; k = .5 * (1 - to_next / CORNER); dx += ((c[0] - b[0]) / l - dx) * k; dz += ((c[1] - b[1]) / l - dz) * k
+    elif i > 1 and from_prev < CORNER:
+        o = pts[i - 2]; l = (cum[i - 1] - cum[i - 2]) or 1; k = .5 * (1 - from_prev / CORNER); dx += ((a[0] - o[0]) / l - dx) * k; dz += ((a[1] - o[1]) / l - dz) * k
+    n = math.hypot(dx, dz) or 1; dx /= n; dz /= n
+    return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, -dz, dx  # centreline point, unit vector to the right
+
+# Every sample: which edge, where along it, the centreline point and the way to its right.
+rows = []
+for ei, e in enumerate(edges):
+    pts = e['points']; cum = [0.0]
+    for a, b in zip(pts, pts[1:]): cum.append(cum[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    L = cum[-1]; e['_len'] = L
+    if e.get('crossing') or L < 4: continue
+    n = max(1, round(L / STEP))
+    for k in range(n + 1):
+        s = L * k / n; x, z, rx, rz = route_point(pts, cum, s, 0); rows.append((ei, s, x, z, rx, rz, e['lane']))
+S = np.array(rows, float); print(len(edges), 'edges,', len(S), 'samples')
+
+# The drawn ground under each sample's scan line, cell by cell (a scan stays inside the cell's 20 m margin).
+G = gr.Ground(CID, sett_roads=True)  # a cobbled street is carriageway too
+offs = np.arange(.5, REACH + 1e-9, SCAN)  # metres right of the car lane's line
+found = np.full(len(S), np.nan); width = np.zeros(len(S)); under = np.zeros(len(S), np.uint8); kerb = np.full(len(S), np.nan)
+cell_of = np.floor(S[:, 2:4] / gr.TILE).astype(int); order = {}
+for i, (kx, kz) in enumerate(map(tuple, cell_of)): order.setdefault((kx, kz), []).append(i)
+for kx, kz, x0, z0, N, cls in G.cells():
+    idx = order.get((kx, kz))
+    if not idx: continue
+    idx = np.array(idx); s = S[idx]; o = s[:, 6, None] + offs[None, :]
+    px = np.clip(((s[:, 2, None] + s[:, 4, None] * o - x0) / gr.RES).astype(int), 0, N - 1); pz = np.clip(((s[:, 3, None] + s[:, 5, None] * o - z0) / gr.RES).astype(int), 0, N - 1)
+    c = cls[pz, px]  # the classes across, from the car lane outwards
+    lane_px = np.clip(((s[:, 2] + s[:, 4] * s[:, 6] - x0) / gr.RES).astype(int), 0, N - 1); lane_pz = np.clip(((s[:, 3] + s[:, 5] * s[:, 6] - z0) / gr.RES).astype(int), 0, N - 1)
+    under[idx] = cls[lane_pz, lane_px]
+    drive = (c == gr.ROAD) | (c == gr.SETTS)
+    for j, row in enumerate(c):
+        if under[idx[j]] in (gr.ROAD, gr.SETTS):  # where the carriageway ends on the right: the first half metre that is not asphalt or setts
+            off = np.flatnonzero(~drive[j, :-1] & ~drive[j, 1:])
+            if len(off): kerb[idx[j]] = s[j, 6] + offs[off[0]] - SCAN / 2
+        stop = np.flatnonzero((row == gr.HOUSE) | (row == gr.WATER)); end = stop[0] if len(stop) else len(row)
+        t = np.flatnonzero(row[:end] == gr.TRACK)
+        if not len(t): continue
+        runs = np.split(t, np.flatnonzero(np.diff(t) > 2) + 1)  # a 50 cm seam in a track is still the track
+        for r in runs:
+            w = (r[-1] - r[0] + 1) * SCAN
+            if w < WIDTH: continue
+            a, b = offs[r[0]] - SCAN / 2, offs[r[-1]] + SCAN / 2
+            found[idx[j]] = s[j, 6] + ((a + b) / 2 if w < TWO_WAY else a + w * .72); width[idx[j]] = w; break
+
+# Per edge: a line where most of the edge has a track, else one along the carriageway's right edge.
+def line_for(s, f, L, inside=False):
+    """Values every EVERY m from the samples f at distances s (NaN: nothing found there), or None.
+    inside: f is a limit the line must stay under at every sample (the carriageway's edge), not a middle to follow."""
+    f = f.copy(); f0 = f.copy(); inner = (s > 6) & (s < L - 6) if L > 24 else np.ones(len(s), bool)  # the junction mouths have no track drawn
+    ok = ~np.isnan(f)
+    if ok[inner].sum() < max(1, SHARE * inner.sum()): return None
+    if not inside: med = np.median(f[ok]); f[ok & (np.abs(f - med) > 4)] = np.nan; ok = ~np.isnan(f)  # another street's strip
+    for _ in range(0 if inside else 2):  # a sample well off its neighbours found another strip (a side street's track, a path further out)
+        at_ok = np.flatnonzero(ok)
+        if len(at_ok) < 3: break
+        v = f[at_ok]; pad = np.r_[v[0], v[0], v, v[-1], v[-1]]; run = np.median(np.c_[pad[:-4], pad[1:-3], pad[2:-2], pad[3:-1], pad[4:]], axis=1)
+        f[at_ok[np.abs(v - run) > 1.5]] = np.nan; ok = ~np.isnan(f)
+    if ok.sum() < 1: return None
+    f = np.interp(s, s[ok], f[ok])  # the gaps and the ends take the values beside them
+    # No swerving: the line moves sideways by SWERVE at most per metre ridden (a track that steps over does it as a ramp).
+    step = np.diff(s) * SWERVE; fw, bw = f.copy(), f.copy()
+    for k in range(1, len(f)): fw[k] = min(max(fw[k], fw[k - 1] - step[k - 1]), fw[k - 1] + step[k - 1])
+    for k in range(len(f) - 2, -1, -1): bw[k] = min(max(bw[k], bw[k + 1] - step[k]), bw[k + 1] + step[k])
+    f = (fw + bw) / 2
+    if inside:  # the widest line that is inside at every sample and does not swerve: where the street narrows the rider is already in
+        f = np.interp(s, s[ok], f0[ok])
+        for k in range(1, len(f)): f[k] = min(f[k], f[k - 1] + step[k - 1])
+        for k in range(len(f) - 2, -1, -1): f[k] = min(f[k], f[k + 1] + step[k])
+    n = max(1, math.ceil(L / EVERY)); at = np.minimum(L, np.arange(n + 1) * EVERY)
+    return [int(round(v * 10)) for v in np.interp(at, s, f)]
+short = lambda l: l if l is None or max(l) - min(l) > 3 else int(round(float(np.median(l))))  # the same all along: one number
+
+lines = [None] * len(edges); kerbs = [None] * len(edges); stats = dict(edges=0, km=0.0, moved=0, moved_km=0.0, two_way=0, kerb=0, kerb_km=0.0, off=0, off_km=0.0)
+first = np.r_[0, np.flatnonzero(np.diff(S[:, 0])) + 1]; last = np.r_[first[1:], len(S)]
+for a, b in zip(first, last):
+    ei = int(S[a, 0]); e = edges[ei]; L = e['_len']; s = S[a:b, 1]; guess = e['lane'] + 3.9  # the old first choice
+    line = line_for(s, found[a:b], L)
+    if line:
+        lines[ei] = short(line)
+        stats['edges'] += 1; stats['km'] += L / 1000; stats['two_way'] += int(np.median(width[a:b][width[a:b] > 0]) >= TWO_WAY)
+        if abs(float(np.median(line)) / 10 - guess) > 1.0: stats['moved'] += 1; stats['moved_km'] += L / 1000
+        continue
+    line = line_for(s, np.maximum(kerb[a:b] - KERB_IN, e['lane'] + LANE_OUT), L, inside=True)
+    if line:
+        kerbs[ei] = short(line); stats['kerb'] += 1; stats['kerb_km'] += L / 1000
+        if float(np.median(line)) / 10 + KERB_IN + .3 < guess: stats['off'] += 1; stats['off_km'] += L / 1000  # the old guess was past the carriageway's edge
+total_km = sum(e['_len'] for e in edges if not e.get('crossing')) / 1000
+print(f"riding line on the track: {stats['edges']} edges, {stats['km']:.0f} km of {total_km:.0f} km of street (each direction counted); "
+      f"{stats['moved']} of them ({stats['moved_km']:.0f} km) more than 1 m from the old guess; {stats['two_way']} on a two-way track")
+print(f"riding line along the carriageway's edge: {stats['kerb']} edges, {stats['kerb_km']:.0f} km; on {stats['off']} of them ({stats['off_km']:.0f} km) the old guess was on the pavement")
+offsets = np.array([float(np.median(l)) / 10 - edges[i]['lane'] for i, l in enumerate(lines) if l is not None])
+print('track middle right of the car lane line, m: median %.1f, 10%% %.1f, 90%% %.1f' % (np.median(offsets), np.percentile(offsets, 10), np.percentile(offsets, 90)))
+offsets = np.array([float(np.median(l)) / 10 - edges[i]['lane'] for i, l in enumerate(kerbs) if l is not None])
+print('kerb line right of the car lane line, m: median %.1f, 10%% %.1f, 90%% %.1f' % (np.median(offsets), np.percentile(offsets, 10), np.percentile(offsets, 90)))
+for e in edges: del e['_len']
+if not DRY:
+    mob['bikeLine'] = lines; mob['bikeKerb'] = kerbs
+    open(f'{OUT}/mobility.json', 'w', encoding='utf8').write(json.dumps(mob, separators=(',', ':'), ensure_ascii=False))
+    print('wrote', f'{OUT}/mobility.json')

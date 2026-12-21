@@ -7,7 +7,19 @@ const hypot=(x,z)=>Math.sqrt(x*x+z*z); // not Math.hypot: in optimised code it a
 // lane, outside the parked cars where there is room). Each rider follows a random ~700 m route through the
 // street graph near the player and is re-spawned ahead when done or left behind. Rendered with the shared
 // cyclist renderer (src/cyclists.js), which only needs `riders`.
-const RANGE=420;
+// Where the riders are across a street (scripts/bike-lines.py, from the drawn ground). mobility.json bikeLine: the middle
+// of the cycle track beside the street. bikeKerb, on a street with no track: 0.9 m in from the carriageway's right edge.
+// Both are decimetres right of the centreline, one number for the whole edge or a value at every 10 m with the last at
+// the edge's end. Until 21 Dec 2026 every street was ridden at a guessed 3.9, 3.2 or 1.7 m right of the car lane's line:
+// the second car lane of a wide street with the track empty beside it (Grønningen), the pavement of a narrow one.
+const RANGE=420,TRACK='track',KERB='kerb',KERB_IN='kerb-in',PARKED_ROW=2.3; // KERB_IN: left of the parked cars that fill the kerb strip
+// A street with no track is ridden only where a rider fits beside a car in its lane: the line at least ROOM right of the car
+// lane's line (a car is 0.9 m to a side, a rider 0.34). On a narrower street the riders would be in the cars' way, and in
+// the player's: the cars do not wait behind a cyclist, and a knocked-down cyclist is an offence. Such a street is not ridden.
+const ROOM=1.4;
+export function lineOffset(l,e,s){if(typeof l==='number')return l/10;const n=l.length-1,i=Math.max(0,Math.min(n-1,Math.floor(s/10))),a=i*10,b=i===n-1?e.length:a+10,t=Math.max(0,Math.min(1,(s-a)/((b-a)||1)));return (l[i]+(l[i+1]-l[i])*t)/10;}
+export const trackOffset=(e,s)=>lineOffset(e.bikeLine,e,s);
+const least=l=>typeof l==='number'?l:Math.min(...l);
 const BUSY_BIKES=.5; // 5000 riders a day (bikeTraffic is a day's count / 10000): a street this busy or busier is always taken when drawn
 // A rider on a deck link: on the deck from end to end, its surface; just off its ends, still inside the outline where it is
 // lower than a kerb, its foot; anywhere else the ground (a footway beneath it), NaN. Tabulated along the link every STEP m
@@ -54,18 +66,28 @@ export class CityCyclists{
  }
  // the ways on from a street node: the streets, and a raised deck's cycle way from there (taken every other time: it is the way across)
  onward(cur,list){const l=this.links.get(cur.to);if(!l)return list;const deck=l.filter(e=>e.to!==cur.from);return deck.length&&this.random()<.5?deck:list;}
+ // The edge's riding line: TRACK (the drawn track), KERB or KERB_IN (the carriageway's edge), a guessed distance right of the
+ // centreline (a street the drawn ground says nothing about), or null (not ridden).
  offset(e){
   if(this.offsets.has(e.id))return this.offsets.get(e.id);
   const w=this.world;let best=null;
-  for(const o of [e.lane+3.9,e.lane+3.2,e.lane+1.7]){
+  if(e.bikeLine!=null&&!this.throughParked(e,TRACK))best=TRACK;
+  else if(e.bikeLine==null&&e.bikeKerb!=null){ // no track: on the carriageway by its edge, or beside the cars parked there; never the pavement
+   const room=least(e.bikeKerb)/10-e.lane;
+   if(room>=ROOM&&!this.throughParked(e,KERB))best=KERB;else if(room-PARKED_ROW>=ROOM&&!this.throughParked(e,KERB_IN))best=KERB_IN;
+  }
+  else for(const o of [e.lane+3.9,e.lane+3.2,e.lane+1.7]){
    let ok=0;for(const f of [.25,.5,.75]){const p=routePoint(e,e.length*f,o);if(!w.buildings.at(p.x,p.z)&&(w.roads.at(p.x,p.z)||w.pavement?.at(p.x,p.z)))ok++;}
    if(ok>=2&&!this.throughParked(e,o)){best=o;break;}
   }
   this.offsets.set(e.id,best);return best;
  }
+ // Metres right of the centreline at distance s along the edge, for the line offset() chose (a street with none: the kerb strip).
+ // A street that is not ridden but has to be passed (a rider in sight at the end of its route): its carriageway's edge if known.
+ across(e,s,o=this.offset(e)){return o===TRACK?lineOffset(e.bikeLine,e,s):o===KERB?lineOffset(e.bikeKerb,e,s):o===KERB_IN?lineOffset(e.bikeKerb,e,s)-PARKED_ROW:o??(e.bikeKerb!=null&&e.bikeLine==null?lineOffset(e.bikeKerb,e,s):e.lane+1.7);}
  // A riding line through a parked car (narrow streets: the cars at the kerb fill the strip the track would take) is
  // no line: riders went through the parked cars along 174 streets in the centre. No line left: the street is not ridden.
- throughParked(e,o){if(!this.parked)return false;for(let s=1;s<e.length;s+=2){const p=routePoint(e,s,o);for(const b of this.parked(p.x,p.z,3.2)){const dx=p.x-b.x,dz=p.z-b.z,c=Math.cos(b.heading),sn=Math.sin(b.heading);if(Math.abs(dx*c-dz*sn)<b.halfWidth+.45&&Math.abs(dx*sn+dz*c)<b.halfLength+.45)return true;}}return false;}
+ throughParked(e,o){if(!this.parked)return false;for(let s=1;s<e.length;s+=2){const p=routePoint(e,s,this.across(e,s,o));for(const b of this.parked(p.x,p.z,3.2)){const dx=p.x-b.x,dz=p.z-b.z,c=Math.cos(b.heading),sn=Math.sin(b.heading);if(Math.abs(dx*c-dz*sn)<b.halfWidth+.45&&Math.abs(dx*sn+dz*c)<b.halfLength+.45)return true;}}return false;}
  spawn(r,player){
   const E=this.roads.edges;
   for(let tries=0;tries<40;tries++){
@@ -75,7 +97,7 @@ export class CityCyclists{
    const o=this.offset(e);if(o===null)continue;
    // Tested where the rider is put, not at the street's middle: on a long street its start can be right at the player
    // while its middle is 100 m off and behind (a rider appeared in the junction the player was driving into).
-   const s0=this.random()*e.length*.5,at=routePoint(e,s0,o),m=[at.x,at.z],d=hypot(m[0]-player.x,m[1]-player.z);if(d<60||d>340)continue;
+   const s0=this.random()*e.length*.5,at=routePoint(e,s0,this.across(e,s0,o)),m=[at.x,at.z],d=hypot(m[0]-player.x,m[1]-player.z);if(d<60||d>340)continue;
    if(d<200&&player.heading!==undefined){const fx=-Math.sin(player.heading),fz=-Math.cos(player.heading);if(((m[0]-player.x)*fx+(m[1]-player.z)*fz)/d>.2)continue;} // not popping up ahead
    if(this.visibilityTest&&d<260&&tries<30&&this.visibilityTest({x:m[0],z:m[1]}))continue; // nor anywhere else the camera looks
    const route=[e];let total=e.length,cur=e;
@@ -96,14 +118,14 @@ export class CityCyclists{
   for(const r of this.riders){
    if(r.knockdown||r.playerTaken){r.speed=0;continue;}
    if(!r.route||hypot(r.x-player.x,r.z-player.z)>RANGE){if(!this.spawn(r,player)){r.x=r.z=1e6;r.deckY=null;continue;}}
-   const e=r.route[r.leg],o=this.offset(e)??e.lane+1.7;
-   const ahead=routePoint(e,Math.min(e.length,r.s+4),o),blocked=hypot(ahead.x-player.x,ahead.z-player.z)<3&&(player.deckY!=null)===(r.deckY!=null); // the player under the deck (or on it, the rider below) is no one in the way
+   const e=r.route[r.leg],s4=Math.min(e.length,r.s+4);
+   const ahead=routePoint(e,s4,this.across(e,s4)),blocked=hypot(ahead.x-player.x,ahead.z-player.z)<3&&(player.deckY!=null)===(r.deckY!=null); // the player under the deck (or on it, the rider below) is no one in the way
    r.speed+=Math.max(-5*dt,Math.min(1.5*dt,(blocked?0:r.cruise)-r.speed));
    r.s+=r.speed*dt;
    // End of the route: out of sight the rider is re-spawned elsewhere; in sight it rides on (the route is extended), so
    // nobody vanishes in the middle of a junction. A dead end in sight: wait there until the camera has turned away.
    if(r.s>=e.length){if(r.leg+1>=r.route.length&&(this.visible(r,player)?!this.extend(r):true)){if(this.visible(r,player)){r.s=e.length;r.speed=0;}else{r.route=null;continue;}}else{r.s-=e.length;r.leg++;if(r.leg>8){r.route.splice(0,r.leg);r.leg=0;}}}
-   const cur=r.route[r.leg],p=routePoint(cur,r.s,this.offset(cur)??cur.lane+1.7);r.x=p.x;r.z=p.z;r.heading=p.heading;r.phase+=r.speed*dt*2.2;
+   const cur=r.route[r.leg],p=routePoint(cur,r.s,this.across(cur,r.s));r.x=p.x;r.z=p.z;r.heading=p.heading;r.phase+=r.speed*dt*2.2;
    r.deckY=cur.heights?deckY(cur,r.s):null; // up on a raised deck: its height (drawn there by cyclists.js)
   }
  }

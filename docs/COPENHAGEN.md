@@ -112,6 +112,8 @@ python3 scripts/cycle-tidy.py <kk data dir>/wfs copenhagen && python3 scripts/su
 python3 scripts/kk-markings.py <kk data dir>/wfs copenhagen
 python3 scripts/kk-islands.py <kk data dir>/wfs copenhagen  # the traffic islands, over the carriageway (after the markings: it takes the paint off them)
 python3 scripts/kerb-rows.py <kk data dir>/wfs copenhagen   # last of the ground steps: the kerbstones' rows (city.pack kerbs, below)
+python3 scripts/bike-lines.py copenhagen            # after anything that redraws the tracks or the carriageway: where the cyclists
+                                                    # ride on each street (mobility.json bikeLine, bikeKerb; below)
 node scripts/furniture-ground.mjs copenhagen && node scripts/indoor-items.mjs copenhagen   # after the islands: what stands on one is not in the road
 python3 scripts/bin-spacing.py copenhagen           # one Mapillary bin per 8 m on each side of a street (below)
 node scripts/shelter-walks.mjs copenhagen --fix && node scripts/kerb-walks.mjs copenhagen   # footways round the bus shelters, then the walkers' cut
@@ -274,6 +276,43 @@ What the sweep led to in surface-fill.py, beside the small pieces above:
 What is left is mostly under a metre: a line of asphalt just inside a pavement's edge (the spikes and specks, and most of
 the kerb metres: the kerb is in the right place there, the asphalt line behind it is not), blobs with a sign or a lamp
 on them, thin dividers kept whole. 1.90 M surface triangles.
+
+**Cyclists on the cycle tracks (2026-12-21).** Daniel, with a screenshot on Grønningen: "bikes are not biking on bike
+lane". The rider was in the second car lane, the track empty beside it. src/copenhagen/city-cyclists.js rode every street
+at a guessed distance right of its centreline (the car lane's offset plus 3.9, 3.2 or 1.7 m, the first that was on road
+or pavement and clear of parked cars). On Grønningen the track is 10.9 to 13.4 m right of the centreline and the first
+guess is 6.9 m: a car lane. On a narrow street the same guess is the pavement.
+
+scripts/bike-lines.py now reads the riding line off the drawn ground (scripts/ground_raster.py, the picture the kerb rows
+are laid from). Every 5 m along each road edge it looks to the right of the car lane's line for the first strip of cycle
+track at least a metre wide with no house or water before it. Where at least 60% of the edge has one, the track's middle
+is the line (`mobility.json` `bikeLine`; a track 3.2 m and wider is ridden at 72% of its width). A street with no track
+gets `bikeKerb`: 0.9 m in from where the asphalt or setts end on the right, never past that edge at any sample. Both are
+decimetres right of the centreline, one number or a value every 10 m, and move sideways by 12 cm per metre at most.
+2026-12-21: track lines on 4,693 edges (200 km of street, each direction counted; on 105 km the old guess was more than a
+metre off), carriageway-edge lines on 14,112 edges (581 km; on 451 km the old guess was past the kerb). The outer
+districts have no drawn ground (847 km): the old guesses stay there.
+
+The game (city-cyclists.js `offset`, `across`): a street with a track line is ridden on it. A street with a
+carriageway-edge line is ridden only where a rider fits beside a car, the line at least 1.4 m right of the car lane's
+line (166 km), or 2.3 m further in where parked cars fill the kerb strip and there is still that much room. The other
+415 km are not ridden: the cars do not wait behind a cyclist, and knocking one down is an offence for the player. The
+riders are the same number as before, so more of them are on the tracks and the wide streets.
+
+The lines did not reach the streets at first. src/main.js drops 218 road dead ends at houses when the map loads
+(mobility-pack.js trimDeadEndsAtHouses), so every list with one entry per road edge was 218 entries too long and
+mobility.js left it out (the length check). trimDeadEndsAtHouses now takes `data` and `keys` and drops the same entries
+from the lists named: `bikeLine` and `bikeKerb`. **Not `traffic`, `bikeTraffic` and `speedLimit`**: for the same reason
+those three have never been attached on today's map (`mobility.weighted` is false in the running game, no edge has a
+`speed`). The cars spawn evenly and keep their own pace; the city's traffic counts and speed limits do nothing yet.
+Naming them in main.js switches them on. That moves the cars to the counted streets and slows them on the 30 and 40
+km/h ones, so it waits for a play test and Daniel's go.
+
+Measured in the running game (dev server, phone profile, /home/claude/gtc-tools/riders.py: the riders' positions from
+`openCityDrive.getState().cyclists` every 3 s, against the drawn ground). Around Grønningen: on a track 13% before, 40 to
+44% now; on the pavement 7% before, 1 to 2% now; the rest on the carriageway, 5% of those with a track beside them (junctions).
+Around Kongens Nytorv: on a track 10% before, 28 to 40% now; pavement 12% before, 3% now. Around Nørrebrogade now: 75% on a
+track. Tests: tests/bike-lines.test.mjs, tests/city-cyclists.test.mjs, tests/city-pack.test.mjs (the lists).
 
 **Daylight as the starting look (2026-12-21).** Daniel, on another builder's desktop video of his own Copenhagen
 game: "his looks much better". Side by side in Daniel's Chrome (real GPU, full quality), what that video had and ours

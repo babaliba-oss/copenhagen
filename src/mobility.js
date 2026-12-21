@@ -40,6 +40,7 @@ export const SPAWN_WORK={trials:160,fitSamples:240}; // fitSamples: edges' fit w
 export const QUIET_TRAFFIC=.15,MIN_TRAFFIC=.05;
 export const trafficWeight=e=>e.traffic>MIN_TRAFFIC?e.traffic:MIN_TRAFFIC;
 export function attachTraffic(edges,data){
+ for(const k of ['bikeLine','bikeKerb']){const l=data?.[k];if(Array.isArray(l)&&l.length===edges.length)for(let i=0;i<edges.length;i++)if(l[i]!=null)edges[i][k]=l[i];} // where the drawn cycle track is beside the street, or the carriageway's edge on a street with none (scripts/bike-lines.py; city-cyclists.js rides them)
  const t=data?.traffic,b=data?.bikeTraffic;if(!Array.isArray(t)||t.length!==edges.length)return false;
  for(let i=0;i<edges.length;i++){edges[i].traffic=t[i];edges[i].bikeTraffic=b?.[i]??QUIET_TRAFFIC;}
  return true;

@@ -25,7 +25,7 @@ def rings(items, skip=()):
     return out
 
 class Ground:
-    def __init__(self, cid):
+    def __init__(self, cid, sett_roads=False):  # sett_roads: a carriageway drawn as setts in the road layer counts as SETTS (bike-lines.py); kerb-rows.py and ground-sweep.py leave it PAVING, as before
         self.root = f'public/cities/{cid}/'
         self.city = city = json.loads(read(self.root + 'city.pack')); self.extent = city['extent']
         self.tiles = {}
@@ -36,6 +36,7 @@ class Ground:
             cls[y < .04] = GREEN
             cls[(y > .065) & (y < .0715) & (a[:, 0, 3] < .35)] = ROAD  # the ground shader's asphalt; pale in that band is an island
             cls[(y > .0715) & (y < .075)] = SETTS
+            if sett_roads: cls[(y > .065) & (y < .0715) & (a[:, 0, 3] >= .35) & (a[:, 0, 3] < .55)] = SETTS  # the ground shader's setts in the road band
             cls[y > .08] = HOUSE  # the ground under a house
             cls[np.all(np.abs(a[:, 0, 3:] - TRACK_RGB) < 2e-3, axis=1) & (y > .049) & (y < .0525)] = TRACK
             self.tiles[rec['file']] = (a[:, :, [0, 2]].astype(np.float64), y, cls)

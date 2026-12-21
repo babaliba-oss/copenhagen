@@ -97,4 +97,11 @@ test('a road dead end at a house is cut back until a coach standing at it is cle
  assert.deepEqual(roads.nodes[1],drive.points.at(-1));assert.deepEqual(roads.edges.find(x=>x.from===1).points,[...drive.points].reverse());
  assert.ok(!roads.edges.some(x=>x.from===3||x.to===3),'the 5 m spur ending 1 m from a house went (under 4 m once cut back)');
  assert.equal(roads.edges.filter(x=>x.from===2||x.to===2).length,2,'a dead end in the open stays');
+ // lists with one entry per road edge lose the entries of the streets that go: only the lists named, and only those of that length
+ const again={nodes:nodes.map(p=>[...p]),edges:[e(2,0),e(0,2),e(0,1),e(1,0),e(0,3),e(3,0)]},data={roads:again,bikeLine:[10,11,12,13,14,15],bikeKerb:[null,21,null,23,24,null],traffic:[1,2,3,4,5,6],signals:[7,8]};
+ assert.deepEqual(trimDeadEndsAtHouses(again,houses,{data,keys:['bikeLine','bikeKerb','signals','missing']}),{trimmed:1,dropped:2});
+ assert.deepEqual(data.bikeLine,[10,11,12,13]);assert.deepEqual(data.bikeKerb,[null,21,null,23]);assert.equal(data.bikeLine.length,again.edges.length);
+ assert.deepEqual(data.traffic,[1,2,3,4,5,6],'a list not named is left as it was');assert.deepEqual(data.signals,[7,8],'a list of another length is not one entry per street');
+ // and the game names the cyclists' riding lines (without them no street had one: the 218 streets dropped on today's map made every list a different length from the graph)
+ const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/trimDeadEndsAtHouses\(mobilityData\.roads,new SpatialIndex\(houses\),\{data:mobilityData,keys:\['bikeLine','bikeKerb'\]\}/);
 });

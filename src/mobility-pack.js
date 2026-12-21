@@ -83,7 +83,9 @@ export function dropWalksThroughBuildings(walks,houses,{clearance=.5,run=1,ends=
 // the end node and turns there, and its front stood in the wall (1760: 37 of 147 dead ends, the coach 3.3 m ahead of its
 // centre). Each dead end is cut back (in place) until a vehicle standing at it, `front` metres ahead and `half` either side,
 // is clear of `houses` ({at(x,z)}); one with under `keep` metres left goes, with its way back. Returns {trimmed,dropped}.
-export function trimDeadEndsAtHouses(roads,houses,{front=3.3,half=1.1,keep=4,step=.5}={}){
+// data, keys: mobility.json lists with one entry per road edge (data[key]); the entries of the edges that go, go with them.
+// Without this such a list is one entry per edge no more and mobility.js attachTraffic leaves it out (its length check).
+export function trimDeadEndsAtHouses(roads,houses,{front=3.3,half=1.1,keep=4,step=.5,data=null,keys=[]}={}){
  if(!roads?.edges?.length||!houses)return {trimmed:0,dropped:0};
  let N=roads.nodes?.length||0;for(const e of roads.edges){if(e.from>=N)N=e.from+1;if(e.to>=N)N=e.to+1;}
  const one=new Int32Array(N).fill(-1),many=new Uint8Array(N),see=(a,b)=>{if(one[a]<0)one[a]=b;else if(one[a]!==b)many[a]=1;}; /* a dead end: one neighbour node (typed arrays: a Map of Sets and string-keyed pairs over 44k edges were most of 200 ms on today's map) */
@@ -100,7 +102,8 @@ export function trimDeadEndsAtHouses(roads,houses,{front=3.3,half=1.1,keep=4,ste
   const p=at(e.points,s),pts=[...e.points.slice(0,p.i).map(q=>[q[0],q[1]]),[+p.x.toFixed(2),+p.z.toFixed(2)]];
   if(roads.nodes?.[e.to])roads.nodes[e.to]=[pts.at(-1)[0],pts.at(-1)[1]];e.points=pts;e.length=len(pts);trimmed++;
   for(const r of back){r.points=pts.map(q=>[q[0],q[1]]).reverse();r.length=e.length;}}
- if(drop.size)roads.edges=roads.edges.filter(e=>!drop.has(e));
+ if(drop.size){const n=roads.edges.length,stays=roads.edges.map(e=>!drop.has(e));roads.edges=roads.edges.filter((e,i)=>stays[i]);
+  if(data)for(const k of keys)if(Array.isArray(data[k])&&data[k].length===n)data[k]=data[k].filter((v,i)=>stays[i]);}
  return {trimmed,dropped:drop.size};
 }
 // Bridges built after the era a city is drawn for (era.json lateBridges: {id: why}, today's footbridges left in 1760):
