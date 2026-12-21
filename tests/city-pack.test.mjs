@@ -102,6 +102,10 @@ test('a road dead end at a house is cut back until a coach standing at it is cle
  assert.deepEqual(trimDeadEndsAtHouses(again,houses,{data,keys:['bikeLine','bikeKerb','signals','missing']}),{trimmed:1,dropped:2});
  assert.deepEqual(data.bikeLine,[10,11,12,13]);assert.deepEqual(data.bikeKerb,[null,21,null,23]);assert.equal(data.bikeLine.length,again.edges.length);
  assert.deepEqual(data.traffic,[1,2,3,4,5,6],'a list not named is left as it was');assert.deepEqual(data.signals,[7,8],'a list of another length is not one entry per street');
- // and the game names the cyclists' riding lines (without them no street had one: the 218 streets dropped on today's map made every list a different length from the graph)
- const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/trimDeadEndsAtHouses\(mobilityData\.roads,new SpatialIndex\(houses\),\{data:mobilityData,keys:\['bikeLine','bikeKerb'\]\}/);
+ // and the game names every such list (without that no street had one: the 218 streets dropped on today's map made every list a different length from the graph,
+ // so the traffic counts and speed limits were never attached and the cars spawned evenly and kept their own pace)
+ const fs=await import('node:fs'),main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),{ROAD_EDGE_LISTS}=await import('../src/mobility.js');
+ assert.match(main,/trimDeadEndsAtHouses\(mobilityData\.roads,new SpatialIndex\(houses\),\{data:mobilityData,keys:ROAD_EDGE_LISTS\}/);
+ const mob=JSON.parse(fs.readFileSync(new URL('../public/cities/copenhagen/mobility.json',import.meta.url),'utf8')),perEdge=Object.keys(mob).filter(k=>Array.isArray(mob[k])&&mob[k].length===mob.roads.edges.length).sort();
+ assert.deepEqual(perEdge,[...ROAD_EDGE_LISTS].sort(),'every list of mobility.json with one entry per road edge is named in ROAD_EDGE_LISTS');
 });

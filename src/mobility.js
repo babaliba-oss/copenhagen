@@ -38,6 +38,11 @@ export const SPAWN_WORK={trials:160,fitSamples:240}; // fitSamples: edges' fit w
 // counts ahead, so H.C. Andersens Boulevard is busy and the side streets quiet; the number of cars is the same. Maps without
 // counts keep the even spread (one edge as likely as another).
 export const QUIET_TRAFFIC=.15,MIN_TRAFFIC=.05;
+// mobility.json's lists with one entry per road edge (attachTraffic and attachSpeedLimits below). A step that drops road
+// edges before the graph is built has to drop their entries too (mobility-pack.js trimDeadEndsAtHouses, called in main.js
+// with these names), or the list no longer fits and is left out. That is how the counts and the speed limits never
+// applied on today's map until 21 Dec 2026: 218 dead ends go at load.
+export const ROAD_EDGE_LISTS=['traffic','bikeTraffic','speedLimit','bikeLine','bikeKerb'];
 export const trafficWeight=e=>e.traffic>MIN_TRAFFIC?e.traffic:MIN_TRAFFIC;
 export function attachTraffic(edges,data){
  for(const k of ['bikeLine','bikeKerb']){const l=data?.[k];if(Array.isArray(l)&&l.length===edges.length)for(let i=0;i<edges.length;i++)if(l[i]!=null)edges[i][k]=l[i];} // where the drawn cycle track is beside the street, or the carriageway's edge on a street with none (scripts/bike-lines.py; city-cyclists.js rides them)

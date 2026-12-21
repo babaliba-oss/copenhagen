@@ -302,17 +302,31 @@ riders are the same number as before, so more of them are on the tracks and the 
 The lines did not reach the streets at first. src/main.js drops 218 road dead ends at houses when the map loads
 (mobility-pack.js trimDeadEndsAtHouses), so every list with one entry per road edge was 218 entries too long and
 mobility.js left it out (the length check). trimDeadEndsAtHouses now takes `data` and `keys` and drops the same entries
-from the lists named: `bikeLine` and `bikeKerb`. **Not `traffic`, `bikeTraffic` and `speedLimit`**: for the same reason
-those three have never been attached on today's map (`mobility.weighted` is false in the running game, no edge has a
-`speed`). The cars spawn evenly and keep their own pace; the city's traffic counts and speed limits do nothing yet.
-Naming them in main.js switches them on. That moves the cars to the counted streets and slows them on the 30 and 40
-km/h ones, so it waits for a play test and Daniel's go.
+from the lists named. The same evening it was two names, `bikeLine` and `bikeKerb`; see the next section for the rest.
 
 Measured in the running game (dev server, phone profile, /home/claude/gtc-tools/riders.py: the riders' positions from
 `openCityDrive.getState().cyclists` every 3 s, against the drawn ground). Around Grønningen: on a track 13% before, 40 to
 44% now; on the pavement 7% before, 1 to 2% now; the rest on the carriageway, 5% of those with a track beside them (junctions).
 Around Kongens Nytorv: on a track 10% before, 28 to 40% now; pavement 12% before, 3% now. Around Nørrebrogade now: 75% on a
 track. Tests: tests/bike-lines.test.mjs, tests/city-cyclists.test.mjs, tests/city-pack.test.mjs (the lists).
+
+**The traffic counts and the speed limits in play (2026-12-21).** Found while the riding lines above would not attach:
+`traffic`, `bikeTraffic` and `speedLimit` had never been attached on today's map either, for the same reason (218 dead
+ends dropped at load, every list 218 entries too long, the length check in mobility.js). `mobility.weighted` was false in
+the running game and no edge had a `speed`: cars appeared evenly over the streets and kept their own pace everywhere.
+The tests and scripts/traffic-harness.mjs never saw it, because they build the graph without that trim. Daniel: switch
+them on. src/main.js now passes mobility.js `ROAD_EDGE_LISTS` (all five lists) to trimDeadEndsAtHouses, and
+tests/city-pack.test.mjs fails if mobility.json gets a per-edge list that is not named there.
+
+In the running game afterwards: weighted, 43,962 edges with a count (4,291 over 8,400 vehicles a day), 20,401 with a limit
+(2,943 at 30 km/h). What it changes, from the flow harness with the game's trim applied, seven places, 72 cars, four
+minutes each, the same seed with and without the lists (/home/claude/gtc-tools/traffic_ab.mjs): the cars within 250 m of
+a parked player stay about as many (25 to 46 either way), more of them on the counted streets (H.C. Andersens Boulevard
+44% to 71%, Østerbro's side streets 18% to 53%), and they move slower: 19 to 26 km/h before, 15 to 22 km/h now (limits,
+and queues at the lights of the busy streets). Stuck episodes (no progress for 25 s) 51 before, 37 now; no deadlock
+either way. On the boulevard alone they go up (1 to 15 per five minutes before by seed, 13 to 17 now): queues at the
+signals, with one car or none still waiting when a run ends. The cyclists follow the cycle counts now too (`bikeTraffic`): round Grønningen
+50% of the riders on a track, round Nørrebrogade 77%. Not driven by a person since.
 
 **Daylight as the starting look (2026-12-21).** Daniel, on another builder's desktop video of his own Copenhagen
 game: "his looks much better". Side by side in Daniel's Chrome (real GPU, full quality), what that video had and ours
