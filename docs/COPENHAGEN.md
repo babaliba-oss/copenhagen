@@ -759,6 +759,7 @@ neither the dictionary (its own file, about 40 kB, 16 kB gzipped) nor the observ
   - `'Deliver to <1> in {n} s'`: `<1>`, `<2>` stand for the elements inside a sentence (`<b>`, `<kbd>`); they are
     kept and put where the Danish has them.
 - To see what is still English: open `?lang=da`, play, and run `__i18nMissed()` in the console.
+- 21 Dec 2026: a player's Danish trip summary had 9 of 14 lines in English. Houses, roadside obstacles and buses had no entry, and no line with a count was looked up (`Hit a pedestrian × 3`). The count rule `'{} × {n}'` is the dictionary's first entry on purpose: templates are tried in order, and `'Rammed a police {}'` would otherwise take `car × 2` for the thing that was hit. tests/i18n.test.mjs lists every offence line finale.js can write.
 - Code that reads text back from the page must use `english(el)` (i18n.js), not `textContent`: main.js does for the
   1760 help rows and the phone's card tabs. `aria-label`s are not translated (the code reads some back).
 - `t('English')` gives the Danish for text that never reaches the page as text (the shared line, share.js).

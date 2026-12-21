@@ -162,3 +162,19 @@ test('the game layer\'s banners, cards and share lines in Danish',()=>{
   assert.equal(t('I finished the saga “Fire Watch” in Grand Tour Copenhagen, 1760.'),'Jeg har gennemført sagaen “Brandvagt” i Grand Tour Copenhagen, 1760.');
   assert.equal(t('Promoted to Cargo rider after 5 deliveries in Grand Tour Copenhagen.'),'Forfremmet til Ladcyklist efter 5 leveringer i Grand Tour Copenhagen.');});
 });
+
+// 21 Dec 2026: a player's Danish trip summary had 9 of its 14 lines in English (houses and obstacles had no entry, and
+// no line with a count was looked up at all: 'Hit a pedestrian × 3').
+test('the trip summary in Danish: every offence line the game can write, with and without a count',async()=>{
+ const {FinaleDirector}=await import('../src/finale.js').catch(()=>({})),src=read('src/finale.js');
+ const lines={ 'Rammed a roadside obstacle':'Kørte ind i en forhindring i vejkanten','Scraped a roadside obstacle':'Strejfede en forhindring i vejkanten',
+  'Rammed Odd Fellow Palæ':'Kørte ind i Odd Fellow Palæ','Scraped Sankt Aleksander Nevskij Kirke':'Strejfede Sankt Aleksander Nevskij Kirke',
+  'Hit a pedestrian':'Ramte en fodgænger','Knocked down a cyclist':'Kørte en cyklist ned','Rammed a police car':'Kørte ind i politiets bil','Rammed a police coach':'Kørte ind i politiets karet',
+  'Crashed into another car':'Kørte ind i en anden bil','Crashed into another coach':'Kørte ind i en anden karet','Crashed into a bus':'Kørte ind i en bus','Bumped a bus':'Stødte ind i en bus',
+  'Reckless driving':'Hensynsløs kørsel','Damaged street furniture':'Ødelagde gadeinventar','Drove into a police roadblock':'Kørte ind i en politispærring','Failed to stop for the police':'Standsede ikke for politiet',
+  'Knocked over 13 bollards, bins and scooters':'Væltede 13 pullerter, skraldespande og løbehjul','Knocked over 1 bollard, bin or scooter':'Væltede 1 pullert, skraldespand eller løbehjul','Knocked over 2 things in the street':'Væltede 2 ting på gaden'};
+ danish(()=>{for(const [en,dk] of Object.entries(lines)){assert.equal(t(en),dk,en);for(const n of [2,3,14])assert.equal(t(`${en} × ${n}`),`${dk} × ${n}`,`${en} × ${n}`);}});
+ for(const en of Object.keys(lines))assert.equal(t(en),en,'English players see the English line');
+ // The lines above are the ones finale.js writes: its words are still in the source, and a count is added the same way.
+ for(const piece of ["'Rammed':'Scraped'","'a roadside obstacle'","'Crashed into':'Bumped'","'a bus'","'Knocked down a cyclist':'Hit a pedestrian'","`Rammed a police ${","`Crashed into another ${","'Reckless driving'","'Damaged street furniture'","`${o.text} × ${o.count}`"])assert.ok(src.includes(piece),piece);
+});

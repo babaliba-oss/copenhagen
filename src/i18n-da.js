@@ -3,6 +3,9 @@
 // and a bit dry, like the English; real place names stay as they are. tests/i18n.test.mjs checks every key against the
 // English source, so a reworded English string fails there until its key here follows.
 export default {
+ // A counted line of the trip summary ('Hit a pedestrian × 3', finale.js). First on purpose: templates are tried in this
+ // order, and a later one ('Rammed a police {}') would take 'car × 2' for the thing that was hit.
+ '{} × {n}':'{1} × {2}',
  // ---- start card ----
  'Press Y to travel back to 1760.':'Tryk Y for at rejse tilbage til 1760.',
  'Ride a coach through Copenhagen in 1760.':'Kør i karet gennem København i 1760.',
@@ -186,6 +189,10 @@ export default {
  'Reckless driving':'Hensynsløs kørsel','Damaged street furniture':'Ødelagde gadeinventar','Drove into a police roadblock':'Kørte ind i en politispærring',
  'Knocked over {}':'Væltede {1}','bollard, bin or scooter':'pullert, skraldespand eller løbehjul','bollards, bins and scooters':'pullerter, skraldespande og løbehjul',
  'thing in the street':'ting på gaden','things in the street':'ting på gaden','Failed to stop for the police':'Standsede ikke for politiet',
+ // Houses, walls and buses (finale.js buildingImpact, transitImpact). After the police and 'another car' lines above: the
+ // first template that fits wins. A house keeps its own name ('Kørte ind i Odd Fellow Palæ').
+ 'Rammed {}':'Kørte ind i {1}','Scraped {}':'Strejfede {1}','a roadside obstacle':'en forhindring i vejkanten',
+ 'Crashed into {}':'Kørte ind i {1}','Bumped {}':'Stødte ind i {1}','a bus':'en bus',
 
  // ---- the game layer (src/copenhagen/game.js): HUD cards ----
  'Pick up at <1>':'Afhentning: <1>','Deliver to <1>':'Lever til <1>','Deliver to <1> in {n} s':'Lever til <1> inden {1} s',
