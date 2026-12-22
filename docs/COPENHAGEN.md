@@ -114,6 +114,7 @@ python3 scripts/kk-islands.py <kk data dir>/wfs copenhagen  # the traffic island
 python3 scripts/kerb-rows.py <kk data dir>/wfs copenhagen   # last of the ground steps: the kerbstones' rows (city.pack kerbs, below)
 python3 scripts/bike-lines.py copenhagen            # after anything that redraws the tracks or the carriageway: where the cyclists
                                                     # ride on each street (mobility.json bikeLine, bikeKerb; below)
+node scripts/furniture-off-tracks.mjs copenhagen     # what stands in a cycle track moves to clear ground beside it (below)
 node scripts/furniture-ground.mjs copenhagen && node scripts/indoor-items.mjs copenhagen   # after the islands: what stands on one is not in the road
 python3 scripts/bin-spacing.py copenhagen           # one Mapillary bin per 8 m on each side of a street (below)
 node scripts/shelter-walks.mjs copenhagen --fix && node scripts/kerb-walks.mjs copenhagen   # footways round the bus shelters, then the walkers' cut
@@ -310,6 +311,18 @@ Measured in the running game (dev server, phone profile, /home/claude/gtc-tools/
 44% now; on the pavement 7% before, 1 to 2% now; the rest on the carriageway, 5% of those with a track beside them (junctions).
 Around Kongens Nytorv: on a track 10% before, 28 to 40% now; pavement 12% before, 3% now. Around Nørrebrogade now: 75% on a
 track. Tests: tests/bike-lines.test.mjs, tests/city-cyclists.test.mjs, tests/city-pack.test.mjs (the lists).
+
+**Furniture out of the cycle tracks (2026-12-22).** The open list had "484 road signs stand in a cycle track". Counted
+against the drawn ground it was 3,217 items of every kind (poles 772, signs 501, lamps 459, traffic lights 404, bins
+206...): the posts were placed against the ground of their day and the tracks were redrawn on 16 Dec, and since 21 Dec
+the cyclists ride there. `scripts/furniture-off-tracks.mjs` moves an item to the nearest point with paving or grass
+under it and 0.3 m to each side, within 3 m: 2,956 moved (725 of them more than 2 m), 261 stay (no clear ground that
+near: wide two-way tracks, bridges). Hanging lamps, shelters and cones are left. Only x and z change; a second pass
+moves nothing. tests/furniture-off-tracks.test.mjs.
+
+Not done from the same list: the 216 traffic islands a lane runs over (the lane is where the island really is; a
+clipped island would be a sliver beside it) and kerbstones where the drawn road is wider than the register (95 km:
+needs the drawn carriageway's edge traced, not started).
 
 **Memory on phones: vertex formats and detailed tiles left behind (2026-12-22).** iPhones still crash and reload
 (the page is too heavy), so the first of the three memory steps noted on 15 Dec is in, and a cheap form of the second.
