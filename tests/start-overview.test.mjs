@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {readFileSync} from 'node:fs';
-import {OVERVIEW,overviewPose,clampOverview,groundPoint,createStartOverview} from '../src/start-overview.js';
+import {OVERVIEW,overviewPose,clampOverview,groundPoint,createStartOverview,groundView,detailServes} from '../src/start-overview.js';
 
 // The start from above (2026-12-22): the city seen from the air beside the welcome card; a click or tap on it picks the
 // street to start in. These are the parts with no picture: the camera's pose, the point of the ground under a point of
@@ -31,11 +31,12 @@ test('a point of the screen meets the ground where the lens looks; the sky meets
 });
 
 // a stand-in for the canvas: listeners by name, a 1000 x 500 picture
-function stage(){const on={},el={clientWidth:1000,clientHeight:500,addEventListener:(n,f)=>{on[n]=f;},removeEventListener(){},setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:1000,height:500})};
+function stage(extra={}){const on={},el={clientWidth:1000,clientHeight:500,addEventListener:(n,f)=>{on[n]=f;},removeEventListener(){},setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:1000,height:500})};
  const camera=new THREE.PerspectiveCamera(OVERVIEW.fov,2,1,9000),picks=[];
- const view=createStartOverview({element:el,camera,bounds:{cx:0,cz:0,half:2400},start:{x:0,z:0},onPick:(x,z)=>picks.push([x,z])});
+ const layer={children:[],hidden:true,replaceChildren(){this.children.length=0;},append(e){this.children.push(e);}},doc={createElement:()=>({style:{},classList:{toggle(){}},addEventListener(){},setAttribute(){},hidden:false,textContent:''})}; // a label layer with no page behind it
+ const view=createStartOverview({element:el,camera,bounds:{cx:0,cz:0,half:2400},start:{x:0,z:0},onPick:(x,z)=>picks.push([x,z]),...(extra.covered?{labelLayer:layer,doc}:{}),...extra});
  const ev=(type,id,x,y,extra={})=>on[type]({pointerId:id,clientX:x,clientY:y,button:0,preventDefault(){},...extra});
- return {view,camera,picks,ev};}
+ return {view,camera,picks,ev,layer};}
 
 test('a short press picks the ground under it; nothing is picked before the view is open',()=>{
  const {view,camera,picks,ev}=stage();
@@ -83,23 +84,23 @@ test('the game wires it: every stand-in house from above, the fog pushed out, th
 test('from above one look for the whole city: only the stand-in houses, the map and the sky are drawn',()=>{
  const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  assert.match(src,/if\(overviewOn\)overviewUnder\(true\);if\(post\)post\.render\(scene,camera\);else renderer\.render\(scene,camera\);if\(overviewOn\)overviewUnder\(false\);/,'hidden for the draw alone: the frame shows and hides its own things as ever');
- assert.match(src,/if\(!up\.has\(top\)&&top!==overviewGround&&!top\.isLight&&top!==sun\.target&&top\.name!=='sky'\)hide\(top\);/);
+ assert.match(src,/if\(!up\.has\(top\)&&top!==overviewGround&&top!==overviewDetail\?\.mesh&&!top\.isLight&&top!==sun\.target&&top\.name!=='sky'\)hide\(top\);/);
  assert.match(src,/if\(o!==farCity&&o\.name!=='Unmodelled houses'\)hide\(o\);/,'the tiles too');
  assert.match(src,/if\(ready&&!overviewOn&&!paused&&!mapOpen&&!reading&&!police\?\.busted\)\{/,'and the street does not move under it');
 });
 
 test('the map carries the houses\' shadows and the trees, and the picture is sharp',()=>{
- const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),map=src.slice(src.indexOf('function createOverviewGround(){'),src.indexOf('function enterOverview(){'));
+ const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),map=src.slice(src.indexOf('function paintOverviewMap('),src.indexOf('function enterOverview(){'));
  assert.match(map,/const sx=sun\.position\.x-sun\.target\.position\.x/,'away from the sun the game starts under');
  assert.match(map,/ctx\.globalAlpha=\.34;ctx\.drawImage\(mask,0,0\);/,'laid on once: overlapping shadows are no darker');
- assert.match(map,/for\(const tr of crowns\)/);assert.match(map,/c\.width=c\.height=2048;/);
+ assert.match(map,/for\(const tr of crowns\)/);assert.match(map,/c\.width=c\.height=2048;const mask=/);
  assert.match(src,/if\(!FIXED\)renderer\.setPixelRatio\(Math\.min\(devicePixelRatio,2\)\);/,'twice the points a side from above');
  assert.match(src,/\$\('intro'\)\.classList\.remove\('choosing'\);if\(!FIXED\)renderer\.setPixelRatio\(resolution\.scale\);/,'and the street\'s own again at the start');
 });
 
 test('roofs are calmed from above, and the view from above teaches the quality steps nothing',()=>{
  const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(src,/const FROM_ABOVE='#include <emissivemap_fragment>\\ndiffuseColor\.rgb=mix\(diffuseColor\.rgb,vec3\(dot\(diffuseColor\.rgb,vec3\(\.3,\.59,\.11\)\)\),\.28\*uAbove\);totalEmissiveRadiance\+=diffuseColor\.rgb\*\(\.32\*uAbove\);'/);
+ assert.match(src,/const FROM_ABOVE='#include <emissivemap_fragment>\\ndiffuseColor\.rgb=mix\(diffuseColor\.rgb,vec3\(dot\(diffuseColor\.rgb,vec3\(\.3,\.59,\.11\)\)\),\.25\*uAbove\);totalEmissiveRadiance\+=diffuseColor\.rgb\*\(\.2\*uAbove\);'/);
  assert.equal(src.split(".replace('#include <emissivemap_fragment>',FROM_ABOVE)").length,3,'the stand-ins and the houses with no model');
  assert.match(src,/farStart\.value=FAR_START;farAbove\.value=0;/,'as they were once landed');
  assert.match(src,/const fromAbove=overviewOn\|\|overviewLanding;/);assert.match(src,/if\(ready&&!captureMode&&!FIXED&&!fromAbove&&governor\.update\(dt,resolution\)\)/);
@@ -120,4 +121,44 @@ test('zooming the view from above leaves the chase camera\'s zoom alone',()=>{
  const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  assert.match(src,/function zoom\(delta\)\{if\(overviewOn\)return;/);
  assert.match(src,/\$\('world'\)\.addEventListener\('wheel',e=>\{e\.preventDefault\(\);zoom\(Math\.sign\(e\.deltaY\)\*22\);\}/,'the one way the wheel reaches it');
+});
+
+// Daniel, of the start on a computer (2026-12-22): "Starting still looks cheap, very cheap". From near, the whole city's
+// map (2.7 m a point) was a blur under the houses. The part in view is painted again, sharp, when the view comes near.
+test('the square of ground a sharp map should cover: what the picture shows, a sixth more each way',()=>{
+ const c=lens({x:300,z:-100,dist:600,turn:0}),v=groundView(c);
+ assert.ok(v.box[0]<300&&v.box[2]>300&&v.box[1]<-100&&v.box[3]>-100,'round the place looked at');
+ const foot=groundPoint(c,0,-1),side=groundPoint(c,1,-1),up=groundPoint(c,1,.6);
+ assert.ok(Math.abs(v.box[3]-foot[1])<1e-6,'down to the picture\'s foot');assert.ok(Math.abs(v.box[2]-up[0])<1e-6&&up[0]>side[0],'as wide as the picture four fifths up');
+ assert.ok(Math.abs(v.span-Math.max(v.box[2]-v.box[0],v.box[3]-v.box[1])*1.16)<1e-6);
+ assert.ok(v.span>600&&v.span<1800,`${v.span.toFixed(0)} m for a lens 600 m off`);
+ const far=groundView(lens({x:0,z:0,dist:2700,turn:0}));assert.ok(far.span>v.span*3.5,'the whole city is another matter');
+ const level=new THREE.PerspectiveCamera(40,16/9,1,9000);level.position.set(0,50,0);level.lookAt(0,50,-100);level.updateMatrixWorld();assert.equal(groundView(level),null,'no ground to cover when the lens looks at the sky');
+});
+
+test('a sharp map serves until the view leaves it or comes much nearer',()=>{
+ const at=o=>groundView(lens(o)),have=at({x:300,z:-100,dist:600,turn:0});
+ assert.equal(detailServes(have,have),true);assert.equal(detailServes(null,have),false);
+ assert.equal(detailServes(have,at({x:330,z:-90,dist:600,turn:0})),true,'a short drag stays inside the margin');
+ assert.equal(detailServes(have,at({x:700,z:-100,dist:600,turn:0})),false,'a long one leaves it');
+ assert.equal(detailServes(have,at({x:300,z:-100,dist:520,turn:0})),true,'a little nearer: still fine');
+ assert.equal(detailServes(have,at({x:300,z:-100,dist:330,turn:0})),false,'much nearer: its points are too coarse');
+ assert.equal(detailServes(have,at({x:300,z:-100,dist:800,turn:0})),false,'further out: the view is wider than it');
+});
+
+test('the game paints the part in view when it is near, and lets it go with the rest',()=>{
+ const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(src,/\}else if\(overviewOn\)\{overview\.update\(dt,startPicker\?\.selected\|\|startPoint\);sharpenOverview\(now\);\}/);
+ assert.match(src,/if\(!want\|\|want\.span>mapView\.size\*\.62\)\{d\.mesh\.visible=false;d\.have=null;return;\}/,'from far the whole city\'s map is sharp enough');
+ assert.match(src,/if\(detailServes\(d\.have,want\)\)return;/);assert.match(src,/if\(now-d\.still<120&&now-d\.painted<400\)return;/,'not on every frame of a drag');
+ assert.match(src,/top!==overviewGround&&top!==overviewDetail\?\.mesh&&/,'drawn from above with the map');
+ assert.match(src,/d\.texture\.dispose\(\);d\.mesh\.material\.dispose\(\);d\.mesh\.geometry\.dispose\(\);d\.canvas\.width=d\.canvas\.height=d\.mask\.width=d\.mask\.height=0;overviewDetail=null;/);
+ const paint=src.slice(src.indexOf('function paintOverviewMap('),src.indexOf('let overviewGreens=null'));
+ assert.match(paint,/const seen=all\?\(\)=>true:b=>!\(b\.bbox\[2\]<x0\|\|b\.bbox\[0\]>x1\|\|b\.bbox\[3\]<z0\|\|b\.bbox\[1\]>z1\);/,'only what lies in the square is drawn');
+ assert.match(paint,/m\.fill\('nonzero'\);/,'a house\'s shadow: the strips its walls sweep, as one shape');
+});
+
+test('a label under the welcome card is not shown through it',()=>{
+ const {view,layer}=stage({covered:(x,y)=>x<400});view.setLabels([{name:'West',x:-700,z:0},{name:'East',x:500,z:0}],()=>{});view.enter();view.state.x=0;view.state.z=0;view.state.dist=1500;view.update(0);
+ const [west,east]=layer.children;assert.equal(west.hidden,true);assert.equal(east.hidden,false);
 });

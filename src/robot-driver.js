@@ -12,7 +12,7 @@ import {routePoint} from './mobility.js';
 import {vehicleFitsRoad} from './road-safety.js';
 import {insidePlayable} from './geo.js';
 
-export const ROBOT=Object.freeze({speed:7,dt:1/30,ahead:4.5,stall:1.2,skip:6,probe:30,sample:2,onLine:1.2,join:6});
+export const ROBOT=Object.freeze({speed:7,dt:1/30,ahead:4.5,stall:2,skip:6,probe:30,sample:2,onLine:1.2,join:6});
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 // The line a car keeps on a lane: the lane's own offset from the middle of the street, a point every 2 m.
@@ -58,7 +58,8 @@ function blocker(world,car){
  return null;
 }
 
-// Drives one line from its first point to its last. A stop is a place where the car made no way for `stall` seconds:
+// Drives one line from its first point to its last. A stop is a place where the car made no way for `stall` seconds
+// (2 s: set down on a 15 degree bridge ramp the car first rolls back while its pedal goes down; at 1.2 s that was a stop):
 // {x, z, line (the lane line's own point there), h (the car's heading there), s, kind (what the driving step called it: building, water, boundary; or stalled), off (metres from the line:
 // under ROBOT.onLine the lane itself is shut, further out the robot ran wide in a bend), what (the thing in the way),
 // traffic (the game's cars drive this lane: they go through what stopped the robot; added by driveLanes),
@@ -66,13 +67,14 @@ function blocker(world,car){
 // touches), gap (metres along the line to the next place a car can stand)}.
 // After a stop the car is set down on the line past it and drives on, so one lane can report several.
 export function driveLine(points,world,options={}){
- const {speed,dt,ahead,stall,skip,probe}={...ROBOT,...options},cum=measure(points),L=cum[cum.length-1],stops=[],keys=new Set();
+ const {speed,dt,ahead,stall,skip,probe}={...ROBOT,...options},cum=measure(points),L=cum[cum.length-1],stops=[],keys=new Set(),trace=options.trace?[]:null; // trace: the car five times a second, for looking into one lane
  const pose=s=>{const q=at(points,cum,s);return {x:q[0],z:q[1],heading:Math.atan2(-q[2],-q[3])};},place=s=>{const q=pose(s);return makeCar(q.x,q.z,q.heading);};
  let s=0,car=place(0),t=0,mark=0,markT=0,strays=0,last=null,off=0;const budget=L/speed*5+30;
  while(s<L-1&&t<budget){
   const q=at(points,cum,s+ahead),err=wrap(Math.atan2(-(q[0]-car.x),-(q[1]-car.z))-car.heading),limit=Math.abs(err)>.6?2.5:speed;
   keys.clear();keys.tilt=clamp(err*2.2,-1,1);if(car.speed<limit)keys.add('KeyW');else if(car.speed>limit+1.5)keys.add('Space');
   const r=driveStep(car,keys,dt,world);t+=dt;if(r.collision)last=r.collision;
+  if(trace&&trace.length<400&&Math.floor(t*5)!==Math.floor((t-dt)*5))trace.push({t:+t.toFixed(1),s:+s.toFixed(1),x:+car.x.toFixed(1),z:+car.z.toFixed(1),speed:+car.speed.toFixed(2),y:+(car.y||0).toFixed(2),pitch:+(car.pitch||0).toFixed(3),hit:r.collision||'',road:!!r.onRoad});
   const near=nearest(points,cum,car.x,car.z,Math.max(0,s-1),s+12);if(near[0]>s)s=near[0];off=near[1];
   if(off>4&&!r.collision){strays++;car=place(s);mark=s;markT=t;last=null;continue;} // the bend was tighter than the car turns: back on the line, no finding
   if(s-mark>.3){mark=s;markT=t;last=null;continue;}
@@ -82,7 +84,7 @@ export function driveLine(points,world,options={}){
   if(!on){stop.rest=+(L-s).toFixed(1);break;} // nowhere to stand for 30 m: the rest of this lane is not driven
   mark=s;markT=t;last=null;
  }
- return {length:L,stops,strays,seconds:t,done:s>=L-1};
+ return {length:L,stops,strays,seconds:t,done:s>=L-1,...(trace?{trace}:{})};
 }
 
 // Stops within 6 m of each other at the same thing are one finding, with the number of lanes that met it.
@@ -96,14 +98,15 @@ export function joinStops(stops,join=ROBOT.join){
 }
 
 // Every lane inside the map. Works in slices of `slice` ms with a pause between, so the page stays alive.
-export async function driveLanes({world,edges,slice=60,onProgress=null,limit=Infinity,...options}){
- const now=()=>globalThis.performance?.now?.()??Date.now(),started=now(),stops=[];let lanes=0,km=0,strays=0,undone=0,seconds=0,tick=now();
+// only: the indices of the lanes to drive (with trace: true the car's trace comes back with them), for looking into a finding.
+export async function driveLanes({world,edges,slice=60,onProgress=null,limit=Infinity,only=null,...options}){
+ const now=()=>globalThis.performance?.now?.()??Date.now(),started=now(),stops=[],traces=[];let lanes=0,km=0,strays=0,undone=0,seconds=0,tick=now();
  for(let i=0;i<edges.length&&lanes<limit;i++){
-  const e=edges[i];if(!(e.length>3)||!e.cumulative||e.points.some(p=>!insidePlayable(p[0],p[1],8)))continue;
-  const r=driveLine(laneLine(e),world,options);lanes++;km+=r.length/1000;strays+=r.strays;seconds+=r.seconds;if(!r.done)undone++;
+  const e=edges[i];if(only&&!only.includes(i)||!(e.length>3)||!e.cumulative||e.points.some(p=>!insidePlayable(p[0],p[1],8)))continue;
+  const r=driveLine(laneLine(e),world,options);if(r.trace)traces.push({edge:i,length:+r.length.toFixed(1),trace:r.trace});lanes++;km+=r.length/1000;strays+=r.strays;seconds+=r.seconds;if(!r.done)undone++;
   if(r.stops.length){const traffic=trafficDrives(e,world);for(const s of r.stops)stops.push({...s,edge:i,traffic});}
   if(now()-tick>slice){onProgress?.({lanes,km,stops:stops.length,of:edges.length,at:i});await new Promise(done=>setTimeout(done,0));tick=now();}
  }
  const found=joinStops(stops),spots=stops.filter(s=>s.traffic&&s.off<=ROBOT.onLine).map(s=>s.line); // what shut-lanes.json holds: every place a lane the traffic drives is shut
- return {spots,lanes,km:+km.toFixed(1),drivenSeconds:Math.round(seconds),tookMs:Math.round(now()-started),strays,undone,shut:found.filter(f=>f.off<=ROBOT.onLine),wide:found.filter(f=>f.off>ROBOT.onLine)};
+ return {...(traces.length?{traces}:{}),spots,lanes,km:+km.toFixed(1),drivenSeconds:Math.round(seconds),tookMs:Math.round(now()-started),strays,undone,shut:found.filter(f=>f.off<=ROBOT.onLine),wide:found.filter(f=>f.off>ROBOT.onLine)};
 }

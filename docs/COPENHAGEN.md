@@ -350,6 +350,40 @@ moves nothing. tests/furniture-off-tracks.test.mjs.
 - Rerun for this, in the pipeline's order: kk-islands, kerb-rows, bike-lines, furniture-off-tracks (moved nothing),
   furniture-ground, indoor-items, shelter-walks, kerb-walks (walkerCut and walkWide came out the same).
 
+**The start from above, third round: roofs, windows, a sharp map (2026-12-22, night).** Daniel, of the start on a
+computer: "Starting still looks cheap, very cheap" (his screenshot: zoomed in on Kongens Nytorv, the ground a blur,
+the houses flat-lidded boxes with their courtyards covered).
+- **Roofs on the stand-in houses** (`src/far-roofs.js`, tests/far-roofs.test.mjs). A footprint is moved inward (a mitre
+  at each corner, `insetRing`) and lifted: the strip between the two rings is the roof's slopes, each lit by its own
+  angle to the sun, the inner ring its ridge. How far in: 92% of the way to the middle of a house as deep as the
+  footprint's narrow side, at most 7 m, at about 32 degrees (`roofShape`). Footprints lose their steps under 0.6 m
+  first (`simplerRing`); the full inset is tried, then a half and a quarter (`roofFor`). **89% of the 16,843 houses
+  big enough take a roof**; sheds, low wings and what is left keep a flat lid.
+- **Courtyards are open.** The lid used to cover them (only the outline was built). A yard of 12 m² and more is now cut
+  out of the lid, has walls of its own, and a house round a yard slopes to the street and to the yard (the yard's ring
+  is moved outward, into the house; 235 of the 431 such houses come out sound).
+- **Windows on the stand-ins' walls** (`FAR_WINDOWS` in main.js): the plain shells' 2.7 m bays and 3.1 m storeys, a
+  casing and dark glass, soft edges, gone with distance (`aWall`: a wall point's height and its wall's height).
+- **Built with shared corners** (indexed): four points a corner where there were nine loose ones. With roofs and yards
+  the far city is 671,160 triangles on 602,756 points in 63 chunks (read from the running page): 23 MB of buffers. The
+  flat-lidded one was about 0.58 M triangles on 1.73 M loose points, 36 MB (worked out from the footprints, not measured).
+- **A sharp map for the part in view** (`paintOverviewMap`, `sharpenOverview`; `groundView` and `detailServes` in
+  start-overview.js). The whole city in 2048 points is 2.7 m a point. When the view covers under 62% of the map across
+  and has stood still for 120 ms (or 0.4 s have passed since the last repaint), the square of ground in view is painted
+  again into a second canvas (2048, phones 1536) laid a hand over the first: 0.4 m a point at the zoom of his
+  screenshot. Only what lies in the square is drawn. Both maps are freed when the drive starts.
+- The map itself: a house's shadow is now exact (the strips its walls sweep along the shadow, filled as one shape; it
+  was the footprint stepped every 5 m), trees cast shadows and have a lighter top from near.
+- Labels that fall under the welcome card are hidden (they showed through its glass).
+- Numbers, test machine: the whole city's map paints in 0.64 s during loading (0.57 before), the far city builds in
+  0.16 s; from above a phone profile draws 43 draws and 0.26 M triangles (0.22 M before).
+- **Not done:** the real city model from above. Seen from a rooftop the real tiles look far better than any stand-in
+  (gtc-out/r10/sky_roof.png). Showing them when the view is near needs the tile streamer to follow the point looked
+  at and the stand-ins hidden where a tile has arrived.
+- The robot driver, run after this round: one new stop, on a 22 degree bridge ramp on Refshalevej where the car, set
+  down from standstill with the softer pull, first rolls back. Not a fault of the street: `ROBOT.stall` 1.2 s to 2 s.
+  `driveLanes({only:[i],trace:true})` returns the car's trace on one lane (gtc-tools/robot1.py).
+
 **Daniel's first evening on a computer (2026-12-22, late): camera, shade, pull.** "on computer, the car is way too close
 to the screen", "it looks too dark in some areas", "the car maybe starts accelerating super mega fast so things turn
 chaotic quick, maybe have a more smooth progression?".
@@ -373,7 +407,7 @@ chaotic quick, maybe have a more smooth progression?".
 for places to get stuck": "how do we mimic this?", and "proceed with the rest". `src/robot-driver.js` drives every
 traffic lane inside the map with the car's own driving step (`driveStep`) and the colliders the player's car meets,
 keeping to the line a car keeps on that lane (`routePoint` with the lane's offset), at 7 m/s with a point 4.5 m ahead
-to steer at. Where it makes no way for 1.2 s it notes the place, what stands there (`world.objects.overlap`, the
+to steer at. Where it makes no way for 2 s it notes the place, what stands there (`world.objects.overlap`, the
 footprints), whether the lane's own line runs into a house or only the car's side meets it, and whether the game's
 traffic drives that lane (`trafficDrives`: the traffic's own fit test). Then it is set down on the line past the thing
 and drives on. It sees the solid world only: no traffic, parked cars or people.

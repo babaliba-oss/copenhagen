@@ -27,9 +27,22 @@ export function groundPoint(camera,nx,ny){
  return [_near.x+(_far.x-_near.x)*t,_near.z+(_far.z-_near.z)*t];
 }
 
+// The square of ground a sharp map should cover for this view: the box round where the picture's foot, sides and the
+// line four fifths up it meet the ground (the strip above that is far off and small), a sixth larger each way so a
+// short drag stays inside it. {cx, cz, span} in metres, or null when the camera sees no ground there.
+export function groundView(camera,margin=1.16){
+ let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+ for(const [nx,ny] of [[-1,-1],[1,-1],[-1,.6],[1,.6],[0,-1],[0,.6]]){const g=groundPoint(camera,nx,ny);if(!g)return null;x0=Math.min(x0,g[0]);x1=Math.max(x1,g[0]);z0=Math.min(z0,g[1]);z1=Math.max(z1,g[1]);}
+ return {cx:(x0+x1)/2,cz:(z0+z1)/2,span:Math.max(x1-x0,z1-z0)*margin,box:[x0,z0,x1,z1]};
+}
+// Whether a sharp map drawn for `have` still serves the view `want`: the view's box inside it, and not drawn for a view
+// more than 1.6 times as wide (then its points are too coarse for this one).
+export const detailServes=(have,want)=>!!have&&!!want&&have.span<=want.span*1.6&&want.box[0]>=have.cx-have.span/2&&want.box[2]<=have.cx+have.span/2&&want.box[1]>=have.cz-have.span/2&&want.box[3]<=have.cz+have.span/2;
+
 // A drag keeps the grabbed point of the ground under the pointer; two pointers (or the wheel) change the distance.
 // A press that neither moved 8 px nor lasted half a second is a pick: onPick(x, z).
-export function createStartOverview({element,camera,bounds,start={x:0,z:0},onPick,labelLayer=null,card=null,doc=globalThis.document}){
+// covered(x, y): whether that point of the picture lies under the welcome card (a label there showed through its glass).
+export function createStartOverview({element,camera,bounds,start={x:0,z:0},onPick,labelLayer=null,card=null,covered=null,doc=globalThis.document}){
  // The welcome card covers one side of the picture (or its foot, on an upright phone): a place is framed in the middle
  // of what is left. card() gives the shift as shares of the picture's width and height; on the ground that is
  // `dist` times the lens's spread (and 1/sin(tilt) more up the picture, the ground lying at a slant).
@@ -64,11 +77,11 @@ export function createStartOverview({element,camera,bounds,start={x:0,z:0},onPic
   const w=element.clientWidth,h=element.clientHeight,lens=camera.fov*1e4+w+h; // the picture's own shape counts too: the lens narrows on the first frame from above
   if(!labelLayer||shown===moved&&layout.chosen===chosen&&layout.lens===lens)return;shown=moved;layout.chosen=chosen;layout.lens=lens;
   const at=(x,z)=>{v.set(x,0,z).project(camera);return v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05?null:[(v.x+1)/2*w,(1-v.y)/2*h];};
-  for(const l of labels){const p=at(l.x,l.z),on=l.item===chosen;l.el.hidden=!p;l.el.classList.toggle('chosen',on);if(p)l.el.style.transform=`translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(-50%,-100%)`;}
+  for(const l of labels){let p=at(l.x,l.z);const on=l.item===chosen;if(p&&covered?.(p[0],p[1]))p=null;l.el.hidden=!p;l.el.classList.toggle('chosen',on);if(p)l.el.style.transform=`translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(-50%,-100%)`;}
   if(pin){const p=chosen&&!labels.some(l=>l.item===chosen)?at(chosen.x,chosen.z):null;pin.hidden=!p;if(p){pin.textContent=chosen.name||'';pin.style.transform=`translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(-50%,-100%)`;}}
  }
  return {
-  state:o,get active(){return active;},
+  state:o,get active(){return active;},get moved(){return moved;}, // moved: goes up with every change of the view
   enter(){active=true;if(labelLayer)labelLayer.hidden=false;moved++;},
   leave(){active=false;pointers.clear();press=null;if(labelLayer)labelLayer.hidden=true;},
   // glide to look at a place (the ‹ › picker, a label, a pick): nearer if the view was far out

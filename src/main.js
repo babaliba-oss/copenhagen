@@ -52,8 +52,9 @@ import {HARBOUR_START} from './demo-route.js';
 import {createLandcover} from './landcover.js';
 import {TramSimulation} from './tram-simulation.js';
 import {createTramRenderer} from './trams.js';
+import {roofFor,simplerRing} from './far-roofs.js';
 import {drivingCameraPose,cameraWallStrips,overviewCameraPose,createDriveCameraState,stepDriveCamera,DRIVE_FOV,LOW_RIG} from './driving-camera.js';
-import {createStartOverview,OVERVIEW} from './start-overview.js';
+import {createStartOverview,OVERVIEW,groundView,detailServes} from './start-overview.js';
 import {CAR_SHADOWS} from './car-shadows.js';
 import {surfaceDetailAt,rumbleFor,createRumbleState} from './road-surface.js';
 import {createSkyEnvironment} from './environment.js';
@@ -481,7 +482,16 @@ function createFallbackBuildings(buildings=data.buildings){
 // colours, merged per 800 m chunk. Built a chunk per idle slice after the drive starts. Fog runs further out
 // to show it.
 if(matchMedia('(pointer:coarse)').matches)for(const [k,v] of Object.entries({near:110,far:140,building:95}))TILE_LOD[k]=Math.min(TILE_LOD[k],v); /* never wider than a governor step already taken: assigned outright, this undid the last step's bands on every phone that starts past it */ /* phones: detailed buildings (windows, reveals) within 95 m, so tiles are detailed only within 110 m (180 m held ~250 MB of detail never shown) */
-const FROM_ABOVE='#include <emissivemap_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.28*uAbove);totalEmissiveRadiance+=diffuseColor.rgb*(.32*uAbove);'; // a third less colour, and a third of it whatever the sun does
+const FROM_ABOVE='#include <emissivemap_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.25*uAbove);totalEmissiveRadiance+=diffuseColor.rgb*(.2*uAbove);'; // a quarter less colour, and a fifth of it whatever the sun does (a third until the roofs had slopes: it flattened them)
+// Windows on a stand-in's walls (aWall: a wall point's height above the street and its wall's height, decimetres; -1 on
+// the roof): the same 2.7 m bays and 3.1 m storeys as the plain shells (facade-grain.js), a casing and dark glass, edges
+// a screen point soft, gone with distance. From above a wall with windows is a house; a blank one was a box.
+const FAR_WINDOWS=`#include <color_fragment>
+if(vWall.y>55.){vec3 wn=normalize(cross(dFdx(vFarW),dFdy(vFarW)));
+ float up=vWall.x*.1,tall=vWall.y*.1,along=dot(vFarW.xz,normalize(vec2(-wn.z,wn.x)+1e-5));
+ vec2 w=vec2(along/2.7,(up-.25)/3.1),wf=fract(w),aa=fwidth(w)*.7+1e-4;float fw=max(fwidth(w.x),fwidth(w.y)),ex=step(1.,up)*step(up,tall-1.),sharp=1.-smoothstep(.1,.4,fw);
+ float open=fBox(wf,vec2(.29,.3),vec2(.71,.83),aa)*ex,frame=fBox(wf,vec2(.25,.26),vec2(.75,.87),aa)*ex*(1.-open);
+ vec3 c=diffuseColor.rgb;diffuseColor.rgb=mix(mix(c,c*.88,.5*(1.-sharp)*ex),mix(mix(c,c*1.12+.06,frame),vec3(.06,.08,.11),open),sharp);}`;
 const FAR_START=TILE_LOD.visible-15,farStart={value:FAR_START},farAbove={value:0}; /* farAbove: 1 from above, where a roof is the whole house: its colour is calmed and lifted (a flat roof under a low sun was near black, a tiled one blood red) */ // farStart: 0 while the city is seen from above (the start overview): every stand-in is drawn
 function createFarCity(buildings){
  if(!buildings.length)return;
@@ -489,10 +499,10 @@ function createFarCity(buildings){
  // aFar = building centre (x, z) and radius: a building wholly inside FAR_START is dropped in the vertex shader, so
  // the stand-ins near the camera (in view whenever their chunk is) no longer rasterise only to be discarded.
  material.onBeforeCompile=sh=>{sh.uniforms.uFarStart=farStart;sh.uniforms.uAbove=farAbove;
-  sh.vertexShader='varying vec3 vFarW;attribute vec3 aFar;uniform float uFarStart;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvFarW=(modelMatrix*vec4(transformed,1.)).xyz;if(distance(aFar.xy,cameraPosition.xz)+aFar.z<uFarStart)gl_Position=vec4(0.,0.,2.,1.);');
-  sh.fragmentShader='uniform float uFarStart,uAbove;varying vec3 vFarW;\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(distance(vFarW.xz,cameraPosition.xz)<uFarStart)discard;')
-   .replace('#include <emissivemap_fragment>',FROM_ABOVE);};
- material.customProgramCacheKey=()=>'far-city';safeFlatShading(material);
+  sh.vertexShader='varying vec3 vFarW;varying vec2 vWall;attribute vec3 aFar;attribute vec2 aWall;uniform float uFarStart;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvFarW=(modelMatrix*vec4(transformed,1.)).xyz;vWall=aWall;if(distance(aFar.xy,cameraPosition.xz)+aFar.z<uFarStart)gl_Position=vec4(0.,0.,2.,1.);');
+  sh.fragmentShader='uniform float uFarStart,uAbove;varying vec3 vFarW;varying vec2 vWall;\nfloat fBox(vec2 f,vec2 lo,vec2 hi,vec2 aa){vec2 a=smoothstep(lo-aa,lo+aa,f)*(1.-smoothstep(hi-aa,hi+aa,f));return a.x*a.y;}\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(distance(vFarW.xz,cameraPosition.xz)<uFarStart)discard;')
+   .replace('#include <color_fragment>',FAR_WINDOWS).replace('#include <emissivemap_fragment>',FROM_ABOVE);};
+ material.customProgramCacheKey=()=>'far-city2';safeFlatShading(material);
  const group=farCity=new THREE.Group();group.name='Far city (beyond the measured tiles)';group.visible=!governor.has(3);cityModel.add(group);
  const C=800,chunks=new Map();for(const b of buildings){const bb=b.bbox,k=Math.floor((bb[0]+bb[2])/2/C)+','+Math.floor((bb[1]+bb[3])/2/C);let l=chunks.get(k);if(!l)chunks.set(k,l=[]);l.push(b);}
  const lists=[...chunks.values()]; // 800 m chunks: ~10 draws for the skyline instead of ~32 with 400 m
@@ -501,23 +511,41 @@ function createFarCity(buildings){
  // Roofs: one brown-grey for every house read as a slab of mud from above (the start overview). Tile reds and slate greys by house, as the city's roofs are; 1760 was tile all over.
  const ROOFS=city.era===1760?['#7a3a2a','#84412e','#6f3526']:['#8c5443','#975d4b','#7e4a3c','#8c5443','#6b6763','#77736d','#625f5b','#827e77'],roofColour=new THREE.Color(),wallColour=new THREE.Color();
  const build=list=>{
-  let cap=0;for(const b of list){const r=b.rings[0];if(r&&r.length>=4)cap+=r.length*9;}
-  if(!cap)return;const P=new Float32Array(cap*3),F=new Int16Array(cap*3),Q=new Uint8Array(cap*3);let v=0,fx=0,fz=0,fr=0; // F: whole metres, written as such (Int16Array.from(floats,Math.round) over 5 million values was a second of the start overview's opening)
-  const put=(x,y,z,nx,ny,nz,c)=>{const o=v*3;P[o]=x;P[o+1]=y;P[o+2]=z;F[o]=fx;F[o+1]=fz;F[o+2]=fr;Q[o]=c.r*255+.5;Q[o+1]=c.g*255+.5;Q[o+2]=c.b*255+.5;v++;};
-  for(const b of list){const bb=b.bbox,cx=(bb[0]+bb[2])/2,cz=(bb[1]+bb[3])/2,ring=b.rings[0];if(!ring||ring.length<4)continue;
-   fx=Math.round(cx);fz=Math.round(cz);fr=Math.round(hypot(bb[2]-bb[0],bb[3]-bb[1])/2+1);let m=ring.length;if(ring[0][0]===ring[m-1][0]&&ring[0][1]===ring[m-1][1])m--;if(m<3)continue;
-   const flat=new Array(m*2);for(let i=0;i<m;i++){flat[i*2]=cx+(ring[i][0]-cx)*.985;flat[i*2+1]=cz+(ring[i][1]-cz)*.985;} // a hair inside the measured walls
-   let area=0;for(let i=0,j=m-1;i<m;j=i++)area+=flat[j*2]*flat[i*2+1]-flat[i*2]*flat[j*2+1];if(Math.abs(area)<1e-6)continue;
-   const h=Math.max(3,(b.height>2?Math.min(60,b.height):12)-.6),base=footprintBase(b.rings),top=base+h,s=area>0?1:-1;
+  // Indexed: a corner is four points (wall foot, wall head, the roof's eave, the roof's ridge ring), each used by the
+  // faces round it. Flat shading takes its normals from the picture itself, so shared points cost nothing; it is a third
+  // less memory than the nine loose points a corner there were, roofs included.
+  let nv=0,ni=0;for(const b of list){if(b.rings[0]?.length>=4)for(const r of b.rings){nv+=r.length*4;ni+=r.length*15;}}
+  if(!nv)return;const P=new Float32Array(nv*3),F=new Int16Array(nv*3),W=new Int16Array(nv*2),Q=new Uint8Array(nv*3),I=new Uint32Array(ni);let v=0,n=0,fx=0,fz=0,fr=0; // F: whole metres, written as such
+  const put=(x,y,z,c,up,tall)=>{const o=v*3;P[o]=x;P[o+1]=y;P[o+2]=z;F[o]=fx;F[o+1]=fz;F[o+2]=fr;W[v*2]=up;W[v*2+1]=tall;Q[o]=c.r*255+.5;Q[o+1]=c.g*255+.5;Q[o+2]=c.b*255+.5;return v++;};
+  for(const b of list){const bb=b.bbox,cx=(bb[0]+bb[2])/2,cz=(bb[1]+bb[3])/2;if(!b.rings[0]||b.rings[0].length<4)continue;
+   fx=Math.round(cx);fz=Math.round(cz);fr=Math.round(hypot(bb[2]-bb[0],bb[3]-bb[1])/2+1);
+   // The outline and its courtyards (a yard under 12 m2 is a light well: the lid covers it), each a hair inside the
+   // measured walls and without its steps under 0.6 m: no stand-in shows them, and the roof's inward ring trips over them.
+   const parts=[];let area=0,outline=0;
+   for(let q=0;q<b.rings.length;q++){const ring=b.rings[q];let m=ring.length;if(m>1&&ring[0][0]===ring[m-1][0]&&ring[0][1]===ring[m-1][1])m--;if(m<3){if(!q)break;continue;}
+    let flat=new Array(m*2);for(let i=0;i<m;i++){flat[i*2]=cx+(ring[i][0]-cx)*.985;flat[i*2+1]=cz+(ring[i][1]-cz)*.985;}
+    ({flat,m}=simplerRing(flat,m));let twice=0,len=0;for(let i=0,j=m-1;i<m;j=i++){twice+=flat[j*2]*flat[i*2+1]-flat[i*2]*flat[j*2+1];len+=hypot(flat[i*2]-flat[j*2],flat[i*2+1]-flat[j*2+1]);}
+    if(Math.abs(twice)<1e-6){if(!q)break;continue;}if(q&&Math.abs(twice)<24)continue;
+    parts.push({flat,m,s:twice>0?1:-1,hole:q>0});area+=(q?-1:1)*Math.abs(twice)/2;outline+=len;}
+   if(!parts.length||area<1)continue;
+   const h=Math.max(3,(b.height>2?Math.min(60,b.height):12)-.6),base=footprintBase(b.rings),top=base+h;
+   const roof=roofFor(parts,area,outline,h),eave=roof?top-roof.rise:top,tall=Math.round((eave-base)*10);
    const k=Math.abs(Math.sin(bb[0]*12.9898+bb[1]*78.233)*43758.5453)%1,wall=wallColour.set(FALLBACK_WALLS[Math.floor(k*FALLBACK_WALLS.length)]);roofColour.set(ROOFS[Math.floor(Math.abs(Math.sin(bb[2]*39.3468+bb[3]*11.135)*43758.5453)%1*ROOFS.length)]);
-   for(let i=0;i<m;i++){const j=(i+1)%m,ax=flat[i*2],az=flat[i*2+1],bx=flat[j*2],bz=flat[j*2+1],dx=bx-ax,dz=bz-az,l=hypot(dx,dz);if(l<1e-4)continue;
-    const nx=s*dz/l,nz=-s*dx/l; // outward
-    if(s>0){put(ax,base,az,nx,0,nz,wall);put(bx,top,bz,nx,0,nz,wall);put(bx,base,bz,nx,0,nz,wall);put(ax,base,az,nx,0,nz,wall);put(ax,top,az,nx,0,nz,wall);put(bx,top,bz,nx,0,nz,wall);}
-    else{put(ax,base,az,nx,0,nz,wall);put(bx,base,bz,nx,0,nz,wall);put(bx,top,bz,nx,0,nz,wall);put(ax,base,az,nx,0,nz,wall);put(bx,top,bz,nx,0,nz,wall);put(ax,top,az,nx,0,nz,wall);}}
-   const tri=earcut(flat);
-   for(let t=0;t<tri.length;t+=3){let a=tri[t],c=tri[t+1],d=tri[t+2];const ux=flat[c*2]-flat[a*2],uz=flat[c*2+1]-flat[a*2+1],wx=flat[d*2]-flat[a*2],wz=flat[d*2+1]-flat[a*2+1];if(uz*wx-ux*wz<0){const x=c;c=d;d=x;} // facing up
-    put(flat[a*2],top,flat[a*2+1],0,1,0,roofColour);put(flat[c*2],top,flat[c*2+1],0,1,0,roofColour);put(flat[d*2],top,flat[d*2+1],0,1,0,roofColour);}}
-  if(!v)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P.slice(0,v*3),3));g.setAttribute('aFar',new THREE.BufferAttribute(F.slice(0,v*3),3)); /* the building's centre and radius to the metre: 6 bytes a vertex, were 12 (18 MB of floats on a phone) */g.setAttribute('color',new THREE.BufferAttribute(Q.slice(0,v*3),3,true));
+   for(const p of parts){const {flat,m}=p,out=p.hole?-p.s:p.s,w0=v; // walls: to the street round the outline, into the yard round a courtyard
+    for(let i=0;i<m;i++){put(flat[i*2],base,flat[i*2+1],wall,0,tall);put(flat[i*2],eave,flat[i*2+1],wall,tall,tall);}
+    for(let i=0;i<m;i++){const a=w0+2*i,c=w0+2*((i+1)%m);
+     if(out>0){I[n++]=a;I[n++]=c+1;I[n++]=c;I[n++]=a;I[n++]=a+1;I[n++]=c+1;}else{I[n++]=a;I[n++]=c;I[n++]=c+1;I[n++]=a;I[n++]=c+1;I[n++]=a+1;}}}
+   const eaves=parts.map(p=>{const e0=v;for(let i=0;i<p.m;i++)put(p.flat[i*2],eave,p.flat[i*2+1],roofColour,-1,-1);return e0;}); // the eaves again, in the roof's colour
+   const lid=[],yards=[];let lid0=eaves[0];
+   if(roof){lid0=v;parts.forEach((p,q)=>{const r=roof.rings[q],r0=v,e0=eaves[q],out=p.hole?-p.s:p.s,m=p.m;if(q)yards.push(lid.length/2);
+    for(let i=0;i<m;i++){put(r[i*2],top,r[i*2+1],roofColour,-1,-1);lid.push(r[i*2],r[i*2+1]);}
+    for(let i=0;i<m;i++){const j=(i+1)%m,a=e0+i,c=e0+j,d=r0+j,e=r0+i; // a slope: from the eave up to the ridge ring
+     if(out>0){I[n++]=a;I[n++]=d;I[n++]=c;I[n++]=a;I[n++]=e;I[n++]=d;}else{I[n++]=a;I[n++]=c;I[n++]=d;I[n++]=a;I[n++]=d;I[n++]=e;}}});}
+   else parts.forEach((p,q)=>{if(q)yards.push(lid.length/2);for(let i=0;i<p.m*2;i++)lid.push(p.flat[i]);});
+   const tri=earcut(lid,yards.length?yards:undefined);
+   for(let t=0;t<tri.length;t+=3){let a=tri[t],c=tri[t+1],d=tri[t+2];const ux=lid[c*2]-lid[a*2],uz=lid[c*2+1]-lid[a*2+1],wx=lid[d*2]-lid[a*2],wz=lid[d*2+1]-lid[a*2+1];if(uz*wx-ux*wz<0){const x=c;c=d;d=x;} // facing up
+    I[n++]=lid0+a;I[n++]=lid0+c;I[n++]=lid0+d;}}
+  if(!n)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P.slice(0,v*3),3));g.setAttribute('aFar',new THREE.BufferAttribute(F.slice(0,v*3),3)); /* the building's centre and radius to the metre */g.setAttribute('aWall',new THREE.BufferAttribute(W.slice(0,v*2),2));g.setAttribute('color',new THREE.BufferAttribute(Q.slice(0,v*3),3,true));g.setIndex(new THREE.BufferAttribute(I.slice(0,n),1));
   g.computeBoundingSphere();g.computeBoundingBox();const m=new THREE.Mesh(g,material);m.name='Far city chunk';m.matrixAutoUpdate=false;m.updateMatrix();releaseAfterUpload(m);group.add(m);};
  const step=()=>{if(gameIsStopped())return;const t0=performance.now(),share=started?6:30;while(lists.length&&performance.now()-t0<share)build(lists.pop()); /* before the start the title art covers the picture and a long slice hitches nothing: the start overview wants every chunk, and idle callbacks hardly come while the city loads */if(lists.length){if(started)(window.requestIdleCallback||setTimeout)(step,{timeout:200});else setTimeout(step,0);}else console.info('Far city built',group.children.length,'chunks');};
  farCityNow=()=>{while(lists.length)build(lists.pop());};step();
@@ -958,38 +986,73 @@ let bigMap=null,wantedHinted=false,eraSure=0;
 // over the ground, with the water left open for the sea; the fog pushed out past the map's far corner. Let's explore
 // flies the camera down to the car (a camera transition of 2.2 s) while fog and far plane come back to the street's.
 const OVERVIEW_FOG=[2600,11000];let overview=null,overviewGround=null,overviewOn=false,overviewLanding=false;
-function createOverviewGround(){
- const c=document.createElement('canvas');c.width=c.height=2048;const ctx=c.getContext('2d'),s=c.width/mapView.size; // 2.7 m a point: from the nearest view a street is still a street (at 1536 a phone's map was soft). Freed when the drive starts
- ctx.fillStyle='#bdbbab';ctx.fillRect(0,0,c.width,c.height);ctx.save();ctx.translate(c.width/2-mapView.cx*s,c.height/2-mapView.cz*s);ctx.scale(s,s);
- const path=(b,dx=0,dz=0)=>{ctx.beginPath();for(const r of b.rings){r.forEach((p,i)=>i?ctx.lineTo(p[0]+dx,p[1]+dz):ctx.moveTo(p[0]+dx,p[1]+dz));ctx.closePath();}};
- const fill=(items,color)=>{ctx.fillStyle=color;for(const b of items){path(b);ctx.fill('evenodd');}};
+// The map, painted into a canvas of `size` points for the square of ground `span` metres wide round (cx, cz). The whole
+// city once (createOverviewGround), and again for the part in view whenever the view comes near (overviewDetail): the
+// whole city in 2048 points is 2.7 m a point, and from near the streets, the trees and the shadows were a blur
+// (Daniel, of the start on a computer: "still looks cheap, very cheap").
+function paintOverviewMap(c,mask,cx,cz,span){
+ const ctx=c.getContext('2d'),s=c.width/span,all=span>=mapView.size*.95,x0=cx-span/2-110,z0=cz-span/2-110,x1=cx+span/2+110,z1=cz+span/2+110; // 110 m more: a tall house's shadow reaches in from outside
+ const seen=all?()=>true:b=>!(b.bbox[2]<x0||b.bbox[0]>x1||b.bbox[3]<z0||b.bbox[1]>z1);
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#bdbbab';ctx.fillRect(0,0,c.width,c.height);ctx.setTransform(s,0,0,s,c.width/2-cx*s,c.height/2-cz*s);
+ const path=b=>{ctx.beginPath();for(const r of b.rings){r.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();}};
+ const fill=(items,color)=>{ctx.fillStyle=color;for(const b of items)if(seen(b)){path(b);ctx.fill('evenodd');}};
  // the water as on a map (the sea itself is near black from straight above), with a pale quay line round it
- ctx.strokeStyle='#dddacd';ctx.lineWidth=3.2;ctx.lineJoin='round';for(const b of data.water){path(b);ctx.stroke();}
+ ctx.strokeStyle='#dddacd';ctx.lineWidth=Math.max(1.2,Math.min(3.2,1.6/s));ctx.lineJoin='round';for(const b of data.water)if(seen(b)){path(b);ctx.stroke();}
  fill(data.water,'#7a9dab');drawLakeMap(ctx,'#7a9dab');
- fill(data.parks.filter(p=>/Nurm|Mets|Pensas|Niit/.test(p.kind)),'#9cb086');fill(data.pavement,'#cbc7b9');fill(data.roads,'#8b8c8f');
+ fill(overviewGreens??=data.parks.filter(p=>/Nurm|Mets|Pensas|Niit/.test(p.kind)),'#9cb086');fill(data.pavement,'#cbc7b9');fill(data.roads,'#8b8c8f');
  // Each house's shadow lies on the map, as long as the house is tall and away from the sun of the look the game starts
- // in: the one thing that makes the stand-in boxes read as houses on ground. Drawn solid into a mask of their own (the
- // footprint stepped along the shadow, every 5 m), then laid over the map once at 34%: where shadows overlap they
- // are no darker.
- {const sx=sun.position.x-sun.target.position.x,sy=sun.position.y-sun.target.position.y,sz=sun.position.z-sun.target.position.z,flat=hypot(sx,sz)||1,reach=Math.min(1.6,flat/Math.max(1,sy)),ux=-sx/flat,uz=-sz/flat;
-  const mask=document.createElement('canvas');mask.width=c.width;mask.height=c.height;const m=mask.getContext('2d');m.setTransform(ctx.getTransform());m.fillStyle='#10141c';
-  for(const b of data.buildings){if(undrawnFootprint(b))continue;const h=b.height>2?Math.min(60,b.height):12,len=h*reach,n=Math.max(1,Math.ceil(len/5));
-   for(let k=1;k<=n;k++){const d=len*k/n;m.beginPath();for(const r of b.rings){r.forEach((p,i)=>i?m.lineTo(p[0]+ux*d,p[1]+uz*d):m.moveTo(p[0]+ux*d,p[1]+uz*d));m.closePath();}m.fill('evenodd');}}
-  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=.34;ctx.drawImage(mask,0,0);ctx.restore();
-  // the trees: a crown each, darker on the side away from the sun (45,000 of them: the green of the streets and the parks)
-  const crowns=data.trees||[];ctx.fillStyle='#62805a';for(const tr of crowns){const r=Math.max(2.2,Math.min(5,(tr.height||9)*.3));ctx.beginPath();ctx.arc(tr.p[0]+ux*1.2,tr.p[1]+uz*1.2,r,0,6.2832);ctx.fill();}
-  ctx.fillStyle='#83a274';for(const tr of crowns){const r=Math.max(2.2,Math.min(5,(tr.height||9)*.3))*.86;ctx.beginPath();ctx.arc(tr.p[0],tr.p[1],r,0,6.2832);ctx.fill();}}
- fill(data.buildings,'#8a847c');ctx.restore(); // a house's own ground: what shows where no stand-in stands
+ // in: the one thing that makes a stand-in read as a house on ground. A wall's shadow is the strip its foot sweeps out
+ // along the shadow; all the strips of a house are the whole of its shadow outside its own walls. Drawn solid into a
+ // mask of their own with the trees' shadows, then laid over the map once at 34%: where shadows overlap they are no darker.
+ const sx=sun.position.x-sun.target.position.x,sy=sun.position.y-sun.target.position.y,sz=sun.position.z-sun.target.position.z,flat=hypot(sx,sz)||1,reach=Math.min(1.6,flat/Math.max(1,sy)),ux=-sx/flat,uz=-sz/flat;
+ mask.width=c.width;mask.height=c.height;const m=mask.getContext('2d');m.setTransform(ctx.getTransform());m.fillStyle='#10141c';
+ for(const b of data.buildings){if(!seen(b)||undrawnFootprint(b))continue;const len=(b.height>2?Math.min(60,b.height):12)*reach,dx=ux*len,dz=uz*len;m.beginPath();
+  for(const r of b.rings)for(let i=1;i<r.length;i++){const a=r[i-1],e=r[i];
+   if((e[0]-a[0])*dz-(e[1]-a[1])*dx>0){m.moveTo(a[0],a[1]);m.lineTo(e[0],e[1]);m.lineTo(e[0]+dx,e[1]+dz);m.lineTo(a[0]+dx,a[1]+dz);}else{m.moveTo(a[0],a[1]);m.lineTo(a[0]+dx,a[1]+dz);m.lineTo(e[0]+dx,e[1]+dz);m.lineTo(e[0],e[1]);}m.closePath();} // every strip wound the same way, so together they are their union
+  m.fill('nonzero');}
+ const crowns=data.trees||[],crown=tr=>Math.max(2.2,Math.min(5,(tr.height||9)*.3)),near=tr=>all||tr.p[0]>x0&&tr.p[0]<x1&&tr.p[1]>z0&&tr.p[1]<z1;
+ for(const tr of crowns)if(near(tr)){const r=crown(tr),d=(tr.height||9)*reach*.55;m.beginPath();m.ellipse(tr.p[0]+ux*d,tr.p[1]+uz*d,r*1.05,r*.9,Math.atan2(uz,ux),0,6.2832);m.fill();}
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=.34;ctx.drawImage(mask,0,0);ctx.restore();
+ // the trees: a crown each, darker on the side away from the sun, a lighter top where there are points enough to show it
+ ctx.fillStyle='#62805a';for(const tr of crowns)if(near(tr)){ctx.beginPath();ctx.arc(tr.p[0]+ux*.9,tr.p[1]+uz*.9,crown(tr),0,6.2832);ctx.fill();}
+ ctx.fillStyle='#83a274';for(const tr of crowns)if(near(tr)){ctx.beginPath();ctx.arc(tr.p[0],tr.p[1],crown(tr)*.86,0,6.2832);ctx.fill();}
+ if(s>1.2){ctx.fillStyle='#98b388';for(const tr of crowns)if(near(tr)){const r=crown(tr);ctx.beginPath();ctx.arc(tr.p[0]-ux*r*.28,tr.p[1]-uz*r*.28,r*.45,0,6.2832);ctx.fill();}}
+ fill(data.buildings,'#8a847c'); // a house's own ground: what shows where no stand-in stands, and in its yard
+}
+let overviewGreens=null,overviewDetail=null;
+function createOverviewGround(){
+ const c=document.createElement('canvas');c.width=c.height=2048;const mask=document.createElement('canvas'); // the whole city: 2.7 m a point. Freed when the drive starts
+ paintOverviewMap(c,mask,mapView.cx,mapView.cz,mapView.size);
  const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(mapView.size,mapView.size).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:texture}));
- mesh.name='Overview map';mesh.position.set(mapView.cx,.6,mapView.cz);mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.visible=false;mesh.renderOrder=-1;scene.add(mesh);return mesh;
+ mesh.name='Overview map';mesh.position.set(mapView.cx,.6,mapView.cz);mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.visible=false;mesh.renderOrder=-1;scene.add(mesh);
+ // The sharp map for the part in view: its own canvas (the mask is shared), a square laid a hand over the whole city's,
+ // moved and repainted by sharpenOverview; hidden and freed with the whole city's map.
+ const dc=document.createElement('canvas');dc.width=dc.height=PHONE?1536:2048;const dt=new THREE.CanvasTexture(dc);dt.colorSpace=THREE.SRGBColorSpace;dt.anisotropy=texture.anisotropy;
+ const sharp=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:dt,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+ sharp.name='Overview map, the part in view';sharp.visible=false;sharp.matrixAutoUpdate=false;scene.add(sharp);
+ overviewDetail={canvas:dc,mask,texture:dt,mesh:sharp,have:null,moved:-1,still:0,painted:0};
+ return mesh;
+}
+// Called every frame from above: when the view has come near enough for the whole city's map to be coarse (under 62%
+// of the map across), and has stood still for a moment (or 0.4 s have gone by since the last repaint), the part in
+// view is painted afresh. Only what lies in it is drawn: a few milliseconds from near, 0.1 to 0.2 s for a third of the city.
+function sharpenOverview(now){
+ const d=overviewDetail;if(!d||!overview)return;const want=groundView(camera);
+ if(!want||want.span>mapView.size*.62){d.mesh.visible=false;d.have=null;return;}
+ if(detailServes(d.have,want))return;
+ if(overview.moved!==d.moved){d.moved=overview.moved;d.still=now;}
+ if(now-d.still<120&&now-d.painted<400)return;
+ paintOverviewMap(d.canvas,d.mask,want.cx,want.cz,want.span);d.texture.needsUpdate=true;d.have=want;d.painted=now;
+ d.mesh.position.set(want.cx,.9,want.cz);d.mesh.scale.set(want.span,1,want.span);d.mesh.updateMatrix();d.mesh.visible=true;
 }
 function enterOverview(){
  if(overviewOn||started||CINEMATIC||captureMode||FIXED||!data?.landmarks?.length)return;
  $('intro').classList.add('choosing'); // first: the card's shape while choosing decides where the city is framed beside it
  const t0=performance.now();overviewGround??=createOverviewGround();const t1=performance.now();
  overview??=createStartOverview({element:$('world'),camera,bounds:{cx:mapView.cx,cz:mapView.cz,half:Math.min(RADIUS,mapView.size/2)},start:startPoint,onPick:pickFromAbove,labelLayer:$('overview-labels'),
-  card:()=>{const r=$('intro').getBoundingClientRect(),w=innerWidth,h=innerHeight;return r.width>w*.7?[0,r.height/h/2]:[(r.left+r.width/2<w/2?1:-1)*r.width/w/2,0];}}); // card: how far the welcome card pushes the middle of the free picture, as shares of its width and height
+  card:()=>{const r=$('intro').getBoundingClientRect(),w=innerWidth,h=innerHeight;return r.width>w*.7?[0,r.height/h/2]:[(r.left+r.width/2<w/2?1:-1)*r.width/w/2,0];},
+  covered:(x,y)=>{const r=$('intro').getBoundingClientRect();return x>r.left-50&&x<r.right+50&&y>r.top&&y<r.bottom+36;}}); // card: how far the welcome card pushes the middle of the free picture, as shares of its width and height
  overview.setLabels(data.landmarks,l=>{if(previewing&&startPicker.selected===l)return;startPicker.set(l);overview.lookAt(l.x,l.z);previewStart(l);});
  overviewOn=true;overview.enter();overviewGround.visible=true;farStart.value=0;farAbove.value=1;farCityNow?.();if(farCity)farCity.visible=true;
  if(!FIXED)renderer.setPixelRatio(Math.min(devicePixelRatio,2)); // from above the picture is light to draw and all edges: twice the points a side (a phone in play runs at 1 to 1.5). Back to the street's own at the start
@@ -1003,19 +1066,22 @@ function enterOverview(){
 const overviewHidden=[];
 function overviewUnder(on){
  if(on){const up=new Set();for(let o=farCity;o;o=o.parent)up.add(o);const hide=o=>{if(o.visible){o.visible=false;overviewHidden.push(o);}};
-  for(const top of scene.children)if(!up.has(top)&&top!==overviewGround&&!top.isLight&&top!==sun.target&&top.name!=='sky')hide(top);
+  for(const top of scene.children)if(!up.has(top)&&top!==overviewGround&&top!==overviewDetail?.mesh&&!top.isLight&&top!==sun.target&&top.name!=='sky')hide(top);
   for(const o of farCity?.parent?.children||[])if(o!==farCity&&o.name!=='Unmodelled houses')hide(o);
  }else if(overviewHidden.length){for(const o of overviewHidden)o.visible=true;overviewHidden.length=0;}
 }
 function endOverviewScene(){overviewLanding=false;farStart.value=FAR_START;farAbove.value=0;if(farCity)farCity.visible=!governor.has(3);
- if(started&&overviewGround){scene.remove(overviewGround);overviewGround.material.map.dispose();overviewGround.material.dispose();overviewGround.geometry.dispose();overviewGround=null;overview?.dispose();overview=null;}else if(overviewGround)overviewGround.visible=false;} // in play the map and its picture are let go: 12 MB of a phone's graphics memory (16 on a desktop) for a view that does not come back
+ const d=overviewDetail;
+ if(started&&overviewGround){scene.remove(overviewGround);overviewGround.material.map.dispose();overviewGround.material.dispose();overviewGround.geometry.dispose();overviewGround=null;overview?.dispose();overview=null;
+  if(d){scene.remove(d.mesh);d.texture.dispose();d.mesh.material.dispose();d.mesh.geometry.dispose();d.canvas.width=d.canvas.height=d.mask.width=d.mask.height=0;overviewDetail=null;}}
+ else if(overviewGround){overviewGround.visible=false;if(d){d.mesh.visible=false;d.have=null;}}} // in play both maps and their pictures are let go: some 40 MB of graphics memory for a view that does not come back
 function leaveOverview(land=false){
  if(!overviewOn)return;overviewOn=false;overview.leave();overviewUnder(false);$('intro').classList.remove('choosing');if(!FIXED)renderer.setPixelRatio(resolution.scale);
  if(land&&chaseCamera){overviewLanding=true;cameraTransition={elapsed:0,duration:2.2,blend:0,position:camera.position.clone(),target:new THREE.Vector3(overview.state.x,0,overview.state.z)};}else endOverviewScene();
 }
 // Each frame of the flight down: the map gives way to the streets before the lens is near them (it lies 0.6 m over them).
 function landFromAbove(){
- if(overviewGround?.visible&&camera.position.y<150)overviewGround.visible=false;
+ if(overviewGround?.visible&&camera.position.y<150){overviewGround.visible=false;if(overviewDetail)overviewDetail.mesh.visible=false;}
  if(!cameraTransition||(cameraTransition.blend||0)>=1)endOverviewScene();
 }
 // A click or tap on the city: the nearest clear spot in a traffic lane within 160 m (as R finds one), named after its
@@ -1363,7 +1429,7 @@ function frame(now){
   if(cameraTransition){cameraTransition.elapsed+=paused||mapOpen?0:dt;const t=Math.min(1,cameraTransition.elapsed/(cameraTransition.duration||.5)),blend=t*t*(3-2*t);cameraTransition.blend=blend;pose.position=pose.position.map((v,i)=>cameraTransition.position.getComponent(i)+(v-cameraTransition.position.getComponent(i))*blend);pose.target=pose.target.map((v,i)=>cameraTransition.target.getComponent(i)+(v-cameraTransition.target.getComponent(i))*blend);if(t===1)cameraTransition=null;}
   camera.position.set(pose.position[0]+cameraShake[0]+cameraRumble[0],pose.position[1]+cameraShake[1]+cameraRumble[1],pose.position[2]+cameraShake[2]+cameraRumble[2]);camera.lookAt(...pose.target);camera.rotateZ(cameraRoll);
  }else if(started&&car){const pose=overviewCameraPose(car,heading,viewSpan,highCamera);camera.position.set(...pose.position);camera.lookAt(...pose.target);
- }else if(overviewOn){overview.update(dt,startPicker?.selected||startPoint);} // the city from above while a start is chosen (start-overview.js): it places the camera itself
+ }else if(overviewOn){overview.update(dt,startPicker?.selected||startPoint);sharpenOverview(now);} // the city from above while a start is chosen (start-overview.js): it places the camera itself
  else{camera.position.set(focus.x+Math.sin(heading)*behind,height,focus.z+Math.cos(heading)*behind);camera.lookAt(focus);}
  if(overviewLanding)landFromAbove();
  trimDraws(now);
