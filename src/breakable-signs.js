@@ -17,7 +17,11 @@ export const SIGN_NEAR={from:1,to:2.5};
 const GRAVITY=9.81,RESPAWN_AFTER=60,RESPAWN_CLEAR=70,MAX_BEND=1.42,UP=new THREE.Vector3(0,1,0);
 export const SIGN_BEND_SPEED=2,SIGN_SNAP_SPEED=8;
 // Every live sign set, so main.js can step them all through one combined knockables entry.
-const SYSTEMS=new Set();
+// A phone has 1,500 sets (one per 125 m chunk of posts): stepping and updating each of them every frame was 1.4 ms of the
+// game's own 11 ms, for posts 2 km away. Only the sets within reach of the car or with a post in motion are stepped
+// (REACH past their box: nearCar looks 16 m out), and only the sets with a pose to send are updated (PENDING).
+const SYSTEMS=new Set(),PENDING=new Set(),REACH=16;
+const within=(b,car)=>car.x>=b[0]-REACH&&car.x<=b[2]+REACH&&car.z>=b[1]-REACH&&car.z<=b[3]+REACH;
 
 function randomFor(seed){let s=seed*7919+104729;return()=>{s=(s*9301+49297)%233280;return s/233280;};}
 
@@ -33,7 +37,8 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
  const group=new THREE.Group();group.name=name;
  const posts=[],attached=[],materials=new Map(),uniforms=[],pending=new Map();
  group.worldObjects=posts;
- let texture=null,data=null,stumps=null,depthMaterial=null,dirty=true,hits=0;
+ let texture=null,data=null,stumps=null,depthMaterial=null,dirty=true,hits=0,system=null;
+ const mark=()=>{dirty=true;if(register&&system)PENDING.add(system);}; // a pose changed: update() has something to send
  const m4=new THREE.Matrix4(),t1=new THREE.Matrix4(),v1=new THREE.Vector3(),v2=new THREE.Vector3(),q1=new THREE.Quaternion(),q2=new THREE.Quaternion(),box=new THREE.Box3();
 
  // Register a post. x/z are world coordinates for contact; pivot is the base in the meshes' frame
@@ -43,7 +48,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
   posts.push({id:id??i,index:i,x,z,collisionMode:'breakable',pivot:p,yaw,height,radius,strength,com:new THREE.Vector3(0,height*.6,0),box:new THREE.Box3(new THREE.Vector3(p.x-radius,p.y,p.z-radius),new THREE.Vector3(p.x+radius,p.y+height,p.z+radius)),corners:null,
    state:'upright',q:new THREE.Quaternion(),c:new THREE.Vector3(),v:new THREE.Vector3(),w:new THREE.Vector3(),axis:new THREE.Vector3(1,0,0),theta:0,rate:0,target:0,
    touching:false,knocked:false,settled:true,restTime:0,qRest:null,rand:randomFor(i+1)});
-  restPose(posts[i]);dirty=true;return i;
+  restPose(posts[i]);if(x<bounds[0])bounds[0]=x;if(z<bounds[1])bounds[1]=z;if(x>bounds[2])bounds[2]=x;if(z>bounds[3])bounds[3]=z;mark();return i;
  }
  // Mark a geometry (already placed in the meshes' frame) as belonging to post i.
  function tag(geometry,i){
@@ -66,7 +71,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
   // Textures are immutable once uploaded: a set that grows gets a fresh one and its shaders are repointed.
   texture?.dispose();data=new Float32Array(Math.max(1,posts.length)*16);
   texture=new THREE.DataTexture(data,4,Math.max(1,posts.length),THREE.RGBAFormat,THREE.FloatType);
-  texture.minFilter=texture.magFilter=THREE.NearestFilter;texture.generateMipmaps=false;for(const u of uniforms)u.value=texture;dirty=true;
+  texture.minFilter=texture.magFilter=THREE.NearestFilter;texture.generateMipmaps=false;for(const u of uniforms)u.value=texture;mark();
  }
  // Patched clone of a material for sign geometry (cached; shared by all meshes of this set).
  function material(base){
@@ -88,7 +93,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
    const g=new THREE.CylinderGeometry(.03,.036,.34,7);g.translate(0,.17,0);
    stumps=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:'#9aa2a0',metalness:.3,roughness:.55}),posts.length);stumps.name=`${name} stumps`;stumps.frustumCulled=false;stumps.castShadow=true;group.add(stumps);
   }
-  dirty=true;update();return group;
+  mark();update();return group;
  }
 
  function restPose(s){s.q.identity();s.c.copy(s.pivot).add(s.com);}
@@ -143,7 +148,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
    }else s.touching=false;
    if(s.state==='bent'&&!s.settled){
     // Under-damped spring: the folded post overshoots and wobbles once before it stays bent.
-    s.rate+=(90*(s.target-s.theta)-11*s.rate)*dt;s.theta=Math.min(MAX_BEND,Math.max(0,s.theta+s.rate*dt));bendPose(s);dirty=true;
+    s.rate+=(90*(s.target-s.theta)-11*s.rate)*dt;s.theta=Math.min(MAX_BEND,Math.max(0,s.theta+s.rate*dt));bendPose(s);mark();
     if(Math.abs(s.rate)<.01&&Math.abs(s.target-s.theta)<.004&&!s.touching)s.settled=true;
    }else if(s.state==='flying')fly(s,dt,world);
    if(s.knocked&&s.settled&&car&&(s.restTime+=dt)>RESPAWN_AFTER&&hypot(car.x-s.x,car.z-s.z)>RESPAWN_CLEAR)reset(s);
@@ -151,7 +156,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
   }
  }
  function fly(s,dt,world){
-  dirty=true;const ground=s.pivot.y;
+  mark();const ground=s.pivot.y;
   if(!s.qRest)s.v.y-=GRAVITY*dt;
   const nx=s.c.x+s.v.x*dt,nz=s.c.z+s.v.z*dt;
   if(world?.buildings?.at(nx,nz)){s.v.x*=-.35;s.v.z*=-.35;}else{s.c.x=nx;s.c.z=nz;}
@@ -181,7 +186,7 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
   const n=new THREE.Vector3(Math.sin(s.yaw),0,Math.cos(s.yaw)).applyQuaternion(tip);
   return q2.setFromUnitVectors(n.normalize(),n.y>=0?UP:new THREE.Vector3(0,-1,0)).clone().multiply(tip);
  }
- function reset(s){restPose(s);Object.assign(s,{state:'upright',theta:0,rate:0,target:0,touching:false,knocked:false,settled:true,restTime:0,qRest:null});s.v.set(0,0,0);s.w.set(0,0,0);dirty=true;}
+ function reset(s){restPose(s);Object.assign(s,{state:'upright',theta:0,rate:0,target:0,touching:false,knocked:false,settled:true,restTime:0,qRest:null});s.v.set(0,0,0);s.w.set(0,0,0);mark();}
 
  function poseMatrix(s,out){return out.makeRotationFromQuaternion(s.q).setPosition(s.c).multiply(t1.makeTranslation(-s.pivot.x-s.com.x,-s.pivot.y-s.com.y,-s.pivot.z-s.com.z));}
  function update(){
@@ -193,11 +198,11 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
   for(const a of attached){a.object.matrix.multiplyMatrices(poseMatrix(a.post,m4),a.rest);a.object.matrixWorldNeedsUpdate=true;}
   if(stumps)stumps.instanceMatrix.needsUpdate=true;texture.needsUpdate=true;
  }
- const system={group,bodies:posts,knocked:()=>{const out=[];for(const s of active)if(s.knocked)out.push(s);return out;},post,tag,add,attach,material,mesh,finish,step,update,
+ system={group,bodies:posts,active,bounds,knocked:()=>{const out=[];for(const s of active)if(s.knocked)out.push(s);return out;},post,tag,add,attach,material,mesh,finish,step,update,
   resetAll(){posts.forEach(reset);update();},
   snapshot:()=>{const live=[...active];return {count:posts.length,knocked:live.filter(s=>s.knocked).length,hits,bent:live.filter(s=>s.state==='bent').length,broken:live.filter(s=>s.state==='flying'||s.state==='down').length};}, // only stepped posts can be anything but upright
-  dispose(){SYSTEMS.delete(system);}};
- if(register)SYSTEMS.add(system);
+  dispose(){SYSTEMS.delete(system);PENDING.delete(system);}};
+ if(register){SYSTEMS.add(system);PENDING.add(system);}
  return system;
 }
 
@@ -205,8 +210,8 @@ export function createBreakableSigns(name='Breakable signs',{register=true}={}){
 export const breakableSigns={
  get bodies(){return [...SYSTEMS].flatMap(s=>s.bodies);},
  knocked(){const out=[];for(const s of SYSTEMS)for(const b of s.knocked())out.push(b);return out;}, // knocked posts only (finale.js samples this several times a second)
- step(dt,car,world){for(const s of SYSTEMS)s.step(dt,car,world);},
- update(){for(const s of SYSTEMS)s.update();},
+ step(dt,car,world){for(const s of SYSTEMS)if(s.active.size||car&&within(s.bounds,car))s.step(dt,car,world);},
+ update(){if(!PENDING.size)return;const list=[...PENDING];PENDING.clear();for(const s of list)s.update();}, // a set marked again while it updates (its texture was just made) is sent next frame
  resetAll(){for(const s of SYSTEMS)s.resetAll();},
  snapshot(){const all=[...SYSTEMS].map(s=>s.snapshot());const sum=k=>all.reduce((n,x)=>n+x[k],0);return {count:sum('count'),knocked:sum('knocked'),hits:sum('hits'),bent:sum('bent'),broken:sum('broken'),sets:all.length};},
 };

@@ -280,6 +280,11 @@ let shadowsHeld=false; // the governor's last step, taken mid-game: the sun's sh
 // A phone remembers for a week how far down it had to step, and starts there: the stepping itself is the choppy part
 // (seconds of slow frames before each step), and it came back on every visit.
 const learntLevel=()=>{try{const [level,at]=(localStorage.getItem('quality-level')||'').split('|').map(Number);return Date.now()-at<7*864e5&&level>0&&level<=9?(level>=6?9:level):0;}catch{return 0;}}; // 6 was every step there was until 2026-12-15: a phone that needed them all starts with the one added since
+// A start the link asked a level for (?quality=) is a test: what the phone steps to from there says nothing about its own
+// start, so it is not remembered. (2026-12-22: a ?quality=4 test left a phone that had learnt 7 with 5, and its next
+// visits began at a 40 cap until it had stepped down again.)
+const QUALITY_ASKED=(q=>q==='low'||q==='high'||(q!==null&&q!==''&&!isNaN(+q)))(new URLSearchParams(location.search).get('quality'));
+const rememberLevel=()=>{if(!QUALITY_ASKED)try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}};
 const governor=createQualityGovernor([
  ()=>{if(post)post.options.ao=false;},
  ()=>{if(post)post.options.bloom=false;sun.shadow.mapSize.set(1024,1024);sun.shadow.map?.dispose();sun.shadow.map=null;},
@@ -1333,11 +1338,11 @@ function frame(now){
   // A phone that has just fallen back from 60 fps to 30 gives something up for it, so that the next try at 60 can hold:
   // first the resolution, then the governor's next step. (Held at 30 the frame looks fast enough to both of them: an
   // Android phone sat at 30 with shadows and x1.13, and went back and forth between 30 and 60 as the street got heavier.)
-  if(pacer.slow>was&&!captureMode){if(SHARP)sharpener.failed();if(!resolution.cpuBound&&resolution.drop()){renderer.setPixelRatio(resolution.scale);pacer.soon();} /* not the resolution when the processor is the limit: fewer pixels would only blur the picture */else if(governor.step()){console.info('Quality step',governor.level,'for 60 fps');pacer.soon();try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}}
+  if(pacer.slow>was&&!captureMode){if(SHARP)sharpener.failed();if(!resolution.cpuBound&&resolution.drop()){renderer.setPixelRatio(resolution.scale);pacer.soon();} /* not the resolution when the processor is the limit: fewer pixels would only blur the picture */else if(governor.step()){console.info('Quality step',governor.level,'for 60 fps');pacer.soon();rememberLevel();}}
   // And the other way: at its full rate, on time and with the processor to spare, a sharper picture is tried.
   else if(SHARP&&!captureMode&&!paused&&!mapOpen&&!cinematic){const move=sharpener.update(dt,{calm:pacer.slow?0:pacer.calm,late:pacer.late,frames:pacer.frames,cpu:cpuShown/pacer.interval});if(move){if(move!=='settled')renderer.setPixelRatio(resolution.scale);pacer.forgive();}}}
  if(ready&&!FIXED&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
- if(ready&&!captureMode&&!FIXED&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)try{localStorage.setItem('quality-level',governor.level+'|'+Date.now());}catch{}}
+ if(ready&&!captureMode&&!FIXED&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)rememberLevel();}
  look.update(dt,now/1000); // blends the active look and re-applies its sun offset after the shadow target above
  flushPeople(scene); // every crowd's instances into the shared person batches (person-model.js)
  const cpu1=performance.now();

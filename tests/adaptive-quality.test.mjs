@@ -113,3 +113,15 @@ test('downAfter: one long frame does not cost a step, a second and a half of slo
  run(r,22,1);assert.equal(r.scale,1.5,'not yet');run(r,22,1.5);assert.ok(r.scale<1.5,'sustained');
  const d=createAdaptiveResolution({max:2,min:1,start:1.5,downCooldown:1});run(d,16.7,5);d.update(50,.05);d.update(16.7,.0167);assert.ok(d.scale<1.5,'without it (desktop) the same frame steps down, as before');
 });
+
+// A phone remembers for a week how far it had to step and starts there. A start the link asked a level for (?quality=4,
+// ?quality=low) is a test: 2026-12-22 one such visit left a phone that had learnt level 7 with 5, and its next visits
+// began at a 40 cap.
+test('a start with ?quality= does not change the level a phone remembers',async()=>{
+ const {readFileSync}=await import('node:fs'),src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.equal(src.split("localStorage.setItem('quality-level'").length-1,1,'one place stores the level');
+ assert.match(src,/const rememberLevel=\(\)=>\{if\(!QUALITY_ASKED\)try\{localStorage\.setItem\('quality-level'/);
+ const asked=new Function('q',`return (${/const QUALITY_ASKED=(\(q=>.*?\))\(new URLSearchParams/.exec(src)[1]})(q)`);
+ for(const q of ['4','0','low','high','7'])assert.equal(asked(q),true,`?quality=${q}`);
+ for(const q of [null,'','abc'])assert.equal(asked(q),false,`quality ${JSON.stringify(q)}: the phone's own start`);
+});

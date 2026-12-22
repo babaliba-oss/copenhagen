@@ -92,3 +92,27 @@ test('sign posts dissolve right in front of the camera, only in lit materials', 
  const basic=THREE.ShaderLib.basic.fragmentShader;assert.equal(nearFade({fragmentShader:basic},1,2).fragmentShader,basic,'no vViewPosition there: left alone');
  assert.ok(SIGN_NEAR.to<4,'the car, 8 m ahead of the lens, never dissolves the signs beside it');
 });
+
+// A phone has 1,500 registered sets (one per 125 m chunk of posts). Each was stepped and updated every frame: 1.4 ms of
+// the game's own 11 ms a frame on the test machine, for posts 2 km away (2026-12-22).
+test('only the sets near the car, or with a post in motion, are stepped; only the sets with a pose to send are updated',()=>{
+ const make=(x,z)=>{const set=createBreakableSigns('test set'),i=set.post({x,z,height:3.35,radius:.04});set.add(new THREE.CylinderGeometry(.03,.03,3.35,6).translate(x,1.675,z),new THREE.MeshStandardMaterial(),i);set.finish();
+  const count={step:0,update:0},step=set.step,update=set.update;set.step=(...a)=>{count.step++;return step(...a);};set.update=()=>{count.update++;return update();};return {set,count};};
+ const near=make(0,-4),far=make(2000,2000),car=makeCar(0,0,0);
+ try{
+  breakableSigns.update();near.count.update=far.count.update=0; // what their making left to send
+  for(let i=0;i<10;i++){breakableSigns.step(1/60,car,null);breakableSigns.update();}
+  assert.equal(near.count.step,10,'the set by the car is stepped');assert.equal(far.count.step,0,'the set 2.8 km away is not');
+  assert.equal(near.count.update+far.count.update,0,'nothing moved: nothing to send');
+  // knocked over at speed: the set keeps being stepped and updated while its post is in motion, wherever the car is
+  car.speed=16;for(let t=0;t<.6;t+=1/60){car.z-=car.speed/60;breakableSigns.step(1/60,car,null);breakableSigns.update();}
+  const s=near.set.bodies[0];assert.ok(s.knocked,'the post was knocked');assert.ok(near.count.update>5,`its flight was sent (${near.count.update} updates)`);
+  car.x=5000;car.z=5000;car.speed=0;const before=near.count.step;breakableSigns.step(1/60,car,null);
+  assert.equal(near.count.step,before+1,'still stepped with the car far off: its post is down and waits to stand up again');
+  assert.equal(far.count.step,0);assert.equal(far.count.update,0);
+  // a set the car just left: one more step lets its posts go, then it rests
+  const third=make(100,100);car.x=100;car.z=104;breakableSigns.step(1/60,car,null);assert.equal(third.count.step,1);
+  car.x=5000;breakableSigns.step(1/60,car,null);breakableSigns.step(1/60,car,null);assert.equal(third.count.step,2,'stepped once more to let its posts go, then not');
+  third.set.dispose();
+ }finally{near.set.dispose();far.set.dispose();}
+});

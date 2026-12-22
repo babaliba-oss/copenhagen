@@ -350,6 +350,26 @@ moves nothing. tests/furniture-off-tracks.test.mjs.
 - Rerun for this, in the pipeline's order: kk-islands, kerb-rows, bike-lines, furniture-off-tracks (moved nothing),
   furniture-ground, indoor-items, shelter-walks, kerb-walks (walkerCut and walkWide came out the same).
 
+**The posts' sets, and what a phone remembers (2026-12-22, afternoon).** Daniel's phone with the test link
+`?quality=4&fps` (sun shadows on): "40 FPS, 25.0 ms (worst 25), 268 draws, 0.96M tris, cpu 13.5, 40 cap, x1.00, q5" on
+Bredgade. It gave the shadows up again (q5) and still ran at a 40 cap, so sun shadows stay off on phones.
+- That visit overwrote the level his phone had learnt (7, where it held 60 on 16 Dec) with 5: a step taken from a start
+  the link asked for was stored like any other. Now a start with `?quality=` stores nothing (`QUALITY_ASKED`,
+  `rememberLevel` in main.js; tests/adaptive-quality.test.mjs). His phone learns its level again on its next plain visit.
+- Profile of the game's own code per frame (gtc-tools/prof.py: iPhone 14 Pro profile, draws stubbed, `?quality=7`, 50 s
+  of driving in two places, 2.3 GHz Xeon; the median of a pass swings between 10 and 13 ms with the machine, so only
+  the per-file shares are compared). Today's walker, cyclist and traffic changes did not add to it: mobility.js 1.19 ms
+  a frame on 15f4d90 (21 Dec, before them), 0.95 on 2f18fb4; city-cyclists.js 0.10.
+- The largest piece of the game's own code after three.js itself was the knockable posts: breakable-signs.js 1.36 to
+  1.53 ms a frame. A phone has 1,505 sets of them (one per 125 m chunk since 17 Dec, 29,283 posts) and every set was
+  stepped and updated every frame, each only to find the car out of reach. Now `breakableSigns.step` steps a set only
+  when the car is within 16 m of its box or one of its posts is in motion (`active`), and `update` only the sets with a
+  pose to send (`PENDING`): 0.29 and 0.31 ms a frame in two passes (the same passes of 2f18fb4: 1.53 and 0.76).
+  tests/breakable-signs.test.mjs.
+- What the rest of a phone frame's own code is at that level, for the next cut: three.js drawing 3.5 ms (scene walk,
+  programs, buffer state: with the draw calls), mobility 0.95, point-in-polygon lookups 0.86 (the cars' road tests),
+  matrices of what moves 0.74, people 0.45, the minimap's redraw 0.34.
+
 **Memory on phones: vertex formats and detailed tiles left behind (2026-12-22).** iPhones still crash and reload
 (the page is too heavy), so the first of the three memory steps noted on 15 Dec is in, and a cheap form of the second.
 
