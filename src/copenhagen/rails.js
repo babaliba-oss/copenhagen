@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {compactGeometry} from '../compact-attributes.js';
+import {releaseAfterUpload} from '../release-cpu.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {groundAt} from '../terrain.js';
 
@@ -33,7 +35,7 @@ export function createRails(data){
  // and every rail in Copenhagen was drawn every frame (~130k triangles on a phone).
  const railMaterial=new THREE.MeshStandardMaterial({color:'#8d9294',metalness:.7,roughness:.35}),cells=new Map();
  for(const b of steel){b.computeBoundingBox();const c=b.boundingBox.getCenter(new THREE.Vector3()),k=Math.floor(c.x/250)+','+Math.floor(c.z/250);let l=cells.get(k);if(!l)cells.set(k,l=[]);l.push(b);}
- for(const l of cells.values()){const m=new THREE.Mesh(mergeGeometries(l.map(b=>b.toNonIndexed())),railMaterial);m.name='Rails';group.add(m);}
+ for(const l of cells.values()){const m=new THREE.Mesh(compactGeometry(mergeGeometries(l.map(b=>b.toNonIndexed())),THREE),railMaterial);m.name='Rails';group.add(releaseAfterUpload(m));}
  steel.forEach(b=>b.dispose());
  if(masts.length){
   const mg=mergeGeometries([new THREE.CylinderGeometry(.09,.12,7,6).translate(0,3.5,0),new THREE.BoxGeometry(.08,.08,2.8).translate(0,6.6,1.3).rotateY(Math.PI/2)].map(x=>x.toNonIndexed()));

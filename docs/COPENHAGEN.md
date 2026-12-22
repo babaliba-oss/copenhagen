@@ -311,6 +311,37 @@ Measured in the running game (dev server, phone profile, /home/claude/gtc-tools/
 Around Kongens Nytorv: on a track 10% before, 28 to 40% now; pavement 12% before, 3% now. Around Nørrebrogade now: 75% on a
 track. Tests: tests/bike-lines.test.mjs, tests/city-cyclists.test.mjs, tests/city-pack.test.mjs (the lists).
 
+**Memory on phones: vertex formats and detailed tiles left behind (2026-12-22).** iPhones still crash and reload
+(the page is too heavy), so the first of the three memory steps noted on 15 Dec is in, and a cheap form of the second.
+
+Measured with /home/claude/gtc-tools/geomem.py: phone profile (Pixel 7, landscape), lowest tier (`?quality=7`), dev
+server, the bytes live in WebGL buffers (bufferData and deleteBuffer counted) plus the vertex arrays the page still
+holds; a start at Nyhavn, then a straight 750 m up Bredgade in six teleports, 12 s at each.
+
+| | start | after 750 m | detailed fronts held at the end |
+| --- | --- | --- | --- |
+| 21 Dec build | 415 MB | 721 MB (peak 742) | 8.0 M vertices |
+| now | 313 MB | 435 MB (peak 450) | 5.0 M vertices |
+
+- **Formats** (src/compact-attributes.js): every vertex attribute was 32-bit floats. Normals are a signed byte a
+  component, colours 16 bits a channel (8 bits banded dark stone), the glass mask a byte, the batches' part number two
+  bytes: a detailed front's vertex is 24 bytes, was 44. Done in the building worker (building-worker.js, so less is
+  transferred too), and for the tile shells' normals and colours (shell-normals-worker.js, shell-colors.js), the quay
+  walls, bridge railings and rails. The far city's `aFar` (a building's centre and radius) is whole metres in 16 bits.
+  Inside the worker the normals stay floats until its merges are done: converted earlier, three's mergeGeometries
+  refused the mixed arrays and no building got its fronts at all (caught by the measurement: 0 batches; the ship's boot
+  check fails on that console error too). A batch only takes fronts of the same array types (`batchKey`).
+- **Quay walls, railings and rails** drop the page's copy once uploaded (release-cpu.js), as the far city does.
+- **A detailed tile well behind** (main.js runTilePass, phones only): a tile kept its fronts until it was 700 m away,
+  though they show within 45 to 75 m. One that has its fronts, is more than 240 m off and lies wholly behind the camera
+  is dropped; it loads again as plain shells while in range. Without this rule the same drive ends at 521 MB with the
+  new formats.
+
+Not measured on a real phone, and not known whether it is enough for the iPhones that crash. Still open: the fronts
+are built a whole tile at a time (4 to 5 M vertices for the tiles round the car at the lowest tier, where a few
+hundred thousand are shown); building them by 32 m cell near the car is the next step. Street surfaces keep their
+float colours (the ground shader tells materials apart by exact colour).
+
 **Walkers on squares, walkers off the cycle tracks, riders through junctions (2026-12-22).** Daniel: "do them all"
 (the list of 22 Dec). Three things, all found by looking at where people and riders actually are.
 

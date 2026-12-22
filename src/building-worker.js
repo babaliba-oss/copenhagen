@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {createModelledBuilding} from './building-detail.js';
+import {compactArray} from './compact-attributes.js';
 
 // Facade interpretation and mesh construction used to block keyboard/camera
 // updates as each new tile arrived. Do that work off the browser's main thread.
@@ -26,7 +27,7 @@ async function handle({id,array,parts,pixels,shellOver=0}){
    if(shellOver&&!detail.meshes.some(m=>m.userData.role==='detail')){let n=0;for(const m of detail.meshes)n+=(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3;
     if(n>shellOver){buildings.push({part,meshes:[],windows:0,shellOnly:true});texture?.dispose();detail.meshes.forEach(m=>{m.geometry.dispose();m.material.dispose();});continue;}}
    const meshes=detail.meshes.map(m=>{
-    const attributes={};for(const [name,a] of Object.entries(m.geometry.attributes)){attributes[name]={array:a.array,itemSize:a.itemSize,normalized:a.normalized};transfer.add(a.array.buffer);}
+    const attributes={};for(const [name,a] of Object.entries(m.geometry.attributes)){const c=compactArray(name,a.array,a.itemSize,a.normalized);attributes[name]={array:c.array,itemSize:a.itemSize,normalized:c.normalized};transfer.add(c.array.buffer);} // normals and colours as small integers (compact-attributes.js): half the bytes of a detailed front
     const index=m.geometry.index?.array;if(index)transfer.add(index.buffer);
     const mat=m.material;
     return {attributes,index,shell:!!m.userData.shell,role:m.userData.role,provisional:!!m.userData.provisional,material:{color:mat.color.getHex(),roughness:mat.roughness,metalness:mat.metalness,side:mat.side,vertexColors:mat.vertexColors,textured:!!mat.map,signs:!!mat.userData?.signs,combined:!!mat.userData?.facadeCombined}};

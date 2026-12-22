@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {uint16} from './compact-attributes.js';
 import {creasedNormalsArray} from './shell-normals.js';
 export {creasedNormalsArray};
 
@@ -41,7 +42,7 @@ export function shellColourAttribute(array,parts,start,end){
    for(let k=0;k<3;k++)out.set(c,(v-start+k)*3);
   }
  }
- return new THREE.BufferAttribute(out,3);
+ return new THREE.BufferAttribute(uint16(out),3,true); // 16 bits a channel (compact-attributes.js)
 }
 
 // Height above the part's own base and the part's height, per vertex (the far-shell window grid only

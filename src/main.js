@@ -505,7 +505,7 @@ function createFarCity(buildings){
    const tri=earcut(flat);
    for(let t=0;t<tri.length;t+=3){let a=tri[t],c=tri[t+1],d=tri[t+2];const ux=flat[c*2]-flat[a*2],uz=flat[c*2+1]-flat[a*2+1],wx=flat[d*2]-flat[a*2],wz=flat[d*2+1]-flat[a*2+1];if(uz*wx-ux*wz<0){const x=c;c=d;d=x;} // facing up
     put(flat[a*2],top,flat[a*2+1],0,1,0,roofColour);put(flat[c*2],top,flat[c*2+1],0,1,0,roofColour);put(flat[d*2],top,flat[d*2+1],0,1,0,roofColour);}}
-  if(!v)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P.slice(0,v*3),3));g.setAttribute('aFar',new THREE.BufferAttribute(F.slice(0,v*3),3));g.setAttribute('color',new THREE.BufferAttribute(Q.slice(0,v*3),3,true));
+  if(!v)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P.slice(0,v*3),3));g.setAttribute('aFar',new THREE.BufferAttribute(Int16Array.from(F.subarray(0,v*3),Math.round),3)); /* the building's centre and radius to the metre: 6 bytes a vertex, were 12 (18 MB of floats on a phone) */g.setAttribute('color',new THREE.BufferAttribute(Q.slice(0,v*3),3,true));
   g.computeBoundingSphere();g.computeBoundingBox();const m=new THREE.Mesh(g,material);m.name='Far city chunk';m.matrixAutoUpdate=false;m.updateMatrix();releaseAfterUpload(m);group.add(m);};
  const step=()=>{if(gameIsStopped())return;const t0=performance.now();while(lists.length&&performance.now()-t0<6)build(lists.pop());if(lists.length)(window.requestIdleCallback||setTimeout)(step,{timeout:200});else console.info('Far city built',group.children.length,'chunks');};
  step();
@@ -595,7 +595,7 @@ async function detailTile(group){
  const dist=b=>{const q=b.part.bbox;return hypot((q[0]+q[2])/2-focus.x,(q[1]+q[3])/2-focus.z);};
  const shells=new Map(group.userData.waiting.map(w=>[w.start,w])); // ids repeat within a tile; vertex starts do not
  // The tile's detailed buildings draw as a few batches (building-batches.js): allocated now, filled as buildings land.
- const batches=createBuildingBatches(buildings,textures,b=>shells.get(b.part.start)?.i??-1);batches.parts=[];
+ const batches=createBuildingBatches(buildings,textures,b=>shells.get(b.part.start)?.i??-1);batches.parts=[];group.userData.detailed=true; // its fronts are in memory from here on (runTilePass lets such a tile go sooner on a phone)
  if(batches.meshes.length){const tmp=new THREE.Group();tmp.add(...batches.meshes);await compileBatches(tmp,batches.meshes);tmp.remove(...batches.meshes);
   if(loadedTiles.get(t.file)!==group){for(const m of batches.meshes){m.geometry.dispose();disposeMaterial(m.material);}return;}
   for(const m of batches.meshes)freezeMesh(m);batches.setNear(group.userData.level==='near');group.add(...batches.meshes);}
@@ -747,6 +747,13 @@ function updateTiles(){
 }
 function dropTile(t,m){detailScheduler.cancel(t.file);cityModel.remove(m);m.children.forEach(c=>{c.geometry.dispose();disposeMaterial(c.material);disposeMaterial(c.customDepthMaterial);});m.userData.textures.forEach(x=>{x.image?.close?.();x.dispose();});loadedTiles.delete(t.file);}
 const tileFailedAt=new Map();
+const DETAIL_BEHIND=240,_camDir=new THREE.Vector3();
+// Is every corner of the tile behind the camera (more than 100 degrees off the way it looks)? Then letting it go shows nothing.
+function behindCamera(t){
+ camera.getWorldDirection(_camDir);const fx=_camDir.x,fz=_camDir.z,l=hypot(fx,fz);if(l<.2)return false; /* looking straight down (map view) */const b=t.bbox,cx=camera.position.x,cz=camera.position.z;
+ for(const [x,z] of [[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]]){const dx=x-cx,dz=z-cz;if((dx*fx+dz*fz)/l>-.17*hypot(dx,dz))return false;}
+ return true;
+}
 async function runTilePass(){
  if(!roofIndex)return;
  // Tiles where the car is heading load as early as tiles where it is.
@@ -757,6 +764,10 @@ async function runTilePass(){
  const now=performance.now();await pool(near.filter(t=>!(now-(tileFailedAt.get(t.file)??-1e9)<20000)),4,t=>loadRoof(t).catch(e=>{if(aborted(e))return;tileFailedAt.set(t.file,performance.now());handleTileError(e);}) /* a cancelled tile is not held back 20 s */);
  for(const t of roofIndex.tiles){const m=loadedTiles.get(t.file);if(!m)continue;
   const d=tileDistance(t);
+  // Phones: a tile that got its detailed fronts and now lies well behind the camera goes too (and loads again as plain
+  // shells while it is in range). The fronts are shown within 45-75 m, but a tile kept them until it was 700 m away: a
+  // short drive from Nyhavn round Kongens Nytorv and Gothersgade took the fronts in memory from 2.1 M to 6.3 M vertices.
+  if(PHONE&&m.userData.detailed&&d>DETAIL_BEHIND&&behindCamera(t)){dropTile(t,m);continue;}
   if(d>(PHONE?700:1000)){dropTile(t,m);continue;} // phones let a tile go at 700 m: none is loaded further than ~590 m ahead (430 m of the car or of the point it is heading for), so only what lies behind goes sooner
   const level=applyTileLod(m,tileLevel(m.userData.level,d),focus);
   // Only near-level tiles are worth the worker's time, nearest first.

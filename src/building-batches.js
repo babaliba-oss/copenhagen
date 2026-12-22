@@ -14,7 +14,7 @@ import {releaseAfterUpload} from './release-cpu.js';
 export function batched(source){return !!source.role&&source.role!=='detail';}
 // Mesh look: everything materialiseBuilding (building-loader.js) derives a material from, plus the attribute set.
 export function batchKey(part,source){
- const m=source.material,attrs=Object.keys(source.attributes).sort().join(',');
+ const m=source.material,attrs=Object.keys(source.attributes).sort().map(n=>n+':'+source.attributes[n].array.constructor.name+(source.attributes[n].normalized?'n':'')).join(','); // the array types too: a batch is allocated from its first mesh's, and a colour left as floats (over 1) copied into 16-bit integers would come out black
  return JSON.stringify([m.signs?'signs':m.color,m.roughness,m.metalness,m.side,!!m.vertexColors,m.textured?part.texture:null,m.combined,source.shell&&!m.textured?(part.noFacade?'stone':'grain'):'',attrs]);
 }
 function batchMaterial(part,source,textures,uniforms){
@@ -51,7 +51,7 @@ export function createBuildingBatches(buildings,textures,partOf){
  for(const g of groups.values()){
   const geometry=new THREE.BufferGeometry();
   for(const [name,a] of Object.entries(g.source.attributes))geometry.setAttribute(name,new THREE.BufferAttribute(new a.array.constructor(g.count*a.itemSize),a.itemSize,a.normalized));
-  const bid=new Float32Array(g.count).fill(300);for(const [b,s] of g.list){const i=partOf(b),[,first]=placed.get(s);if(i>=0&&i<256)bid.fill(i,first,first+vertexCount(s));}
+  const bid=new Uint16Array(g.count).fill(300); /* 0-255: the part's place in the tile mask; 300: none (two bytes a vertex, were four) */for(const [b,s] of g.list){const i=partOf(b),[,first]=placed.get(s);if(i>=0&&i<256)bid.fill(i,first,first+vertexCount(s));}
   geometry.setAttribute('aBid',new THREE.BufferAttribute(bid,1));
   // Bounds from the parts (the vertices arrive later): culling must not see an empty batch at the origin.
   box.makeEmpty();for(const [b] of g.list){const p=b.part,y=p.base||0;box.expandByPoint(corner.set(p.bbox[0],Math.min(y,0)-5,p.bbox[1]));box.expandByPoint(corner.set(p.bbox[2],Math.max(y,0)+(p.height||20)+40,p.bbox[3]));} // base: the ground the part stands on (terrain cities, liftBuildings)

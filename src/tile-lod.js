@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {shellColourAttribute,shellHeightAttribute,shellOriginAttribute,creasedShellNormals} from './shell-colors.js';
+import {compactGeometry} from './compact-attributes.js';
 import {facadeGrain} from './facade-grain.js';
 
 // Creased normals of a tile's merged shell ranges (and all their positions in one array, for the tile's shadow
@@ -68,7 +69,7 @@ export function createMergedShells(array,parts,textures,mask=null,normals=null){
  const index=new Map(parts.map((p,i)=>[p,i]));
  return mergedShellRanges(parts).map((r,ri)=>{
   const data=array.slice(r.start*5,r.end*5),buffer=new THREE.InterleavedBuffer(data,5),geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.InterleavedBufferAttribute(buffer,3,0));geometry.setAttribute('uv',new THREE.InterleavedBufferAttribute(buffer,2,3));if(normals?.[ri]?.length===(r.end-r.start)*3)geometry.setAttribute('normal',new THREE.BufferAttribute(normals[ri],3));else creasedShellNormals(geometry);geometry.computeBoundingSphere();
+  geometry.setAttribute('position',new THREE.InterleavedBufferAttribute(buffer,3,0));geometry.setAttribute('uv',new THREE.InterleavedBufferAttribute(buffer,2,3));if(normals?.[ri]?.length===(r.end-r.start)*3)geometry.setAttribute('normal',new THREE.BufferAttribute(normals[ri],3,normals[ri] instanceof Int8Array));else compactGeometry(creasedShellNormals(geometry),THREE);geometry.computeBoundingSphere();
   const texture=r.texture?textures.get(r.texture)||null:null;
   if(!texture){geometry.setAttribute('color',shellColourAttribute(array,parts,r.start,r.end));geometry.setAttribute('aRel',shellHeightAttribute(array,parts,r.start,r.end));geometry.setAttribute('aOrg',shellOriginAttribute(array,parts,r.start,r.end));}
   const material=texture?new THREE.MeshStandardMaterial({map:texture,roughness:.86,side:THREE.DoubleSide}):facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86,side:THREE.DoubleSide}),{windows:true});
