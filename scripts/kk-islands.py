@@ -6,8 +6,10 @@ traffic_island) were asphalt, with their traffic lights, signs and bollards stan
 for standing on a carriageway polygon).
 
 An island is drawn where the traffic does not drive over it: what lies within LANE of a lane's path (mobility.json, each
-edge moved out by its lane offset) is taken off, and an island that loses more than 40% that way is left out (the
-game's lanes do not follow the real ones there). Off the houses and the water, and only over drawn carriageway.
+edge moved out by its lane offset) is taken off. An island that loses more than 40% that way (the game's lanes do not
+follow the real ones there) is drawn as what is left beside the lane, a narrower island, if that is still 30% of it
+without its parts under 0.9 m wide (34 islands, since 2026-12-22); otherwise it is left out (179: a lane runs right
+over them). Off the houses and the water, and only over drawn carriageway.
 
 Written:
   surfaces/*.bin.pack  + the islands at 7.09 cm in a pale paving (c8c4ba: over the carriageway at 7 cm, inside the road
@@ -32,6 +34,7 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]; DRY = '--dry' in sys
 SRC, CID = (None, args[0] if args else 'copenhagen') if UNDO else (args[0], args[1] if len(args) > 1 else 'copenhagen')
 ROOT = f'public/cities/{CID}/'
 Y, Y_PAINT, LANE, LEAST, SHARE, TILE = .0709, .095, 1.2, 1.0, .6, 300.0
+NARROW, WIDE, PIECE = .3, .45, 2.0  # an island mostly in a lane: drawn if this share is left in pieces of 2 m2 that are 0.9 m wide
 srgb = lambda h: [((v / 255) / 12.92 if v / 255 <= .04045 else ((v / 255 + .055) / 1.055) ** 2.4) for v in bytes.fromhex(h)]
 PALE = srgb('c8c4ba')
 
@@ -95,20 +98,26 @@ solid = [g for g in (poly(p) for p in city['buildings'] + city['water']) if g is
 asphalt = np.concatenate([a[(a[:, 0, 1] > .0675) & (a[:, 0, 1] < .0702) & (a[:, 0, 3] < .35)][:, :, [0, 2]] for a in tiles.values()]).astype(np.float64)
 asphalt = shapely.polygons(np.concatenate([asphalt, asphalt[:, :1]], axis=1)); asphalt = asphalt[shapely.area(asphalt) > 1e-4]; asphalt_tree = shapely.STRtree(asphalt)
 
-drawn, tally = [], {'whole': 0, 'trimmed': 0, 'mostly in a lane': 0, 'not on carriageway': 0}
+drawn, narrowed, tally = [], [], {'whole': 0, 'trimmed': 0, 'narrowed': 0, 'mostly in a lane': 0, 'not on carriageway': 0}
 for p in islands:
     g = p; li = path_tree.query(p, predicate='dwithin', distance=LANE)
     if len(li): g = g.difference(shapely.union_all(np.array([paths[i] for i in li], dtype=object)).buffer(LANE, quad_segs=3))
     si = solid_tree.query(p, predicate='intersects')
     if len(si): g = g.difference(shapely.union_all(np.array([solid[i] for i in si], dtype=object)))
-    if sum(q.area for q in parts(g, LEAST)) < SHARE * p.area: tally['mostly in a lane'] += 1; continue
+    narrow = sum(q.area for q in parts(g, LEAST)) < SHARE * p.area
+    if narrow:
+        wide = parts(shapely.make_valid(g).buffer(-WIDE, quad_segs=2).buffer(WIDE, quad_segs=2), PIECE)
+        if sum(q.area for q in wide) < NARROW * p.area: tally['mostly in a lane'] += 1; continue
+        g = shapely.union_all(np.array(wide, dtype=object))
     ai = asphalt_tree.query(g, predicate='intersects')
     if not len(ai): tally['not on carriageway'] += 1; continue
     try: road = shapely.union_all(asphalt[ai])
     except shapely.errors.GEOSException: road = shapely.union_all(shapely.make_valid(asphalt[ai]), grid_size=.001)
     on = parts(shapely.make_valid(g.intersection(road.buffer(.03, quad_segs=1)).buffer(-.02, quad_segs=1).buffer(.02, quad_segs=1)), LEAST)
     if not on: tally['not on carriageway'] += 1; continue
-    tally['trimmed' if len(li) and g.area < p.area - .05 else 'whole'] += 1; drawn += on
+    if narrow: tally['narrowed'] += 1; narrowed += on
+    else: tally['trimmed' if len(li) and g.area < p.area - .05 else 'whole'] += 1; drawn += on
+drawn += narrowed  # after the others: their ids (kk-helle-<n>) stay as they were
 
 # triangles into their chunks, the paint lying on an island out
 def triangles(p):

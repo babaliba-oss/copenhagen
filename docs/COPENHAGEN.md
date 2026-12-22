@@ -320,9 +320,35 @@ under it and 0.3 m to each side, within 3 m: 2,956 moved (725 of them more than 
 near: wide two-way tracks, bridges). Hanging lamps, shelters and cones are left. Only x and z change; a second pass
 moves nothing. tests/furniture-off-tracks.test.mjs.
 
-Not done from the same list: the 216 traffic islands a lane runs over (the lane is where the island really is; a
-clipped island would be a sliver beside it) and kerbstones where the drawn road is wider than the register (95 km:
-needs the drawn carriageway's edge traced, not started).
+**Kerbstones on the drawn road's edge, narrowed islands, junction pieces (2026-12-22).** The rest of the same list.
+- **Rows that stopped and started.** 108 km of the register's kerb line (95 km of carriageway edge, 13 km of track edge)
+  run through drawn asphalt: the drawn road is wider than the register's there, and those metres got no stones.
+  `scripts/kerb-rows.py` now moves such a row to the drawn road's own edge. The ground is looked up every 25 cm out to
+  4.5 m on both sides of the line; the stones go where the asphalt ends within 3 m on one side (for half a metre at
+  least: not a speck) while it runs on 1.5 m further on the other, so not in a strip with an edge on both sides and not
+  across a junction's mouth. A run is neighbouring metres moved to the same side whose edge is within 0.6 m of the metre
+  before; its distances are averaged over 5 m (the lookup steps by 25 cm), a hooked end piece is cut off, and what lies
+  within 0.9 m of a row already there is left out (the longest run first). Of the 108 km, 78 km have such an edge and
+  43 km of that had a row within 0.9 m already (the track's edge line beside the carriageway's): **34.7 km added in
+  1,741 rows, 747.8 km of kerb in 13,183 rows.** 96.5% of the added rows have another surface on each side (the
+  register's own rows: 98.5%); 0.4% lie in asphalt. Not covered: 30 km with no edge within 3 m on one side, and the
+  109 km through drawn paving. Pictures of 28 places from above (/home/claude/gtc-tools/kerbmove_sheet.py) and four
+  streets in the game before and after. tests/kerb-rows.test.mjs.
+- **Islands mostly under a lane.** Of the 216 left out, the part beside the lane is now drawn where it is still 30% of
+  the island once its parts under 0.9 m wide are gone (in pieces of 2 m² and more): 34 islands, 35 pieces, 443 m², a
+  narrower median or refuge each (the largest, 137 m², on Amagerfælledvej). The other 179 have a lane right over them: what would be
+  left is a strip under 0.9 m or a stub at one end. The narrowed ones come last in the list, so the ids of the 802 pieces
+  drawn before are unchanged (checked: identical). 7 traffic lights and signs that stood on them are no longer dropped
+  as standing in the road.
+- **Riders on short junction pieces.** Found through the islands: a piece of street under 25 m inside a junction got a
+  kerb line up to 12 m off its lane (the look to the right for the carriageway's edge ran along the crossing street),
+  and a rider swung out that far for those few metres. `bike-lines.py` leaves such a piece without a kerb line when the
+  edge is found over 5 m right of the car lane's line (321 pieces, 4 km of 581); the game's own guess rides them.
+  Riders simulated round three places for two minutes (gtc-tools/rider_jumps.mjs): no jumps before or after, turns of
+  over 0.5 rad in one step 242 before, 231 now. bike-lines.py also keeps mobility.json's key order on a rerun now (it
+  put its two lists last).
+- Rerun for this, in the pipeline's order: kk-islands, kerb-rows, bike-lines, furniture-off-tracks (moved nothing),
+  furniture-ground, indoor-items, shelter-walks, kerb-walks (walkerCut and walkWide came out the same).
 
 **Memory on phones: vertex formats and detailed tiles left behind (2026-12-22).** iPhones still crash and reload
 (the page is too heavy), so the first of the three memory steps noted on 15 Dec is in, and a cheap form of the second.
@@ -446,9 +472,9 @@ cell: 79,000 straight pieces).
 - Frederiksberg gets no kerbstones (the old rule laid 0.3 km there and along the map's rim, now gone).
 - What the lines do not get: 95 km of carriageway kerb run through drawn asphalt (the drawn road is wider than the
   register there; in 58 km the pavement begins within 1.5 m) and 109 km through drawn paving (pedestrian streets, pale
-  plazas, private roads the fill paved). No stones there, so a row can stop and start again. Moving the stones to the
-  drawn edge there, or cutting the road back, is not done: kerb-fit.py leaves that asphalt on purpose (a traffic lane
-  runs within 1.2 m of it).
+  plazas, private roads the fill paved). No stones there, so a row can stop and start again. (Since 2026-12-22 the
+  rows through asphalt are moved to the drawn edge: see "Kerbstones on the drawn road's edge" above.) Cutting the road
+  back is not done: kerb-fit.py leaves that asphalt on purpose (a traffic lane runs within 1.2 m of it).
 - The mesh (street-furniture.js `createGraniteKerbs`): two sides and a top per piece, end faces only where a row stops,
   turns more than 15 degrees or changes height. With the rows as data the chunks are 150 m and built when the player
   comes within range (170 m on phones, 320 m elsewhere; 520 m before) and let go behind: all of them at once were 0.94 M

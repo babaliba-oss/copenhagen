@@ -58,6 +58,15 @@ test('a street with no track is ridden on its carriageway, not on the pavement',
  assert.ok(all>280,`${all} streets looked at`);assert.ok(on/all>.95,`${on} of ${all} riding points are on the carriageway`);assert.ok(oldOn/all<.5,`the old guess: ${oldOn} of ${all}`);
 });
 
+// A piece of street under 25 m inside a junction: the look to the right for the carriageway's edge ran along the crossing
+// street and found it up to 12 m off, and a rider swung out that far for those few metres (321 pieces until 2026-12-22).
+test('a short piece in a junction has no kerb line far off its lane',()=>{
+ const far=raw.filter((e,i)=>{const l=mob.bikeKerb[i];if(l==null)return false;let len=0;for(let k=1;k<e.points.length;k++)len+=Math.hypot(e.points[k][0]-e.points[k-1][0],e.points[k][1]-e.points[k-1][1]);
+  return len<25&&(typeof l==='number'?l:Math.min(...l))/10-e.lane>5;});
+ assert.equal(far.length,0,`${far.length} short pieces with the line over 5 m right of the car lane's line`);
+ assert.ok(mob.bikeKerb.filter(l=>l!=null).length>13000,'the streets keep theirs');
+});
+
 test('a rider follows the line as it moves out, and a street with none keeps the strip by the kerb',()=>{
  const nodes=[[0,0],[0,-95],[100,-95]],edges=[{from:0,to:1,points:[nodes[0],nodes[1]],lane:3,bikeLine:[80,80,80,90,100,110,120,120,120,120,120]},{from:1,to:2,points:[nodes[1],nodes[2]],lane:1.7}];
  const g=prepareGraph({nodes,edges}),[a,b]=g.edges,open={at:()=>null},road={at:()=>({})},world={buildings:open,roads:road,pavement:road};

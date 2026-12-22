@@ -18,6 +18,9 @@ A street with no track is ridden on its carriageway, 0.9 m in from where the dra
 (`bikeKerb`, same form; never less than 0.6 m right of the car lane's line). Before, the guess put the riders on the
 pavement of every narrow street. The game moves in beside the parked cars where they fill that strip, and does not ride
 a street where that leaves a rider under 1.4 m from the car lane's line (city-cyclists.js).
+A piece of street under 25 m whose carriageway's edge is found over 5 m right of the car lane's line gets no kerb line: it
+is a piece inside a junction, the look to the right ran along the crossing street, and a rider was sent up to 12 m off
+its lane for those few metres (321 pieces; the game's own guess rides them).
 An entry is one number where the line is the same along the whole edge (within 30 cm).
 
 Run after the ground pipeline (anything that redraws the cycle tracks: cycle-tidy.py, surface-fill.py). Rerunning replaces
@@ -32,12 +35,13 @@ CID = next((a for a in sys.argv[1:] if not a.startswith('-')), 'copenhagen'); DR
 OUT = f'public/cities/{CID}'
 STEP, SCAN, REACH, WIDTH, SHARE, TWO_WAY, EVERY = 5.0, .25, 14.0, 1.0, .6, 3.2, 10.0
 SWERVE = .12  # metres sideways per metre ridden, at most
+STUB, STUB_OUT = 25.0, 5.0  # an edge under 25 m with its carriageway's edge over 5 m right of the car lane's line gets no kerb line (the game's own guess rides it)
 KERB_IN, LANE_OUT = .9, .6  # a street with no track: this far in from the carriageway's edge, and at least this far right of the car lane's line
 CORNER = 2.5  # mobility.js CORNER_BLEND: the direction turns over the last 2.5 m before and after a bend
 
 text = open(f'{OUT}/mobility.json', encoding='utf8').read()
 mob = json.loads(text)
-mob.pop('bikeLine', None); mob.pop('bikeKerb', None)
+keys = list(mob); mob.pop('bikeLine', None); mob.pop('bikeKerb', None)  # keys: a rerun writes the two lists back where they were in the file
 if 'bikeLine' not in text: assert json.dumps(mob, separators=(',', ':'), ensure_ascii=False) == text, 'mobility.json would be rewritten differently'
 edges = mob['roads']['edges']
 
@@ -123,7 +127,7 @@ def line_for(s, f, L, inside=False):
     return [int(round(v * 10)) for v in np.interp(at, s, f)]
 short = lambda l: l if l is None or max(l) - min(l) > 3 else int(round(float(np.median(l))))  # the same all along: one number
 
-lines = [None] * len(edges); kerbs = [None] * len(edges); stats = dict(edges=0, km=0.0, moved=0, moved_km=0.0, two_way=0, kerb=0, kerb_km=0.0, off=0, off_km=0.0)
+lines = [None] * len(edges); kerbs = [None] * len(edges); stats = dict(edges=0, km=0.0, moved=0, moved_km=0.0, two_way=0, kerb=0, kerb_km=0.0, off=0, off_km=0.0, stub=0)
 first = np.r_[0, np.flatnonzero(np.diff(S[:, 0])) + 1]; last = np.r_[first[1:], len(S)]
 for a, b in zip(first, last):
     ei = int(S[a, 0]); e = edges[ei]; L = e['_len']; s = S[a:b, 1]; guess = e['lane'] + 3.9  # the old first choice
@@ -134,19 +138,20 @@ for a, b in zip(first, last):
         if abs(float(np.median(line)) / 10 - guess) > 1.0: stats['moved'] += 1; stats['moved_km'] += L / 1000
         continue
     line = line_for(s, np.maximum(kerb[a:b] - KERB_IN, e['lane'] + LANE_OUT), L, inside=True)
+    if line and L < STUB and np.min(short(line)) / 10 - e['lane'] > STUB_OUT: stats['stub'] += 1; line = None  # a short piece in a junction: the look to the right ran along the crossing street
     if line:
         kerbs[ei] = short(line); stats['kerb'] += 1; stats['kerb_km'] += L / 1000
         if float(np.median(line)) / 10 + KERB_IN + .3 < guess: stats['off'] += 1; stats['off_km'] += L / 1000  # the old guess was past the carriageway's edge
 total_km = sum(e['_len'] for e in edges if not e.get('crossing')) / 1000
 print(f"riding line on the track: {stats['edges']} edges, {stats['km']:.0f} km of {total_km:.0f} km of street (each direction counted); "
       f"{stats['moved']} of them ({stats['moved_km']:.0f} km) more than 1 m from the old guess; {stats['two_way']} on a two-way track")
-print(f"riding line along the carriageway's edge: {stats['kerb']} edges, {stats['kerb_km']:.0f} km; on {stats['off']} of them ({stats['off_km']:.0f} km) the old guess was on the pavement")
+print(f"riding line along the carriageway's edge: {stats['kerb']} edges, {stats['kerb_km']:.0f} km; on {stats['off']} of them ({stats['off_km']:.0f} km) the old guess was on the pavement; {stats['stub']} short junction pieces left without one")
 offsets = np.array([float(np.median(l)) / 10 - edges[i]['lane'] for i, l in enumerate(lines) if l is not None])
 print('track middle right of the car lane line, m: median %.1f, 10%% %.1f, 90%% %.1f' % (np.median(offsets), np.percentile(offsets, 10), np.percentile(offsets, 90)))
 offsets = np.array([float(np.median(l)) / 10 - edges[i]['lane'] for i, l in enumerate(kerbs) if l is not None])
 print('kerb line right of the car lane line, m: median %.1f, 10%% %.1f, 90%% %.1f' % (np.median(offsets), np.percentile(offsets, 10), np.percentile(offsets, 90)))
 for e in edges: del e['_len']
 if not DRY:
-    mob['bikeLine'] = lines; mob['bikeKerb'] = kerbs
+    mob['bikeLine'] = lines; mob['bikeKerb'] = kerbs; mob = {k: mob[k] for k in keys + [k for k in mob if k not in keys]}
     open(f'{OUT}/mobility.json', 'w', encoding='utf8').write(json.dumps(mob, separators=(',', ':'), ensure_ascii=False))
     print('wrote', f'{OUT}/mobility.json')

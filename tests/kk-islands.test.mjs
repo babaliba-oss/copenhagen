@@ -25,6 +25,16 @@ test('the registered traffic islands are drawn over the carriageway',()=>{
  assert.ok(!tris.some(t=>inside(t,376,404)),'not in the lane beside them');
 });
 
+// 216 islands lose more than 40% to a lane of the game's (its lanes do not follow the real ones there) and were left out.
+// Since 2026-12-22 the part beside the lane is drawn where it is still 30% of the island in pieces 0.9 m wide: 34 islands,
+// a narrower median or refuge each. The other 179 have a lane right over them.
+test('an island mostly under a lane is drawn as the part beside the lane',()=>{
+ assert.ok(islands.length>825&&islands.length<860,`${islands.length} pieces`);
+ for(const [x,z] of [[1041.7,2582.4],[1066.3,2277.4],[-2019.6,1465.4]])assert.ok(tris.some(t=>inside(t,x,z)),`the narrowed island at ${x}, ${z}`);
+ const src=readFileSync(new URL('../scripts/kk-islands.py',import.meta.url),'utf8');
+ assert.match(src,/NARROW, WIDE, PIECE = \.3, \.45, 2\.0/);assert.match(src,/drawn \+= narrowed/,'after the others, so the ids of the islands drawn before stay');
+});
+
 test('kerbstones run round the islands',()=>{
  const near=(px,pz)=>{let best=Infinity;for(const r of city.kerbs){let x=r[0]/100,z=r[1]/100;for(let i=2;i<r.length;i+=2){const ax=x,az=z;x+=r[i]/100;z+=r[i+1]/100;
    const dx=x-ax,dz=z-az,t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-az)*dz)/(dx*dx+dz*dz||1)));best=Math.min(best,Math.hypot(ax+dx*t-px,az+dz*t-pz));}}return best;};
