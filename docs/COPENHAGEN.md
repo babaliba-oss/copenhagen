@@ -350,6 +350,38 @@ moves nothing. tests/furniture-off-tracks.test.mjs.
 - Rerun for this, in the pipeline's order: kk-islands, kerb-rows, bike-lines, furniture-off-tracks (moved nothing),
   furniture-ground, indoor-items, shelter-walks, kerb-walks (walkerCut and walkWide came out the same).
 
+**The start from above (2026-12-22).** Daniel, after bikenyc.netlify.app (opens with a flight over Manhattan) and
+tinyoslo.com (the city from above is the home screen): "You see the map from above and you click where you'd want to
+start." Once the city has loaded, the title art steps aside and the welcome card stands beside the whole city seen from
+the air. A click or tap on it picks the street to start in, the starting points are labels on it, a drag moves the view,
+the wheel or a pinch brings it nearer, and Let's explore flies the camera down to the car in 2.2 s.
+- `src/start-overview.js`: the camera's pose (the lens south of the place, 54 degrees down, 320 to 2,700 m from it, a 40
+  degree lens), the point of the ground under a point of the screen, the gestures (a press that neither moved 8 px nor
+  lasted half a second is a pick), the labels, and the framing of a place in the middle of what the card leaves free.
+  tests/start-overview.test.mjs.
+- What is drawn (main.js, "The start from above"): the far city's stand-in houses, all of them (`farStart` 0: none cut
+  out round the camera; `farCityNow()` builds what is left of them, and before the start they are built 30 ms at a
+  time on a timer, no longer waiting for idle callbacks that hardly come while the city loads). Their roofs are tile
+  reds and slate greys by house now (one brown-grey for all read as mud from above). Under them a map drawn once from
+  the city's own polygons into a canvas (2048 px, phones 1536: water, parks, paving, streets, each house's ground), laid
+  0.6 m over the ground; drawn during loading (a third of a second on the test machine), let go with its picture once
+  in play. What lies under the map is not drawn meanwhile (the sea and quays, terrain, rails, lawns, lane dashes,
+  kerbstones, street surfaces, the snow): a phone's view from above is 1.4 million triangles in 320 draws, 2.0 million
+  with them. The fog stands past the map's far corner (`OVERVIEW_FOG`, set after the look sets its own, every frame)
+  and comes back to the look's on the way down.
+- A pick: `pickFromAbove` takes the nearest clear spot in a traffic lane within 160 m (`clearLaneSpot`, as R does),
+  names it after its street (18,359 of the 25,384 road polygons carry a name), and loads it the way the ‹ › picker
+  loads a starting point (`previewStart`). Within 45 m of a starting point it is that starting point. The address still
+  names the nearest starting point: a link to the exact spot is not built.
+- The card: `#intro.choosing` while the view is open. On a phone held sideways it is one narrow column, not two (it
+  covered the city it now stands beside). A hint line under the picker ("Or tap anywhere on the city to start there").
+- Not for: an arrival from the other century (it starts by itself), the trailer and frame-by-frame captures,
+  `?nooverview`. Both maps have it. Helsinki and Tampere do not (not deployed).
+- Checked in the test browser, desktop and phone profile: the view, a pick by click and by tap (Toldbodgade,
+  Amaliegade), a drag, the wheel, the ‹ › picker, Enter, the flight down, 1760. A pinch only in the unit test. On this
+  machine (software graphics) a starting point 300 m away took 42 s to load beside the view from above; not measured on
+  a real phone or GPU.
+
 **A lower chase camera, and the phone's controls as glass (2026-12-22).** Daniel said yes to both after looking at two
 other browser cities (notes in the project's status doc). driving-camera.js has the chase rig as data: `DRIVE_RIG` is the
 engine's (8.3 m back and 3.3 m up at the default zoom, aiming 3 m ahead of the car at 1.15 m: the car in the middle of

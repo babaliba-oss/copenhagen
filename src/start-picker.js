@@ -42,8 +42,8 @@ export function createStartPicker({doc=document,starts,current,onChange}){
  const many=starts.length>1;
  prev.hidden=next.hidden=count.hidden=!many;root.classList.toggle('has-picker',many);
  function render(direction=0){
-  const index=Math.max(0,starts.indexOf(selected));
-  title.textContent=selected.name;count.textContent=startPosition(index,starts.length);
+  const listed=starts.indexOf(selected),index=Math.max(0,listed);
+  title.textContent=selected.name;count.textContent=listed<0?'':startPosition(index,starts.length); // a spot picked on the city itself (start-overview.js) is none of the listed starts
   if(direction){title.classList.remove('slide-next','slide-prev');void title.offsetWidth;title.classList.add(direction>0?'slide-next':'slide-prev');}
   return index;
  }

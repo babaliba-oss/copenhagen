@@ -53,6 +53,7 @@ import {createLandcover} from './landcover.js';
 import {TramSimulation} from './tram-simulation.js';
 import {createTramRenderer} from './trams.js';
 import {drivingCameraPose,cameraWallStrips,overviewCameraPose,createDriveCameraState,stepDriveCamera,DRIVE_FOV,LOW_RIG} from './driving-camera.js';
+import {createStartOverview,OVERVIEW} from './start-overview.js';
 import {surfaceDetailAt,rumbleFor,createRumbleState} from './road-surface.js';
 import {createSkyEnvironment} from './environment.js';
 import {correctHarbourLanes,olympiaTramOnlySurfaces,harbourCorridor,HARBOUR_CORRIDOR_CARS} from './road-safety.js';
@@ -271,7 +272,7 @@ const skyEnvironment=createSkyEnvironment(renderer,sky.mesh);
 const hdrTargets=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float');
 let post=null;if(!OFF.has('post')&&hdrTargets)try{post=createPostPipeline(renderer);}catch(e){console.warn('Post pipeline unavailable, rendering directly:',e);}
 // Past the lowest resolution: ambient occlusion, then bloom and a smaller shadow map, then MSAA, then building detail range.
-let farCity=null; // the far-city skyline group (createFarCity)
+let farCity=null,farCityNow=null; // the far-city skyline group (createFarCity); farCityNow(): build what is left of it at once (the start overview shows all of it)
 // How far the flat and the small things are drawn; the governor's last step pulls them in.
 // surface: street surfaces (phones 450 m, see trimGround; loaded before a start out to 520 and streamed to 600).
 // ground: lawns, lane dashes, rails, kerbs, quay walls and the water's cells on a phone at street level. trees: the species trees' bands.
@@ -477,13 +478,13 @@ function createFallbackBuildings(buildings=data.buildings){
 // colours, merged per 800 m chunk. Built a chunk per idle slice after the drive starts. Fog runs further out
 // to show it.
 if(matchMedia('(pointer:coarse)').matches)for(const [k,v] of Object.entries({near:110,far:140,building:95}))TILE_LOD[k]=Math.min(TILE_LOD[k],v); /* never wider than a governor step already taken: assigned outright, this undid the last step's bands on every phone that starts past it */ /* phones: detailed buildings (windows, reveals) within 95 m, so tiles are detailed only within 110 m (180 m held ~250 MB of detail never shown) */
-const FAR_START=TILE_LOD.visible-15;
+const FAR_START=TILE_LOD.visible-15,farStart={value:FAR_START}; // farStart: 0 while the city is seen from above (the start overview): every stand-in is drawn
 function createFarCity(buildings){
  if(!buildings.length)return;
  const material=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}); // flat: face normals from derivatives, no normal attribute
  // aFar = building centre (x, z) and radius: a building wholly inside FAR_START is dropped in the vertex shader, so
  // the stand-ins near the camera (in view whenever their chunk is) no longer rasterise only to be discarded.
- material.onBeforeCompile=sh=>{sh.uniforms.uFarStart={value:FAR_START};
+ material.onBeforeCompile=sh=>{sh.uniforms.uFarStart=farStart;
   sh.vertexShader='varying vec3 vFarW;attribute vec3 aFar;uniform float uFarStart;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvFarW=(modelMatrix*vec4(transformed,1.)).xyz;if(distance(aFar.xy,cameraPosition.xz)+aFar.z<uFarStart)gl_Position=vec4(0.,0.,2.,1.);');
   sh.fragmentShader='uniform float uFarStart;varying vec3 vFarW;\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(distance(vFarW.xz,cameraPosition.xz)<uFarStart)discard;');};
  material.customProgramCacheKey=()=>'far-city';safeFlatShading(material);
@@ -492,17 +493,18 @@ function createFarCity(buildings){
  const lists=[...chunks.values()]; // 800 m chunks: ~10 draws for the skyline instead of ~32 with 400 m
  // Walls and roof written straight into typed arrays (the floor is never seen): an 800 m chunk builds in a few ms.
  // ExtrudeGeometry plus a merge took 10-45 ms a chunk, long enough to hitch the drive from an idle callback.
- const roofColour=new THREE.Color(city.era===1760?'#7a3a2a':'#56504a'),wallColour=new THREE.Color();
+ // Roofs: one brown-grey for every house read as a slab of mud from above (the start overview). Tile reds and slate greys by house, as the city's roofs are; 1760 was tile all over.
+ const ROOFS=city.era===1760?['#7a3a2a','#84412e','#6f3526']:['#8a4a38','#96533e','#7c4233','#8a4a38','#55504b','#615c56','#4a4744','#6d6962'],roofColour=new THREE.Color(),wallColour=new THREE.Color();
  const build=list=>{
   let cap=0;for(const b of list){const r=b.rings[0];if(r&&r.length>=4)cap+=r.length*9;}
-  if(!cap)return;const P=new Float32Array(cap*3),F=new Float32Array(cap*3),Q=new Uint8Array(cap*3);let v=0,fx=0,fz=0,fr=0;
+  if(!cap)return;const P=new Float32Array(cap*3),F=new Int16Array(cap*3),Q=new Uint8Array(cap*3);let v=0,fx=0,fz=0,fr=0; // F: whole metres, written as such (Int16Array.from(floats,Math.round) over 5 million values was a second of the start overview's opening)
   const put=(x,y,z,nx,ny,nz,c)=>{const o=v*3;P[o]=x;P[o+1]=y;P[o+2]=z;F[o]=fx;F[o+1]=fz;F[o+2]=fr;Q[o]=c.r*255+.5;Q[o+1]=c.g*255+.5;Q[o+2]=c.b*255+.5;v++;};
   for(const b of list){const bb=b.bbox,cx=(bb[0]+bb[2])/2,cz=(bb[1]+bb[3])/2,ring=b.rings[0];if(!ring||ring.length<4)continue;
-   fx=cx;fz=cz;fr=hypot(bb[2]-bb[0],bb[3]-bb[1])/2+1;let m=ring.length;if(ring[0][0]===ring[m-1][0]&&ring[0][1]===ring[m-1][1])m--;if(m<3)continue;
+   fx=Math.round(cx);fz=Math.round(cz);fr=Math.round(hypot(bb[2]-bb[0],bb[3]-bb[1])/2+1);let m=ring.length;if(ring[0][0]===ring[m-1][0]&&ring[0][1]===ring[m-1][1])m--;if(m<3)continue;
    const flat=new Array(m*2);for(let i=0;i<m;i++){flat[i*2]=cx+(ring[i][0]-cx)*.985;flat[i*2+1]=cz+(ring[i][1]-cz)*.985;} // a hair inside the measured walls
    let area=0;for(let i=0,j=m-1;i<m;j=i++)area+=flat[j*2]*flat[i*2+1]-flat[i*2]*flat[j*2+1];if(Math.abs(area)<1e-6)continue;
    const h=Math.max(3,(b.height>2?Math.min(60,b.height):12)-.6),base=footprintBase(b.rings),top=base+h,s=area>0?1:-1;
-   const k=Math.abs(Math.sin(bb[0]*12.9898+bb[1]*78.233)*43758.5453)%1,wall=wallColour.set(FALLBACK_WALLS[Math.floor(k*FALLBACK_WALLS.length)]);
+   const k=Math.abs(Math.sin(bb[0]*12.9898+bb[1]*78.233)*43758.5453)%1,wall=wallColour.set(FALLBACK_WALLS[Math.floor(k*FALLBACK_WALLS.length)]);roofColour.set(ROOFS[Math.floor(Math.abs(Math.sin(bb[2]*39.3468+bb[3]*11.135)*43758.5453)%1*ROOFS.length)]);
    for(let i=0;i<m;i++){const j=(i+1)%m,ax=flat[i*2],az=flat[i*2+1],bx=flat[j*2],bz=flat[j*2+1],dx=bx-ax,dz=bz-az,l=hypot(dx,dz);if(l<1e-4)continue;
     const nx=s*dz/l,nz=-s*dx/l; // outward
     if(s>0){put(ax,base,az,nx,0,nz,wall);put(bx,top,bz,nx,0,nz,wall);put(bx,base,bz,nx,0,nz,wall);put(ax,base,az,nx,0,nz,wall);put(ax,top,az,nx,0,nz,wall);put(bx,top,bz,nx,0,nz,wall);}
@@ -510,10 +512,10 @@ function createFarCity(buildings){
    const tri=earcut(flat);
    for(let t=0;t<tri.length;t+=3){let a=tri[t],c=tri[t+1],d=tri[t+2];const ux=flat[c*2]-flat[a*2],uz=flat[c*2+1]-flat[a*2+1],wx=flat[d*2]-flat[a*2],wz=flat[d*2+1]-flat[a*2+1];if(uz*wx-ux*wz<0){const x=c;c=d;d=x;} // facing up
     put(flat[a*2],top,flat[a*2+1],0,1,0,roofColour);put(flat[c*2],top,flat[c*2+1],0,1,0,roofColour);put(flat[d*2],top,flat[d*2+1],0,1,0,roofColour);}}
-  if(!v)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P.slice(0,v*3),3));g.setAttribute('aFar',new THREE.BufferAttribute(Int16Array.from(F.subarray(0,v*3),Math.round),3)); /* the building's centre and radius to the metre: 6 bytes a vertex, were 12 (18 MB of floats on a phone) */g.setAttribute('color',new THREE.BufferAttribute(Q.slice(0,v*3),3,true));
+  if(!v)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P.slice(0,v*3),3));g.setAttribute('aFar',new THREE.BufferAttribute(F.slice(0,v*3),3)); /* the building's centre and radius to the metre: 6 bytes a vertex, were 12 (18 MB of floats on a phone) */g.setAttribute('color',new THREE.BufferAttribute(Q.slice(0,v*3),3,true));
   g.computeBoundingSphere();g.computeBoundingBox();const m=new THREE.Mesh(g,material);m.name='Far city chunk';m.matrixAutoUpdate=false;m.updateMatrix();releaseAfterUpload(m);group.add(m);};
- const step=()=>{if(gameIsStopped())return;const t0=performance.now();while(lists.length&&performance.now()-t0<6)build(lists.pop());if(lists.length)(window.requestIdleCallback||setTimeout)(step,{timeout:200});else console.info('Far city built',group.children.length,'chunks');};
- step();
+ const step=()=>{if(gameIsStopped())return;const t0=performance.now(),share=started?6:30;while(lists.length&&performance.now()-t0<share)build(lists.pop()); /* before the start the title art covers the picture and a long slice hitches nothing: the start overview wants every chunk, and idle callbacks hardly come while the city loads */if(lists.length){if(started)(window.requestIdleCallback||setTimeout)(step,{timeout:200});else setTimeout(step,0);}else console.info('Far city built',group.children.length,'chunks');};
+ farCityNow=()=>{while(lists.length)build(lists.pop());};step();
 }
 // Building materials: keep one already-compiled material of each shader variant alive. Disposing the last
 // one released its program, and the next tile of that kind recompiled it on the spot (a long frame, worst on
@@ -656,10 +658,11 @@ function trimGround(now){
 const reachProps=[]; // phones: single heavy models with a reach of their own (userData.reach, metres), hidden past it at street level
 function trimDraws(now){
  if(now<trimAt)return;trimAt=now+500;if(PHONE){trimGround(now);const c=camera.position,low=c.y<25&&!captureMode&&!inspectionCamera&&!cinematic;for(const m of reachProps)m.visible=!low||hypot(m.position.x-c.x,m.position.z-c.z)<m.userData.reach;}
- {const c=camera.position,range=REACH.surface+Math.max(0,c.y-30)*3;for(const m of surfaceMeshes){const b=m.geometry.boundingSphere;if(b)m.visible=hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<range;}} // further from high up (aerial shots)
+ overviewUnder(overviewOn);
+ {const c=camera.position,range=overviewOn?-1:REACH.surface+Math.max(0,c.y-30)*3;for(const m of surfaceMeshes){const b=m.geometry.boundingSphere;if(b)m.visible=hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<range;}} // further from high up (aerial shots)
  scene.traverse(o=>{if(o.castShadow&&(o.isMesh||o.isInstancedMesh)){let n=o.name,p=o.parent;while(!n&&p){n=p.name;p=p.parent;}if(n&&NO_SHADOW.test(n)&&!o.userData.keepShadow){o.castShadow=false;o.userData.castShadowWanted=false;}}}); /* castShadowWanted: the tile shadow culler turned them back on between trims */
  if(farCity){const cx=camera.position.x,cz=camera.position.z;for(const m of farCity.children){const b=m.geometry.boundingBox||(m.geometry.computeBoundingBox(),m.geometry.boundingBox);
-  const fx=Math.max(Math.abs(b.min.x-cx),Math.abs(b.max.x-cx)),fz=Math.max(Math.abs(b.min.z-cz),Math.abs(b.max.z-cz));m.visible=hypot(fx,fz)>FAR_START;}}
+  const fx=Math.max(Math.abs(b.min.x-cx),Math.abs(b.max.x-cx)),fz=Math.max(Math.abs(b.min.z-cz),Math.abs(b.max.z-cz));m.visible=overviewOn||overviewLanding||hypot(fx,fz)>FAR_START;}}
 }
 // The chase camera fades buildings in its way by switching their material to transparent: a different shader.
 // Both versions are compiled when a building arrives, so the first fade no longer stalls a frame.
@@ -942,9 +945,64 @@ if(touchScreen){document.body.classList.remove('clean-capture');document.body.cl
 keys.gentle=touchScreen; // touch driving pulls softer, tops out at 90 km/h and steers in slower (physics.js driveStep)
 // Work that can wait until the player is in the city: run `fn` `ms` after the start (at once if already started).
 const startQueue=[];function afterStart(ms,fn){if(started)setTimeout(fn,ms);else startQueue.push([ms,fn]);}
-function start(){if(!ready)return;if(previewing){startAfterPreview=true;return;}holdDraw=2; /* the tap's answer (card fading, HUD) is painted before the first full 3D frame: that frame took ~1 s and counted as the tap's delay (INP) */if(touchScreen&&!document.fullscreenElement&&!CINEMATIC){const full=()=>document.documentElement.requestFullscreen?.({navigationUI:'hide'}),later=()=>addEventListener('pointerup',()=>{if(!document.fullscreenElement)full()?.catch?.(()=>{});},{once:true,capture:true});if(navigator.userActivation?.isActive===false)later();else full()?.catch?.(later);} /* no tap behind it (the era switch): not asked at all, which only logged a refusal */ /* phones: the browser bars took a fifth of a landscape screen (Android; iOS has no page fullscreen). Started without a tap (the era switch reloads and starts by itself) it is refused: the first tap in play asks again */if(!sound&&!CINEMATIC&&city?.id?.startsWith('copenhagen')){let on=true;try{on=localStorage.getItem('cph-sound')!=='0';}catch{}if(on)$('sound-btn').click();}started=true;track('start',{lang:currentLang()});touchTucks.showAll();if(!CINEMATIC&&!/[?&]clean\b/.test(location.search)){let hide=!touchScreen;try{const v=localStorage.getItem('hud-hidden');if(v!==null&&!touchScreen)hide=v==='1';}catch{}document.body.classList.toggle('clean-capture',hide);} /* H (extra HUD) remembered between visits */for(const [ms,fn] of startQueue.splice(0))setTimeout(fn,ms);setTimeout(()=>prefetchOtherEra(),20000);paused=false;document.body.classList.add('driving');setTimeout(()=>{try{localStorage.removeItem('boot-pending');}catch{}},20000); /* 20 s of play: this start was fine (crashedLastStart) */loadingScreen.enter();carGroup.visible=true;marker.visible=false;/* how to drive: the first of the one-time prompts (prompts.js), in the frame's UI tick */$('world').focus();}
+function start(){if(!ready)return;if(previewing){startAfterPreview=true;return;}const above=overviewOn;if(above)leaveOverview(true);holdDraw=above?0:2; /* the tap's answer (card fading, HUD) is painted before the first full 3D frame: that frame took ~1 s and counted as the tap's delay (INP) */if(touchScreen&&!document.fullscreenElement&&!CINEMATIC){const full=()=>document.documentElement.requestFullscreen?.({navigationUI:'hide'}),later=()=>addEventListener('pointerup',()=>{if(!document.fullscreenElement)full()?.catch?.(()=>{});},{once:true,capture:true});if(navigator.userActivation?.isActive===false)later();else full()?.catch?.(later);} /* no tap behind it (the era switch): not asked at all, which only logged a refusal */ /* phones: the browser bars took a fifth of a landscape screen (Android; iOS has no page fullscreen). Started without a tap (the era switch reloads and starts by itself) it is refused: the first tap in play asks again */if(!sound&&!CINEMATIC&&city?.id?.startsWith('copenhagen')){let on=true;try{on=localStorage.getItem('cph-sound')!=='0';}catch{}if(on)$('sound-btn').click();}started=true;track('start',{lang:currentLang()});touchTucks.showAll();if(!CINEMATIC&&!/[?&]clean\b/.test(location.search)){let hide=!touchScreen;try{const v=localStorage.getItem('hud-hidden');if(v!==null&&!touchScreen)hide=v==='1';}catch{}document.body.classList.toggle('clean-capture',hide);} /* H (extra HUD) remembered between visits */for(const [ms,fn] of startQueue.splice(0))setTimeout(fn,ms);setTimeout(()=>prefetchOtherEra(),20000);paused=false;document.body.classList.add('driving');setTimeout(()=>{try{localStorage.removeItem('boot-pending');}catch{}},20000); /* 20 s of play: this start was fine (crashedLastStart) */loadingScreen.enter();carGroup.visible=true;marker.visible=false;/* how to drive: the first of the one-time prompts (prompts.js), in the frame's UI tick */$('world').focus();}
 function focusWorldControls(){if(started&&!paused&&!mapOpen&&!police?.busted&&!gameIsStopped())$('world').focus({preventScroll:true});}
 let bigMap=null,wantedHinted=false,eraSure=0;
+// The start from above (start-overview.js, 2026-12-22): once the city has loaded, the welcome card stands beside the whole
+// city seen from the air, and a click or tap on it picks the street to start in. What is drawn then: the far city's
+// stand-in houses, all of them (farStart 0: none cut out round the camera), on a map of the city's own polygons laid just
+// over the ground, with the water left open for the sea; the fog pushed out past the map's far corner. Let's explore
+// flies the camera down to the car (a camera transition of 2.2 s) while fog and far plane come back to the street's.
+const OVERVIEW_FOG=[2600,11000];let overview=null,overviewGround=null,overviewOn=false,overviewLanding=false;
+function createOverviewGround(){
+ const c=document.createElement('canvas');c.width=c.height=PHONE?1536:2048;const ctx=c.getContext('2d'),s=c.width/mapView.size;
+ ctx.fillStyle='#aeb19c';ctx.fillRect(0,0,c.width,c.height);ctx.save();ctx.translate(c.width/2-mapView.cx*s,c.height/2-mapView.cz*s);ctx.scale(s,s);
+ const fill=(items,color)=>{ctx.fillStyle=color;for(const b of items){ctx.beginPath();for(const r of b.rings){r.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();}ctx.fill('evenodd');}};
+ fill(data.water,'#4d7f9c');drawLakeMap(ctx,'#4d7f9c');fill(data.parks.filter(p=>/Nurm|Mets|Pensas|Niit/.test(p.kind)),'#86a468');fill(data.pavement,'#b9b5a5');fill(data.roads,'#6f7174');fill(data.buildings,'#6d675f');ctx.restore(); // the water as on a map (the sea itself is near black from straight above); a house's own ground shows where no stand-in stands
+ const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ const mesh=new THREE.Mesh(new THREE.PlaneGeometry(mapView.size,mapView.size).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:texture}));
+ mesh.name='Overview map';mesh.position.set(mapView.cx,.6,mapView.cz);mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.visible=false;mesh.renderOrder=-1;scene.add(mesh);return mesh;
+}
+function enterOverview(){
+ if(overviewOn||started||CINEMATIC||captureMode||FIXED||!data?.landmarks?.length)return;
+ $('intro').classList.add('choosing'); // first: the card's shape while choosing decides where the city is framed beside it
+ const t0=performance.now();overviewGround??=createOverviewGround();const t1=performance.now();
+ overview??=createStartOverview({element:$('world'),camera,bounds:{cx:mapView.cx,cz:mapView.cz,half:Math.min(RADIUS,mapView.size/2)},start:startPoint,onPick:pickFromAbove,labelLayer:$('overview-labels'),
+  card:()=>{const r=$('intro').getBoundingClientRect(),w=innerWidth,h=innerHeight;return r.width>w*.7?[0,r.height/h/2]:[(r.left+r.width/2<w/2?1:-1)*r.width/w/2,0];}}); // card: how far the welcome card pushes the middle of the free picture, as shares of its width and height
+ overview.setLabels(data.landmarks,l=>{if(previewing&&startPicker.selected===l)return;startPicker.set(l);overview.lookAt(l.x,l.z);previewStart(l);});
+ overviewOn=true;overview.enter();overviewGround.visible=true;farStart.value=0;farCityNow?.();if(farCity)farCity.visible=true;
+ bootArtEl?.classList.add('aside');console.info('Start overview: map',Math.round(t1-t0),'ms, the rest of the far city',Math.round(performance.now()-t1),'ms');
+}
+// From above the drawn map covers the ground: the sea and its quays, the terrain, the rails, the lawns, the lane dashes
+// and the kerbstones under it are not drawn (0.8 of a phone's 2.0 million triangles in that view). Back at once when the
+// flight down begins. Called with every trim (twice a second): groups that arrive meanwhile are caught.
+const OVERVIEW_UNDER=/^(Helsinki harbour water and quays|Terrain ground|Railway tracks|Mapped lawns|Centre-line dashes|Granite kerbstones)/,overviewHidden=[];
+function overviewUnder(on){
+ if(on){for(const top of scene.children)for(const o of [top,...top.children])if(o.visible&&OVERVIEW_UNDER.test(o.name)){o.visible=false;overviewHidden.push(o);}
+  const snow=scene.getObjectByName('Snow');if(snow?.visible){snow.visible=false;overviewHidden.push(snow);}} // the snow falls round the start alone: a white smudge from up there
+ else if(overviewHidden.length){for(const o of overviewHidden)o.visible=true;overviewHidden.length=0;}
+}
+function endOverviewScene(){overviewLanding=false;farStart.value=FAR_START;if(farCity)farCity.visible=!governor.has(3);
+ if(started&&overviewGround){scene.remove(overviewGround);overviewGround.material.map.dispose();overviewGround.material.dispose();overviewGround.geometry.dispose();overviewGround=null;overview?.dispose();overview=null;}else if(overviewGround)overviewGround.visible=false;} // in play the map and its picture are let go: 12 MB of a phone's graphics memory (16 on a desktop) for a view that does not come back
+function leaveOverview(land=false){
+ if(!overviewOn)return;overviewOn=false;overview.leave();overviewUnder(false);$('intro').classList.remove('choosing');
+ if(land&&chaseCamera){overviewLanding=true;cameraTransition={elapsed:0,duration:2.2,blend:0,position:camera.position.clone(),target:new THREE.Vector3(overview.state.x,0,overview.state.z)};}else endOverviewScene();
+}
+// Each frame of the flight down: the map gives way to the streets before the lens is near them (it lies 0.6 m over them).
+function landFromAbove(){
+ if(overviewGround?.visible&&camera.position.y<150)overviewGround.visible=false;
+ if(!cameraTransition||(cameraTransition.blend||0)>=1)endOverviewScene();
+}
+// A click or tap on the city: the nearest clear spot in a traffic lane within 160 m (as R finds one), named after its
+// street. Within 45 m of a starting point it is that starting point.
+function pickFromAbove(x,z){
+ if(!overviewOn||!mobility||switchingStart)return;
+ const spot=insidePlayable(x,z,8)?clearLaneSpot({x,z},mobility.roads.edges,160):null;
+ if(!spot){toast('No street to start in there. Pick a street.');return;}
+ const near=data.landmarks.find(l=>hypot(l.x-spot.x,l.z-spot.z)<45),nearest=data.landmarks.reduce((b,l)=>!b||hypot(l.x-spot.x,l.z-spot.z)<hypot(b.x-spot.x,b.z-spot.z)?l:b,null);
+ const dest=near||{name:world.roads.at(spot.x,spot.z)?.name||nearest?.name||city.name,id:nearest?.id||nearest?.name,district:city.name,x:spot.x,z:spot.z,heading:spot.heading,picked:true}; // id: the address names the nearest starting point (a picked spot has no name of its own to come back to)
+ startPicker.set(dest);overview.lookAt(dest.x,dest.z);previewStart(dest);
+}
 async function travelTo(l){ /* big map: jump to a named place */
  if(switchingStart||!ready)return;if(police?.level>0){toast('Lose the police first.');return;} // no map hop out of a chase
  switchingStart=true;toast(`Travelling to ${l.name}…`);
@@ -972,11 +1030,11 @@ function reset(){if(!ready)return;setBusted(false);setStart(startPoint);toast('B
 // and repaired. With no such spot in reach it is the old reset to the starting point, which R still is on foot or a ride.
 let laneSurfaces=null,laneSurfaceCount=-1;
 // The nearest clear spot in a traffic lane (no house, water, object or vehicle on it), or null: R's recovery, and the arrest scene.
-function clearLaneSpot(from=car,edges=mobility.roads.edges){ /* from, edges: the era arrival asks before the car and traffic exist */
+function clearLaneSpot(from=car,edges=mobility.roads.edges,reach=60){ /* from, edges: the era arrival asks before the car and traffic exist; reach: a pick from above looks further */
  const count=data.roads.length+data.pavement.length;if(count!==laneSurfaceCount){laneSurfaces=startSurfaces(data.roads,city.era===1760?data.pavement.filter(p=>p.kind!=='Jalankulkualue'):data.pavement);laneSurfaceCount=count;} // map extensions add streets as they stream in. 1760: the cobbled town areas (Jalankulkualue, one of 2.2 km2) lie under every street and the coach drives on them: as kerbs they left R a lane spot at 52 of 150 places (147 without)
  const solid=(x,z)=>laneSurfaces.blocked.at(x,z)||world.buildings.at(x,z)||world.collisionBuildings?.at(x,z)||!world.roads.at(x,z)&&inWaterPolygons(world.water,x,z); /* collisionBuildings: 1760's landmarks are solid only there */
  const bodies=[...travelObstacles(),...(travel?.parkedBodies()||[]),...(parkedCars?.near(from.x,from.z,70)||[])].map(v=>({x:v.x,z:v.z,heading:v.heading||0,hl:v.hl??v.halfLength??2.36,hw:v.hw??v.halfWidth??.98}));
- const p=laneStart({x:from.x,z:from.z,heading:from.heading},edges,{drive:laneSurfaces.drive,blocked:{at:solid}},{reach:60,step:2,tries:400,accept:q=>!world.objects?.overlap(q)&&!bodies.some(b=>boxesOverlap(carBox(q,.6),b))}); // a few ms; capped so a dense block never stalls a frame
+ const p=laneStart({x:from.x,z:from.z,heading:from.heading},edges,{drive:laneSurfaces.drive,blocked:{at:solid}},{reach,step:2,tries:400,accept:q=>!world.objects?.overlap(q)&&!bodies.some(b=>boxesOverlap(carBox(q,.6),b))}); // a few ms; capped so a dense block never stalls a frame
  return p;
 }
 function recoverCar(){
@@ -1277,17 +1335,19 @@ function frame(now){
  const heading=started?cameraHeading:0,height=viewSpan*(highCamera?.85:.64),behind=viewSpan*(highCamera?.40:.70);
  if(chaseCamera&&started){
   const pose=(travel.mode==='car'?drivingCameraPose:travelCameraPose)(travel.viewActor(),cameraHeading,viewSpan,cameraLook,travel.mode==='car'?world.driveCameraBuildings||world.cameraBuildings:world.travelCameraBuildings,camera.aspect,city?.id==='copenhagen'&&camera.aspect>=1?LOW_RIG:undefined); // today's Copenhagen: the low chase rig (the 1760 coach is too tall for it; on an upright phone the car would fill the screen's width)
-  if(cameraTransition){cameraTransition.elapsed+=paused||mapOpen?0:dt;const t=Math.min(1,cameraTransition.elapsed/.5),blend=t*t*(3-2*t);pose.position=pose.position.map((v,i)=>cameraTransition.position.getComponent(i)+(v-cameraTransition.position.getComponent(i))*blend);pose.target=pose.target.map((v,i)=>cameraTransition.target.getComponent(i)+(v-cameraTransition.target.getComponent(i))*blend);if(t===1)cameraTransition=null;}
+  if(cameraTransition){cameraTransition.elapsed+=paused||mapOpen?0:dt;const t=Math.min(1,cameraTransition.elapsed/(cameraTransition.duration||.5)),blend=t*t*(3-2*t);cameraTransition.blend=blend;pose.position=pose.position.map((v,i)=>cameraTransition.position.getComponent(i)+(v-cameraTransition.position.getComponent(i))*blend);pose.target=pose.target.map((v,i)=>cameraTransition.target.getComponent(i)+(v-cameraTransition.target.getComponent(i))*blend);if(t===1)cameraTransition=null;}
   camera.position.set(pose.position[0]+cameraShake[0]+cameraRumble[0],pose.position[1]+cameraShake[1]+cameraRumble[1],pose.position[2]+cameraShake[2]+cameraRumble[2]);camera.lookAt(...pose.target);camera.rotateZ(cameraRoll);
  }else if(started&&car){const pose=overviewCameraPose(car,heading,viewSpan,highCamera);camera.position.set(...pose.position);camera.lookAt(...pose.target);
- }else{camera.position.set(focus.x+Math.sin(heading)*behind,height,focus.z+Math.cos(heading)*behind);camera.lookAt(focus);}
+ }else if(overviewOn){overview.update(dt,startPicker?.selected||startPoint);} // the city from above while a start is chosen (start-overview.js): it places the camera itself
+ else{camera.position.set(focus.x+Math.sin(heading)*behind,height,focus.z+Math.cos(heading)*behind);camera.lookAt(focus);}
+ if(overviewLanding)landFromAbove();
  trimDraws(now);
  {const progs=renderer.info.programs;if(progs&&progs.length!==keptPrograms){for(const pr of progs)if(!pr.__kept){pr.__kept=true;pr.usedTimes++;}keptPrograms=progs.length;}} // compiled shaders are never released: a bus sign, a tile or a landmark leaving and coming back no longer recompiles (100-300 ms stall each)
  {shadowTick=(shadowTick+1)%2;renderer.shadowMap.needsUpdate=!shadowsHeld&&(started?(captureMode||resolution.smoothed<40||shadowTick===0):(preShadow++%30===0));} /* while loading: every 30th frame, not every frame while tiles and programs land (a GPU-watchdog risk on phones) */ // every frame (alternating heavy and light frames paced unevenly: 1 then 2 vsyncs); every second frame only below ~25 fps
  if(inspectionCamera){camera.position.set(...inspectionCamera.eye);camera.lookAt(...inspectionCamera.target);}
  {const pose=roadblock?.cameraPose()||finale.cameraPose(car);if(pose){camera.position.set(...pose.position);camera.lookAt(...pose.target);}} // arrest cinematic orbit
- {const far=(PHONE||governor.has(3))&&!captureMode&&!inspectionCamera&&camera.position.y<60?scene.fog.far+40:1500;if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}} // past the fog's end everything is the fog's colour, yet lawns, quays, lane dashes, rails and street surfaces out to 1.5 km were still drawn (40-60 draw calls of a 300-call frame). On phones, and once the far skyline is given up, the view ends where the fog does
- const wantFov=chaseCamera&&started&&!inspectionCamera?cameraFov:DRIVE_FOV.min;if(camera.fov!==wantFov){camera.fov=wantFov;camera.updateProjectionMatrix();}
+ {const far=overviewOn||overviewLanding?9000:(PHONE||governor.has(3))&&!captureMode&&!inspectionCamera&&camera.position.y<60?scene.fog.far+40:1500;if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}} // past the fog's end everything is the fog's colour, yet lawns, quays, lane dashes, rails and street surfaces out to 1.5 km were still drawn (40-60 draw calls of a 300-call frame). On phones, and once the far skyline is given up, the view ends where the fog does
+ const wantFov=overviewOn?OVERVIEW.fov:overviewLanding&&cameraTransition?OVERVIEW.fov+(cameraFov-OVERVIEW.fov)*(cameraTransition.blend||0):chaseCamera&&started&&!inspectionCamera?cameraFov:DRIVE_FOV.min;if(camera.fov!==wantFov){camera.fov=wantFov;camera.updateProjectionMatrix();}
  playerCars.setVisible(!inspectionCamera||!!cinematic?.driving);if(CINEMATIC)marker.visible=false;
   travelRenderer.update(travel,started&&!paused&&!mapOpen?dt:0,{visible:!inspectionCamera,actorVisible:!police?.busted,hold:marketShop?.holdPose()??null});
   if(ready&&!paused&&!mapOpen&&!police?.busted){
@@ -1344,6 +1404,7 @@ function frame(now){
  if(ready&&!FIXED&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
  if(ready&&!captureMode&&!FIXED&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)rememberLevel();}
  look.update(dt,now/1000); // blends the active look and re-applies its sun offset after the shadow target above
+ if(overviewOn||overviewLanding){const b=overviewOn?0:cameraTransition?.blend??1;scene.fog.near=OVERVIEW_FOG[0]+(scene.fog.near-OVERVIEW_FOG[0])*b;scene.fog.far=OVERVIEW_FOG[1]+(scene.fog.far-OVERVIEW_FOG[1])*b;} // from above the fog stands past the map's far corner; on the flight down it comes back to the look's own (set just above, every frame)
  flushPeople(scene); // every crowd's instances into the shared person batches (person-model.js)
  const cpu1=performance.now();
  if(HIDE){if(now-hiddenAt>1000){hiddenAt=now;hiddenList=[];scene.traverse(o=>{if(o.name&&HIDE.test(o.name))hiddenList.push(o);});}for(const o of hiddenList)o.visible=false;}
@@ -1590,7 +1651,7 @@ async function boot(){
     if(open&&wedged){const p=clearLaneSpot(probe,mobilityData.roads.edges);if(p)arrival={...firstStart,x:p.x,z:p.z,heading:p.heading};}
     if(arrival===firstStart&&(!open||wedged)){const d=l=>hypot(l.x-x,l.z-z);arrival=[...data.landmarks].sort((a,b)=>d(a)-d(b))[0]||firstStart;afterStart(1500,()=>toast(`That spot was ${city.era===1760?'harbour or houses in 1760':'built over by now'}: you arrive at ${arrival.name}.`));}}
    setStart(arrival);history.replaceState(null,'',startUrl(location,city,arrival));
-   progress(58,'Preparing the driving map');await new Promise(r=>setTimeout(r,30));drawMapBase();
+   progress(58,'Preparing the driving map');await new Promise(r=>setTimeout(r,30));drawMapBase();if(city.id.startsWith('copenhagen')&&!CINEMATIC&&!FIXED&&!/[?&]nooverview\b/.test(location.search)){try{overviewGround=createOverviewGround();}catch(e){console.warn('Start overview map',e);}} // the start overview's map of the same polygons (a third of a second: here, under the progress bar, not when the card opens)
    progress(68,'Loading buildings and textures');focus.set(car.x,0,car.z);await Promise.all([ensureCityModel(),updateTiles()]);
    if(vehicleBodies)console.info('Blender car bodies',await vehicleBodies);
    if(city.id==='copenhagen'){seasonCafes=cafeData;const season=currentSeason();if(season!=='halloween'&&!CINEMATIC)wantDrawnWalls(null); /* no pumpkins: the street walls noted so far are let go and no more are kept (seasons.js) */if(season){const cd=cafeData&&await cafeData;seasonal=createSeasonalDecor(season,{phone:touchScreen,bare:cityModel.getObjectByName('Terrain ground')?.userData.heightAt,buildings:data.buildings,world,places:data.landmarks||[],cafes:cd?.tables||[],walks:data.pavement||[],pumpkins:blenderLoads&&season==='halloween'?await blenderLoads.pumpkins():null});cityModel.add(seasonal.group);console.info('Season',season,seasonal.stats);}}
@@ -1642,7 +1703,7 @@ async function boot(){
     place:(x,z,heading,speed)=>{const turn=steerFrom===null?0:Math.atan2(Math.sin(heading-steerFrom),Math.cos(heading-steerFrom));steerFrom=heading;car.steer+=(Math.max(-1,Math.min(1,turn*12))-car.steer)*.25;car.distance=(car.distance||0)+hypot(x-car.x,z-car.z);car.x=x;car.z=z;car.heading=heading;car.speed=speed;car.cinematic=true;}});
     cinematic.start();window.__cine=cinematic;if(FIXED)window.__cineFrame=(n=1,draw=true)=>{for(let k=0;k<n;k++){fixedNow+=1000/FIXED;fixedCall=true;skipRender=!draw||k<n-1&&draw==='last';try{frame(fixedNow);}finally{fixedCall=false;skipRender=false;}}return cinematic.debug;};},400); /* ?cinematic: trailer shots (cinematic.js); ?fixed=30: window.__cineFrame() steps them for a frame-by-frame capture */
    if(!helsinki)$('boot-place-label').textContent=`Your starting point in ${city.name}`;
-   startPicker=createStartPicker({starts:data.landmarks,current:startPoint,onChange:previewStart});
+   startPicker=createStartPicker({starts:data.landmarks,current:startPoint,onChange:l=>{overview?.lookAt(l.x,l.z);previewStart(l);}});
    if(city.id.startsWith('copenhagen'))bigMap=createBigMap({base:()=>mapCache,view:()=>mapView,landmarks:()=>data.landmarks,player:()=>car,targets:()=>cph?.minimapTargets()||[],route:()=>cph?.route?.(),onTravel:travelTo,radius:()=>RADIUS});
    const menu=$('landmark-buttons');data.landmarks.forEach((l,i)=>{const b=document.createElement('button');b.textContent=`${i+1}  ${l.name}`;b.addEventListener('click',()=>visitStart(l,b));menu.append(b);});
    updateDataCounts();
@@ -1650,6 +1711,7 @@ async function boot(){
    if(city.id.startsWith('copenhagen')&&CITIES[city.id==='copenhagen'?'copenhagen-1760':'copenhagen']){const b=$('era-btn');b.hidden=false;$('era-label').textContent=city.id==='copenhagen'?'1760':'Today';{const m=document.querySelector('[data-action="era"]');if(m){m.hidden=false;$('mobile-era-value').textContent=city.id==='copenhagen'?'1760':'Today';}}b.addEventListener('click',()=>{if(!ready||police?.busted||started&&paused)return;eraJump();$('world').focus();});} // also from the welcome card, which says "Press Y"
    if(eraArrival?.to===city.id&&eraArrival.look){try{look.set(eraArrival.look,{instant:true});}catch{}} // the time of day and weather carry over
    if(eraArrival?.to===city.id){showEraCard(city.era===1760?'1760':'today',true);setTimeout(()=>{if(!started)start();},300);} // arriving from the other century: straight into the game
+   else if(city.id.startsWith('copenhagen')&&!/[?&]nooverview\b/.test(location.search))enterOverview(); // the city from above, to choose where to start
    if(requestedStart&&!pickStart(data.landmarks,requestedStart))toast(`No start called “${requestedStart}”. Starting at ${firstStart.name}.`);
    installMapillaryAttribution(city);
    {const a=document.createElement('a');a.href='/THIRD_PARTY_LICENSES.txt';a.textContent='Open-source software notices ↗';a.target='_blank';a.rel='noreferrer';document.querySelector('#sources-dialog .source-links').append(a);}

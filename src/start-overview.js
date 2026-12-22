@@ -1,0 +1,84 @@
+import * as THREE from 'three';
+
+// The start from above (2026-12-22). Once the city has loaded, the welcome card stands beside the whole city seen from
+// the air: the stand-in houses of the far skyline on a drawn map, the starting points as labels. A click or tap on the
+// city picks the nearest street to start in, a label picks its place, and Let's explore flies the camera down to the car.
+// Drag moves the view, the wheel or a pinch brings it nearer.
+// This file: the camera's pose and its limits, where a point of the screen meets the ground, the gestures, the labels.
+// main.js owns what is drawn (the map under the houses, the far city, fog and far plane) and what a pick does.
+export const OVERVIEW={tilt:.94,near:320,far:2700,first:1650,fov:40}; // tilt: radians down from level (54 degrees); distances of the lens from the point looked at
+
+// The lens `dist` from the ground point (x, z), south of it (turn 0 looks north, as the minimap does), `tilt` down.
+export function overviewPose(o){
+ const up=Math.sin(OVERVIEW.tilt)*o.dist,back=Math.cos(OVERVIEW.tilt)*o.dist,turn=o.turn||0;
+ return {position:[o.x+Math.sin(turn)*back,up,o.z+Math.cos(turn)*back],target:[o.x,0,o.z]};
+}
+// Kept inside the map: the point looked at within `half` of the centre, the lens between its nearest and furthest.
+export function clampOverview(o,{cx=0,cz=0,half=2750}={}){
+ o.dist=Math.max(OVERVIEW.near,Math.min(OVERVIEW.far,o.dist));
+ o.x=Math.max(cx-half,Math.min(cx+half,o.x));o.z=Math.max(cz-half,Math.min(cz+half,o.z));return o;
+}
+// Where the ray through a screen point meets the ground (y = 0): [x, z], or null at and above the horizon.
+// nx, ny: -1..1 across and up the picture. The camera's matrices must be current.
+const _near=new THREE.Vector3(),_far=new THREE.Vector3();
+export function groundPoint(camera,nx,ny){
+ _near.set(nx,ny,-1).unproject(camera);_far.set(nx,ny,1).unproject(camera);
+ const dy=_far.y-_near.y;if(!(dy<-1e-9))return null;const t=-_near.y/dy;if(!(t>0))return null;
+ return [_near.x+(_far.x-_near.x)*t,_near.z+(_far.z-_near.z)*t];
+}
+
+// A drag keeps the grabbed point of the ground under the pointer; two pointers (or the wheel) change the distance.
+// A press that neither moved 8 px nor lasted half a second is a pick: onPick(x, z).
+export function createStartOverview({element,camera,bounds,start={x:0,z:0},onPick,labelLayer=null,card=null,doc=globalThis.document}){
+ // The welcome card covers one side of the picture (or its foot, on an upright phone): a place is framed in the middle
+ // of what is left. card() gives the shift as shares of the picture's width and height; on the ground that is
+ // `dist` times the lens's spread (and 1/sin(tilt) more up the picture, the ground lying at a slant).
+ const framed=(x,z,dist)=>{const [sx,sy]=card?.()||[0,0],spread=2*dist*Math.tan(OVERVIEW.fov*Math.PI/360),aspect=element.clientWidth/Math.max(1,element.clientHeight);
+  return {x:x-sx*spread*aspect,z:z+sy*spread/Math.sin(OVERVIEW.tilt),dist};};
+ const o=clampOverview({...framed(start.x,start.z,OVERVIEW.first),turn:0},bounds);let aim=null,active=false,moved=0; // moved: counts changes of the view (the labels follow)
+ const pointers=new Map();let press=null,span=0;
+ const ndc=e=>{const r=element.getBoundingClientRect();return [(e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1)];};
+ const place=()=>{const p=overviewPose(o);camera.position.set(...p.position);camera.lookAt(...p.target);camera.updateMatrixWorld();};
+ const down=e=>{if(!active||e.button>0)return;element.setPointerCapture?.(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});aim=null;
+  if(pointers.size===1){place();press={x:e.clientX,y:e.clientY,t:performance.now(),far:false,at:groundPoint(camera,...ndc(e))};}
+  else{press=null;const [a,b]=[...pointers.values()];span=Math.hypot(a.x-b.x,a.y-b.y);}};
+ const move=e=>{const p=pointers.get(e.pointerId);if(!active||!p)return;p.x=e.clientX;p.y=e.clientY;
+  if(pointers.size===1&&press){if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)press.far=true;
+   if(press.far&&press.at){place();const g=groundPoint(camera,...ndc(e));if(g){o.x+=press.at[0]-g[0];o.z+=press.at[1]-g[1];clampOverview(o,bounds);moved++;}}}
+  else if(pointers.size>=2){const [a,b]=[...pointers.values()],s=Math.hypot(a.x-b.x,a.y-b.y);if(span>0&&s>0){o.dist*=span/s;clampOverview(o,bounds);moved++;}span=s;}};
+ const up=e=>{if(!pointers.delete(e.pointerId))return;
+  if(active&&press&&!press.far&&performance.now()-press.t<500&&press.at)onPick?.(press.at[0],press.at[1]);
+  press=null;span=0;};
+ const wheel=e=>{if(!active)return;e.preventDefault();aim=null;o.dist*=Math.exp(Math.max(-120,Math.min(120,e.deltaY))*.0016);clampOverview(o,bounds);moved++;};
+ element.addEventListener('pointerdown',down);element.addEventListener('pointermove',move);element.addEventListener('pointerup',up);element.addEventListener('pointercancel',up);element.addEventListener('wheel',wheel,{passive:false});
+
+ // The labels: one button per starting point, laid over its place; the chosen start has its own pin.
+ const labels=[];let shown=-1,pin=null;
+ function setLabels(list,pick){
+  if(!labelLayer)return;labelLayer.replaceChildren();labels.length=0;
+  for(const l of list){const b=doc.createElement('button');b.type='button';b.className='overview-label';b.textContent=l.name;b.addEventListener('click',()=>pick(l));labelLayer.append(b);labels.push({el:b,x:l.x,z:l.z,item:l});}
+  pin=doc.createElement('div');pin.className='overview-pin';pin.setAttribute('aria-hidden','true');labelLayer.append(pin);shown=-1;
+ }
+ const v=new THREE.Vector3();
+ function layout(chosen){
+  const w=element.clientWidth,h=element.clientHeight,lens=camera.fov*1e4+w+h; // the picture's own shape counts too: the lens narrows on the first frame from above
+  if(!labelLayer||shown===moved&&layout.chosen===chosen&&layout.lens===lens)return;shown=moved;layout.chosen=chosen;layout.lens=lens;
+  const at=(x,z)=>{v.set(x,0,z).project(camera);return v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05?null:[(v.x+1)/2*w,(1-v.y)/2*h];};
+  for(const l of labels){const p=at(l.x,l.z),on=l.item===chosen;l.el.hidden=!p;l.el.classList.toggle('chosen',on);if(p)l.el.style.transform=`translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(-50%,-100%)`;}
+  if(pin){const p=chosen&&!labels.some(l=>l.item===chosen)?at(chosen.x,chosen.z):null;pin.hidden=!p;if(p){pin.textContent=chosen.name||'';pin.style.transform=`translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(-50%,-100%)`;}}
+ }
+ return {
+  state:o,get active(){return active;},
+  enter(){active=true;if(labelLayer)labelLayer.hidden=false;moved++;},
+  leave(){active=false;pointers.clear();press=null;if(labelLayer)labelLayer.hidden=true;},
+  // glide to look at a place (the ‹ › picker, a label, a pick): nearer if the view was far out
+  lookAt(x,z,dist=Math.min(o.dist,900)){aim=framed(x,z,dist);},
+  // the camera for this frame; `chosen` is the current starting point (its label or pin is marked)
+  update(dt,chosen=null){
+   if(aim){const k=1-Math.exp(-dt*3.2);o.x+=(aim.x-o.x)*k;o.z+=(aim.z-o.z)*k;o.dist+=(aim.dist-o.dist)*k;clampOverview(o,bounds);moved++;if(Math.hypot(aim.x-o.x,aim.z-o.z)<1&&Math.abs(aim.dist-o.dist)<2)aim=null;}
+   place();layout(chosen);return overviewPose(o);
+  },
+  setLabels,
+  dispose(){element.removeEventListener('pointerdown',down);element.removeEventListener('pointermove',move);element.removeEventListener('pointerup',up);element.removeEventListener('pointercancel',up);element.removeEventListener('wheel',wheel);labelLayer?.replaceChildren();},
+ };
+}

@@ -36,6 +36,7 @@ export default {
  'Starting at {}.':'Du starter ved {1}.','No start called “{}”. Starting at {}.':'Intet startsted hedder “{1}”. Du starter ved {2}.',
  'Could not load {}. Choose it again to retry.':'Kunne ikke indlæse {1}. Vælg det igen for at prøve en gang til.',
  'Could not load {}. Try it again.':'Kunne ikke indlæse {1}. Prøv igen.',
+ 'Or click anywhere on the city to start there.':'Eller klik et sted i byen for at starte dér.','Or tap anywhere on the city to start there.':'Eller tryk et sted i byen for at starte dér.','No street to start in there. Pick a street.':'Ingen gade at starte i dér. Vælg en gade.',
 
  // ---- top bar, HUD ----
  'Follow':'Følg','High':'Høj','City map':'Bykort','Today':'I dag','You’re exploring {}':'Du udforsker {1}',
