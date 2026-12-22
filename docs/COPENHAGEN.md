@@ -350,6 +350,20 @@ moves nothing. tests/furniture-off-tracks.test.mjs.
 - Rerun for this, in the pipeline's order: kk-islands, kerb-rows, bike-lines, furniture-off-tracks (moved nothing),
   furniture-ground, indoor-items, shelter-walks, kerb-walks (walkerCut and walkWide came out the same).
 
+**A lower chase camera, and the phone's controls as glass (2026-12-22).** Daniel said yes to both after looking at two
+other browser cities (notes in the project's status doc). driving-camera.js has the chase rig as data: `DRIVE_RIG` is the
+engine's (8.3 m back and 3.3 m up at the default zoom, aiming 3 m ahead of the car at 1.15 m: the car in the middle of
+the picture) and stays the default, so the other cities, the 1760 coach and the engine's tests are untouched. `LOW_RIG`
+is passed for today's Copenhagen only, and not on an upright phone, where the car would fill the screen's width
+(main.js): 6.8 m back, 2.75 m up, aiming 7 m ahead at 1.4 m. The car is a fifth
+larger and sits in the lower half; the street and its houses fill the rest. Zoomed right in (desktop, the + button) the
+rear bumper is under the bottom edge, as it was with the engine's rig. tests/camera-feel.test.mjs.
+On phones the steering buttons, pedals, speed and Get out were cream slabs, 91% opaque, the brightest things in the
+picture. mobile-controls.css (last block): a dark tint at 34% with pale signs, no shadow, 10 px lower; Go keeps its
+orange at 76%. No backdrop blur (a pass over the canvas every frame on a phone). The top row (money, Menu, the JOB and
+RADIO tabs) and the minimap are as they were. Checked on a phone profile at Bredgade, Kongens Nytorv and Nyhavn
+(gtc-tools/phoneshot.py) and at the Amalienborg start on desktop; not on a real phone.
+
 **The posts' sets, and what a phone remembers (2026-12-22, afternoon).** Daniel's phone with the test link
 `?quality=4&fps` (sun shadows on): "40 FPS, 25.0 ms (worst 25), 268 draws, 0.96M tris, cpu 13.5, 40 cap, x1.00, q5" on
 Bredgade. It gave the shadows up again (q5) and still ran at a 40 cap, so sun shadows stay off on phones.

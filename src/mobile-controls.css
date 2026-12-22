@@ -175,3 +175,23 @@
 body.touch #cph-hud .cph-race-time{font-size:22px!important;margin:0!important;line-height:1.05}
 body.touch #cph-hud .cph-card:has(.cph-race-time){width:max-content;max-width:100%;padding:5px 10px}
 body.touch #cph-hud .cph-card:has(.cph-race-time) h3{font-size:14px;margin:0}
+/* 2026-12-22: the driving controls as dark glass, and a little lower. The cream slabs (91% opaque) were the brightest
+   things in the picture and covered its lower corners. Now the street shows through them: pale signs on a dark tint read
+   over asphalt and over pale paving alike. No backdrop blur: it costs a phone a pass over the canvas every frame. */
+@media(pointer:coarse){
+ body.mobile-controls-ready.driving #touch-controls{height:82px}
+ body.mobile-controls-ready #touch-controls :is(button,.mobile-steer){color:#fffaf0;background:#1d1f1c57;border-color:#ffffff4d;box-shadow:none}
+ body.mobile-controls-ready #touch-controls .mobile-steering{min-height:74px}
+ body.mobile-controls-ready #touch-controls .mobile-steer{height:74px}
+ body.mobile-controls-ready #touch-controls .mobile-steer-buttons button{height:74px}
+ body.mobile-controls-ready #touch-controls .mobile-pedal{height:70px}
+ body.mobile-controls-ready #touch-controls .mobile-go{height:82px;background:#da5e38c2;color:#fffaf0;border-color:#ffd9c880}
+ body.mobile-controls-ready #touch-controls button:is(:active,.pressed){background:#f8f5eee0;color:#30312e;border-color:#fff}
+ .mobile-steer-track{background:#fffaf047}.mobile-steer-arrow{color:#fffaf0}
+ body.mobile-controls-ready #app .dashboard{width:54px;height:44px}
+ body.mobile-controls-ready #app .dashboard .speedometer{width:54px;height:44px;background:#1d1f1c57;color:#fffaf0;border-color:#ffffff4d}
+ body.mobile-controls-ready #app #speed{font-size:22px;color:#fffaf0}
+ body.mobile-controls-ready #app .speed-unit{color:#fffaf0cc}
+ @media (max-height:500px){body.mobile-controls-ready #app>.minimap-card{bottom:calc(var(--mobile-bottom) + 82px)}}
+ body.mobile-controls-ready #travel-controls #travel-action{color:#fffaf0;background:#1d1f1c57;border-color:#ffffff4d;box-shadow:none} /* Get out, Enter car: the same glass */
+}

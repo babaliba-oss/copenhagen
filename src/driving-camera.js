@@ -16,10 +16,15 @@ export const CAMERA_CLEARANCE={r:1};const CLEAR_RING=[0,1,2,3,4,5,6,7].map(k=>[M
 // past it: the boom then keeps its lens off the drawn wall, not just off the mapped footprint. Camera only, never collision.
 export function cameraWallStrips(segs,half=.5){const out=[];for(let i=0;i+3<segs.length;i+=4){const ax=segs[i],az=segs[i+1],bx=segs[i+2],bz=segs[i+3],L=hypot(bx-ax,bz-az)||1,px=-(bz-az)/L*half,pz=(bx-ax)/L*half;
  out.push({rings:[[[ax+px,az+pz],[bx+px,bz+pz],[bx-px,bz-pz],[ax-px,az-pz]]],bbox:[Math.min(ax,bx)-half,Math.min(az,bz)-half,Math.max(ax,bx)+half,Math.max(az,bz)+half]});}return out;}
-export function drivingCameraPose(car,heading,zoom=240,look=0,buildings=null,aspect=0){
+// The chase rig: how far back and how high the lens rides, and where it aims. DRIVE_RIG is the engine's: 8.3 m back and
+// 3.3 m up at the default zoom (150), aiming 3 m ahead of the car at 1.15 m, the car in the middle of the picture.
+// LOW_RIG (Copenhagen today, 2026-12-22) rides lower and closer and aims further up the street: 6.8 m back, 2.75 m up,
+// aiming 7 m ahead at 1.4 m. The car sits in the lower half, a fifth larger, and the street and its houses fill the rest.
+export const DRIVE_RIG={back:4.5,perZoom:1/40,up:2.4,rise:.11,ahead:3,aim:1.15},LOW_RIG={back:3.8,perZoom:1/50,up:1.95,rise:.118,ahead:7,aim:1.4};
+export function drivingCameraPose(car,heading,zoom=240,look=0,buildings=null,aspect=0,rig=DRIVE_RIG){
  // Close and low, more behind the car than above it, so the street ahead reads
  // on a phone screen (arcade-style: ~8.3 m back, 3.3 m up at the default zoom 150). Zoom (36–240) still pulls it back.
- let distance=4.5+Math.max(36,Math.min(240,zoom))/40;
+ let distance=rig.back+Math.max(36,Math.min(240,zoom))*rig.perZoom;
  // A turn near Forum can put a fixed-length camera boom inside the building
  // across the road. Shorten it before the wall, retaining the driving target.
  // The lens keeps CAMERA_CLEARANCE from the footprints all round: the city model's facades stand up to a metre
@@ -40,20 +45,20 @@ export function drivingCameraPose(car,heading,zoom=240,look=0,buildings=null,asp
   swing+=(want-swing)*.18;if(Math.abs(swing)<.01&&want===0)swing=0;if(swing){heading+=swing;distance=clear(heading,full);}}
  // Turn the view, not the camera's orbit: orbiting sideways puts the lens
  // inside the roadside trees precisely when the player looks at the harbour.
- const ahead=3+Math.abs(look)*15;
+ const ahead=rig.ahead+Math.abs(look)*15;
  // Hills: the camera rides at the car's ground height, never below the slope behind it.
  const y=car.y??groundAt(car.x,car.z),px=car.x+Math.sin(heading)*distance,pz=car.z+Math.cos(heading)*distance;
  // A wall right behind: the short boom rises instead, looking down over the vehicle (at 0.5 m back and 2.5 m up
  // the lens sat inside the 1760 coach's body).
- const short=Math.max(0,3.6-distance),lift=short*1.05,ly=Math.max(y+2.4+distance*.11+lift,groundAt(px,pz)+1.4);let far=ahead+short*2.2; // and aims further ahead, so it never looks straight down on the roof
+ const short=Math.max(0,3.6-distance),lift=short*1.05,ly=Math.max(y+rig.up+distance*rig.rise+lift,groundAt(px,pz)+1.4);let far=ahead+short*2.2; // and aims further ahead, so it never looks straight down on the roof
  // ...but not so far ahead that the car leaves the frame: a 0.5-1 m boom, lifted, aiming ~10 m ahead looked 25 degrees down
  // while the car sat 80 degrees down, under the bottom edge. The aim comes back toward the car until its body is within 60%
  // of the (narrowest) vertical half-view below the view's centre; a normal boom (car ~17 degrees down) is unchanged.
- const dip=Math.atan2(ly-y-.8,distance)-DRIVE_FOV.min*Math.PI/360*.6;if(dip>0)far=Math.min(far,Math.max(0,(ly-y-1.15)/Math.tan(dip)-distance));
+ const dip=Math.atan2(ly-y-.8,distance)-DRIVE_FOV.min*Math.PI/360*.6;if(dip>0)far=Math.min(far,Math.max(0,(ly-y-rig.aim)/Math.tan(dip)-distance));
  // A swung boom on a narrow (portrait phone) screen: straight ahead put the car 12 degrees off a 15 degree half-view, half
  // off the edge. The aim turns toward the boom's line just far enough that the car's centre stays within 35% of the half-view.
  let to=aim;if(swing&&aspect){const half=Math.atan(Math.tan(DRIVE_FOV.min*Math.PI/360)*aspect)*.35;for(let t=0;t<=1.001;t+=.1){to=aim+swing*t;const a=Math.atan2(car.x-px,car.z-pz)-Math.atan2(-Math.sin(to)*far-px+car.x,-Math.cos(to)*far-pz+car.z);if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<=half)break;}}
- return {position:[px,ly,pz],target:[car.x-Math.sin(to+look)*far,y+1.15,car.z-Math.cos(to+look)*far]};
+ return {position:[px,ly,pz],target:[car.x-Math.sin(to+look)*far,y+rig.aim,car.z-Math.cos(to+look)*far]};
 }
 
 // ---- Drive-camera feel: speed FOV, heading lag/settle, roll, look, shake ----

@@ -122,3 +122,23 @@ test('on foot on a portrait phone the camera stands back and higher, so the walk
  assert.ok(phone.top-before.top>.05,`head lower on the screen (${(phone.top*100).toFixed(0)}% down, landscape ${(before.top*100).toFixed(0)}%)`);
  assert.ok(phone.bottom<.85,`feet above the touch controls (${(phone.bottom*100).toFixed(0)}% down)`);
 });
+
+// Today's Copenhagen rides a lower, closer chase rig (2026-12-22): the engine's put the car in the middle of the picture,
+// 8.3 m ahead of a lens 3.3 m up. The other cities and the 1760 coach keep the engine's.
+test('the low chase rig: lower and closer at every zoom, aimed further up the street, the car still whole in the picture',async()=>{
+ const {LOW_RIG,DRIVE_RIG}=await import('../src/driving-camera.js'),car={x:0,z:0};
+ for(const zoom of [36,150,240]){
+  const low=drivingCameraPose(car,0,zoom,0,null,0,LOW_RIG),std=drivingCameraPose(car,0,zoom,0,null,0,DRIVE_RIG);
+  assert.deepEqual(std,drivingCameraPose(car,0,zoom),'the engine\'s rig is the default');
+  assert.ok(low.position[2]<std.position[2]-.8&&low.position[2]>4.4,`closer, never under 4.4 m back (${low.position[2].toFixed(2)} m at zoom ${zoom})`);
+  assert.ok(low.position[1]<std.position[1]-.4&&low.position[1]>2.4,`lower, the lens still over the roof box (${low.position[1].toFixed(2)} m)`);
+  assert.ok(-low.target[2]>-std.target[2]+3,'aimed further ahead');
+  // where the car's wheels and its roof box fall in a 58 degree view: both inside it, the wheels in the lower half
+  const pitch=Math.atan2(low.position[1]-low.target[1],low.position[2]-low.target[2]),half=DRIVE_FOV.min*Math.PI/360;
+  const wheels=Math.atan2(low.position[1],low.position[2]-2.3)-pitch,roof=Math.atan2(low.position[1]-2.05,low.position[2])-pitch;
+  if(zoom>=150)assert.ok(wheels>0&&wheels<half*.92,`the ground under the rear bumper ${(wheels/half*100).toFixed(0)}% of the way down from the middle`); // zoomed right in, the bumper is under the bottom edge (the engine's rig: 109%)
+  assert.ok(roof>-half*.3&&roof<half*.3,'the roof box near the middle: the street shows over it');
+ }
+ const src=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(src,/city\?\.id==='copenhagen'&&camera\.aspect>=1\?LOW_RIG:undefined/,'today\'s Copenhagen only, and not on an upright phone');
+});
