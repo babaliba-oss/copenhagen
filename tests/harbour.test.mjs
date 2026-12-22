@@ -71,7 +71,7 @@ test('southern approach starts in the right lane with space to accelerate and br
   for(const [x,z] of carSamples(car)){assert.ok(roads.at(x,z));assert.ok(!pavement.at(x,z));assert.ok(!buildings.at(x,z));}
   assert.equal(driveStep(car,new Set([i<120?'KeyW':'Space']),1/60,world).collision,null);
  }
- assert.ok(car.distance>15);assert.equal(car.speed,0);
+ assert.ok(car.distance>8);assert.equal(car.speed,0); // 15 m until 2026-12-22, when the car's pull was softened (physics.js PULL, PEDAL)
 });
 test('ferry is at sea, full scale and oriented bow southeast',()=>{
  assert.equal(FERRY.length,203);assert.equal(FERRY.width,31.5);

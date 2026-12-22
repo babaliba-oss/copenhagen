@@ -79,7 +79,7 @@ surfaceMaterial.onBeforeCompile=shader=>{
    vec2 au=vGround.xz/2.6,au2=mat2(.8,-.6,.6,.8)*vGround.xz/7.3;
    vec3 asp=mix(textureGrad(tAsphaltC,au,GDX/2.6,GDY/2.6).rgb,textureGrad(tAsphaltC,au2,mat2(.8,-.6,.6,.8)*GDX/7.3,mat2(.8,-.6,.6,.8)*GDY/7.3).rgb,.35);
    float tone=groundNoise(vGround.xz/11.0)-0.5;
-   diffuseColor.rgb=asp*vec3(1.0,0.97,0.92)*1.3*(1.0+tone*0.10); // weathered asphalt (albedo about 0.10): the fresh-black scan read purple-black under the evening sky. 1.6 until 2026-12-21: in daylight the road was a mid grey with little against the pavement
+   diffuseColor.rgb=asp*vec3(1.0,0.97,0.92)*1.38*(1.0+tone*0.10); // weathered asphalt (albedo about 0.10): the fresh-black scan read purple-black under the evening sky. 1.3 from 2026-12-21 to 12-22, when a street in the shade was black; 1.6 until 2026-12-21: in daylight the road was a mid grey with little against the pavement
    gN=textureGrad(tAsphaltN,au,GDX/2.6,GDY/2.6).xyz*2.0-1.0;gNw=.8*texFade;gRough=textureGrad(tAsphaltR,au,GDX/2.6,GDY/2.6).r;grain=0.0;
    // Wet asphalt: darker, puddles in the low spots of the tone field, far less grain.
    float puddle=smoothstep(0.62,0.75,groundNoise(vGround.xz/3.5+7.0))*uWetness;
@@ -110,8 +110,8 @@ surfaceMaterial.onBeforeCompile=shader=>{
  }else if(vGround.y>0.04&&vGround.y<0.06){
   #ifdef ASPHALT_CYCLE_TRACKS
   // Copenhagen's cycle tracks are asphalt, a shade lighter than the carriageway (the data paints them red-beige). A small shade:
-  // (1.4 against the carriageway's 1.3, the same ratio as the 1.72 and 1.6 before 2026-12-21) at 1.9 against the carriageway's 1.6 every place where track and road meet unevenly read as a brown patch on a phone.
-  if(diffuseColor.r-diffuseColor.b>0.15){vec2 cu=vGround.xz/2.1;diffuseColor.rgb=textureGrad(tAsphaltC,cu,GDX/2.1,GDY/2.1).rgb*vec3(1.0,0.97,0.93)*1.4*(1.0+(groundNoise(vGround.xz/7.0)-0.5)*0.1);gN=textureGrad(tAsphaltN,cu,GDX/2.1,GDY/2.1).xyz*2.0-1.0;gNw=.7*texFade;gRough=textureGrad(tAsphaltR,cu,GDX/2.1,GDY/2.1).r;grain=0.0;} // cycle track: the same scanned asphalt, a shade lighter
+  // (1.49 against the carriageway's 1.38 since 2026-12-22, the same ratio as the 1.4 and 1.3 before it and the 1.72 and 1.6 before 2026-12-21) at 1.9 against the carriageway's 1.6 every place where track and road meet unevenly read as a brown patch on a phone.
+  if(diffuseColor.r-diffuseColor.b>0.15){vec2 cu=vGround.xz/2.1;diffuseColor.rgb=textureGrad(tAsphaltC,cu,GDX/2.1,GDY/2.1).rgb*vec3(1.0,0.97,0.93)*1.49*(1.0+(groundNoise(vGround.xz/7.0)-0.5)*0.1);gN=textureGrad(tAsphaltN,cu,GDX/2.1,GDY/2.1).xyz*2.0-1.0;gNw=.7*texFade;gRough=textureGrad(tAsphaltR,cu,GDX/2.1,GDY/2.1).r;grain=0.0;} // cycle track: the same scanned asphalt, a shade lighter
   else
   #endif
   { // Pavement: 62.5 cm concrete slabs (Copenhagen fortovsfliser), each its own shade, scanned surface, sunk joints.

@@ -79,13 +79,14 @@ test('a look transition fires skychange while blending and once more when it set
  }finally{delete globalThis.window;}
 });
 
-test('a visit starts on a clear afternoon with deeper shade than the shared light values, or in the look the address names',()=>{
+test('a visit starts on a clear afternoon with more sun than the shared light values, or in the look the address names',()=>{
  assert.equal(startLook(''),'midday');assert.equal(startLook('?city=copenhagen&start=Nyhavn'),'midday');
  for(const name of LOOK_ORDER)assert.equal(startLook(`?city=copenhagen&look=${name}`),name);
  for(const bad of ['snow','','toString','constructor','__proto__'])assert.equal(startLook(`?look=${bad}`),'midday',bad);
  const m=LOOKS.midday,ratio=m.sunIntensity/m.hemiIntensity;
- assert.ok(m.sunIntensity>LIGHTING.sunIntensity&&m.hemiIntensity<LIGHTING.hemiIntensity,'more sun, less sky fill');
- assert.ok(ratio>2&&ratio<2.7,`sun to sky fill ${ratio.toFixed(2)}: shade that reads as shade, house fronts not black`);
+ assert.ok(m.sunIntensity>LIGHTING.sunIntensity&&m.hemiIntensity<=LIGHTING.hemiIntensity,'more sun, no more sky fill');
+ assert.ok(ratio>1.8&&ratio<2.1,`sun to sky fill ${ratio.toFixed(2)}: shade that reads as shade, and a street in it is not black (at 2.28 the asphalt in the shade came out at 1 to 17 of 255: Daniel, 2026-12-22, "it looks too dark in some areas")`);
+ assert.ok(m.grade.contrast<=1.02&&m.grade.lift.every(v=>v>=.012),'the grade does not crush the darks');
  assert.ok(ratio>LOOKS.golden.sunIntensity/LOOKS.golden.hemiIntensity*1.5,'far more contrast than the evening look');
  assert.ok(m.sunOffset[1]/Math.hypot(...m.sunOffset)>Math.sin(40*Math.PI/180),'sun high enough to reach the street between the houses');
  assert.match(readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/initial:startLook\(location\.search\)/,'the game asks for it at the start');

@@ -7,7 +7,7 @@ test('the car never runs out: no battery to drain, full power both ways after an
  for(const key of ['KeyW','KeyS']){const car=makeCar(0,0);for(let i=0;i<120;i++)driveStep(car,new Set([key]),1/60,world);assert.ok(car.distance>0);assert.equal('battery' in car,false);}
  const fresh=makeCar(0,0),driven=makeCar(0,0);driven.distance=1e6;
  for(const car of [fresh,driven])driveStep(car,new Set(['KeyW']),.5,world);
- assert.ok(driven.speed>3);assert.equal(driven.speed,fresh.speed,'a long drive leaves the car as lively as a fresh one');
+ assert.ok(driven.speed>1.5);assert.equal(driven.speed,fresh.speed,'a long drive leaves the car as lively as a fresh one');
  const back=makeCar(0,0);driveStep(back,new Set(['KeyS']),1,world);assert.ok(back.speed<0,'reverse always works');
 });
 test('speed needle is bounded and smoothly approaches its target independently of frame rate',()=>{

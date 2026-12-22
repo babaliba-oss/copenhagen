@@ -3,6 +3,7 @@ import {groundPose,lakeAt,deckBlocks} from './terrain.js';
 const hypot=(x,z)=>Math.sqrt(x*x+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed)
 export const GRAVITY=9.81;
 export const PLAYER_MAX_SPEED=140/3.6,GENTLE_MAX_SPEED=90/3.6;
+export const PULL=.6,PEDAL=Object.freeze({down:.9,up:.25,first:.34}); // how hard the car pulls (of the engine's own 10.2 m/s² off the line), and how the pedal goes down: see driveStep
 // Intentionally stylised HUD speed. Physics, collisions
 // and distance tracking continue to use true world metres / second.
 export const displayedSpeedKmh=speed=>Math.round(Math.abs(speed)*3.6*.7);
@@ -75,8 +76,13 @@ export function driveStep(car,keys,dt,world) {
  car.steer+=(targetSteer-car.steer)*Math.min(1,dt*(!keys.gentle?10:keyed&&targetSteer*car.steer>=0&&Math.abs(targetSteer)>Math.abs(car.steer)?3:7));
  // Touch screens (keys.gentle): Go is full throttle, so the car pulls ~40% softer and tops out at 90 km/h; on a phone
  // 0-50 km/h in under 2 s set off a chain of crashes before the player had found the steering.
+ // Keyboards pull as softly since 2026-12-22 (PULL; they keep the 140 km/h top): Daniel, on a computer, "the car starts
+ // accelerating super mega fast so things turn chaotic quick, maybe have a more smooth progression?". And the pedal goes
+ // down over PEDAL.down seconds instead of at once (car.pedal, 0..1; a third of the pull is there at the first touch, so a
+ // tap still moves the car): the first second is a roll, not a launch.
  const gentle=!!keys.gentle,topSpeed=gentle?GENTLE_MAX_SPEED:PLAYER_MAX_SPEED;
- const launchAcceleration=(8.4+1.8*Math.max(0,1-Math.max(0,car.speed)/(50/3.6)))*(gentle?.6:1);
+ const pedal=car.pedal=Math.max(0,Math.min(1,(car.pedal||0)+(throttle&&!brake?dt/PEDAL.down:-dt/PEDAL.up)));
+ const launchAcceleration=(8.4+1.8*Math.max(0,1-Math.max(0,car.speed)/(50/3.6)))*PULL*(PEDAL.first+(1-PEDAL.first)*pedal);
  const roadDrag=.25+car.speed*car.speed*.002+(onRoad?0:2);
  const headroom=Math.max(0,Math.min(1,(topSpeed-car.speed)/(topSpeed-(gentle?55:80)/3.6)));
  const acceleration=roadDrag+Math.max(0,launchAcceleration-roadDrag)*headroom;

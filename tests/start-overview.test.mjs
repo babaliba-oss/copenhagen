@@ -112,3 +112,12 @@ test('the card fits a phone held sideways in a browser that keeps its bars',()=>
  assert.match(short,/#intro\.boot-screen\.choosing \.boot-place-label,#intro\.boot-screen\.choosing \.boot-links\{display:none\}/);
  assert.match(short,/max-height:calc\(100dvh - 16px\)/);assert.match(short,/#intro\.choosing \.lang-toggle\{top:4px\}/,'clear of the picker');
 });
+
+// Daniel, on a computer (2026-12-22): "the car is way too close to the screen". The wheel that zooms the view from above
+// reached the chase camera's zoom as well (both listen on the same element), so zooming in on the city began the drive
+// with the camera at its closest: the car a quarter of the screen wide, its tail under the bottom edge.
+test('zooming the view from above leaves the chase camera\'s zoom alone',()=>{
+ const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(src,/function zoom\(delta\)\{if\(overviewOn\)return;/);
+ assert.match(src,/\$\('world'\)\.addEventListener\('wheel',e=>\{e\.preventDefault\(\);zoom\(Math\.sign\(e\.deltaY\)\*22\);\}/,'the one way the wheel reaches it');
+});

@@ -1077,7 +1077,7 @@ function repairCar(){if(!car)return;for(const c of new Set([car,travel?.car,trav
 function restart(){if(!ready)return;setBusted(false);knockables?.resetAll();distance=0;setStart(startPoint);toast(`Back on the road at ${startPoint.name}.`);}
 function continueDriving(){if(!ready)return;roadblock?.standDown();police?.reset();finale.resume();repairCar();tramSim?.clearAround(car);setBusted(false);toast('Back on the road — wanted level cleared.');}
 $('busted-restart').addEventListener('click',restart);$('busted-continue').addEventListener('click',continueDriving);
-function zoom(delta){desiredSpan=THREE.MathUtils.clamp(desiredSpan+delta*.35,36,240);}
+function zoom(delta){if(overviewOn)return; /* the wheel belongs to the view from above there: zooming in on the city also ran the chase camera in to its closest, and the drive began with the car filling the screen (Daniel, 2026-12-22: "on computer, the car is way too close to the screen") */desiredSpan=THREE.MathUtils.clamp(desiredSpan+delta*.35,36,240);}
 // Phones have no K: a tap on the saga card (out, not tucked) opens its treasure map, when it has one.
 document.addEventListener('click',e=>{const sg=e.target.closest?.('#cph-saga');if(!sg||!touchScreen||!started||paused||mapOpen||police?.busted||sg.classList.contains('tucked'))return;if(/map/i.test(sg.querySelector('.cph-kick')?.textContent||''))cph?.key('KeyK');});
 document.addEventListener('click',e=>{if(!e.target.closest?.('#cph-card-hint,#cph-postcard')||!cph?.photo||!started||paused||mapOpen||police?.busted)return;const d=camera.getWorldDirection(new THREE.Vector3());cph.photo({dir:[d.x,d.z],snap:snapPhoto});}); // touch: the Postcard button (the hint, hidden on phones, was the button before; N on a keyboard)

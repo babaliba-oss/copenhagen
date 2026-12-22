@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {SpatialIndex,pointInPolygon,RADIUS} from '../src/geo.js';
-import {makeCar,driveStep,carSamples,simulationSteps,PLAYER_MAX_SPEED,displayedSpeedKmh} from '../src/physics.js';
+import {makeCar,driveStep,carSamples,simulationSteps,PLAYER_MAX_SPEED,displayedSpeedKmh,PULL,PEDAL} from '../src/physics.js';
 const rect=(x,z,w,h)=>({rings:[[[x,z],[x+w,z],[x+w,z+h],[x,z+h],[x,z]]],kind:'Ajorata'});
 const empty=new SpatialIndex([]);
 const world=(buildings=[],water=[],roads=[rect(-2500,-2500,5000,5000)])=>({buildings:new SpatialIndex(buildings),roads:new SpatialIndex(roads),pavement:empty,water});
@@ -20,9 +20,19 @@ test('strong brakes stop from top speed promptly and Space overrides throttle',(
   assert.ok(t<1.6);assert.ok(car.distance<31);
  }
 });
-test('launch boost improves initial pickup without changing reverse',()=>{
- const car=makeCar(0,0);for(let i=0;i<60;i++)driveStep(car,new Set(['KeyW']),1/60,world());
- assert.ok(car.speed*3.6>32&&car.speed*3.6<35);
+// Daniel, on a computer (2026-12-22): "the car starts accelerating super mega fast so things turn chaotic quick, maybe have a
+// more smooth progression?". It reached 50 km/h in 1.6 s; the keyboard now pulls like the touch buttons and the pedal goes down
+// over 0.9 s.
+test('the car rolls off and then pulls: the pedal goes down over a second, and reverse is unchanged',()=>{
+ const held=s=>{const car=makeCar(0,0);for(let i=0;i<s*60;i++)driveStep(car,new Set(['KeyW']),1/60,world());return car.speed*3.6;};
+ assert.ok(held(1)>11&&held(1)<16,`a roll in the first second: ${held(1).toFixed(1)} km/h (33 before)`);
+ assert.ok(held(3)>47&&held(3)<53,`50 km/h after about three seconds: ${held(3).toFixed(1)}`);
+ assert.ok(held(7)>95&&held(7)<106,`and the open road after seven: ${held(7).toFixed(1)}`);
+ const first=makeCar(0,0);driveStep(first,new Set(['KeyW']),1/120,world());assert.ok(first.speed>0,'the first frame of throttle moves the car');
+ const tap=makeCar(0,0);for(let i=0;i<60;i++)driveStep(tap,new Set(i<6?['KeyW']:[]),1/60,world());assert.ok(tap.distance>0&&tap.distance<.4,`a tap is a nudge: ${tap.distance.toFixed(2)} m`);
+ const off=makeCar(0,0);for(let i=0;i<120;i++)driveStep(off,new Set(['KeyW']),1/60,world());assert.equal(off.pedal,1);for(let i=0;i<18;i++)driveStep(off,new Set(),1/60,world());assert.equal(off.pedal,0,'the foot comes off quickly');
+ assert.equal(PULL,.6);assert.deepEqual({...PEDAL},{down:.9,up:.25,first:.34});
+ const k=new Set(['KeyW']);k.gentle=true;const touch=makeCar(0,0);for(let i=0;i<180;i++)driveStep(touch,k,1/60,world());assert.ok(Math.abs(touch.speed*3.6-held(3))<1,'touch and keyboard pull alike up to 50 km/h');
  const reverse=makeCar(0,0);for(let i=0;i<60;i++)driveStep(reverse,new Set(['KeyS']),1/60,world());
  assert.ok(reverse.speed<0&&reverse.speed>-4.3);
 });

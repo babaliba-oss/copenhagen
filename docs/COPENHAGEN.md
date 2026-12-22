@@ -350,6 +350,25 @@ moves nothing. tests/furniture-off-tracks.test.mjs.
 - Rerun for this, in the pipeline's order: kk-islands, kerb-rows, bike-lines, furniture-off-tracks (moved nothing),
   furniture-ground, indoor-items, shelter-walks, kerb-walks (walkerCut and walkWide came out the same).
 
+**Daniel's first evening on a computer (2026-12-22, late): camera, shade, pull.** "on computer, the car is way too close
+to the screen", "it looks too dark in some areas", "the car maybe starts accelerating super mega fast so things turn
+chaotic quick, maybe have a more smooth progression?".
+- **Camera.** Not the rig: the wheel. The view from above and the chase camera's zoom listen on the same element, so
+  zooming in on the city before the start ran `desiredSpan` down to its closest (36), and the drive began 4.5 m behind
+  the car, its tail under the bottom edge. `zoom()` does nothing while the view from above is up. At the default zoom
+  the picture is the one of the "lower chase camera" round: the car about 15% of a wide screen's width.
+- **Shade.** In the midday look a street in the shade was black: asphalt at 1 to 26 of 255 on screen, parked cars as
+  silhouettes. Sky fill 1.12 to 1.3 (the shared value), sun 2.55 to 2.5, grade contrast 1.06 to 1.02 and a slightly
+  higher, less blue lift; asphalt 1.3 to 1.38 times the scan (cycle track 1.49, the same ratio as before). Measured on
+  the same two frames (Nyhavn start, Store Strandstræde; desktop, shadows on): shaded asphalt 17 and 26 before, 50 and
+  56 after (taken with the sky fill at 1.32); sunlit asphalt 63 to 79; shaded wall 111 to 128. Tried first and too much: sky fill 1.55 (shaded and
+  sunlit asphalt 71 against 88: the shadows no longer read).
+- **Pull.** A keyboard car reached 50 km/h in 1.6 s and 100 in 3.7 s (true speeds; the dial shows 0.7 of them). It now
+  pulls like the touch buttons (`PULL` .6 of the engine's 10.2 m/s² off the line; the 140 km/h top stays) and the
+  pedal goes down over 0.9 s (`PEDAL`, `car.pedal`; a third of the pull is there at once, so a tap still moves the
+  car 0.2 m): 10 km/h after 0.8 s, 50 after 3.0 s, 100 after 6.9 s. Touch: 50 km/h after 3.0 s (2.7 before).
+  `gtc-tools/accel.mjs` prints the table. Not retuned for it: job clocks, the police.
+
 **The robot driver (2026-12-22, evening).** Daniel, of bikenyc.netlify.app's "robot cyclist that rode around looking
 for places to get stuck": "how do we mimic this?", and "proceed with the rest". `src/robot-driver.js` drives every
 traffic lane inside the map with the car's own driving step (`driveStep`) and the colliders the player's car meets,
