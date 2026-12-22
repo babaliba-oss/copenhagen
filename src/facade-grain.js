@@ -31,7 +31,9 @@ export function facadeGrain(material,{windows=false,stone=false}={}){
 uniform float uNight;uniform sampler2D tBrickC,tBrickN,tPlasterC,tPlasterN,tRoofC,tRoofN;${windows?'varying vec2 vRel;varying vec3 vLocal;':''}
 varying vec3 vGrainPos;varying vec3 vGrainNormal;
 float gHash(vec2 p){return fract(sin(mod(dot(p,vec2(1.,57.)),997.)*1.371)*4375.85);}
-float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gHash(i),gHash(i+vec2(1,0)),f.x),mix(gHash(i+vec2(0,1)),gHash(i+vec2(1,1)),f.x),f.y);}`)
+float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gHash(i),gHash(i+vec2(1,0)),f.x),mix(gHash(i+vec2(0,1)),gHash(i+vec2(1,1)),f.x),f.y);}
+float gBox(vec2 f,vec2 lo,vec2 hi,vec2 aa){vec2 a=smoothstep(lo-aa,lo+aa,f)*(1.-smoothstep(hi-aa,hi+aa,f));return a.x*a.y;} // 1 inside lo..hi, its edge one screen point soft
+float gBar(float d,float half_,float aa){return (1.-smoothstep(half_-aa,half_+aa,d))*min(1.,1.2*half_/aa);} // a bar thinner than a point is drawn fainter, not wider`)
    .replace('#include <color_fragment>',`#include <color_fragment>
 float vWinLit=0.;vec3 fN=vec3(0.,0.,1.),fT=vec3(1.,0.,0.),fB=vec3(0.,1.,0.);float fNw=0.;
 {
@@ -65,22 +67,34 @@ float vWinLit=0.;vec3 fN=vec3(0.,0.,1.),fT=vec3(1.,0.,0.),fB=vec3(0.,1.,0.);floa
    c=mix(c,c*(.9+.2*gHash(sc+7.)),plaster*sfw);c=mix(c,c*.72,joint*plaster*.8);fNw=max(fNw,.0);}
 #endif
 #if GRAIN_WINDOWS
-  // window grid: 2.7 m bays, 3.1 m storeys, a 1.15 x 1.65 m opening with a light frame
+  // Window grid: 2.7 m bays, 3.1 m storeys, a 1.15 x 1.65 m opening. Each window has a casing and a sill with its
+  // shadow line under it, glass that carries the sky in its upper panes (it was one near-black rectangle: "sad", Daniel,
+  // of Christiansborg on a phone, where the big buildings never get window geometry), a mullion and a transom, the
+  // wall's depth in shade along its top and left, and a blind in a third of them. Edges are a screen point soft.
   vec2 w=vec2(along/2.7,(vRel.x-.25)/3.1);vec2 wc=floor(w),wf=fract(w);
-  float fw=max(fwidth(w.x),fwidth(w.y));
-  float exists=step(5.5,vRel.y)*step(2.4,vRel.x)*step(vRel.x,vRel.y-1.2);
-  exists=max(exists,step(3.2,vRel.y)*(1.-step(5.5,vRel.y))*(1.-step(3.35,vRel.x))); // one-storey kiosks, pavilions, low wings: a single row
-  float open=step(.29,wf.x)*step(wf.x,.71)*step(.3,wf.y)*step(wf.y,.83)*exists;
-  float frame=(step(.25,wf.x)*step(wf.x,.75)*step(.26,wf.y)*step(wf.y,.87))*exists-open;
+  float fw=max(fwidth(w.x),fwidth(w.y));vec2 aa=vec2(fwidth(w.x),fwidth(w.y))*.7+1e-4;
+  float tall=step(5.5,vRel.y),exists=tall*step(1.,vRel.x)*step(vRel.x,vRel.y-1.2); // from the ground floor up (from 2.4 m the ground floor's windows were slivers along the pavement)
+  exists=max(exists,step(3.2,vRel.y)*(1.-tall)*(1.-step(3.35,vRel.x))); // one-storey kiosks, pavilions, low wings: a single row
+  float open=gBox(wf,vec2(.29,.3),vec2(.71,.83),aa)*exists;
+  float frame=max(gBox(wf,vec2(.255,.265),vec2(.745,.865),aa),gBox(wf,vec2(.235,.245),vec2(.765,.3),aa))*exists*(1.-open);
+  float under=gBox(wf,vec2(.235,.215),vec2(.765,.245),aa)*exists,fine=1.-smoothstep(.02,.07,fw);
+  float bars=max(gBar(abs(wf.x-.5),.0085,aa.x),gBar(abs(wf.y-.63),.0075,aa.y))*fine;
+  float reveal=(1.-gBox(wf,vec2(.318,.3),vec2(.71,.805),aa))*fine,gy=clamp((wf.y-.3)/.53,0.,1.);
   if(vRel.y<-8.){ // churches and towers (shell-colors.js stores their height negative): tall round-headed windows in 5.5 m bays
    float H=-vRel.y,cx=(fract(along/5.5)-.5)*5.5,hw=.8,top=3.4+min(H*.33,7.5),y=vRel.x,arch=top-hw+sqrt(max(0.,hw*hw-cx*cx));
    open=step(abs(cx),hw)*step(3.4,y)*step(y,arch);frame=step(abs(cx),hw+.16)*step(3.25,y)*step(y,arch+.16)-open;
-   exists=step(3.,y)*step(y,top+.3);wc=vec2(floor(along/5.5),7.);
+   exists=step(3.,y)*step(y,top+.3);wc=vec2(floor(along/5.5),7.);under=0.;reveal=0.;tall=0.;gy=clamp((y-3.4)/(top-3.4),0.,1.);
+   bars=gBar(abs(cx),.035,fwidth(along))*fine;
   }
   float sharp=1.-smoothstep(.12,.45,fw);
-  float h=fract(sin(mod(dot(wc,vec2(1.,57.)),997.)*1.371)*4375.85);
-  vec3 glass=vec3(.05,.07,.09)+vec3(.04,.05,.06)*h;
-  vec3 withWin=mix(mix(c,c*1.18+.05,frame),glass,open);
+  float h=fract(sin(mod(dot(wc,vec2(1.,57.)),997.)*1.371)*4375.85),h2=fract(h*7.31);
+  vec3 glass=mix(vec3(.04,.055,.08),vec3(.2,.27,.36),gy*sqrt(gy))*(.7+.6*h);
+  glass=mix(glass,vec3(.34,.32,.28)*(.6+.5*h),step(.68,h2)*step(gy,.35+.5*h)*.8)*(1.-.5*reveal);
+  glass=mix(glass,vec3(.6,.59,.56),bars);
+  // the house itself: a darker base course, and a string course over the ground floor
+  c*=1.-.15*tall*(1.-smoothstep(.8,.9,vRel.x));
+  c=mix(c,c*1.12+.03,tall*step(8.5,vRel.y)*(1.-smoothstep(.07,.07+fwidth(vRel.x),abs(vRel.x-3.42)))*sharp);
+  vec3 withWin=mix(mix(c*(1.-.3*under),c*1.1+.1,frame),glass,open);
   c=mix(mix(c,c*.8,.35*(1.-sharp)*exists),withWin,sharp);
   vWinLit=open*sharp*step(.5,h)*uNight+(1.-sharp)*.18*uNight*exists;
 #endif
@@ -105,6 +119,6 @@ float vWinLit=0.;vec3 fN=vec3(0.,0.,1.),fT=vec3(1.,0.,0.),fB=vec3(0.,1.,0.);floa
    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.62,.28)*vWinLit*.65;');
  };
  const key=material.customProgramCacheKey?.bind(material);
- material.customProgramCacheKey=()=>(key?key():'')+'|facade-grain2'+(windows?'-w':'')+(stone?'-s':'');
+ material.customProgramCacheKey=()=>(key?key():'')+'|facade-grain3'+(windows?'-w':'')+(stone?'-s':'');
  return material;
 }

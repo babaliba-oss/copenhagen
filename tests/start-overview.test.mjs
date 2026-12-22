@@ -69,10 +69,46 @@ test('a place is framed beside the welcome card, and the view glides to it',()=>
 
 test('the game wires it: every stand-in house from above, the fog pushed out, the camera flown down at the start',()=>{
  const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(src,/sh\.uniforms\.uFarStart=farStart/);assert.match(src,/farStart\.value=0;farCityNow\?\.\(\)/,'none cut out round the camera, and all of them built');
+ assert.match(src,/sh\.uniforms\.uFarStart=farStart/);assert.match(src,/farStart\.value=0;farAbove\.value=1;farCityNow\?\.\(\)/,'none cut out round the camera, and all of them built');
  assert.match(src,/if\(overviewOn\|\|overviewLanding\)\{const b=overviewOn\?0:cameraTransition\?\.blend\?\?1;scene\.fog\.near=/,'after the look has set the fog, every frame');
  assert.match(src,/cameraTransition=\{elapsed:0,duration:2\.2,blend:0,position:camera\.position\.clone\(\)/);
  assert.match(src,/clearLaneSpot\(\{x,z\},mobility\.roads\.edges,160\)/,'a pick starts in a clear traffic lane within 160 m');
  assert.match(src,/else if\(city\.id\.startsWith\('copenhagen'\)&&!\/\[\?&\]nooverview\\b\/\.test\(location\.search\)\)enterOverview\(\)/,'not on an arrival from the other century, which starts by itself');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.match(html,/<div id="overview-labels" hidden><\/div>/);assert.match(html,/id="start-btn"/,'the start button is still the start');
+});
+
+// Daniel, of the first version on his phone (2026-12-22): "can we make the top view nicer? it looks unfinished, comic".
+// It drew the street under the map as well: real tiles round the start in a field of plain boxes, 330 draws and
+// 1.34 M triangles at 43 fps, at the street's low resolution.
+test('from above one look for the whole city: only the stand-in houses, the map and the sky are drawn',()=>{
+ const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(src,/if\(overviewOn\)overviewUnder\(true\);if\(post\)post\.render\(scene,camera\);else renderer\.render\(scene,camera\);if\(overviewOn\)overviewUnder\(false\);/,'hidden for the draw alone: the frame shows and hides its own things as ever');
+ assert.match(src,/if\(!up\.has\(top\)&&top!==overviewGround&&!top\.isLight&&top!==sun\.target&&top\.name!=='sky'\)hide\(top\);/);
+ assert.match(src,/if\(o!==farCity&&o\.name!=='Unmodelled houses'\)hide\(o\);/,'the tiles too');
+ assert.match(src,/if\(ready&&!overviewOn&&!paused&&!mapOpen&&!reading&&!police\?\.busted\)\{/,'and the street does not move under it');
+});
+
+test('the map carries the houses\' shadows and the trees, and the picture is sharp',()=>{
+ const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),map=src.slice(src.indexOf('function createOverviewGround(){'),src.indexOf('function enterOverview(){'));
+ assert.match(map,/const sx=sun\.position\.x-sun\.target\.position\.x/,'away from the sun the game starts under');
+ assert.match(map,/ctx\.globalAlpha=\.34;ctx\.drawImage\(mask,0,0\);/,'laid on once: overlapping shadows are no darker');
+ assert.match(map,/for\(const tr of crowns\)/);assert.match(map,/c\.width=c\.height=2048;/);
+ assert.match(src,/if\(!FIXED\)renderer\.setPixelRatio\(Math\.min\(devicePixelRatio,2\)\);/,'twice the points a side from above');
+ assert.match(src,/\$\('intro'\)\.classList\.remove\('choosing'\);if\(!FIXED\)renderer\.setPixelRatio\(resolution\.scale\);/,'and the street\'s own again at the start');
+});
+
+test('roofs are calmed from above, and the view from above teaches the quality steps nothing',()=>{
+ const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(src,/const FROM_ABOVE='#include <emissivemap_fragment>\\ndiffuseColor\.rgb=mix\(diffuseColor\.rgb,vec3\(dot\(diffuseColor\.rgb,vec3\(\.3,\.59,\.11\)\)\),\.28\*uAbove\);totalEmissiveRadiance\+=diffuseColor\.rgb\*\(\.32\*uAbove\);'/);
+ assert.equal(src.split(".replace('#include <emissivemap_fragment>',FROM_ABOVE)").length,3,'the stand-ins and the houses with no model');
+ assert.match(src,/farStart\.value=FAR_START;farAbove\.value=0;/,'as they were once landed');
+ assert.match(src,/const fromAbove=overviewOn\|\|overviewLanding;/);assert.match(src,/if\(ready&&!captureMode&&!FIXED&&!fromAbove&&governor\.update\(dt,resolution\)\)/);
+ assert.match(src,/if\(started&&!FIXED&&!overviewLanding\)\{const was=pacer\.slow;/,'nor does the flight down');
+});
+
+test('the card fits a phone held sideways in a browser that keeps its bars',()=>{
+ const css=readFileSync(new URL('../src/loading-screen.css',import.meta.url),'utf8'),short=css.slice(css.indexOf('@media(max-height:400px) and (min-width:560px){'));
+ assert.ok(short.length>100&&short.length<1200,'a block for short screens');
+ assert.match(short,/#intro\.boot-screen\.choosing \.boot-place-label,#intro\.boot-screen\.choosing \.boot-links\{display:none\}/);
+ assert.match(short,/max-height:calc\(100dvh - 16px\)/);assert.match(short,/#intro\.choosing \.lang-toggle\{top:4px\}/,'clear of the picker');
 });

@@ -198,3 +198,18 @@ body.booting #world{touch-action:none} /* a drag or a pinch on the city moves th
  #intro.boot-screen.choosing .boot-place-label{font-size:11px;letter-spacing:.04em}
  #intro.boot-screen.choosing .boot-credit{font-size:12px;line-height:16px}
 }
+/* And a short one (a phone sideways in a browser that keeps its bars: 340 px of height): the card was 55 px taller than
+   the screen and scrolled. The label goes (the picker names the place), everything else is a little lower, and the three
+   links stay on the upright and the desktop card. */
+@media(max-height:400px) and (min-width:560px){
+ #intro.boot-screen.choosing{padding:var(--s-8) var(--s-16);max-height:calc(100dvh - 16px)}
+ #intro.boot-screen.choosing .boot-brand .boot-logo{width:80px}
+ #intro.boot-screen.choosing>.boot-brand{margin-bottom:var(--s-8)}
+ #intro.choosing .lang-toggle{top:4px}
+ #intro.boot-screen.choosing .boot-place-label,#intro.boot-screen.choosing .boot-links{display:none}
+ #intro.choosing.has-picker .start-picker{min-height:44px;margin-bottom:var(--s-4)}
+ #intro.choosing .start-hint{margin-bottom:var(--s-4)}
+ #intro.choosing .primary-btn{min-height:46px}
+ #intro.choosing .boot-help summary{min-height:36px}
+ #intro.boot-screen.choosing>.boot-footer{padding-top:var(--s-8)}
+}

@@ -13,7 +13,7 @@ test('street-life startup triangulates real crossing polygons with installed ear
  const scene=new THREE.Scene(),mobility={cars:[],people:[],walks:{edges},roads:{edges:[]},world};
  const life=createStreetLife(scene,mobility);
  life.update(0,{x:1000,z:1000});
- const markings=[];scene.traverse(m=>{if(m.isMesh&&m.material.polygonOffset)markings.push(m);});
+ const markings=[];scene.traverse(m=>{if(m.isMesh&&m.material.polygonOffset&&!/^Car ground shadow/.test(m.name))markings.push(m);}); // not the patches under the cars (car-shadows.js), which lie over the road by the same means
  assert.ok(markings.length>=1); // split into 500 m cells (frustum culling)
  for(const mk of markings){
  assert.ok(mk.geometry.attributes.position.count>0);

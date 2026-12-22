@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {createVehicle,animateVehicle,VEHICLE_TYPES} from './vehicles.js';
 import {registerEnvMaterial} from './environment.js';
 import {groundPose} from './terrain.js';
+import {carShadowPool,CAR_SHADOWS} from './car-shadows.js';
 import {finishMaterial,finishGeometry} from './car-finishes.js';
 import {flagInstances} from './instance-upload.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
@@ -54,19 +55,22 @@ export function createTrafficRenderer(actors,{types=VEHICLE_TYPES,paintColors=nu
  lamps.name='Traffic lamps';lamps.userData.lod='lamps';lamps.frustumCulled=false;lamps.count=0;lamps.visible=false;lamps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(lamps);
  const HEAD=new THREE.Color('#fff4dc'),TAIL=new THREE.Color('#ff2a1a'),lampLocal=new THREE.Matrix4(),lampOut=new THREE.Matrix4();
  for(let i=0;i<actors.length*4;i++)lamps.setColorAt(i,i%4<2?HEAD:TAIL);
- return {group,vehicleOf:actor=>byActor.get(actor)||null,batchCount:group.children.length,types:families.filter(f=>f.entries.length).map(f=>f.type),lod,update(dt,player){
-  let lampN=0,far=0;
+ const shadows=carShadowPool(Math.max(1,actors.length));shadows.userData.lod='shadows';group.add(shadows); // a soft dark patch under each car drawn in detail, where the sun casts no shadow (car-shadows.js)
+ return {group,vehicleOf:actor=>byActor.get(actor)||null,batchCount:group.children.length-1,types:families.filter(f=>f.entries.length).map(f=>f.type),lod,update(dt,player){
+  let lampN=0,far=0,shade=0;const patches=CAR_SHADOWS.on;
   for(const {entries,batches,low,paint,need}of families){let visible=0;
   for(const {actor:a,model,parts}of entries){if(!a.edge)continue;const night=WEATHER_UNIFORMS.night.value>.5;
    const d=player?hypot(a.x-player.x,a.z-player.z):0;if(d>lod.hide)continue;
    groundPose(a.x,a.z,a.heading,2.1,.85,slope);model.position.set(a.x,.12+slope.y,a.z);const delta=Math.atan2(Math.sin(a.heading-model.rotation.y),Math.cos(a.heading-model.rotation.y));model.rotation.set(slope.pitch,a.heading,slope.roll);
    if(d>lod.detail){model.updateWorldMatrix(false,false);lowBody.setMatrixAt(far,tmp.multiplyMatrices(model.matrixWorld,low[0]));lowCabin.setMatrixAt(far,tmp.multiplyMatrices(model.matrixWorld,low[1]));if(paint>=0)lowBody.setColorAt(far,parts[paint].material.color);far++;continue;}
+   if(patches){const sp=model.userData.spec;shadows.userData.set(shade++,a.x,.132+slope.y,a.z,a.heading,sp?.w||1.8,sp?.l||4.4);}
    animateVehicle(model,a.speed,Math.max(-1,Math.min(1,delta*3)),dt,a.braking);model.updateWorldMatrix(false,false);for(let k=0;k<need.length;k++)parts[need[k]].updateWorldMatrix(true,false); // only the parts the batches draw (body, trim frame, four wheels) and their chain: the whole model is ~110 objects, walked for every car in view
    if(night&&d<lod.detail){const sp=model.userData.spec||{w:1.8,l:4.4,belt:.9};const l=sp.l||4.4,w=sp.w||1.8,y=(sp.belt||.9)-.15;
     for(let q=0;q<4;q++){lampLocal.makeTranslation((q%2?1:-1)*(w/2-.28),y,q<2?-l/2:l/2);lamps.setMatrixAt(lampN++,lampOut.multiplyMatrices(model.matrixWorld,lampLocal));}}
    for(const m of batches){const ps=m.userData.parts,n=ps.length;for(let k=0;k<n;k++){m.setMatrixAt(visible*n+k,parts[ps[k]].matrixWorld);if(m.userData.colored)m.setColorAt(visible*n+k,parts[ps[k]].material.color);}}visible++;
   }batches.forEach(m=>{m.count=visible*m.userData.parts.length;m.visible=m.count>0;flagInstances(m);});
   }
+  shadows.count=shade;shadows.visible=shade>0;flagInstances(shadows,shade,false);
   for(const m of [lowBody,lowCabin]){m.count=far;m.visible=far>0;flagInstances(m);}
   lamps.count=lampN;lamps.visible=lampN>0;flagInstances(lamps,lampN,false);
  }};

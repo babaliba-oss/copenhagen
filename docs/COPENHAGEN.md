@@ -350,6 +350,45 @@ moves nothing. tests/furniture-off-tracks.test.mjs.
 - Rerun for this, in the pipeline's order: kk-islands, kerb-rows, bike-lines, furniture-off-tracks (moved nothing),
   furniture-ground, indoor-items, shelter-walks, kerb-walks (walkerCut and walkWide came out the same).
 
+**A patch under the cars, the view from above made one picture, and windows on the plain shells (2026-12-22,
+evening).** Daniel, from his phone, of the round below: "shadow looks like a spoiler", "can we make the top view nicer?
+it looks unfinished, comic", "some buildings are just... sad" (Christiansborg, a grey slab with black rectangles).
+- **Cars** (`src/car-shadows.js`, tests/car-shadows.test.mjs). A phone draws no sun shadows, so a car had nothing
+  under it, and from the low camera the black rear bumper, the tyres and the bright skid plate read as a slab hung
+  behind it. Now a soft dark patch lies on the road under the player's car, the traffic drawn in detail and the parked
+  cars near the player (one shared material, one instanced draw for each group), a little larger than the body and
+  fading out at its edge. `CAR_SHADOWS.on` is set by main.js each frame: on where the sun casts no shadows (today's
+  map), off where it does. The modelled car's rear bumper takes the body paint and its skid plate is left out
+  (`upgradeBody`, by node name: Blender is not on the build machine, the model file is as it was).
+- **The view from above.** It drew the street as well as the map: the tiles round the start showed as a patch of real
+  roofs in a field of plain ones, and Daniel's phone ran it at 43 fps (330 draws, 1.34 M triangles, cpu 19 ms) at the
+  street's low resolution. Now, for the draw alone, everything is hidden but the far city's stand-in houses, the houses
+  with no model, the map and the sky (`overviewUnder`, called round the render call: the frame's own code shows and
+  hides what it always does), and the street's traffic does not move under it. On the test phone profile: 42 to 60
+  draws, 0.22 M triangles. The picture is drawn at twice the points a side (`min(devicePixelRatio, 2)`) and goes back
+  to the street's own at the start; no resolution or quality step is taken or remembered from above or on the way down.
+  The map (2048 px on every device now, drawn in 0.6 s on the test machine during loading) carries each house's shadow
+  (its footprint stepped away from the sun the game starts under, as long as the house is tall; laid on once at 34%),
+  the 45,000 trees as crowns, a pale quay line round the water, and calmer colours (the look's grade shows a colour
+  darker and stronger than asked: the water asked as #4a7890 came out #2b7394). Roofs: the stand-ins and the houses
+  with no model take a third less colour and a third of their colour whatever the sun does while `farAbove` is 1
+  (`FROM_ABOVE`; a flat roof under a low sun was near black, a tiled one blood red).
+- **The card on a short screen** (loading-screen.css, `max-height:400px`). In Brave on his phone held sideways the card
+  was taller than the screen and scrolled (363 px of card in 340 px). There the label over the picker and the three
+  links are left out and the rows are a little lower: 265 px. Upright phones and desktop keep the whole card.
+- **Windows on the plain shells** (`src/facade-grain.js`, tests/shell-windows.test.mjs). What a phone shows on the 89
+  big parts that never get window geometry, and on every house past 95 m; a desktop shows them past its detail range.
+  A window was one near-black rectangle with stair-stepped edges. Now: a casing, a sill with its shadow line, glass that
+  is dark at the sill and carries the sky at the head, a mullion and a transom, the wall's depth in shade along the top
+  and left, a blind in a third of them, a darker base course on the house and a string course over the ground floor.
+  Edges are a screen point soft (`gBox`, `gBar`); the fine parts fade out with distance before they can shimmer.
+- **Storeys from the street** (`shellHeightAttribute` in src/shell-colors.js). The grid counted storeys from each
+  part's lowest point, and the city model's walls run on below the ground (4 to 5 m at Christiansborg): the ground
+  floor's windows were slivers along the pavement and every part's rows sat at a height of their own. The base is now
+  the mean ground under the part (every fourth point; a part that starts above the ground keeps its own), so the
+  ground floor has whole windows 1.2 m over the pavement.
+- Not done here: window geometry on the big buildings on phones, a new car model, new people.
+
 **The start from above (2026-12-22).** Daniel, after bikenyc.netlify.app (opens with a flight over Manhattan) and
 tinyoslo.com (the city from above is the home screen): "You see the map from above and you click where you'd want to
 start." Once the city has loaded, the title art steps aside and the welcome card stands beside the whole city seen from
@@ -363,11 +402,10 @@ the wheel or a pinch brings it nearer, and Let's explore flies the camera down t
   out round the camera; `farCityNow()` builds what is left of them, and before the start they are built 30 ms at a
   time on a timer, no longer waiting for idle callbacks that hardly come while the city loads). Their roofs are tile
   reds and slate greys by house now (one brown-grey for all read as mud from above). Under them a map drawn once from
-  the city's own polygons into a canvas (2048 px, phones 1536: water, parks, paving, streets, each house's ground), laid
+  the city's own polygons into a canvas (2048 px: water, parks, paving, streets, each house's ground), laid
   0.6 m over the ground; drawn during loading (a third of a second on the test machine), let go with its picture once
-  in play. What lies under the map is not drawn meanwhile (the sea and quays, terrain, rails, lawns, lane dashes,
-  kerbstones, street surfaces, the snow): a phone's view from above is 1.4 million triangles in 320 draws, 2.0 million
-  with them. The fog stands past the map's far corner (`OVERVIEW_FOG`, set after the look sets its own, every frame)
+  in play. Nothing of the street is drawn meanwhile (see the round above; at first only what lay under the map
+  was left out, and a phone's view from above was 1.4 million triangles in 320 draws). The fog stands past the map's far corner (`OVERVIEW_FOG`, set after the look sets its own, every frame)
   and comes back to the look's on the way down.
 - A pick: `pickFromAbove` takes the nearest clear spot in a traffic lane within 160 m (`clearLaneSpot`, as R does),
   names it after its street (18,359 of the 25,384 road polygons carry a name), and loads it the way the ‹ › picker

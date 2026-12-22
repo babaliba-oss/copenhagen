@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {groundAt,waterAt} from '../terrain.js';
 import {flagInstances} from '../instance-upload.js';
+import {carShadowPool,CAR_SHADOWS} from '../car-shadows.js';
+const SHADE_MAX=200; // patches under the parked cars drawn in detail (60 m round a phone, 110 m elsewhere)
 
 // Parked cars along the kerbs (scripts/parked-cars.py → parked.json). Instanced meshes for the painted body
 // (per-car colour) and the fixed parts (glass, tyres, lights): the detailed Blender bodies near the player, a
@@ -57,6 +59,7 @@ export function createParkedCars(data,{bodies=[],skip=null}={}){ // skip(x,z): l
   if(coloured)mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3).setUsage(THREE.DynamicDrawUsage);group.add(mesh);return mesh;};
  const near=(models.length?models:[simple]).map(model=>[pool(model.body,bodyMat,'Parked cars (detailed)',true),pool(model.fixed,fixedMat,'Parked cars (detailed)',false)]);
  const far=[pool(simple.body,bodyMat,'Parked cars (far)',true),pool(simple.fixed,fixedMat,'Parked cars (far)',false)];
+ const shade=carShadowPool(SHADE_MAX);group.add(shade); // a soft dark patch under each car drawn in detail, where the sun casts no shadow (car-shadows.js)
  const batches=[...near.flat(),...far];let at=null,dirty=false;const hidden=new Set(); // ?cinematic hides the few parked where the trailer car's lane runs (hideAlong)
  function put(mesh,i,colour){const k=mesh.count++;mesh.instanceMatrix.array.set(poses.subarray(i*16,i*16+16),k*16);if(colour)colour.toArray(mesh.instanceColor.array,k*3);}
  // Pushable: each car is a box the player's car shoves (it slides on its tyres and stops against walls and the next car),
@@ -105,10 +108,12 @@ export function createParkedCars(data,{bodies=[],skip=null}={}){ // skip(x,z): l
  // Pushed cars (off their kerb spot, maybe into a lane) for traffic and police: {x,z,heading,hl,hw,speed}. One object per car, reused.
  const bodyOf=[],movedBodies=(out=[])=>{for(const i of moved){const b=bodyOf[i]??={hl:HL,hw:HW,speed:0,pushedCar:true};b.x=px[i];b.z=pz[i];b.heading=pyaw[i];b.speed=Math.hypot(vx[i],vz[i]);out.push(b);}return out;};
  return {group,obstacles,hideAlong,step,near:nearBoxes,movedBodies,moved:()=>moved.size,lastHit:()=>lastHit,update(p){if(!p)return;lastFocus={x:p.x,z:p.z};if(!dirty&&at&&Math.hypot(at[0]-p.x,at[1]-p.z)<12)return;at=[p.x,p.z];dirty=false;
-  for(const b of batches)b.count=0;
+  for(const b of batches)b.count=0;let shaded=0;const patches=CAR_SHADOWS.on;
   const R=RANGE*PARKED_REACH.scale,i0=Math.floor((p.x-R)/CHUNK),i1=Math.floor((p.x+R)/CHUNK),j0=Math.floor((p.z-R)/CHUNK),j1=Math.floor((p.z+R)/CHUNK);
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)for(const c of cells.get(i*100000+j)||[]){const dx=poses[c*16+12]-p.x,dz=poses[c*16+14]-p.z,d=Math.hypot(dx,dz);if(d>=R)continue;
-   if(hidden.has(c))continue;const paint=paints[cars[c][3]%paints.length],[body,fixed]=d<NEAR?near[style[c]]:far;put(body,c,paint);put(fixed,c,null);}
+   if(hidden.has(c))continue;const paint=paints[cars[c][3]%paints.length],[body,fixed]=d<NEAR?near[style[c]]:far;put(body,c,paint);put(fixed,c,null);
+   if(patches&&d<NEAR&&shaded<SHADE_MAX)shade.userData.set(shaded++,poses[c*16+12],poses[c*16+13]+.11,poses[c*16+14],pyaw[c],HW*2,HL*2);}
+  shade.count=shaded;shade.visible=shaded>0;flagInstances(shade,shaded,false);
   for(const b of batches)flagInstances(b); // an empty batch is not sent at all: its empty range sent the whole 0.84 MB pool
  }};
 }

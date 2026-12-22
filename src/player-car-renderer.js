@@ -8,6 +8,7 @@ import {unregisterEnvMaterial} from './environment.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {consolidateCar,finishMaterial,FINISHES} from './car-finishes.js';
+import {carShadowMesh} from './car-shadows.js';
 
 // A stable scene root follows whichever car is in use. Abandoned cars stay put.
 export function createPlayerCarRenderer(scene){
@@ -20,6 +21,7 @@ export function createPlayerCarRenderer(scene){
   consolidateCar(model); // 7 meshes instead of 20: glass, trim and lamps in one, each wheel in one (car-finishes.js)
   const damage=createVehicleDamage(model),privateGeometry=new Set(),materials=new Set();
   model.traverse(m=>{if(m.isMesh){if(!shared.has(m.geometry))privateGeometry.add(m.geometry);if(m.material.name==='paint')materials.add(m.material);}});
+  {const sp=model.userData.spec||{w:1.8,l:4.4},shade=carShadowMesh(sp.w,sp.l);model.add(shade);privateGeometry.add(shade.geometry);} // the soft patch under the car where the sun casts no shadow (car-shadows.js): after the damage model is made, it is no body panel
   return {model,damage,dispose(){model.removeFromParent();for(const g of privateGeometry)g.dispose();if(owned)for(const m of materials){unregisterEnvMaterial(m);m.dispose();}}};
  };
  const first=build(starter);active.add(starter);active.userData=starter.userData;
@@ -58,7 +60,10 @@ export function createPlayerCarRenderer(scene){
   const byName=new Map();for(const m of body.children)if(m.isMesh)byName.set(m.material.name,m.material);
   for(const name of FINISHES)if(!byName.has(name))byName.set(name,finishMaterial()); // merged into the palette mesh below (consolidateCar)
   const groups=new Map();gltf.scene.updateMatrixWorld(true);
-  gltf.scene.traverse(o=>{if(!o.isMesh)return;const name=(o.material?.name||'').replace(/\.\d+$/,'');const mat=byName.get(name);if(!mat)return;
+  // From the low chase camera (2026-12-22) the rear read as a black slab with a bright lip hung under the car ("looks like
+  // a spoiler"): the full-width rubber bumper, the tyres beside it and the chrome skid plate under it. The rear bumper
+  // takes the body's paint and the skid plate is left out.
+  gltf.scene.traverse(o=>{if(!o.isMesh||/^chrome_skid/.test(o.name))return;const name=/^rubber_bumper_r/.test(o.name)?'paint':(o.material?.name||'').replace(/\.\d+$/,'');const mat=byName.get(name);if(!mat)return;
    const g=o.geometry.clone().applyMatrix4(o.matrixWorld);for(const k of Object.keys(g.attributes))if(k!=='position'&&k!=='normal')g.deleteAttribute(k);
    if(!groups.has(name))groups.set(name,[]);groups.get(name).push(g.index?g.toNonIndexed():g);});
   if(!groups.has('paint'))return false;

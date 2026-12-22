@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {groundAt} from './terrain.js';
 import {uint16} from './compact-attributes.js';
 import {creasedNormalsArray} from './shell-normals.js';
 export {creasedNormalsArray};
@@ -45,15 +46,18 @@ export function shellColourAttribute(array,parts,start,end){
  return new THREE.BufferAttribute(uint16(out),3,true); // 16 bits a channel (compact-attributes.js)
 }
 
-// Height above the part's own base and the part's height, per vertex (the far-shell window grid only
-// paints storeys that exist: nothing on low walls, kerbs or the bottom 2 m).
-export function shellHeightAttribute(array,parts,start,end){
+// Height above the street and the part's height from there, per vertex (the far-shell window grid only paints
+// storeys that exist: nothing on low walls or kerbs). The street, not the part's lowest point: the city model's
+// walls run on below the ground, 4 to 5 m at Christiansborg, so storeys counted from the lowest point put a row of
+// windows half in the pavement and every row above it at a height of its own. The ground is the mean under the part
+// (every fourth point), so the rows stay level on a slope; a part that starts above it (a bridge wing) keeps its own base.
+export function shellHeightAttribute(array,parts,start,end,ground=groundAt){
  const out=new Float32Array((end-start)*2);
  for(const p of parts){
   const a=Math.max(start,p.start),b=Math.min(end,p.start+p.count);if(b<=a)continue;
-  let lo=Infinity,hi=-Infinity;for(let v=p.start;v<p.start+p.count;v++){const y=array[v*5+1];if(y<lo)lo=y;if(y>hi)hi=y;}
-  const total=p.noFacade?-(hi-lo):hi-lo; // churches, towers, domes: negative = tall church windows instead of the storey grid
-  for(let v=a;v<b;v++){out[(v-start)*2]=array[v*5+1]-lo;out[(v-start)*2+1]=total;}
+  let lo=Infinity,hi=-Infinity,g=0,n=0;for(let v=p.start;v<p.start+p.count;v++){const y=array[v*5+1];if(y<lo)lo=y;if(y>hi)hi=y;if((v-p.start)%4===0){g+=ground(array[v*5],array[v*5+2]);n++;}}
+  const base=Math.max(lo,Math.min(n?g/n:lo,hi-3)),total=p.noFacade?-(hi-base):hi-base; // churches, towers, domes: negative = tall church windows instead of the storey grid
+  for(let v=a;v<b;v++){out[(v-start)*2]=array[v*5+1]-base;out[(v-start)*2+1]=total;}
  }
  return new THREE.BufferAttribute(out,2);
 }

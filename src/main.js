@@ -54,6 +54,7 @@ import {TramSimulation} from './tram-simulation.js';
 import {createTramRenderer} from './trams.js';
 import {drivingCameraPose,cameraWallStrips,overviewCameraPose,createDriveCameraState,stepDriveCamera,DRIVE_FOV,LOW_RIG} from './driving-camera.js';
 import {createStartOverview,OVERVIEW} from './start-overview.js';
+import {CAR_SHADOWS} from './car-shadows.js';
 import {surfaceDetailAt,rumbleFor,createRumbleState} from './road-surface.js';
 import {createSkyEnvironment} from './environment.js';
 import {correctHarbourLanes,olympiaTramOnlySurfaces,harbourCorridor,HARBOUR_CORRIDOR_CARS} from './road-safety.js';
@@ -470,7 +471,9 @@ function createFallbackBuildings(buildings=data.buildings){
   for(let i=0;i<pos.count;i++){const c=nor.getY(i)>.5?roof:wall;col.set([c.r,c.g,c.b],i*3);rel[i*2]=pos.getY(i)-base;rel[i*2+1]=h;org[i*2+1]=Math.round((bb[1]+bb[3])/2);}
   g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('aRel',new THREE.BufferAttribute(rel,2));g.setAttribute('aOrg',new THREE.BufferAttribute(org,2));geoms.push(g);
  }
- if(geoms.length){const merged=mergeGeometries(geoms),material=facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}),{windows:true});console.info('Unmodelled houses',geoms.length);for(const g of splitByCell(merged,500)){const mesh=new THREE.Mesh(g,material);mesh.name='Unmodelled houses';mesh.castShadow=true;mesh.receiveShadow=true;cityModel.add(mesh);} /* 500 m cells: as one city-wide mesh its 26k triangles were drawn on every street */merged.dispose();geoms.forEach(g=>g.dispose());}
+ if(geoms.length){const merged=mergeGeometries(geoms),material=facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}),{windows:true});console.info('Unmodelled houses',geoms.length);
+  {const grain=material.onBeforeCompile,key=material.customProgramCacheKey;material.onBeforeCompile=(sh,r)=>{grain.call(material,sh,r);sh.uniforms.uAbove=farAbove;sh.fragmentShader='uniform float uAbove;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',FROM_ABOVE);};material.customProgramCacheKey=()=>key.call(material)+'|above';} /* from above they stand among the far city's stand-ins and take the same calming (farAbove) */
+  for(const g of splitByCell(merged,500)){const mesh=new THREE.Mesh(g,material);mesh.name='Unmodelled houses';mesh.castShadow=true;mesh.receiveShadow=true;cityModel.add(mesh);} /* 500 m cells: as one city-wide mesh its 26k triangles were drawn on every street */merged.dispose();geoms.forEach(g=>g.dispose());}
  createFarCity(modelled);
 }
 // Beyond the measured tiles (TILE_LOD.visible) the skyline used to stop: the modelled houses get a plain
@@ -478,15 +481,17 @@ function createFallbackBuildings(buildings=data.buildings){
 // colours, merged per 800 m chunk. Built a chunk per idle slice after the drive starts. Fog runs further out
 // to show it.
 if(matchMedia('(pointer:coarse)').matches)for(const [k,v] of Object.entries({near:110,far:140,building:95}))TILE_LOD[k]=Math.min(TILE_LOD[k],v); /* never wider than a governor step already taken: assigned outright, this undid the last step's bands on every phone that starts past it */ /* phones: detailed buildings (windows, reveals) within 95 m, so tiles are detailed only within 110 m (180 m held ~250 MB of detail never shown) */
-const FAR_START=TILE_LOD.visible-15,farStart={value:FAR_START}; // farStart: 0 while the city is seen from above (the start overview): every stand-in is drawn
+const FROM_ABOVE='#include <emissivemap_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.28*uAbove);totalEmissiveRadiance+=diffuseColor.rgb*(.32*uAbove);'; // a third less colour, and a third of it whatever the sun does
+const FAR_START=TILE_LOD.visible-15,farStart={value:FAR_START},farAbove={value:0}; /* farAbove: 1 from above, where a roof is the whole house: its colour is calmed and lifted (a flat roof under a low sun was near black, a tiled one blood red) */ // farStart: 0 while the city is seen from above (the start overview): every stand-in is drawn
 function createFarCity(buildings){
  if(!buildings.length)return;
  const material=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}); // flat: face normals from derivatives, no normal attribute
  // aFar = building centre (x, z) and radius: a building wholly inside FAR_START is dropped in the vertex shader, so
  // the stand-ins near the camera (in view whenever their chunk is) no longer rasterise only to be discarded.
- material.onBeforeCompile=sh=>{sh.uniforms.uFarStart=farStart;
+ material.onBeforeCompile=sh=>{sh.uniforms.uFarStart=farStart;sh.uniforms.uAbove=farAbove;
   sh.vertexShader='varying vec3 vFarW;attribute vec3 aFar;uniform float uFarStart;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvFarW=(modelMatrix*vec4(transformed,1.)).xyz;if(distance(aFar.xy,cameraPosition.xz)+aFar.z<uFarStart)gl_Position=vec4(0.,0.,2.,1.);');
-  sh.fragmentShader='uniform float uFarStart;varying vec3 vFarW;\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(distance(vFarW.xz,cameraPosition.xz)<uFarStart)discard;');};
+  sh.fragmentShader='uniform float uFarStart,uAbove;varying vec3 vFarW;\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(distance(vFarW.xz,cameraPosition.xz)<uFarStart)discard;')
+   .replace('#include <emissivemap_fragment>',FROM_ABOVE);};
  material.customProgramCacheKey=()=>'far-city';safeFlatShading(material);
  const group=farCity=new THREE.Group();group.name='Far city (beyond the measured tiles)';group.visible=!governor.has(3);cityModel.add(group);
  const C=800,chunks=new Map();for(const b of buildings){const bb=b.bbox,k=Math.floor((bb[0]+bb[2])/2/C)+','+Math.floor((bb[1]+bb[3])/2/C);let l=chunks.get(k);if(!l)chunks.set(k,l=[]);l.push(b);}
@@ -494,7 +499,7 @@ function createFarCity(buildings){
  // Walls and roof written straight into typed arrays (the floor is never seen): an 800 m chunk builds in a few ms.
  // ExtrudeGeometry plus a merge took 10-45 ms a chunk, long enough to hitch the drive from an idle callback.
  // Roofs: one brown-grey for every house read as a slab of mud from above (the start overview). Tile reds and slate greys by house, as the city's roofs are; 1760 was tile all over.
- const ROOFS=city.era===1760?['#7a3a2a','#84412e','#6f3526']:['#8a4a38','#96533e','#7c4233','#8a4a38','#55504b','#615c56','#4a4744','#6d6962'],roofColour=new THREE.Color(),wallColour=new THREE.Color();
+ const ROOFS=city.era===1760?['#7a3a2a','#84412e','#6f3526']:['#8c5443','#975d4b','#7e4a3c','#8c5443','#6b6763','#77736d','#625f5b','#827e77'],roofColour=new THREE.Color(),wallColour=new THREE.Color();
  const build=list=>{
   let cap=0;for(const b of list){const r=b.rings[0];if(r&&r.length>=4)cap+=r.length*9;}
   if(!cap)return;const P=new Float32Array(cap*3),F=new Int16Array(cap*3),Q=new Uint8Array(cap*3);let v=0,fx=0,fz=0,fr=0; // F: whole metres, written as such (Int16Array.from(floats,Math.round) over 5 million values was a second of the start overview's opening)
@@ -658,7 +663,6 @@ function trimGround(now){
 const reachProps=[]; // phones: single heavy models with a reach of their own (userData.reach, metres), hidden past it at street level
 function trimDraws(now){
  if(now<trimAt)return;trimAt=now+500;if(PHONE){trimGround(now);const c=camera.position,low=c.y<25&&!captureMode&&!inspectionCamera&&!cinematic;for(const m of reachProps)m.visible=!low||hypot(m.position.x-c.x,m.position.z-c.z)<m.userData.reach;}
- overviewUnder(overviewOn);
  {const c=camera.position,range=overviewOn?-1:REACH.surface+Math.max(0,c.y-30)*3;for(const m of surfaceMeshes){const b=m.geometry.boundingSphere;if(b)m.visible=hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<range;}} // further from high up (aerial shots)
  scene.traverse(o=>{if(o.castShadow&&(o.isMesh||o.isInstancedMesh)){let n=o.name,p=o.parent;while(!n&&p){n=p.name;p=p.parent;}if(n&&NO_SHADOW.test(n)&&!o.userData.keepShadow){o.castShadow=false;o.userData.castShadowWanted=false;}}}); /* castShadowWanted: the tile shadow culler turned them back on between trims */
  if(farCity){const cx=camera.position.x,cz=camera.position.z;for(const m of farCity.children){const b=m.geometry.boundingBox||(m.geometry.computeBoundingBox(),m.geometry.boundingBox);
@@ -955,10 +959,27 @@ let bigMap=null,wantedHinted=false,eraSure=0;
 // flies the camera down to the car (a camera transition of 2.2 s) while fog and far plane come back to the street's.
 const OVERVIEW_FOG=[2600,11000];let overview=null,overviewGround=null,overviewOn=false,overviewLanding=false;
 function createOverviewGround(){
- const c=document.createElement('canvas');c.width=c.height=PHONE?1536:2048;const ctx=c.getContext('2d'),s=c.width/mapView.size;
- ctx.fillStyle='#aeb19c';ctx.fillRect(0,0,c.width,c.height);ctx.save();ctx.translate(c.width/2-mapView.cx*s,c.height/2-mapView.cz*s);ctx.scale(s,s);
- const fill=(items,color)=>{ctx.fillStyle=color;for(const b of items){ctx.beginPath();for(const r of b.rings){r.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();}ctx.fill('evenodd');}};
- fill(data.water,'#4d7f9c');drawLakeMap(ctx,'#4d7f9c');fill(data.parks.filter(p=>/Nurm|Mets|Pensas|Niit/.test(p.kind)),'#86a468');fill(data.pavement,'#b9b5a5');fill(data.roads,'#6f7174');fill(data.buildings,'#6d675f');ctx.restore(); // the water as on a map (the sea itself is near black from straight above); a house's own ground shows where no stand-in stands
+ const c=document.createElement('canvas');c.width=c.height=2048;const ctx=c.getContext('2d'),s=c.width/mapView.size; // 2.7 m a point: from the nearest view a street is still a street (at 1536 a phone's map was soft). Freed when the drive starts
+ ctx.fillStyle='#bdbbab';ctx.fillRect(0,0,c.width,c.height);ctx.save();ctx.translate(c.width/2-mapView.cx*s,c.height/2-mapView.cz*s);ctx.scale(s,s);
+ const path=(b,dx=0,dz=0)=>{ctx.beginPath();for(const r of b.rings){r.forEach((p,i)=>i?ctx.lineTo(p[0]+dx,p[1]+dz):ctx.moveTo(p[0]+dx,p[1]+dz));ctx.closePath();}};
+ const fill=(items,color)=>{ctx.fillStyle=color;for(const b of items){path(b);ctx.fill('evenodd');}};
+ // the water as on a map (the sea itself is near black from straight above), with a pale quay line round it
+ ctx.strokeStyle='#dddacd';ctx.lineWidth=3.2;ctx.lineJoin='round';for(const b of data.water){path(b);ctx.stroke();}
+ fill(data.water,'#7a9dab');drawLakeMap(ctx,'#7a9dab');
+ fill(data.parks.filter(p=>/Nurm|Mets|Pensas|Niit/.test(p.kind)),'#9cb086');fill(data.pavement,'#cbc7b9');fill(data.roads,'#8b8c8f');
+ // Each house's shadow lies on the map, as long as the house is tall and away from the sun of the look the game starts
+ // in: the one thing that makes the stand-in boxes read as houses on ground. Drawn solid into a mask of their own (the
+ // footprint stepped along the shadow, every 5 m), then laid over the map once at 34%: where shadows overlap they
+ // are no darker.
+ {const sx=sun.position.x-sun.target.position.x,sy=sun.position.y-sun.target.position.y,sz=sun.position.z-sun.target.position.z,flat=hypot(sx,sz)||1,reach=Math.min(1.6,flat/Math.max(1,sy)),ux=-sx/flat,uz=-sz/flat;
+  const mask=document.createElement('canvas');mask.width=c.width;mask.height=c.height;const m=mask.getContext('2d');m.setTransform(ctx.getTransform());m.fillStyle='#10141c';
+  for(const b of data.buildings){if(undrawnFootprint(b))continue;const h=b.height>2?Math.min(60,b.height):12,len=h*reach,n=Math.max(1,Math.ceil(len/5));
+   for(let k=1;k<=n;k++){const d=len*k/n;m.beginPath();for(const r of b.rings){r.forEach((p,i)=>i?m.lineTo(p[0]+ux*d,p[1]+uz*d):m.moveTo(p[0]+ux*d,p[1]+uz*d));m.closePath();}m.fill('evenodd');}}
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=.34;ctx.drawImage(mask,0,0);ctx.restore();
+  // the trees: a crown each, darker on the side away from the sun (45,000 of them: the green of the streets and the parks)
+  const crowns=data.trees||[];ctx.fillStyle='#62805a';for(const tr of crowns){const r=Math.max(2.2,Math.min(5,(tr.height||9)*.3));ctx.beginPath();ctx.arc(tr.p[0]+ux*1.2,tr.p[1]+uz*1.2,r,0,6.2832);ctx.fill();}
+  ctx.fillStyle='#83a274';for(const tr of crowns){const r=Math.max(2.2,Math.min(5,(tr.height||9)*.3))*.86;ctx.beginPath();ctx.arc(tr.p[0],tr.p[1],r,0,6.2832);ctx.fill();}}
+ fill(data.buildings,'#8a847c');ctx.restore(); // a house's own ground: what shows where no stand-in stands
  const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(mapView.size,mapView.size).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:texture}));
  mesh.name='Overview map';mesh.position.set(mapView.cx,.6,mapView.cz);mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.visible=false;mesh.renderOrder=-1;scene.add(mesh);return mesh;
@@ -970,22 +991,26 @@ function enterOverview(){
  overview??=createStartOverview({element:$('world'),camera,bounds:{cx:mapView.cx,cz:mapView.cz,half:Math.min(RADIUS,mapView.size/2)},start:startPoint,onPick:pickFromAbove,labelLayer:$('overview-labels'),
   card:()=>{const r=$('intro').getBoundingClientRect(),w=innerWidth,h=innerHeight;return r.width>w*.7?[0,r.height/h/2]:[(r.left+r.width/2<w/2?1:-1)*r.width/w/2,0];}}); // card: how far the welcome card pushes the middle of the free picture, as shares of its width and height
  overview.setLabels(data.landmarks,l=>{if(previewing&&startPicker.selected===l)return;startPicker.set(l);overview.lookAt(l.x,l.z);previewStart(l);});
- overviewOn=true;overview.enter();overviewGround.visible=true;farStart.value=0;farCityNow?.();if(farCity)farCity.visible=true;
+ overviewOn=true;overview.enter();overviewGround.visible=true;farStart.value=0;farAbove.value=1;farCityNow?.();if(farCity)farCity.visible=true;
+ if(!FIXED)renderer.setPixelRatio(Math.min(devicePixelRatio,2)); // from above the picture is light to draw and all edges: twice the points a side (a phone in play runs at 1 to 1.5). Back to the street's own at the start
  bootArtEl?.classList.add('aside');console.info('Start overview: map',Math.round(t1-t0),'ms, the rest of the far city',Math.round(performance.now()-t1),'ms');
 }
-// From above the drawn map covers the ground: the sea and its quays, the terrain, the rails, the lawns, the lane dashes
-// and the kerbstones under it are not drawn (0.8 of a phone's 2.0 million triangles in that view). Back at once when the
-// flight down begins. Called with every trim (twice a second): groups that arrive meanwhile are caught.
-const OVERVIEW_UNDER=/^(Helsinki harbour water and quays|Terrain ground|Railway tracks|Mapped lawns|Centre-line dashes|Granite kerbstones)/,overviewHidden=[];
+// From above only the far city's stand-in houses, the houses with no model, the drawn map and the sky are drawn: one
+// look for the whole city (the modelled tiles round the start were a patch of real roofs in a field of plain ones), and
+// a tenth of the draw calls. Everything else is hidden: the tiles, the street's life, trees, furniture, the sea and
+// the terrain under the map. Hidden for the draw alone, each frame (the frame's own code shows and hides tiles, cars
+// and the rest as it always does, and is left to); all of it is back at once when the flight down begins.
+const overviewHidden=[];
 function overviewUnder(on){
- if(on){for(const top of scene.children)for(const o of [top,...top.children])if(o.visible&&OVERVIEW_UNDER.test(o.name)){o.visible=false;overviewHidden.push(o);}
-  const snow=scene.getObjectByName('Snow');if(snow?.visible){snow.visible=false;overviewHidden.push(snow);}} // the snow falls round the start alone: a white smudge from up there
- else if(overviewHidden.length){for(const o of overviewHidden)o.visible=true;overviewHidden.length=0;}
+ if(on){const up=new Set();for(let o=farCity;o;o=o.parent)up.add(o);const hide=o=>{if(o.visible){o.visible=false;overviewHidden.push(o);}};
+  for(const top of scene.children)if(!up.has(top)&&top!==overviewGround&&!top.isLight&&top!==sun.target&&top.name!=='sky')hide(top);
+  for(const o of farCity?.parent?.children||[])if(o!==farCity&&o.name!=='Unmodelled houses')hide(o);
+ }else if(overviewHidden.length){for(const o of overviewHidden)o.visible=true;overviewHidden.length=0;}
 }
-function endOverviewScene(){overviewLanding=false;farStart.value=FAR_START;if(farCity)farCity.visible=!governor.has(3);
+function endOverviewScene(){overviewLanding=false;farStart.value=FAR_START;farAbove.value=0;if(farCity)farCity.visible=!governor.has(3);
  if(started&&overviewGround){scene.remove(overviewGround);overviewGround.material.map.dispose();overviewGround.material.dispose();overviewGround.geometry.dispose();overviewGround=null;overview?.dispose();overview=null;}else if(overviewGround)overviewGround.visible=false;} // in play the map and its picture are let go: 12 MB of a phone's graphics memory (16 on a desktop) for a view that does not come back
 function leaveOverview(land=false){
- if(!overviewOn)return;overviewOn=false;overview.leave();overviewUnder(false);$('intro').classList.remove('choosing');
+ if(!overviewOn)return;overviewOn=false;overview.leave();overviewUnder(false);$('intro').classList.remove('choosing');if(!FIXED)renderer.setPixelRatio(resolution.scale);
  if(land&&chaseCamera){overviewLanding=true;cameraTransition={elapsed:0,duration:2.2,blend:0,position:camera.position.clone(),target:new THREE.Vector3(overview.state.x,0,overview.state.z)};}else endOverviewScene();
 }
 // Each frame of the flight down: the map gives way to the streets before the lens is near them (it lies 0.6 m over them).
@@ -1265,7 +1290,7 @@ function frame(now){
  if(ready)peopleInteraction.update(dt,car,nearbyPeople(),{enabled:canTalk()});
  if(ready&&marketShop){marketShop.update(paused||mapOpen?0:dt,car,{enabled:canTalk()});for(const m of marketShop.drainMessages())marketUI.say(m);}
  if(cinematic){if(paused)setPaused(false);if(!started)start();cinematic.update(Math.min(.5,frameMs/1000));} // wall-clock pacing; the trailer never waits on a pause or a start-point preview. Before the car model is placed (below): placed after it, the car was drawn a frame behind the camera that tracked it and shook whenever frame times varied
- if(ready&&!paused&&!mapOpen&&!reading&&!police?.busted){
+ if(ready&&!overviewOn&&!paused&&!mapOpen&&!reading&&!police?.busted){ // not while the start is chosen from above: nothing of the street is drawn then, and its traffic need not move
   camera.updateMatrixWorld();trafficFrustum.setFromProjectionMatrix(trafficProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   mobility.visibilityTest=trafficInView;if(buses)buses.simulation.visibilityTest=trafficInView;if(cyclists)cyclists.visibilityTest=trafficInView; /* riders re-spawn only out of sight */
   for(const step of steps){
@@ -1349,6 +1374,7 @@ function frame(now){
  {const far=overviewOn||overviewLanding?9000:(PHONE||governor.has(3))&&!captureMode&&!inspectionCamera&&camera.position.y<60?scene.fog.far+40:1500;if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}} // past the fog's end everything is the fog's colour, yet lawns, quays, lane dashes, rails and street surfaces out to 1.5 km were still drawn (40-60 draw calls of a 300-call frame). On phones, and once the far skyline is given up, the view ends where the fog does
  const wantFov=overviewOn?OVERVIEW.fov:overviewLanding&&cameraTransition?OVERVIEW.fov+(cameraFov-OVERVIEW.fov)*(cameraTransition.blend||0):chaseCamera&&started&&!inspectionCamera?cameraFov:DRIVE_FOV.min;if(camera.fov!==wantFov){camera.fov=wantFov;camera.updateProjectionMatrix();}
  playerCars.setVisible(!inspectionCamera||!!cinematic?.driving);if(CINEMATIC)marker.visible=false;
+ {const on=city?.id==='copenhagen'&&(!sun.castShadow||shadowsHeld||!renderer.shadowMap.enabled);if(CAR_SHADOWS.on!==on)CAR_SHADOWS.on=on;} // soft patches under the cars where the sun casts no shadow (car-shadows.js): phones, and the low quality steps
   travelRenderer.update(travel,started&&!paused&&!mapOpen?dt:0,{visible:!inspectionCamera,actorVisible:!police?.busted,hold:marketShop?.holdPose()??null});
   if(ready&&!paused&&!mapOpen&&!police?.busted){
    const birdStep=Math.min(.1,dt); // keep encounter pressure and bird motion on the same clock at low frame rates
@@ -1394,15 +1420,16 @@ function frame(now){
  marketScene?.update(now/1000,car);
  stationStreetLife?.update(car,ready&&!paused&&!mapOpen?dt:0);
  // Resize before drawing: changing the pixel ratio clears the canvas, which flashed a blank frame when done after.
- if(started&&!FIXED){const was=pacer.slow;pacer.record(frameMs,dt);
+ if(started&&!FIXED&&!overviewLanding){const was=pacer.slow;pacer.record(frameMs,dt);
   // A phone that has just fallen back from 60 fps to 30 gives something up for it, so that the next try at 60 can hold:
   // first the resolution, then the governor's next step. (Held at 30 the frame looks fast enough to both of them: an
   // Android phone sat at 30 with shadows and x1.13, and went back and forth between 30 and 60 as the street got heavier.)
   if(pacer.slow>was&&!captureMode){if(SHARP)sharpener.failed();if(!resolution.cpuBound&&resolution.drop()){renderer.setPixelRatio(resolution.scale);pacer.soon();} /* not the resolution when the processor is the limit: fewer pixels would only blur the picture */else if(governor.step()){console.info('Quality step',governor.level,'for 60 fps');pacer.soon();rememberLevel();}}
   // And the other way: at its full rate, on time and with the processor to spare, a sharper picture is tried.
   else if(SHARP&&!captureMode&&!paused&&!mapOpen&&!cinematic){const move=sharpener.update(dt,{calm:pacer.slow?0:pacer.calm,late:pacer.late,frames:pacer.frames,cpu:cpuShown/pacer.interval});if(move){if(move!=='settled')renderer.setPixelRatio(resolution.scale);pacer.forgive();}}}
- if(ready&&!FIXED&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
- if(ready&&!captureMode&&!FIXED&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)rememberLevel();}
+ const fromAbove=overviewOn||overviewLanding; // the view from above and the flight down say nothing about how the streets run: no resolution or quality step is taken (or remembered) on their frames
+ if(ready&&!FIXED&&!fromAbove&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
+ if(ready&&!captureMode&&!FIXED&&!fromAbove&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)rememberLevel();}
  look.update(dt,now/1000); // blends the active look and re-applies its sun offset after the shadow target above
  if(overviewOn||overviewLanding){const b=overviewOn?0:cameraTransition?.blend??1;scene.fog.near=OVERVIEW_FOG[0]+(scene.fog.near-OVERVIEW_FOG[0])*b;scene.fog.far=OVERVIEW_FOG[1]+(scene.fog.far-OVERVIEW_FOG[1])*b;} // from above the fog stands past the map's far corner; on the flight down it comes back to the look's own (set just above, every frame)
  flushPeople(scene); // every crowd's instances into the shared person batches (person-model.js)
@@ -1411,7 +1438,7 @@ function frame(now){
  // Behind the opaque title art (loading and the start card, until the art is set aside) a frame every 400 ms is enough:
  // it still compiles and uploads what appears, without drawing the whole city 60 times a second under a picture.
  const covered=bootArtEl&&document.body.classList.contains('booting')&&!bootArtEl.classList.contains('aside')&&!CINEMATIC;
- if(holdDraw>0)holdDraw--;else if(!skipRender&&!(covered&&now-coveredDrawAt<400)){coveredDrawAt=now;fpsMeter?.begin();if(post)post.render(scene,camera);else renderer.render(scene,camera);fpsMeter?.end();} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */
+ if(holdDraw>0)holdDraw--;else if(!skipRender&&!(covered&&now-coveredDrawAt<400)){coveredDrawAt=now;fpsMeter?.begin();if(overviewOn)overviewUnder(true);if(post)post.render(scene,camera);else renderer.render(scene,camera);if(overviewOn)overviewUnder(false);fpsMeter?.end();} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */
  const cpu2=performance.now();lastCpuMs=cpu2-cpu0;cpuShown+=(lastCpuMs-cpuShown)*.05;
  if(perfOverlay)perfOverlay.split(cpu1-cpu0,cpu2-cpu1); // game code vs. render submission: CPU- or GPU-bound
 }
@@ -1651,7 +1678,7 @@ async function boot(){
     if(open&&wedged){const p=clearLaneSpot(probe,mobilityData.roads.edges);if(p)arrival={...firstStart,x:p.x,z:p.z,heading:p.heading};}
     if(arrival===firstStart&&(!open||wedged)){const d=l=>hypot(l.x-x,l.z-z);arrival=[...data.landmarks].sort((a,b)=>d(a)-d(b))[0]||firstStart;afterStart(1500,()=>toast(`That spot was ${city.era===1760?'harbour or houses in 1760':'built over by now'}: you arrive at ${arrival.name}.`));}}
    setStart(arrival);history.replaceState(null,'',startUrl(location,city,arrival));
-   progress(58,'Preparing the driving map');await new Promise(r=>setTimeout(r,30));drawMapBase();if(city.id.startsWith('copenhagen')&&!CINEMATIC&&!FIXED&&!/[?&]nooverview\b/.test(location.search)){try{overviewGround=createOverviewGround();}catch(e){console.warn('Start overview map',e);}} // the start overview's map of the same polygons (a third of a second: here, under the progress bar, not when the card opens)
+   progress(58,'Preparing the driving map');await new Promise(r=>setTimeout(r,30));drawMapBase();if(city.id.startsWith('copenhagen')&&!CINEMATIC&&!FIXED&&!/[?&]nooverview\b/.test(location.search)){try{const t0=performance.now();overviewGround=createOverviewGround();console.info('Start overview map drawn in',Math.round(performance.now()-t0),'ms, the sun at',Math.round(sun.position.x-sun.target.position.x),Math.round(sun.position.y-sun.target.position.y),Math.round(sun.position.z-sun.target.position.z));}catch(e){console.warn('Start overview map',e);}} // the start overview's map of the same polygons (a third of a second: here, under the progress bar, not when the card opens)
    progress(68,'Loading buildings and textures');focus.set(car.x,0,car.z);await Promise.all([ensureCityModel(),updateTiles()]);
    if(vehicleBodies)console.info('Blender car bodies',await vehicleBodies);
    if(city.id==='copenhagen'){seasonCafes=cafeData;const season=currentSeason();if(season!=='halloween'&&!CINEMATIC)wantDrawnWalls(null); /* no pumpkins: the street walls noted so far are let go and no more are kept (seasons.js) */if(season){const cd=cafeData&&await cafeData;seasonal=createSeasonalDecor(season,{phone:touchScreen,bare:cityModel.getObjectByName('Terrain ground')?.userData.heightAt,buildings:data.buildings,world,places:data.landmarks||[],cafes:cd?.tables||[],walks:data.pavement||[],pumpkins:blenderLoads&&season==='halloween'?await blenderLoads.pumpkins():null});cityModel.add(seasonal.group);console.info('Season',season,seasonal.stats);}}
