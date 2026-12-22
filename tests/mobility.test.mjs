@@ -148,6 +148,28 @@ test('walkers keep their own place on the pavement and a step behind the one ahe
  assert.ok(closest>.6,`never closer than a step: ${closest.toFixed(2)} m`);assert.ok(b.s>13+.9*15,'the one ahead walks on at its own pace');
  assert.ok(Math.abs(a.x)>.15&&Math.abs(a.x)<.9,`off the line, to the right of the way it walks: x=${a.x.toFixed(2)}`);
 });
+test('on a square or a pedestrian street walkers spread over the width, on a pavement they keep to the line',()=>{
+ // The pavement polygon is a strip 5 m wide along the footway (as in the city data); the square's paving beyond it is open
+ // ground to the simulation. A footway with room (mobility.json walkWide -> edge.wideRoom) lets its walkers out onto it.
+ const none=new SpatialIndex([]),world=objects=>({buildings:none,roads:none,pavement:new SpatialIndex([{rings:[[[-2.5,5],[2.5,5],[2.5,-125],[-2.5,-125]]],kind:'Jalkakäytävä'}]),objects});
+ const walks=room=>({nodes:[[0,0],[0,-120]],edges:[{from:0,to:1,points:[[0,0],[0,-120]],lane:0,...(room?{wideRoom:room}:{})},{from:1,to:0,points:[[0,-120],[0,0]],lane:0,...(room?{wideRoom:room}:{})}]});
+ const place=(sim,id,edge,s)=>{const a=sim.people[id];Object.assign(a,{edge,s,speed:1.2,cruise:1.2,ox:undefined,oz:undefined});return sim.position(a);};
+ const sq=new Mobility({roads:{nodes:[],edges:[]},walks:walks(7),signals:[]},world(),{cars:0,people:40}),[out,back]=sq.walks.edges;
+ const xs=sq.people.map((a,i)=>place(sq,i,out,60).x),far=xs.filter(x=>x>2.5).length;
+ assert.ok(Math.min(...xs)>=.2-1e-9&&Math.max(...xs)<=.9+5.5+1e-9,'from its own side out to 1.5 m short of the room');assert.ok(far>=12,`a good share of the 40 walk beyond the strip: ${far}`);
+ assert.ok(place(sq,7,back,60).x<-.2,'the other way they take the other half, each to the right of the way it walks');
+ assert.ok(Math.abs(place(sq,7,out,0).x-sq.people[7].side)<1e-9&&Math.abs(place(sq,7,out,119.99).x-sq.people[7].side)<.01,'at the footway\'s ends everyone is back by the line');
+ assert.ok(place(sq,7,out,5).x<place(sq,7,out,10).x,'and eases out over the first 10 m');
+ // and they walk on out there: the ground beside a wide walk does not hold them as the carriageway would
+ const w=sq.people[xs.findIndex(x=>x>4)];Object.assign(w,{edge:out,s:40,speed:1.2,cruise:1.2});Object.assign(w,sq.position(w));const from=w.s;for(let i=0;i<150;i++)sq.step(1/30,{x:40,z:-60,speed:0});assert.ok(w.s>from+4&&w.x>2.5,`walked on, off the strip: ${(w.s-from).toFixed(1)} m, x=${w.x.toFixed(1)}`);
+ // an ordinary footway (no room recorded): as before, and open ground there is not walkable
+ const pv=new Mobility({roads:{nodes:[],edges:[]},walks:walks(0),signals:[]},world(),{cars:0,people:40});
+ assert.ok(pv.people.every((a,i)=>Math.abs(place(pv,i,pv.walks.edges[0],60).x-a.side)<1e-9));assert.equal(pv.walkable(4,-60,pv.walks.edges[0]),false);assert.equal(sq.walkable(4,-60,out),true);
+ // a tree where the walker would pass: it keeps nearer the line there (solid street objects, world.objects)
+ const tree={x:3.25,z:-60},objects={overlap:p=>Math.hypot(p.x-tree.x,p.z-tree.z)<.7?tree:null},tr=new Mobility({roads:{nodes:[],edges:[]},walks:walks(7),signals:[]},world(objects),{cars:0,people:40});
+ const id=xs.findIndex(x=>Math.abs(x-tree.x)<.25);assert.ok(id>=0,'someone would walk through the tree');
+ const by=place(tr,id,tr.walks.edges[0],60).x,before=place(tr,id,tr.walks.edges[0],58.6).x;assert.ok(Math.abs(by-tree.x)>.7&&Math.abs(before-tree.x)>.7,`round the tree, and already a step and a half before it: ${before.toFixed(2)}, ${by.toFixed(2)}`);
+});
 test('a walker at the end of its path turns back in view instead of vanishing',()=>{
  const pave={rings:[[[-6,5],[6,5],[6,-45],[-6,-45]]],kind:'Jalkakäytävä'},none=new SpatialIndex([]);
  const sim=new Mobility({roads:{nodes:[],edges:[]},walks:{nodes:[[0,0],[0,-40]],edges:[{from:0,to:1,points:[[0,0],[0,-40]],lane:0},{from:1,to:0,points:[[0,-40],[0,0]],lane:0}]},signals:[]},{buildings:none,roads:none,pavement:new SpatialIndex([pave])},{cars:0,people:1});

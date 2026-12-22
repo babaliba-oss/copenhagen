@@ -109,3 +109,15 @@ test('a road dead end at a house is cut back until a coach standing at it is cle
  const mob=JSON.parse(fs.readFileSync(new URL('../public/cities/copenhagen/mobility.json',import.meta.url),'utf8')),perEdge=Object.keys(mob).filter(k=>Array.isArray(mob[k])&&mob[k].length===mob.roads.edges.length).sort();
  assert.deepEqual(perEdge,[...ROAD_EDGE_LISTS].sort(),'every list of mobility.json with one entry per road edge is named in ROAD_EDGE_LISTS');
 });
+test('wide walks: the room on a square is attached to the full walk graph and kept by the pieces cut from it',async()=>{
+ const {attachWalkWide,cutWalksAtKerbs}=await import('../src/mobility-pack.js');
+ const walks={nodes:[[0,0],[0,-40],[0,-80]],edges:[{from:0,to:1,points:[[0,0],[0,-40]],lane:0,crossing:false,length:40},{from:1,to:0,points:[[0,-40],[0,0]],lane:0,crossing:false,length:40},{from:1,to:2,points:[[0,-40],[0,-80]],lane:0,crossing:false,length:40}]};
+ assert.equal(attachWalkWide(walks,{n:3,e:[0,1],r:[65,40]}),2);assert.deepEqual(walks.edges.map(e=>e.wideRoom),[6.5,4,undefined]);
+ assert.equal(attachWalkWide(walks,{n:4,e:[2],r:[30]}),0,'made for another graph: left out');assert.equal(walks.edges[2].wideRoom,undefined);
+ const cut=cutWalksAtKerbs(walks,{n:3,e:[0],p:[[5,30]]}).walks.edges.filter(e=>e.length<40);assert.ok(cut.length===2&&cut.every(e=>e.wideRoom===6.5||e.wideRoom===4),'both ways of the piece keep their room');
+ // today's map: the squares have them, and only footways (the game spreads its walkers there: mobility.js walkSpread)
+ const fs=await import('node:fs'),{expandMobility}=await import('../src/mobility-pack.js'),m=expandMobility(JSON.parse(fs.readFileSync(new URL('../public/cities/copenhagen/mobility.json',import.meta.url),'utf8'))),w=m.walkWide;
+ assert.equal(w.n,m.walks.edges.length);assert.ok(w.e.length>800&&w.e.length<2500,`${w.e.length} wide footway edges`);assert.ok(w.r.every(r=>r>=30&&r<=70),'3 to 7 m of room');assert.ok(w.e.every(i=>!m.walks.edges[i].crossing));
+ const at=(x,z,r)=>w.e.filter(i=>{const p=m.walks.edges[i].points;return Math.hypot(p[0][0]-x,p[0][1]-z)<r;}).length;assert.ok(at(1060,-450,120)>=10,'Amalienborg Slotsplads');assert.ok(at(700,-60,120)>=10,'Kongens Nytorv');
+});
+

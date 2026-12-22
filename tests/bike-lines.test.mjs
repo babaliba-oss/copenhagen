@@ -86,3 +86,17 @@ test('a rider follows the line as it moves out, and a street with none keeps the
  const blocked=new CityCyclists(prepareGraph({nodes,edges}),world,1,()=>.5,{parked:(x,z)=>Math.abs(x-10)<1.5?[{x:10,z,heading:0,halfWidth:.9,halfLength:2.2}]:[]});
  assert.equal(blocked.offset(blocked.roads.edges[0]),3+3.9);
 });
+
+// The walkers' graph (cutWalksAtKerbs, as the game builds it) keeps off the riders' lines: OpenStreetMap's cycle tracks are
+// footways in the walk graph, and with the riders on the drawn track walkers and riders shared 30 km of line
+// (scripts/kerb-walks.mjs, run after bike-lines.py). Footways across a track stay: they are the way to a crossing.
+test('walkers do not walk along a cyclists\' riding line',async()=>{
+ const {expandMobility,cutWalksAtKerbs}=await import('../src/mobility-pack.js');
+ const m=expandMobility(JSON.parse(readFileSync(new URL('mobility.json',dir),'utf8'))),g=prepareGraph(structuredClone(m.roads));attachTraffic(g.edges,m);
+ const rides=new Map();for(const e of g.edges){if(e.bikeLine==null)continue;for(let s=0;s<=e.length;s+=1){const p=routePoint(e,s,lineOffset(e.bikeLine,e,s)),k=Math.floor(p.x/2)+','+Math.floor(p.z/2);if(!rides.has(k))rides.set(k,[]);rides.get(k).push(p.x,p.z,-Math.sin(p.heading),-Math.cos(p.heading));}}
+ const along=(x,z,ux,uz)=>{const gx=Math.floor(x/2),gz=Math.floor(z/2);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const a=rides.get((gx+i)+','+(gz+j));if(!a)continue;for(let k=0;k<a.length;k+=4)if((a[k]-x)**2+(a[k+1]-z)**2<.81&&Math.abs(a[k+2]*ux+a[k+3]*uz)>.7)return true;}return false;};
+ const E=cutWalksAtKerbs(m.walks,m.walkerCut).walks.edges;let km=0,on=0;
+ for(const e of E){if(e.crossing)continue;const P=e.points;let c=0,n=0;for(let j=1;j<P.length;j++){const L=Math.hypot(P[j][0]-P[j-1][0],P[j][1]-P[j-1][1])||1,s=Math.max(1,Math.round(L)),ux=(P[j][0]-P[j-1][0])/L,uz=(P[j][1]-P[j-1][1])/L;for(let k=0;k<s;k++){const t=(k+.5)/s;n++;if(along(P[j-1][0]+(P[j][0]-P[j-1][0])*t,P[j-1][1]+(P[j][1]-P[j-1][1])*t,ux,uz))c++;}}km+=e.length/1000;on+=e.length*c/n/1000;}
+ assert.ok(km>600,`the walkers still have their pavements: ${km.toFixed(0)} km of footway, each way counted`);
+ assert.ok(on/km<.005,`${on.toFixed(1)} of ${km.toFixed(0)} km of footway run along a riding line (60 km before the cut)`);
+});

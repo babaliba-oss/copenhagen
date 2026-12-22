@@ -37,3 +37,35 @@ test('riders cross a raised deck at its height by a cycle-only link the cars do 
   if(r.s>e.deckFrom+1&&r.s<e.deckTo-1){on++;err=Math.max(err,Math.abs(r.deckY-heightAt(r.x)));assert.ok(Math.abs(r.z)<2.5,'on the deck');}}}
  assert.ok(crossed>=3,`crossed ${crossed}`);assert.ok(on>100);assert.ok(err<.06,`height error ${err}`);
 });
+
+// From one street's line to the next a rider rides a curve. They jumped from the one line to the other at every junction:
+// more than a metre every 16 seconds of riding in today's map, 17 m at the worst (a track 11 m out to a kerb line 3 m out).
+test('a rider turning at a junction rides a curve onto the next street\'s line, it does not jump there',()=>{
+ let seed=5;const random=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ const g=prepareGraph({nodes,edges:edges.map(e=>({...e}))});g.edges.forEach((e,i)=>{e.bikeLine=i%4<2?110:null;e.bikeKerb=i%4<2?null:30;}); // a track 11 m out on two sides of the block, a kerb line 3 m out on the others
+ const sim=new CityCyclists(g,world,6,random),player={x:50,z:-150,heading:Math.PI};sim.visibilityTest=()=>true;
+ for(const r of sim.riders)sim.spawn(r,{x:2000,z:2000});
+ let worst=0,turn=0,curves=0,steps=0;const last=new Map();
+ for(let i=0;i<6000;i++){sim.step(1/30,player);for(const r of sim.riders){if(!r.route)continue;const p=last.get(r.id);if(p&&p.route===r.route){worst=Math.max(worst,Math.hypot(r.x-p.x,r.z-p.z));let d=Math.abs(r.heading-p.h)%(2*Math.PI);if(d>Math.PI)d=2*Math.PI-d;turn=Math.max(turn,d);steps++;}if(r.link)curves++;last.set(r.id,{x:r.x,z:r.z,h:r.heading,route:r.route});}}
+ assert.ok(steps>20000&&curves>500,`riders rode and took curves: ${steps} steps, ${curves} on a curve`);
+ assert.ok(worst<.35,`never more than a rider's own step at a time: ${worst.toFixed(2)} m in 1/30 s`);assert.ok(turn<.5,`and no snap of the heading: ${turn.toFixed(2)} rad in a step`);
+});
+test('riders do not turn left across a junction where there is another way on',()=>{
+ // a crossroads: from the south, the ways on are left (west), straight (north) and right (east)
+ const N=[[0,0],[0,100],[0,-100],[-100,0],[100,0]],E=[[1,0],[0,2],[0,3],[0,4]].flatMap(([a,b])=>[{from:a,to:b,points:[N[a],N[b]],lane:1.7},{from:b,to:a,points:[N[b],N[a]],lane:1.7}]);
+ const g=prepareGraph({nodes:N,edges:E}),sim=new CityCyclists(g,world,1,()=>.5),inn=g.edges.find(e=>e.from===1&&e.to===0),out=g.edges.filter(e=>e.from===0&&e.to!==1);
+ const kept=sim.keepRight(inn,out).map(e=>e.to).sort();assert.deepEqual(kept,[2,4],'straight on (north, node 2) and right (east, node 4); not left (west, node 3)');
+ assert.deepEqual(sim.keepRight(inn,out.filter(e=>e.to===3)).map(e=>e.to),[3],'left is taken when it is the only way on');
+});
+test('a rider waits for a car across its way, for a while, and rides by a car beside it',()=>{
+ const g=prepareGraph({nodes:[[0,0],[0,-300]],edges:[{from:0,to:1,points:[[0,0],[0,-300]],lane:1.7,bikeKerb:40}]}),cars=[];
+ const sim=new CityCyclists(g,world,1,()=>.5,{cars:()=>cars}),r=sim.riders[0],player={x:60,z:-100,heading:0};sim.visibilityTest=()=>true;
+ const ride=(s,n)=>{Object.assign(r,{route:[g.edges[0]],leg:0,s,speed:r.cruise,link:null,wait:0,x:4,z:-s});let v=Infinity;for(let i=0;i<n;i++){sim.step(1/30,player);v=Math.min(v,r.speed);}return v;};
+ assert.ok(ride(50,60)>r.cruise-.01,'nothing in the way');
+ cars.push({x:4,z:-58,heading:Math.PI/2,edge:{},halfLength:2.2,halfWidth:1}); // a car across the line 8 m ahead (it came out of a side street)
+ assert.equal(ride(50,90),0,'stops short of it');assert.ok(r.s<56,`before the car: s=${r.s.toFixed(1)}`);
+ for(let i=0;i<150;i++)sim.step(1/30,player);assert.ok(r.speed>1&&r.s>57,`after five seconds it goes on: a car left standing there would hold it for good (s=${r.s.toFixed(1)})`);
+ cars[0]={x:1.7,z:-58,heading:0,edge:{},halfLength:2.2,halfWidth:1}; // a car in its lane, the rider's line 2.3 m to its right
+ assert.ok(ride(50,90)>r.cruise-.01,'a queue beside its line does not hold it');
+ cars[0]={x:4,z:-58,heading:Math.PI/2,edge:null,halfLength:2.2,halfWidth:1};assert.ok(ride(50,90)>r.cruise-.01,'a car that is not in the traffic (recycled) is nobody');
+});

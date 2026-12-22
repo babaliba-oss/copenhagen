@@ -117,6 +117,7 @@ python3 scripts/bike-lines.py copenhagen            # after anything that redraw
 node scripts/furniture-ground.mjs copenhagen && node scripts/indoor-items.mjs copenhagen   # after the islands: what stands on one is not in the road
 python3 scripts/bin-spacing.py copenhagen           # one Mapillary bin per 8 m on each side of a street (below)
 node scripts/shelter-walks.mjs copenhagen --fix && node scripts/kerb-walks.mjs copenhagen   # footways round the bus shelters, then the walkers' cut
+                                                    # (after bike-lines.py: it keeps off the riding lines) and the wide walks (walkWide)
 ```
 
 Walkers and bus shelters: a shelter is solid, and a footway mapped through one left walkers standing against it until
@@ -309,6 +310,39 @@ Measured in the running game (dev server, phone profile, /home/claude/gtc-tools/
 44% now; on the pavement 7% before, 1 to 2% now; the rest on the carriageway, 5% of those with a track beside them (junctions).
 Around Kongens Nytorv: on a track 10% before, 28 to 40% now; pavement 12% before, 3% now. Around Nørrebrogade now: 75% on a
 track. Tests: tests/bike-lines.test.mjs, tests/city-cyclists.test.mjs, tests/city-pack.test.mjs (the lists).
+
+**Walkers on squares, walkers off the cycle tracks, riders through junctions (2026-12-22).** Daniel: "do them all"
+(the list of 22 Dec). Three things, all found by looking at where people and riders actually are.
+
+*Single file across a square.* At the Amalienborg start a column of walkers came down the middle of Frederiksgade into
+the square. The walk graph has one footway there, the pavement polygons are a strip 5 m wide along it, and every walker
+keeps within 0.9 m of its footway's line. `scripts/kerb-walks.mjs` now also writes `mobility.json` `walkWide`: the
+footways with drawn paving (scripts/drawn-ground.mjs: not lawn, carriageway, cycle track or house) at least 3 m to both
+sides all the way along, and the room on their right up to 7 m. 1,080 edges of the full graph, 33 km of the walkers'
+graph (each way counted): Amalienborg, Kongens Nytorv, Rådhuspladsen, Strøget, Israels Plads. The game attaches it
+(mobility-pack.js attachWalkWide, before any edge is cut) and mobility.js `walkSpread` gives each walker its own share
+of the room to the right of the way it walks, none of it within 10 m of the footway's ends, and nearer the line where a
+tree or post stands in its place (`world.objects`). On such a footway open ground counts as walkable (`walkable`).
+
+*Walkers on the riding lines.* OpenStreetMap's cycle tracks are footways in the walk graph, and since the riders keep to
+the drawn track (21 Dec) walkers and riders shared a line: 60 km of the walkers' 811 km (each way counted) lay within
+0.9 m of a riding line. kerb-walks.mjs cuts a footway where it runs along one (not across: that is the way to a
+crossing), so it has to run after bike-lines.py. Now 1.6 km of 746 km. The footways on drawn paving are as long as
+before (688 km to 685 km): the pavements kept their own lines. tests/bike-lines.test.mjs holds it under 0.5%.
+
+*Riders jumping at junctions.* A rider's place was its street's line, so at the end of a street it jumped to the next
+street's line: more than a metre every 16 seconds of riding (three places, 64 riders, two minutes:
+/home/claude/gtc-tools/rider_jumps.mjs), 4.8 m on average, 17.5 m at the worst. city-cyclists.js now rides a curve from
+6 m before the street's end to 6 m into the next (`LINK`, a cubic with both headings): no jump left in the same run.
+With the riders in the junction for two or three seconds they were in the cars' way more, so two rules came with it:
+no left turn or turn back where there is another way on (`keepRight`: a cyclist here turns left in two stages), and a
+rider on its line waits up to 5 s for a car across its way (`carAt`, the traffic's cars from main.js), never on the
+curve. Seconds a car and a rider overlap, flow harness with riders, five places, 150 s each
+(/home/claude/gtc-tools/traffic_riders.mjs): 73.7 with yesterday's riders, 48.9 now. Tried and dropped: the riders in the
+cars' obstacle list (cars stopping for riders). It changed the overlap little, because the riders rode into the cars,
+and it moved stuck cars from 11 to 17 in a three-place run.
+
+Not done: cars still do not give way to a rider, and a rider on a curve does not give way to a car.
 
 **The traffic counts and the speed limits in play (2026-12-21).** Found while the riding lines above would not attach:
 `traffic`, `bikeTraffic` and `speedLimit` had never been attached on today's map either, for the same reason (218 dead

@@ -205,7 +205,7 @@ function walkTwins(E){const map=new Map();for(const e of E)if(!e.crossing)map.se
  const done=new Set(),pairs=[];E.forEach((e,i)=>{if(e.crossing||done.has(e))return;done.add(e);const b=map.get(e.to+'>'+e.from+':'+ptsKey([...e.points].reverse()));if(b)done.add(b);pairs.push([i,e,b]);});return pairs;} /* each footway once, with its way back */
 export function kerbPieces(walks,walkable,{step=.25,margin=.3,min=1}={}){
  const E=walks?.edges||[],out={n:E.length,e:[],p:[]};
- for(const [i,e] of walkTwins(E)){const P=e.points,c=cumLen(P),L=c.at(-1),n=Math.max(1,Math.ceil(L/step)),ok=[];for(let k=0;k<=n;k++){const q=pointAlong(P,c,L*k/n);ok.push(walkable(q[0],q[1]));}
+ for(const [i,e] of walkTwins(E)){const P=e.points,c=cumLen(P),L=c.at(-1),n=Math.max(1,Math.ceil(L/step)),ok=[];for(let k=0;k<=n;k++){const q=pointAlong(P,c,L*k/n),j=q[2],l=c[j]-c[j-1]||1;ok.push(walkable(q[0],q[1],(P[j][0]-P[j-1][0])/l,(P[j][1]-P[j-1][1])/l));} /* the way the footway runs there, for a rule that depends on it (kerb-walks.mjs: along a cyclists' line, not across it) */
   if(ok.every(Boolean))continue;const pieces=[];
   for(let k=0;k<=n;){if(!ok[k]){k++;continue;}let j=k;while(j<n&&ok[j+1])j++;const a=k?L*k/n+margin:0,b=j<n?L*j/n-margin:L;if(b-a>=min)pieces.push(+a.toFixed(2),j<n?+b.toFixed(2):-1);k=j+1;}
   out.e.push(i);out.p.push(pieces);}
@@ -215,6 +215,13 @@ export function kerbPieces(walks,walkable,{step=.25,margin=.3,min=1}={}){
 // pruned back to its junction when that spur is under `spur` metres (walkers then keep to the pavement it branched from),
 // and a piece cut off on both sides under `island` metres goes. Crossings stay as mapped (they are how walkers get over),
 // and so do edges added after the cut was made (extensions). Returns {walks:{nodes,edges},cut,dropped,pruned,km:[before,after]}.
+// mobility.json walkWide (scripts/kerb-walks.mjs) onto the full walk graph's edges, before anything cuts or drops edges:
+// e.wideRoom, metres of drawn paving to the right of a footway down a square or pedestrian street. Pieces cut from an
+// edge keep it. Returns how many edges got one.
+export function attachWalkWide(walks,wide){
+ const E=walks?.edges;if(!E||!wide?.e?.length||wide.n!==E.length)return 0;
+ wide.e.forEach((i,k)=>{E[i].wideRoom=wide.r[k]/10;});return wide.e.length;
+}
 export function cutWalksAtKerbs(walks,cut,{spur=15,island=10}={}){
  const E=walks?.edges||[],N=(walks?.nodes||[]).slice(),fx=v=>+v.toFixed(2),km=l=>+(l.reduce((s,e)=>s+(e.crossing?0:e.length),0)/2000).toFixed(1),before=km(E);
  if(!cut?.e?.length||cut.n>E.length)return {walks:{nodes:N,edges:E.slice()},cut:0,dropped:0,pruned:0,km:[before,before]};

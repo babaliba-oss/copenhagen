@@ -20,7 +20,7 @@ function settleShape(a){
   if(typeof v==='number')a[k]=.5;else if(MIXED.has(k)){a[k]=.5;a[k]=null;}else{a[k]={};a[k]=[];a[k]='';a[k]=null;}a[k]=v;}
  return a;
 }
-const ROAD_EDGE_FIELDS=['_gi','fits','walled','zones','bounds','speed'],WALK_EDGE_FIELDS=['_gi','_room','_roomOf'],edgeFields=(e,keys)=>{for(const k of keys)if(!(k in e))e[k]=undefined;};
+const ROAD_EDGE_FIELDS=['_gi','fits','walled','zones','bounds','speed'],WALK_EDGE_FIELDS=['_gi','_room','_roomOf','wideRoom'],edgeFields=(e,keys)=>{for(const k of keys)if(!(k in e))e[k]=undefined;};
 const STANDING_PROBES=[3,6,10,15]; // metres ahead checked for a standing bus
 const NEXT_ONE=[null],NO_EDGES=[],REACH_P={x:0,z:0,heading:0}; // the next planned edge, passed to cornerSpeedLimit without a fresh array per car
 // Walker grid cells (mobility step): a 1024-slot hash of 1.5 m cells; collisions only cost a distance test.
@@ -231,9 +231,22 @@ export class Mobility {
  // A walker's place across the path: its own side distance to the right of the way it walks, halved where the
  // path is too narrow for it, and eased (round corners, onto a reversed edge) rather than jumped. Everybody used
  // to walk the line itself, so people walking together, or waiting at the same kerb, stood inside one another.
+ // A wide walk: a footway down the middle of a square or a pedestrian street, with e.wideRoom metres of drawn paving to
+ // its right (mobility.json walkWide, scripts/kerb-walks.mjs; attachWalkWide). The pavement polygons are only a strip along
+ // each footway, and everybody kept within 0.9 m of the line: the people on a square crossed it in single file
+ // (Amalienborg Slotsplads, 21 Dec 2026). On such a footway open ground counts as walkable too (walkable).
+ // How much further right than its own side a walker goes on a wide walk: its own share (by id) of the room, 1.5 m kept to
+ // the edge, and none of it within 10 m of the footway's ends, where it meets footways that have no room.
+ walkSpread(a){
+  const e=a.edge;if(!e||this.streetWalking)return 0;const room=e.wideRoom||0;
+  return room?(a.id*.7548776662%1)*(room-1.5)*Math.max(0,Math.min(1,a.s/10,(e.length-a.s)/10)):0;
+ }
  walkerPlace(a,p){
-  const rx=Math.cos(p.heading),rz=-Math.sin(p.heading);let side=a.yieldSide??(a.side||0)+(a.dodge||0); // dodge: a step aside for someone in the way (walkDodge); yieldSide: out of a coach's way (coachYield)
+  const rx=Math.cos(p.heading),rz=-Math.sin(p.heading),spread=a.yieldSide===undefined?this.walkSpread(a):0;let side=a.yieldSide??(a.side||0)+(a.dodge||0)+spread; // dodge: a step aside for someone in the way (walkDodge); yieldSide: out of a coach's way (coachYield)
   while(Math.abs(side)>.08&&!this.walkable(p.x+rx*side,p.z+rz*side,a.edge))side*=.5;
+  // Off the mapped line there are trees, lamp posts and statues to walk into: where one stands at the walker's place or a step and a half ahead, it keeps nearer the line.
+  if(spread>.3&&this.world.objects?.overlap){const fx=-Math.sin(p.heading),fz=-Math.cos(p.heading),S=this._walkBody||(this._walkBody={x:0,z:0,heading:0,halfWidth:.4,halfLength:.4});
+   for(let k=0;k<4&&side>(a.side||0)+.1;k++){S.x=p.x+rx*side;S.z=p.z+rz*side;let hit=this.world.objects.overlap(S);if(!hit){S.x+=fx*1.6;S.z+=fz*1.6;hit=this.world.objects.overlap(S);}if(!hit)break;side=Math.max(a.side||0,side-1.2);}}
   if(Math.abs(side)<=.08)side=0;
   const tx=rx*side,tz=rz*side,ox0=a.ox,oz0=a.oz;
   if(a.ox===undefined||!(this.dt>0)){a.ox=tx;a.oz=tz;}
@@ -317,7 +330,7 @@ export class Mobility {
  // at every "kerb" where a footway ran onto the carriageway or ground no pavement polygon covers (3,906 of 7,090 footways).
  walkable(x,z,edge){
   const v=this.groundKind(x,z);
-  return v===2||v===1&&(this.streetWalking||!!edge?.crossing)||v===3&&this.streetWalking;
+  return v===2||v===1&&(this.streetWalking||!!edge?.crossing)||v===3&&(this.streetWalking||edge?.wideRoom>0); // open ground beside a wide walk is the square's paving
  }
  safeWalkSegment(a,p,edge){
   const distance=hypot(p.x-a.x,p.z-a.z);if(distance>2)return false;

@@ -17,6 +17,17 @@ const RANGE=420,TRACK='track',KERB='kerb',KERB_IN='kerb-in',PARKED_ROW=2.3; // K
 // lane's line (a car is 0.9 m to a side, a rider 0.34). On a narrower street the riders would be in the cars' way, and in
 // the player's: the cars do not wait behind a cyclist, and a knocked-down cyclist is an offence. Such a street is not ridden.
 const ROOM=1.4;
+// From one street's line to the next's a rider rides a curve: it leaves its line LINK metres before the street's end and
+// joins the next street's line LINK metres in. Riders used to jump from the one to the other at every junction (a jump of
+// over a metre every 16 seconds of riding, 4.8 m on average, 17 m at the worst: a track 11 m out, the next street's 3 m).
+const LINK=6;
+const bez=(k,u,out)=>{const v=1-u,a=v*v*v,b=3*v*v*u,c=3*v*u*u,d=u*u*u;out.x=a*k.x0+b*k.xa+c*k.xb+d*k.x1;out.z=a*k.z0+b*k.za+c*k.zb+d*k.z1;
+ const dx=3*v*v*(k.xa-k.x0)+6*v*u*(k.xb-k.xa)+3*u*u*(k.x1-k.xb),dz=3*v*v*(k.za-k.z0)+6*v*u*(k.zb-k.za)+3*u*u*(k.z1-k.zb);out.heading=Math.atan2(-dx,-dz);return out;};
+const P4={x:0,z:0,heading:0}; // scratch point
+// A rider waits for a car across its way: the car's box, CAR_GROW wider and longer, holding the point 2 m or 4 m ahead on the
+// rider's line. They rode through the cars at every junction. After WAIT_MAX seconds it goes on regardless (a car left
+// standing on its line, a queue that does not move), and a rider beside a queue (ROOM) is not held: its line is clear.
+const CAR_GROW=.3,WAIT_MAX=5,LEFT_TURN=.7;
 export function lineOffset(l,e,s){if(typeof l==='number')return l/10;const n=l.length-1,i=Math.max(0,Math.min(n-1,Math.floor(s/10))),a=i*10,b=i===n-1?e.length:a+10,t=Math.max(0,Math.min(1,(s-a)/((b-a)||1)));return (l[i]+(l[i+1]-l[i])*t)/10;}
 export const trackOffset=(e,s)=>lineOffset(e.bikeLine,e,s);
 const least=l=>typeof l==='number'?l:Math.min(...l);
@@ -30,9 +41,9 @@ function deckProfile(e){const n=Math.ceil(e.length/STEP),out=new Float32Array(n+
 function deckY(e,s){const f=Math.max(0,Math.min(e.heights.length-1,s/STEP)),i=Math.floor(f),a=e.heights[i],b=e.heights[Math.min(i+1,e.heights.length-1)];return a!==a?(b!==b||f-i<.5?null:b):b!==b?(f-i<.5?a:null):a+(b-a)*(f-i);} // NaN: the ground
 
 export class CityCyclists{
- constructor(roads,world,count=36,random=Math.random,{parked=null,walks=null,decks=raisedDecks()}={}){ // parked(x,z,r): boxes of the parked cars near a point ({x,z,heading,halfWidth,halfLength}; parked-cars.js near()); walks: the full footway graph (mobility.json), for the way onto a raised deck
-  this.roads=roads;this.world=world;this.random=random;this.offsets=new Map();this.parked=parked;
-  this.riders=Array.from({length:count},(_,id)=>({id,travelMode:'bike',halfWidth:.34,halfLength:.9,x:1e6,z:1e6,heading:0,speed:0,cruise:4.2+random()*1.8,phase:random()*6,route:null,leg:0,s:0,deckY:null}));
+ constructor(roads,world,count=36,random=Math.random,{parked=null,walks=null,decks=raisedDecks(),cars=null}={}){ // cars(): the traffic's cars ({x,z,heading,edge,knocked,halfWidth,halfLength}; mobility.cars), for carAt; // parked(x,z,r): boxes of the parked cars near a point ({x,z,heading,halfWidth,halfLength}; parked-cars.js near()); walks: the full footway graph (mobility.json), for the way onto a raised deck
+  this.roads=roads;this.world=world;this.random=random;this.offsets=new Map();this.parked=parked;this.cars=cars;
+  this.riders=Array.from({length:count},(_,id)=>({id,travelMode:'bike',halfWidth:.34,halfLength:.9,x:1e6,z:1e6,heading:0,speed:0,cruise:4.2+random()*1.8,phase:random()*6,route:null,leg:0,s:0,deckY:null,link:null,wait:0}));
   this.links=new Map();this.linkList=[];if(walks&&decks?.length)for(const d of decks)this.linkDeck(d,walks);
  }
  // Raised decks (terrain.js, quay.js findRaisedDecks: Cykelslangen) are cycle ways the car graph does not have: each is
@@ -101,31 +112,72 @@ export class CityCyclists{
    if(d<200&&player.heading!==undefined){const fx=-Math.sin(player.heading),fz=-Math.cos(player.heading);if(((m[0]-player.x)*fx+(m[1]-player.z)*fz)/d>.2)continue;} // not popping up ahead
    if(this.visibilityTest&&d<260&&tries<30&&this.visibilityTest({x:m[0],z:m[1]}))continue; // nor anywhere else the camera looks
    const route=[e];let total=e.length,cur=e;
-   while(total<700){const next=this.onward(cur,(this.roads.outgoing[cur.to]||[]).map(i=>typeof i==='number'?E[i]:i).filter(n=>n.to!==cur.from&&n.length>4&&!n.crossing&&this.offset(n)!==null));if(!next.length)break;cur=this.pick(next);route.push(cur);total+=cur.length;}
-   r.route=route;r.leg=0;r.s=s0;r.speed=r.cruise*.8;return true;
+   while(total<700){const next=this.onward(cur,this.keepRight(cur,(this.roads.outgoing[cur.to]||[]).map(i=>typeof i==='number'?E[i]:i).filter(n=>n.to!==cur.from&&n.length>4&&!n.crossing&&this.offset(n)!==null)));if(!next.length)break;cur=this.pick(next);route.push(cur);total+=cur.length;}
+   r.route=route;r.leg=0;r.s=s0;r.speed=r.cruise*.8;r.link=null;r.wait=0;return true;
   }
   r.route=null;return false;
  }
  // visibilityTest: set by main.js (the camera frustum, as for the traffic); without one, anything within 160 m counts as seen.
  visible(r,player){const d=hypot(r.x-player.x,r.z-player.z);return d<RANGE&&(this.visibilityTest?d<12||this.visibilityTest(r):d<160);}
  extend(r){const E=this.roads.edges,cur=r.route.at(-1),out=(this.roads.outgoing[cur.to]||[]).map(i=>typeof i==='number'?E[i]:i).filter(n=>n.length>4&&!n.crossing),on=out.filter(n=>n.to!==cur.from),usual=on.filter(n=>this.offset(n)!==null);
-  const list=this.onward(cur,usual.length?usual:on.length?on:out);if(!list.length)return false;r.route.push(this.pick(list));return true;}
+  const list=this.onward(cur,this.keepRight(cur,usual.length?usual:on.length?on:out));if(!list.length)return false;r.route.push(this.pick(list));return true;}
+ // The ways on that are not a left turn or a turn back, if there is one: a rider turning left rode a curve across the
+ // junction through the cars waiting in it (a cyclist here turns left in two stages, along the kerb). Left: the next
+ // street's start more than LEFT_TURN radians to the left of this one's end.
+ keepRight(cur,list){
+  if(list.length<2||cur.cycleOnly)return list;const a=cur.points.at(-2),b=cur.points.at(-1),dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz)||1;
+  const ok=list.filter(n=>{if(n.cycleOnly)return true;const p=n.points[0],q=n.points[1],ex=q[0]-p[0],ez=q[1]-p[1],m=hypot(ex,ez)||1,dot=(dx*ex+dz*ez)/(l*m),right=(-dz*ex+dx*ez)/(l*m);return right>=0?dot>-.9:dot>Math.cos(LEFT_TURN);});
+  return ok.length?ok:list;
+ }
  // The next street: by the cyclists counted on it where counts are known (cycle-only deck links count as busy), else any.
  pick(list){return list.every(e=>e.bikeTraffic===undefined)?list[Math.floor(this.random()*list.length)]:weightedPick(list,e=>e.bikeTraffic??BUSY_BIKES,this.random);}
+ // Is the point in a car's box (CAR_GROW grown)? The cars driving, not the parked ones (throughParked keeps the lines clear of those).
+ carAt(x,z){
+  const cars=this._cars;if(!cars)return false;
+  for(let i=0;i<cars.length;i++){const c=cars[i];if(!c.edge)continue;const dx=x-c.x,dz=z-c.z;if(dx>6||dx<-6||dz>6||dz<-6)continue;
+   const hx=-Math.sin(c.heading),hz=-Math.cos(c.heading),f=dx*hx+dz*hz,l=dx*hz-dz*hx;if(f<(c.halfLength??2.2)+CAR_GROW&&f>-(c.halfLength??2.2)-CAR_GROW&&l<(c.halfWidth??1)+CAR_GROW&&l>-(c.halfWidth??1)-CAR_GROW)return true;}
+  return false;
+ }
+ // The speed a rider aims for: none while the player is right ahead, or (for WAIT_MAX seconds at most) a car is across its way.
+ aim(r,dt,playerAhead,carAhead){
+  if(carAhead&&r.wait<WAIT_MAX)r.wait+=dt;else if(!carAhead)r.wait=0;
+  return playerAhead||carAhead&&r.wait<WAIT_MAX?0:r.cruise;
+ }
  snapshot(){return this.riders.filter(r=>!r.playerTaken&&r.route).map(({id,x,z,heading,speed,deckY})=>({id,x,z,heading,speed,deckY}));}
  step(dt,player){
   if(!player)return;
+  this._cars=this.cars?this.cars():null;
   for(const r of this.riders){
    if(r.knockdown||r.playerTaken){r.speed=0;continue;}
    if(!r.route||hypot(r.x-player.x,r.z-player.z)>RANGE){if(!this.spawn(r,player)){r.x=r.z=1e6;r.deckY=null;continue;}}
-   const e=r.route[r.leg],s4=Math.min(e.length,r.s+4);
-   const ahead=routePoint(e,s4,this.across(e,s4)),blocked=hypot(ahead.x-player.x,ahead.z-player.z)<3&&(player.deckY!=null)===(r.deckY!=null); // the player under the deck (or on it, the rider below) is no one in the way
-   r.speed+=Math.max(-5*dt,Math.min(1.5*dt,(blocked?0:r.cruise)-r.speed));
-   r.s+=r.speed*dt;
-   // End of the route: out of sight the rider is re-spawned elsewhere; in sight it rides on (the route is extended), so
-   // nobody vanishes in the middle of a junction. A dead end in sight: wait there until the camera has turned away.
-   if(r.s>=e.length){if(r.leg+1>=r.route.length&&(this.visible(r,player)?!this.extend(r):true)){if(this.visible(r,player)){r.s=e.length;r.speed=0;}else{r.route=null;continue;}}else{r.s-=e.length;r.leg++;if(r.leg>8){r.route.splice(0,r.leg);r.leg=0;}}}
-   const cur=r.route[r.leg],p=routePoint(cur,r.s,this.across(cur,r.s));r.x=p.x;r.z=p.z;r.heading=p.heading;r.phase+=r.speed*dt*2.2;
+   const e=r.route[r.leg];
+   if(r.link){ // on the curve to the next street's line (r.leg is that street already)
+    const k=r.link,ahead=bez(k,Math.min(1,k.u+4/k.len),P4),blocked=hypot(ahead.x-player.x,ahead.z-player.z)<3&&player.deckY==null;
+    r.speed+=Math.max(-5*dt,Math.min(1.5*dt,this.aim(r,dt,blocked,false)-r.speed));k.u+=r.speed*dt/k.len; // no waiting for cars here: a rider standing in the junction is in everybody's way
+    if(k.u<1){const p=bez(k,k.u,P4);r.x=p.x;r.z=p.z;r.heading=p.heading;r.phase+=r.speed*dt*2.2;r.deckY=null;continue;}
+    r.s=k.s1+(k.u-1)*k.len;r.link=null;
+   }else{
+    const s4=Math.min(e.length,r.s+4);
+    const ahead=routePoint(e,s4,this.across(e,s4),undefined,undefined,P4),blocked=hypot(ahead.x-player.x,ahead.z-player.z)<3&&(player.deckY!=null)===(r.deckY!=null); // the player under the deck (or on it, the rider below) is no one in the way
+    let car=r.deckY==null&&this.carAt(ahead.x,ahead.z);
+    if(!car&&r.deckY==null){const s2=Math.min(e.length,r.s+2),near=routePoint(e,s2,this.across(e,s2),undefined,undefined,P4);car=this.carAt(near.x,near.z);}
+    r.speed+=Math.max(-5*dt,Math.min(1.5*dt,this.aim(r,dt,blocked,car)-r.speed));
+    r.s+=r.speed*dt;
+    // Near the street's end: onto the curve to the next street's line (the route is extended first when it ends here in sight).
+    const b=Math.min(LINK,e.length/2);
+    if(r.s>=e.length-b&&r.s<e.length&&!e.heights){
+     if(r.leg+1>=r.route.length&&this.visible(r,player))this.extend(r);
+     const n=r.route[r.leg+1];
+     if(n&&!n.heights){const s1=Math.min(LINK,n.length/2),p0=routePoint(e,r.s,this.across(e,r.s),undefined,undefined,P4),x0=p0.x,z0=p0.z,h0=p0.heading,p1=routePoint(n,s1,this.across(n,s1),undefined,undefined,P4),d=hypot(p1.x-x0,p1.z-z0);
+      if(d>.3&&d<60){const h=d/3,k=r.link={x0,z0,xa:x0-Math.sin(h0)*h,za:z0-Math.cos(h0)*h,xb:p1.x+Math.sin(p1.heading)*h,zb:p1.z+Math.cos(p1.heading)*h,x1:p1.x,z1:p1.z,len:d,u:0,s1};
+       let len=0,px=x0,pz=z0;for(let q=1;q<=8;q++){const c=bez(k,q/8,P4);len+=hypot(c.x-px,c.z-pz);px=c.x;pz=c.z;}k.len=Math.max(d,len); // the curve's own length, so the speed along it is the rider's
+       r.leg++;if(r.leg>8){r.route.splice(0,r.leg);r.leg=0;}r.x=x0;r.z=z0;r.heading=h0;r.phase+=r.speed*dt*2.2;r.deckY=null;continue;}}
+    }
+    // End of the route: out of sight the rider is re-spawned elsewhere; in sight it rides on (the route is extended), so
+    // nobody vanishes in the middle of a junction. A dead end in sight: wait there until the camera has turned away.
+    if(r.s>=e.length){if(r.leg+1>=r.route.length&&(this.visible(r,player)?!this.extend(r):true)){if(this.visible(r,player)){r.s=e.length;r.speed=0;}else{r.route=null;continue;}}else{r.s-=e.length;r.leg++;if(r.leg>8){r.route.splice(0,r.leg);r.leg=0;}}}
+   }
+   const cur=r.route[r.leg],p=routePoint(cur,r.s,this.across(cur,r.s),undefined,undefined,P4);r.x=p.x;r.z=p.z;r.heading=p.heading;r.phase+=r.speed*dt*2.2;
    r.deckY=cur.heights?deckY(cur,r.s):null; // up on a raised deck: its height (drawn there by cyclists.js)
   }
  }
