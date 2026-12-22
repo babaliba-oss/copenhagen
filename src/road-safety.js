@@ -41,6 +41,18 @@ export function markWalledLanes(edges,list,REACH=.9+.3){
   if(hit){e.fits=false;e.walled=true;n++;}}
  return n;
 }
+// Lanes the robot driver could not get a car through (robot-driver.js; spots: [x, z] on the lane's own line where it stood
+// still, public/cities/<city>/shut-lanes.json) are not driven either: there the game's cars went through a house corner or
+// a tree that stops the player. An edge whose offset line passes within REACH of a spot is marked like a walled one.
+export function markShutLanes(edges,spots,REACH=.8){
+ let n=0;
+ for(const e of edges){if(e.fits===false)continue;const lane=e.lane||0;let hit=false;
+  for(let i=1;i<e.points.length&&!hit;i++){const a=e.points[i-1],b=e.points[i],L=hypot(b[0]-a[0],b[1]-a[1])||1,ox=-(b[1]-a[1])/L*lane,oz=(b[0]-a[0])/L*lane,ax=a[0]+ox,az=a[1]+oz,bx=b[0]+ox,bz=b[1]+oz;
+   for(const [x,z] of spots){if(x<Math.min(ax,bx)-REACH||x>Math.max(ax,bx)+REACH||z<Math.min(az,bz)-REACH||z>Math.max(az,bz)+REACH)continue;
+    const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0;if(hypot(x-ax-dx*t,z-az-dz*t)<REACH){hit=true;break;}}}
+  if(hit){e.fits=false;e.walled=true;n++;}}
+ return n;
+}
 // Separating-axis test for the conservative vehicle footprints. This covers
 // cross traffic as well as a car directly ahead, so turns cannot stack cars.
 export {trafficFootprintsOverlap} from './contact-geometry.js';

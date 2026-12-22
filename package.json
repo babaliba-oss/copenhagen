@@ -18,6 +18,7 @@
     "city:terrain": "node scripts/city-terrain.mjs",
     "city:furniture": "node scripts/mapillary-features.mjs",
     "furniture:check": "node scripts/furniture-check.mjs",
+    "robot:drive": "node scripts/robot-drive.mjs",
     "cities:readme": "node scripts/cities-readme.mjs",
     "extension:route": "node scripts/define-extension-route.mjs",
     "extension:fetch": "node scripts/fetch-extension.mjs",

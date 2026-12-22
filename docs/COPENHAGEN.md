@@ -350,6 +350,35 @@ moves nothing. tests/furniture-off-tracks.test.mjs.
 - Rerun for this, in the pipeline's order: kk-islands, kerb-rows, bike-lines, furniture-off-tracks (moved nothing),
   furniture-ground, indoor-items, shelter-walks, kerb-walks (walkerCut and walkWide came out the same).
 
+**The robot driver (2026-12-22, evening).** Daniel, of bikenyc.netlify.app's "robot cyclist that rode around looking
+for places to get stuck": "how do we mimic this?", and "proceed with the rest". `src/robot-driver.js` drives every
+traffic lane inside the map with the car's own driving step (`driveStep`) and the colliders the player's car meets,
+keeping to the line a car keeps on that lane (`routePoint` with the lane's offset), at 7 m/s with a point 4.5 m ahead
+to steer at. Where it makes no way for 1.2 s it notes the place, what stands there (`world.objects.overlap`, the
+footprints), whether the lane's own line runs into a house or only the car's side meets it, and whether the game's
+traffic drives that lane (`trafficDrives`: the traffic's own fit test). Then it is set down on the line past the thing
+and drives on. It sees the solid world only: no traffic, parked cars or people.
+- Run it: `npm run robot:drive` (scripts/robot-drive.mjs; the dev server must be up), or in the game's console
+  `await openCityDrive.robotDrive()` (loaded only when called: no player downloads it). tests/robot-driver.test.mjs.
+- First run, today's map: **11,293 lanes, 386.7 km, 47 to 66 s** on the test machine. 682 places where a lane is shut
+  (661 by a house footprint: courtyard lanes and gateways), **672 of them on lanes the traffic's own test already
+  rejects**, so no car drives there. 77 more where the robot ran wide in a bend tighter than the car turns. Furniture:
+  none (the earlier furniture rounds hold); trees: 3.
+- **Ten places where the game's cars drove through what stops the player**: a house in the lane on Wildersgade (five
+  lanes meet it) and on Blegdamsvej, house corners on Alléen, Danas Plads, Henrik Gerners Plads and one unnamed lane,
+  the city model's own footprints on Skindergade and Mandalsgade (a 3 m piece 24.6 m high), a tree on Kanonbådsvej
+  and on Sjællandsgade. Why traffic took them: its test is a narrower outline every 2 m against the footprints traffic
+  knows; the player's car is wider and also meets the city model's footprints and the trees.
+- What is done about them: `public/cities/copenhagen/shut-lanes.json` holds the ten spots (on the lane's own line), and
+  a lane that passes within 0.8 m of one is marked as not fitting, like a lane through a drawn wall
+  (`markShutLanes` in road-safety.js, called beside `markWalledLanes`; the police route round it too): 10 lanes. The
+  run after it finds none. To write the list again: `npm run robot:drive -- copenhagen --write` (boots with `?noshut`,
+  so the list itself does not hide what it lists), then once more without `--write`.
+- Not done: whether each of the ten is a fault of the footprint (a gateway that should be open) or of the lane was
+  not judged one by one; shutting the lane is right either way for what is drawn. The job route's own graph
+  (game.js) judges walls by itself and was not changed: in the picture taken at Wildersgade the purple line runs up
+  to the house's wall, which was not looked into. The 1760 map has not been driven.
+
 **A patch under the cars, the view from above made one picture, and windows on the plain shells (2026-12-22,
 evening).** Daniel, from his phone, of the round below: "shadow looks like a spoiler", "can we make the top view nicer?
 it looks unfinished, comic", "some buildings are just... sad" (Christiansborg, a grey slab with black rectangles).

@@ -1,6 +1,6 @@
 // Pure simulation: routes come from Helsinki's measured mobility network.
 import {crashImpulse,knockCar,stepKnocked,playerSpeedAfter,REST_RECYCLE_AFTER} from './crash-physics.js';
-import {vehicleFitsRoad,safeVehicleSegment,trafficFootprintsOverlap,markWalledLanes} from './road-safety.js';
+import {vehicleFitsRoad,safeVehicleSegment,trafficFootprintsOverlap,markWalledLanes,markShutLanes} from './road-safety.js';
 import {cornerSpeedLimit,edgeCruise,approachCruise,edgeTopSpeed,carLane} from './traffic-driving.js';
 import {sweptContact} from './contact-geometry.js';
 import {annotateJunctions,annotateCrossings,annotateTramRelations,annotateTramSignals,signalGreen as phaseGreen,tramThreat,boxesOverlap,carBox,oncomingPasses,CAR_HALF_LENGTH} from './lane-model.js';
@@ -139,6 +139,7 @@ export class Mobility {
   this.walkSpawn=walkSpawn;this.walkRecycle=walkRecycle;this.streetWalking=streetWalking; /* 1760: no pavements, people walk in the street (walkable) and give way to coaches (coachYield) */this.spawnBudget=6;this.spawnWork=Infinity;this.fitWork=Infinity; // walkers appear within walkSpawn m of the player and are recycled past walkRecycle
   this.roads=prepareGraph(data.roads);this.walks=prepareGraph(data.walks);this.signals=data.signals;this.signalControl=annotateJunctions(this.roads,data.signals||[]);annotateCrossings(this.walks,this.signalControl);this.signalAxes=this.signalControl.axes;this.world=world;this.random=random;this.time=0;this.collisions=0;this.externalObstacles=[];this.externalBodies=[];this.externalVehicles=[];this.trams=null;this.edgeCars=new Map();this.boxCars=new Map();this.approaching=new Map();
   if(world?.laneWalls)this.walledLanes=markWalledLanes(this.roads.edges,world.laneWalls); // lanes through a wall the model draws on the road (road-walls.json) are routed round
+  if(world?.shutLanes?.length)this.shutLanes=markShutLanes(this.roads.edges,world.shutLanes); // and the lanes the robot driver could not get a car through (shut-lanes.json)
   // What step() and spawn() work out per edge later (fits, conflict zones, walkers' room...) has its field from the start: each first
   // one added gave that edge a new shape mid-game, and the optimised code reading edges was thrown out ('wrong map').
   this.weighted=attachTraffic(this.roads.edges,data);attachSpeedLimits(this.roads.edges,data);
