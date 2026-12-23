@@ -176,7 +176,7 @@ test('wall edges are cut where the ground bends, and the wall mesh only has the 
 test('the game builds its walls that way: the list is loaded, the edges fitted, the mesh lifted and not cut',async()=>{
  const {readFileSync}=await import('node:fs'),sea=readFileSync(new URL('../src/sea.js',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  assert.match(sea,/const wallEdges=hasTerrain\(\)\?fitEdgesToGround\(edges\.map\(e=>e\.kind==='bare'\?\{\.\.\.e,kind:'park'\}:e\),groundAt\):edges;/,'and a bare bank\'s rim stands at street level there');assert.match(sea,/buildQuayGeometry\(wallEdges,/);assert.match(sea,/const draped=drapeGeometry\(geometry,\{maxEdge:0\}\)/);
- assert.match(main,/'annexes\.json','quay-shores\.json'\]/,'fetched ahead with the other city files');
+ assert.match(main,/'facades\.json','quay-shores\.json','rails\.json'/,'fetched ahead with the other city files');
  assert.ok(main.indexOf('data.hardShores=keys')>0&&main.indexOf('data.hardShores=keys')<main.indexOf('sea=createSea(data.water,data,'),'known before the waterfront is built');
 });
 
