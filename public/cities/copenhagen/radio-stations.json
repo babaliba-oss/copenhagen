@@ -1,146 +1,6 @@
 {
-"source": "Recordings in the public domain or under CC0 / CC BY / CC BY-SA, streamed from the Internet Archive (and one from Wikimedia Commons); compiled and checked 2026-10-18; two songs sung in Finnish left Hygge Folk on 2026-12-15. Each track lists its licence and source page for attribution.",
+"source": "Recordings in the public domain or under CC0 / CC BY / CC BY-SA, streamed from the Internet Archive (and one from Wikimedia Commons); compiled and checked 2026-10-18; Hygge Folk (Danish folk songs) left on 2026-12-23, and Nyhavn Jazz moved to the front. Each track lists its licence and source page for attribution.",
 "stations": [
-{
-"id": "folk",
-"name": "Hygge Folk",
-"genre": "Danish folk, quiet and instrumental",
-"tracks": [
-{
-"title": "The Holiday",
-"artist": "So I'm An Islander (Søren Nissen Jørgensen)",
-"url": "https://archive.org/download/TheHoliday/02%20The%20Holiday.mp3",
-"licence": "CC BY-SA 3.0",
-"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-"source": "https://archive.org/details/TheHoliday",
-"seconds": 353
-},
-{
-"title": "Om Bach Æ Larij (Behind the Barn)",
-"artist": "So I'm An Islander (Søren Nissen Jørgensen)",
-"url": "https://archive.org/download/OmBachAELarijBehindTheBarn/06%20Om%20Bach%20%C3%86%20Larij%20%28Behind%20The%20Barn%29.mp3",
-"licence": "CC BY-SA 3.0",
-"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-"source": "https://archive.org/details/OmBachAELarijBehindTheBarn",
-"seconds": 361
-},
-{
-"title": "I'll Return to This Place",
-"artist": "So I'm An Islander (Søren Nissen Jørgensen)",
-"url": "https://archive.org/download/13IllReturnToThisPlace/13%20I%27ll%20Return%20To%20This%20Place.mp3",
-"licence": "CC BY-SA 3.0",
-"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-"source": "https://archive.org/details/13IllReturnToThisPlace",
-"seconds": 215
-},
-{
-"title": "Syv Baune Brænne (Seven Beacons Burning)",
-"artist": "So I'm An Islander (Søren Nissen Jørgensen)",
-"url": "https://archive.org/download/SyvBauneBraenneSevenBeaconsBurning/02%20Syv%20Baune%20Br%C3%A6nne%20%28Seven%20Beacons%20Burning%29.mp3",
-"licence": "CC BY-SA 3.0",
-"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-"source": "https://archive.org/details/SyvBauneBraenneSevenBeaconsBurning",
-"seconds": 313
-},
-{
-"title": "Augusta",
-"artist": "So I'm An Islander (Søren Nissen Jørgensen)",
-"url": "https://archive.org/download/Augusta/02%20Augusta.mp3",
-"licence": "CC BY-SA 3.0",
-"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-"source": "https://archive.org/details/Augusta",
-"seconds": 309
-}
-]
-},
-{
-"id": "klassisk",
-"name": "Kanal Klassisk",
-"genre": "Grieg, Mozart, Kuhlau and friends",
-"tracks": [
-{
-"title": "Grieg: Peer Gynt Suite No. 1 – Morning Mood",
-"artist": "Czech National Symphony Orchestra (Musopen)",
-"url": "https://archive.org/download/MusopenCollectionAsFlac/Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-01-Morning.mp3",
-"licence": "Public Domain (PDM 1.0)",
-"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
-"source": "https://archive.org/details/MusopenCollectionAsFlac",
-"seconds": 229
-},
-{
-"title": "Mozart: The Marriage of Figaro – Overture",
-"artist": "Czech National Symphony Orchestra (Musopen)",
-"url": "https://archive.org/download/MusopenCollectionAsFlac/Mozart_MarriageOfFigaro/WolfgangAmadeusMozart-MarriageOfFigaro.mp3",
-"licence": "Public Domain (PDM 1.0)",
-"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
-"source": "https://archive.org/details/MusopenCollectionAsFlac",
-"seconds": 241
-},
-{
-"title": "Chopin: Nocturne in E-flat major, Op. 9 No. 2",
-"artist": "Musopen (performer uncredited)",
-"url": "https://archive.org/download/musopen-chopin/Nocturne%20Op.%209%20no.%202%20in%20E%20flat%20major.mp3",
-"licence": "CC0 1.0",
-"licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-"source": "https://archive.org/details/musopen-chopin",
-"seconds": 276
-},
-{
-"title": "Grieg: Peer Gynt Suite No. 1 – Anitra's Dance",
-"artist": "Czech National Symphony Orchestra (Musopen)",
-"url": "https://archive.org/download/MusopenCollectionAsFlac/Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-03-AnitrasDream.mp3",
-"licence": "Public Domain (PDM 1.0)",
-"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
-"source": "https://archive.org/details/MusopenCollectionAsFlac",
-"seconds": 239
-},
-{
-"title": "Mendelssohn: Symphony No. 4 'Italian' – IV. Saltarello",
-"artist": "Czech National Symphony Orchestra (Musopen)",
-"url": "https://archive.org/download/MusopenCollectionAsFlac/Mendelssohn_ItalianSymphony/FelixMendelssohn-SymphonyNo.4InAMajorOp.90italian-04-Saltarellopresto.mp3",
-"licence": "Public Domain (PDM 1.0)",
-"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
-"source": "https://archive.org/details/MusopenCollectionAsFlac",
-"seconds": 367
-},
-{
-"title": "Grieg: Peer Gynt Suite No. 1 – Åse's Death",
-"artist": "Czech National Symphony Orchestra (Musopen)",
-"url": "https://archive.org/download/MusopenCollectionAsFlac/Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-02-AasesDeath.mp3",
-"licence": "Public Domain (PDM 1.0)",
-"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
-"source": "https://archive.org/details/MusopenCollectionAsFlac",
-"seconds": 273
-},
-{
-"title": "Mozart: The Magic Flute – Overture",
-"artist": "Czech National Symphony Orchestra (Musopen)",
-"url": "https://archive.org/download/MusopenCollectionAsFlac/Mozart_MagicFluteOverture/WolfgangAmadeusMozart-MagicFluteOverture.mp3",
-"licence": "Public Domain (PDM 1.0)",
-"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
-"source": "https://archive.org/details/MusopenCollectionAsFlac",
-"seconds": 400
-},
-{
-"title": "Kuhlau: Trio No. 1 for three flutes, Op. 86",
-"artist": "Marina Otín Montaner, Rafael Adobas & Paola Carcasona (ESMUC)",
-"url": "https://upload.wikimedia.org/wikipedia/commons/c/c1/Kuhlau_Trio_op.86_n1_Esmuc.ogg",
-"licence": "CC BY-SA 4.0",
-"licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
-"source": "https://commons.wikimedia.org/wiki/File:Kuhlau_Trio_op.86_n1_Esmuc.ogg",
-"seconds": 397
-},
-{
-"title": "Grieg: Peer Gynt Suite No. 1 – In the Hall of the Mountain King",
-"artist": "Czech National Symphony Orchestra (Musopen)",
-"url": "https://archive.org/download/MusopenCollectionAsFlac/Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-04-InTheHallOfTheMountainKing.mp3",
-"licence": "Public Domain (PDM 1.0)",
-"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
-"source": "https://archive.org/details/MusopenCollectionAsFlac",
-"seconds": 154
-}
-]
-},
 {
 "id": "jazz",
 "name": "Nyhavn Jazz",
@@ -271,6 +131,94 @@
 "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
 "source": "https://archive.org/details/jamendo-114064",
 "seconds": 302
+}
+]
+},
+{
+"id": "klassisk",
+"name": "Kanal Klassisk",
+"genre": "Grieg, Mozart, Kuhlau and friends",
+"tracks": [
+{
+"title": "Grieg: Peer Gynt Suite No. 1 – Morning Mood",
+"artist": "Czech National Symphony Orchestra (Musopen)",
+"url": "https://archive.org/download/MusopenCollectionAsFlac/Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-01-Morning.mp3",
+"licence": "Public Domain (PDM 1.0)",
+"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+"source": "https://archive.org/details/MusopenCollectionAsFlac",
+"seconds": 229
+},
+{
+"title": "Mozart: The Marriage of Figaro – Overture",
+"artist": "Czech National Symphony Orchestra (Musopen)",
+"url": "https://archive.org/download/MusopenCollectionAsFlac/Mozart_MarriageOfFigaro/WolfgangAmadeusMozart-MarriageOfFigaro.mp3",
+"licence": "Public Domain (PDM 1.0)",
+"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+"source": "https://archive.org/details/MusopenCollectionAsFlac",
+"seconds": 241
+},
+{
+"title": "Chopin: Nocturne in E-flat major, Op. 9 No. 2",
+"artist": "Musopen (performer uncredited)",
+"url": "https://archive.org/download/musopen-chopin/Nocturne%20Op.%209%20no.%202%20in%20E%20flat%20major.mp3",
+"licence": "CC0 1.0",
+"licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+"source": "https://archive.org/details/musopen-chopin",
+"seconds": 276
+},
+{
+"title": "Grieg: Peer Gynt Suite No. 1 – Anitra's Dance",
+"artist": "Czech National Symphony Orchestra (Musopen)",
+"url": "https://archive.org/download/MusopenCollectionAsFlac/Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-03-AnitrasDream.mp3",
+"licence": "Public Domain (PDM 1.0)",
+"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+"source": "https://archive.org/details/MusopenCollectionAsFlac",
+"seconds": 239
+},
+{
+"title": "Mendelssohn: Symphony No. 4 'Italian' – IV. Saltarello",
+"artist": "Czech National Symphony Orchestra (Musopen)",
+"url": "https://archive.org/download/MusopenCollectionAsFlac/Mendelssohn_ItalianSymphony/FelixMendelssohn-SymphonyNo.4InAMajorOp.90italian-04-Saltarellopresto.mp3",
+"licence": "Public Domain (PDM 1.0)",
+"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+"source": "https://archive.org/details/MusopenCollectionAsFlac",
+"seconds": 367
+},
+{
+"title": "Grieg: Peer Gynt Suite No. 1 – Åse's Death",
+"artist": "Czech National Symphony Orchestra (Musopen)",
+"url": "https://archive.org/download/MusopenCollectionAsFlac/Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-02-AasesDeath.mp3",
+"licence": "Public Domain (PDM 1.0)",
+"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+"source": "https://archive.org/details/MusopenCollectionAsFlac",
+"seconds": 273
+},
+{
+"title": "Mozart: The Magic Flute – Overture",
+"artist": "Czech National Symphony Orchestra (Musopen)",
+"url": "https://archive.org/download/MusopenCollectionAsFlac/Mozart_MagicFluteOverture/WolfgangAmadeusMozart-MagicFluteOverture.mp3",
+"licence": "Public Domain (PDM 1.0)",
+"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+"source": "https://archive.org/details/MusopenCollectionAsFlac",
+"seconds": 400
+},
+{
+"title": "Kuhlau: Trio No. 1 for three flutes, Op. 86",
+"artist": "Marina Otín Montaner, Rafael Adobas & Paola Carcasona (ESMUC)",
+"url": "https://upload.wikimedia.org/wikipedia/commons/c/c1/Kuhlau_Trio_op.86_n1_Esmuc.ogg",
+"licence": "CC BY-SA 4.0",
+"licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+"source": "https://commons.wikimedia.org/wiki/File:Kuhlau_Trio_op.86_n1_Esmuc.ogg",
+"seconds": 397
+},
+{
+"title": "Grieg: Peer Gynt Suite No. 1 – In the Hall of the Mountain King",
+"artist": "Czech National Symphony Orchestra (Musopen)",
+"url": "https://archive.org/download/MusopenCollectionAsFlac/Greig_PeerGynt/EdvardGrieg-PeerGyntSuiteNo.1Op.46-04-InTheHallOfTheMountainKing.mp3",
+"licence": "Public Domain (PDM 1.0)",
+"licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+"source": "https://archive.org/details/MusopenCollectionAsFlac",
+"seconds": 154
 }
 ]
 },

@@ -14,7 +14,9 @@ const person=(extra={})=>({id:1,x:0,z:0,heading:Math.PI/2,speed:1,edge:{},...ext
 
 test('severity follows the hitter\'s mass and speed: stumble, knocked down, thrown',()=>{
  const lv=(h,v)=>impactSeverity(h,v).level;
- assert.equal(lv('car',1.5),'stumble');assert.equal(lv('car',4),'down');assert.equal(lv('car',10),'thrown');
+ assert.equal(lv('traffic',1.5),'stumble');assert.equal(lv('car',4),'down');assert.equal(lv('car',10),'thrown');
+ // the player's car knocks down from walking pace (the gate for any hit is 1.2 m/s): among people standing close it never gets faster
+ assert.equal(lv('car',1.05),'stumble');assert.equal(lv('car',1.2),'down');assert.equal(lv('car',1.5),'down');assert.equal(lv('police',1.5),'stumble');
  assert.equal(lv('bus',4),'down');assert.equal(lv('bus',6),'thrown');assert.equal(lv('tram',6),'thrown');
  // Bikes, e-scooters and people on foot are light: at worst a knock-down, never a throw.
  for(const h of ['bicycle','scooter','walker'])for(const v of [1,3,6,9])assert.notEqual(lv(h,v),'thrown',`${h} at ${v} m/s`);
@@ -30,7 +32,7 @@ test('severity follows the hitter\'s mass and speed: stumble, knocked down, thro
 });
 
 test('a stumble: pushed back a step, an angry gesture at the driver, back on the path in a few seconds',()=>{
- const sim=new ImpactSystem(),a=person(),sev=sim.hit(a,{x:0,z:3,heading:0,speed:1.6},{kind:'car'});
+ const sim=new ImpactSystem(),a=person(),sev=sim.hit(a,{x:0,z:3,heading:0,speed:1.6},{kind:'traffic'});
  assert.equal(sev.level,'stumble');assert.equal(a.knockdown.phase,'stagger');
  let maxPush=0,waved=false;for(let t=0;t<12&&a.knockdown;t+=1/30){sim.step(1/30);if(a.knockdown){const b=a.knockdown.body;maxPush=Math.max(maxPush,Math.hypot(b.x-a.x,b.z-a.z));waved||=a.pose==='wave';}}
  assert.ok(maxPush>.2&&maxPush<1.6,`pushed ${maxPush.toFixed(2)} m`);assert.ok(waved,'shakes a fist');assert.equal(a.knockdown,undefined);assert.equal(a.pose,undefined,'pose restored');

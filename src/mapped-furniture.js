@@ -51,31 +51,58 @@ export function bringAshore(items,{wet,deck=()=>false,blocked=()=>false,reach=3,
   it.x=+to[0].toFixed(2);it.z=+to[1].toFixed(2);it.bare=it.mb;moved++;out.push(it);} // bare (furniture.json) held for the mapped spot, mb for where it is moved (scripts/furniture-ground.mjs)
  return {items:out,moved,dropped};
 }
+// The nearest point on an outline of `index` (a SpatialIndex of polygons) within r metres (r up to 10): {x,z,d} and the
+// piece of outline it lies on (ax,az,bx,bz), else null.
+function edgeOf(index,x,z,r){let best=null,d=r;const seen=new Set();for(const [a,b] of [[0,0],[10,0],[-10,0],[0,10],[0,-10]])for(const p of index.near(x+a,z+b)){if(seen.has(p))continue;seen.add(p);if(p.bbox[0]>x+r||p.bbox[2]<x-r||p.bbox[1]>z+r||p.bbox[3]<z-r)continue;
+  for(const ring of p.rings)for(let i=0;i<ring.length;i++){const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;if(!l)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)),px=ax+dx*t,pz=az+dz*t,q=hypot(x-px,z-pz);if(q<d){d=q;best={x:px,z:pz,d:q,ax,az,bx,bz};}}}
+ return best;}
+// Junction boxes (signal and telecom cabinets) come from street photos, placed to within a few metres with no heading:
+// they stood out in the pavement, on kerbs and against trees, all facing north. A cabinet stands against something:
+// a house wall within 8 m (its back 8 cm off the wall, its long side along it), else the kerb within 6 m (0.7 m back
+// from it, long side along it, where the signal cabinets stand at a junction). With neither near it goes (the middle
+// of a square or a park), and so does one that would land in a house, on a carriageway or cycle track, within a metre
+// of a tree's trunk or within 3 m of a cabinet already placed. houses, wheels: SpatialIndex of footprints and of the
+// carriageway and cycle tracks; trunk: trunksNear(trees) of geo.js. -> {items, walled, kerbed, dropped}
+export function placeBoxes(items,{houses,wheels,trunk=()=>null}){
+ const depth=SOLIDS['junction-box'][1],half=SOLIDS['junction-box'][0]/2,kept=[];let walled=0,kerbed=0,dropped=0;
+ // the spot `off` metres out from the outline piece e, on the side `clear` holds (a point half a metre out is tested), not hanging past the piece's end
+ const beside=(e,off,clear,it)=>{let dx=e.bx-e.ax,dz=e.bz-e.az;const l=hypot(dx,dz);dx/=l;dz/=l;let t=(e.x-e.ax)*dx+(e.z-e.az)*dz;if(l>2*half+.3)t=Math.max(half+.15,Math.min(l-half-.15,t));else t=l/2;
+  const x=e.ax+dx*t,z=e.az+dz*t,side=(it.x-x)*-dz+(it.z-z)*dx>=0?1:-1;for(const s of [side,-side]){const nx=-dz*s,nz=dx*s;if(clear(x+nx*.5,z+nz*.5))return {x:x+nx*off,z:z+nz*off,yaw:Math.atan2(nx,nz)};}return null;};
+ const out=items.filter(it=>{if(it.k!=='junction-box')return true;
+  const wall=edgeOf(houses,it.x,it.z,8);let to=wall&&beside(wall,depth/2+.08,(x,z)=>!houses.at(x,z),it);
+  if(wall){if(to)walled++;}else{const kerb=edgeOf(wheels,it.x,it.z,6);to=kerb&&beside(kerb,.7,(x,z)=>!wheels.at(x,z),it);if(to)kerbed++;}
+  if(!to||houses.at(to.x,to.z)||wheels.at(to.x,to.z)||trunk(to.x,to.z,1)||kept.some(q=>hypot(q.x-to.x,q.z-to.z)<3)){if(to)wall?walled--:kerbed--;dropped++;return false;}
+  it.x=+to.x.toFixed(2);it.z=+to.z.toFixed(2);it.yaw=+to.yaw.toFixed(3);it.bare=it.mb;kept.push(it);return true;});
+ return {items:out,walled,kerbed,dropped};
+}
 // Benches are photo detections placed to within a few metres, and 920 came with no heading (all faced north). One
 // beside a street now stands 0.9 m back from the kerb with its seat along it, facing the street; one placed in
 // the carriageway is moved off it (dropped when that puts it in a house or another lane). houses, wheels (carriageway
 // and cycle tracks: a bench stood on the cycle track), walk: SpatialIndex of footprints, road and footway polygons.
-// -> {items, moved, turned, dropped, parked, doubled}
-export function placeBenches(items,{houses,wheels,walk}){
+// trunk (optional): trunksNear(trees) of geo.js. -> {items, moved, turned, dropped, parked, doubled, treed}
+export function placeBenches(items,{houses,wheels,walk,trunk=null}){
  const kerb=(x,z)=>{let best=null,d=Infinity;const seen=new Set(); // wheels: carriageway and cycle tracks (a bench stood on the cycle track)
   for(const [a,b] of [[0,0],[10,0],[-10,0],[0,10],[0,-10]])for(const p of wheels.near(x+a,z+b)){if(seen.has(p))continue;seen.add(p);if(p.bbox[0]>x+8||p.bbox[2]<x-8||p.bbox[1]>z+8||p.bbox[3]<z-8)continue;
    for(const r of p.rings)for(let i=0;i<r.length;i++){const [ax,az]=r[i],[bx,bz]=r[(i+1)%r.length],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;if(!l)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)),px=ax+dx*t,pz=az+dz*t,q=hypot(x-px,z-pz);if(q<d){d=q;best={x:px,z:pz,d:q};}}}
   return best;};
  // away from the streets (parks, squares) a bench with no heading faces the footway it stands on or beside
- const edgeOf=(index,x,z,r)=>{let best=null,d=r;for(const [a,b] of [[0,0],[10,0],[-10,0],[0,10],[0,-10]])for(const p of index.near(x+a,z+b)){if(p.bbox[0]>x+r||p.bbox[2]<x-r||p.bbox[1]>z+r||p.bbox[3]<z-r)continue;
-   for(const ring of p.rings)for(let i=0;i<ring.length;i++){const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;if(!l)continue;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)),px=ax+dx*t,pz=az+dz*t,q=hypot(x-px,z-pz);if(q<d){d=q;best={x:px,z:pz,d:q};}}}
-  return best;};
  let moved=0,turned=0,dropped=0,parked=0;items=items.filter(it=>{if(it.k!=='bench')return true;const e=kerb(it.x,it.z);
   if(!e||e.d>7){if(it.yaw)return true;const w=edgeOf(walk,it.x,it.z,6);if(w&&w.d>.05){const on=!!walk.at(it.x,it.z),sx=(it.x-w.x)/w.d,sz=(it.z-w.z)/w.d;it.yaw=on?Math.atan2(sx,sz):Math.atan2(-sx,-sz);parked++;}return true;}
   const inside=!!wheels.at(it.x,it.z);let ux=it.x-e.x,uz=it.z-e.z;const l=hypot(ux,uz);if(l<.01)return false;ux/=l;uz/=l;if(inside){ux=-ux;uz=-uz;} // (ux,uz): from the kerb into the pavement
   if(inside||e.d<.9){const x=e.x+ux*.9,z=e.z+uz*.9;if(wheels.at(x,z)||houses.at(x,z)){dropped++;return false;}it.x=x;it.z=z;it.bare=it.mb;moved++;} /* mb: off the drawn surfaces where moved (scripts/furniture-ground.mjs) */
   it.yaw=Math.atan2(-ux,-uz);turned++;return true;}); // the seat faces +Z in the bench model: towards the street
+ // A bench within 1.1 m of a tree's trunk stood in the tree (the seat is 1.8 m long): it slides along its own seat to
+ // 1.7 m from the trunk, on its own side of it first, and goes when both spots are taken by a tree, a house or a road.
+ let treed=0;if(trunk)items=items.filter(it=>{if(it.k!=='bench')return true;const p=trunk(it.x,it.z,1.1);if(!p)return true;
+  const sx=Math.cos(it.yaw||0),sz=-Math.sin(it.yaw||0),a=(it.x-p[0])*sx+(it.z-p[1])*sz,bx=it.x-sx*a,bz=it.z-sz*a; // (bx,bz): beside the trunk, on the bench's line
+  for(const s of a>=0?[1,-1]:[-1,1]){const x=bx+sx*s*1.7,z=bz+sz*s*1.7;if(trunk(x,z,1.1)||wheels.at(x,z)||houses.at(x,z))continue;it.x=+x.toFixed(2);it.z=+z.toFixed(2);it.bare=it.mb;treed++;return true;}
+  dropped++;return false;});
  // One bench seen from several photos lands as two or three a metre or two apart, and the kerb snap above lines them
  // up on the same spot (end to end and through each other on Langebro): the first stays, one overlapping it is dropped.
  let doubled=0;{const grid=new Map(),G=4;items=items.filter(it=>{if(it.k!=='bench')return true;const gx=Math.floor(it.x/G),gz=Math.floor(it.z/G);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of grid.get((gx+i)+','+(gz+j))||[])if(benchesOverlap(q,it)){doubled++;return false;}
   const k=gx+','+gz;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(it);return true;});}
- return {items,moved,turned,dropped,parked,doubled};
+ return {items,moved,turned,dropped,parked,doubled,treed};
 }
 // Two benches closer than a seat's length and BENCH_GAP (SOLIDS.bench: 1.8 m) are one bench seen twice: end to end they
 // touch, side by side they stand one behind the other.

@@ -82,7 +82,6 @@ import {createParkedCars} from './copenhagen/parked-cars.js';
 import {createRails} from './copenhagen/rails.js';
 import {createBoats} from './copenhagen/boats.js';
 import {createHarbourBath} from './copenhagen/harbour-bath.js';
-import {createCycleCrossings} from './copenhagen/cycle-crossings.js';
 import {createLandmarks,HIDE_1760,cutParts1760,cutFootprints1760,cutRoadWalls1760} from './copenhagen/landmarks.js';
 import {HIDE_TODAY,operaFootprint} from './copenhagen/opera.js';
 import {isRampart,raiseRamparts,drapeRampart,RAMPART_DRAPE} from './ramparts.js';
@@ -270,7 +269,7 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.8
 const hemi=new THREE.HemisphereLight('#e6eef8','#68786f',1.4);scene.add(hemi);
 const sun=new THREE.DirectionalLight('#fff4e2',2.0);sun.position.set(-160,260,-120);sun.castShadow=true;
 // 400 m box, biased ahead of the car: 2048 texels give 20 cm shadows where the camera looks.
-{const n=matchMedia('(pointer:coarse)').matches?1024:2048;sun.shadow.mapSize.set(n,n);} /* phones: a quarter of the shadow memory (the Pixel's driver lost the context over the shadow pass) */Object.assign(sun.shadow.camera,{left:-150,right:150,top:150,bottom:-150,near:1,far:750}); /* 300 m square: fewer casters per frame, sharper shadows */
+{const n=matchMedia('(pointer:coarse)').matches?1024:renderer.capabilities.maxTextureSize>=4096?4096:2048;sun.shadow.mapSize.set(n,n);if(n>2048)sun.shadow.radius=1.6;} /* a computer: 4096 (2026-12-23: with 2048 over the old 400 m box a texel was 20 cm of street, and every shadow edge lying along the texel grid was a row of scallops half a metre long, "patches of shade"; see SHADOW_HALF below) */ /* phones: a quarter of the shadow memory (the Pixel's driver lost the context over the shadow pass) */Object.assign(sun.shadow.camera,{left:-150,right:150,top:150,bottom:-150,near:1,far:750}); /* 300 m square: fewer casters per frame, sharper shadows */
 sun.shadow.bias=-.0002;sun.shadow.normalBias=.3; // was swallowed by the comment above: no bias at all (acne)
 scene.add(sun,sun.target);
 const sky=createSky({renderer,scene,camera});sky.applyLighting(hemi,sun);
@@ -297,6 +296,10 @@ let farCity=null,farCityNow=null; // the far-city skyline group (createFarCity);
 // surface: street surfaces (phones 450 m, see trimGround; loaded before a start out to 520 and streamed to 600).
 // ground: lawns, lane dashes, rails, kerbs, quay walls and the water's cells on a phone at street level. trees: the species trees' bands.
 const REACH={surface:PHONE?450:1000,ground:400,trees:PHONE?{near:60,mid:420,far:800}:{...SPECIES_LOD}};
+// Half the side of the sun's shadow box. In play 120 m: building shells cast only within TILE_LOD.shadow (95 m) of
+// the player, so the 200 m the box had spread its texels over streets that had no shadow to show. From above (the
+// start map, the flight down, the inspection camera) it stays 200 m.
+const SHADOW_HALF={drive:120,above:200};
 let shadowsHeld=false; // the governor's last step, taken mid-game: the sun's shadow map is left undrawn (below)
 // A phone remembers for a week how far down it had to step, and starts there: the stepping itself is the choppy part
 // (seconds of slow frames before each step), and it came back on every visit.
@@ -1505,7 +1508,7 @@ function frame(now){
  {const r=Math.round(heading*200)/200;if(r!==compassShown){compassShown=r;compassSvg??=document.querySelector('.compass svg');compassSvg.style.transform=`rotate(${r}rad)`;}} /* only when it turns */
  fadeOccluders(dt,car,started,chaseCamera,city,camera,occlusionRay,loadedTiles); // src/main-occlusion.js
  // Shadow box and texel snapping follow the active look's sun (weather.js re-applies the same offset below).
- {const sunOffset=look?look.current.sunOffset:new THREE.Vector3(-160,260,160),sf=shadowFrame(sunOffset);
+ {const sunOffset=look?look.current.sunOffset:new THREE.Vector3(-160,260,160),sf=shadowFrame(sunOffset,{halfWidth:overviewOn||overviewLanding||inspectionCamera||cinematic?.driving?SHADOW_HALF.above:SHADOW_HALF.drive});
   if(Math.abs(sun.shadow.camera.top-sf.halfHeight)>.5||Math.abs(sun.shadow.camera.right-sf.halfWidth)>.5){Object.assign(sun.shadow.camera,{left:-sf.halfWidth,right:sf.halfWidth,top:sf.halfHeight,bottom:-sf.halfHeight});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=sf.normalBias;}
   stableShadowTarget({x:focus.x-Math.sin(cameraHeading)*50,y:groundAt(focus.x,focus.z),z:focus.z-Math.cos(cameraHeading)*50},{width:sf.halfWidth*2,height:sf.halfHeight*2},sun.shadow.mapSize.x,sun.target.position,sunOffset);sun.position.copy(sun.target.position).add(sunOffset);}
  const cp=new THREE.Vector3(0,photoMode?0:65,-31).project(camera);$('cathedral-label').style.left=`${(cp.x*.5+.5)*captureFrame.w}px`;$('cathedral-label').style.top=`${(-cp.y*.5+.5)*captureFrame.h-15}px`;$('cathedral-label').style.opacity=car&&hypot(car.x,car.z+31)<280&&cp.x>-1&&cp.x<1&&cp.y>-.65&&cp.y<.8&&cp.z<1?1:0;
@@ -1779,7 +1782,7 @@ async function boot(){
     const im=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.3}),list.length),m=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),UP=new THREE.Vector3(0,1,0);
     list.forEach(([x,,z,yaw],i)=>im.setMatrixAt(i,m.compose(v.set(x,groundAt(x,z)+RAMPART_DRAPE,z), /* on the raised rampart, not the build script's height */q.setFromAxisAngle(UP,yaw),one)));im.name='Rampart cannons';im.castShadow=true;im.receiveShadow=true;im.computeBoundingSphere();cityModel.add(im);{g.computeBoundingBox();const {min,max}=g.boundingBox,cx=(min.x+max.x)/2,cz=(min.z+max.z)/2;addSolids(list.map(([x,,z,yaw],i)=>solidBox({id:`cannon-${i}`,name:'cannon',x:x+cx*Math.cos(yaw)+cz*Math.sin(yaw),z:z-cx*Math.sin(yaw)+cz*Math.cos(yaw),width:max.x-min.x,depth:max.z-min.z,yaw})));} /* solid: the coach drove through the guns on the bastions you can drive over */{const r=rangeInstances(im,list.map(([x,,z])=>[x,z]),320);rangedProps.push(p=>r.update(p));}}).catch(e=>console.warn('Cannons:',e.message));}
    if(city.era===1760){const gateNames=/Vesterport|Nørreport|Østerport/,lm=data.landmarks||[];periodLife=createPeriodLife({city,world,animalModels:await loadColouredModels('/models/animals/',['pig','hen','goose']),propModels:await loadColouredModels('/models/props/',['farm-wagon','covered-wagon','barrel','crate','watchman','spinner']),water:data.water,squares:lm.filter(l=>!gateNames.test(l.name)&&!/^(Little Mermaid|Langelinie)$/.test(l.name)),gates:lm.filter(l=>gateNames.test(l.name)),bare:cityModel.getObjectByName('Terrain ground')?.userData.heightAt,parks:data.parks||[],walks:mobilityData?.walks});cityModel.add(periodLife.group);squarePeople=periodLife.people;knockables=combineKnockables([knockables,...periodLife.knockables]);console.info('1760 life',periodLife.group.userData);}
-   else if(city.id==='copenhagen'){periodLife=createSquareCrowds({world,water:data.water,places:data.landmarks||[],avoid:hotdogItems()});cityModel.add(periodLife.group);squarePeople=periodLife.near;if(crowdShare<1)periodLife.thin(crowdShare); /* the last quality step, taken before the crowd was made (a phone that starts with it) */const cc=createCycleCrossings({pavement:data.pavement,world});cityModel.add(cc);console.info('Blue cycle crossings',cc.userData.crossings);}
+   else if(city.id==='copenhagen'){periodLife=createSquareCrowds({world,water:data.water,places:data.landmarks||[],avoid:hotdogItems(),trees:data.trees||[]});cityModel.add(periodLife.group);squarePeople=periodLife.near;if(crowdShare<1)periodLife.thin(crowdShare); /* the last quality step, taken before the crowd was made (a phone that starts with it) */} /* the blue cycle crossings guessed from the track polygons are gone (2026-12-23): one ran 30 m through a junction at Lille Langebro with a kerbed island standing on it, and blue on the road was reported as odd for the third time */
    if(city.id.startsWith('copenhagen')){parkGeese=createParkGeese({parks:data.parks||[],water:data.water||[],clear:(x,z)=>!world.roads.at(x,z)&&!world.buildings.at(x,z)&&!inWaterPolygons(data.water||[],x,z),model:blenderLoads?await loadColouredModel('/models/animals/goose.glb'):null,count:city.era===1760?6:14,seed:city.era===1760?17:7});cityModel.add(parkGeese.group);console.info('Park geese',parkGeese.count);}await breathe(); // geese on the park lawns (park-geese.js)
    world.cameraBuildings=new SpatialIndex([...data.buildings.filter(b=>!undrawnFootprint(b)),...roadWalls,...(city.era===1760&&landmarks?landmarks.obstacles:[])]);world.sightBuildings=world.cameraBuildings; // mapped buildings only: the camera boom and the police surge's line of sight ignore street furniture
    const marketCameraObstacles=new SpatialIndex((market.stalls||[]).map(s=>solidBox({x:s.x,z:s.z,width:s.w+.5,depth:s.d+.5,yaw:s.facing||0})));

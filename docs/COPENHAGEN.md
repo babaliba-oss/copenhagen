@@ -87,6 +87,8 @@ node scripts/quay-shores.mjs copenhagen             # after anything that redraw
                                                     # paving drawn behind them (quay-shores.json, 2026-12-23 below)
 node scripts/furniture-ground.mjs copenhagen        # after surface-fill and mapillary-features: flags the furniture with no
                                                     # surface under it, set down onto the bare ground or lawn (main.js)
+                                                    # and what stands in the drawn carriageway (rd). Mirrors the game's moves
+                                                    # (placeBenches, placeBoxes, bringAshore): run it again when those change
 node scripts/indoor-items.mjs copenhagen            # after furniture-ground, kk-collision and collision-trim: drops furniture
                                                     # inside the model's drawn houses, lists such trees (indoor-trees.json)
 node scripts/furniture-ground.mjs copenhagen-1760   # the 1760 lanterns likewise
@@ -449,6 +451,46 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Daniel on a computer, 19:11 (2026-12-23): thirteen screenshots from Rådhuspladsen over Langebro to Christianshavn.**
+- **A person hit at walking pace did not fall.** `impactSeverity` knocked a walker down from 160 J; a car that pulls
+  away 3.6 m from someone reaches 1.4 to 1.8 m/s and brings 80 to 120 J, so the hit was a "stumble": a gesture, and
+  the car stopped. The player's car now knocks a person down from 45 J (`SEVERITY.playerCar`: from 1.2 m/s, the speed
+  a hit is counted from). Traffic, the police and the bus keep 160 J. In the sandbox the same hit is "down" at 82 J:
+  the person falls, lies and gets up.
+- **Hygge Folk left the radio** (see the radio paragraph below): four stations, Nyhavn Jazz first.
+- **Striped patches of shade.** One 2048 x 2048 shadow map over a box 400 m wide gave texels of 20 cm, and a shadow's
+  edge across a pavement came out as a row of scallops. In play the box is 240 m wide now (`SHADOW_HALF.drive`; 400 m
+  from above and in the start flight), and a computer that can takes a 4096 map with a softer edge (radius 1.6).
+  Texels: 6 cm on a computer, 23 cm on a phone (1024 map, was 39 cm). Building shells cast within 95 m as before.
+- **Four cargo bikes in a lane.** 219 bicycle racks stood on drawn carriageway or cycle track. furniture-ground.mjs
+  now flags a rack `rd` like the posts and bins: asphalt a metre all round, or placed from a street photo with asphalt
+  under its own spot. 526 flagged, 116 of them racks the game still drew. The corrals in old parking bays, within a
+  metre of the kerb, stay.
+- **Cabinets in the middle of the pavement.** The 1,411 junction boxes come from street photos, a few metres off and
+  with no heading. `placeBoxes` (mapped-furniture.js, after `placeBenches`) sets each against a house wall within 8 m
+  (665) or 0.7 m behind the kerb within 6 m (375), long side along it, and drops the rest (312: in a square or park,
+  in a house or road, at a tree, or a second photo of the same cabinet within 3 m). Median move 2.0 m.
+- **A bench in a tree, a person in a tree.** A bench within 1.1 m of a trunk slides along its own seat to 1.7 m from
+  it, or goes (`placeBenches`, `trunk`). The square crowds do not stand within 1.1 m of a trunk (`createSquareCrowds`,
+  `trees`). `trunksNear` (geo.js) is the lookup both use.
+- **A bright blue band across a junction** was src/copenhagen/cycle-crossings.js: a blue quad wherever a cycle track
+  met a road, up to 30 m long, guessed from the lanes. The city's own markings are painted from its register
+  (kk-markings.py). The file is gone.
+- **A brick box in the sky** over a shed by Langebro was a roof dormer. building-detail.js groups roof triangles into
+  planes by a key (bins of the normal and the distance from the world origin to the metre), lays a row of dormers
+  along a plane's whole range and set each on the first triangle's plane. One key can hold the roofs of two wings in
+  line and roofs metres apart behind one another. Each dormer is now set on the roof triangle that holds its spot,
+  and left out where its middle or a cheek has no roof under it (tests/dormers.test.mjs: a made-up house with a yard,
+  and the real block).
+- **Looked at and left.** The two small slabs in the junction east of Lille Langebro are traffic islands from the
+  city's register (2.2 and 2.7 m2, kk-helle-661 and -571; 339 of the 836 drawn islands are under 4 m2). Leaving the
+  small ones out needs kk-islands.py and the paint under them back (kk-markings.py), and a rerun of kk-markings.py
+  today does not give the committed paint (2,955 paint triangles gone, 2,680 new in 119 tiles): find out why first.
+  The stepped asphalt patches by Applebys Plads are the surveyed kerb lines of a parking bay (kerb-fit.py pieces of
+  osm-way-130333948, kk-kerb-10379). The dip in the hairpin road there is the ramp to the underground car park in the
+  elevation model: 1.4 m in terrain.pack, 0.8 m in the game after raiseDryHollows, with a rough floor. The bollards
+  along the lawn are surveyed positions.
 
 **"more checks, around the water and in general" (2026-12-23, afternoon).** Daniel was away; the sandbox looked.
 - **Checked and found in order.** The running game on today's map: 58,077 pieces of furniture, none in open water;
@@ -1139,8 +1181,9 @@ Tests that read main.js as text read all of these joined: `mainSource` in `tests
   recordings from the library that hosts them; each station loops on its own clock like a broadcast. The library
   takes 5-10 s to answer: the station of the first drive is connected to while the start card is up (`prime`), and
   while a station tunes in the game's own generated tune (soundscape.js) stays silent for up to 12 s (`tuning`),
-  where every drive used to open with those seconds of it before the song cut in. Hygge Folk is the Danish
-  instrumental tracks only (two songs sung in Finnish left on 2026-12-15).
+  where every drive used to open with those seconds of it before the song cut in. Four stations, Nyhavn Jazz first.
+  Hygge Folk (five Danish folk songs from one album) left on 2026-12-23: Daniel found its music weird on 15 Dec and
+  again on 23 Dec, when his screenshot named the track.
 - `landmarks.js`: Vor Frelsers stair, Børsen spire, Tivoli rides, statues, flags, 1760 windmills and the first palace chapel.
 - `parked-cars.js`, `boats.js`, `rails.js`, `trains.js`, `city-cyclists.js`, `cafes.js`: street life.
 - `boats.js` in 1760: among the big moorings, the merchant schooner and Amphion, then Daniel's frigate (Svjatoi Nikolai,

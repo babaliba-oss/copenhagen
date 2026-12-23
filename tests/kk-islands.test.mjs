@@ -46,7 +46,9 @@ test('kerbstones run round the islands',()=>{
 test('furniture a metre and more inside the drawn carriageway is flagged, and the game drops it',()=>{
  const items=JSON.parse(readFileSync(new URL('furniture.json',dir))).items,rd=items.filter(i=>i.rd);
  assert.ok(rd.length>1000&&rd.length<2500,`${rd.length} items`);
- assert.ok(!rd.some(i=>['bike-rack','bollard','wire-lamp'].includes(i.k)||i.src==='kk-roadworks'),'racks, bollards, hung lamps and roadworks stay');
+ assert.ok(!rd.some(i=>['bollard','wire-lamp'].includes(i.k)||i.src==='kk-roadworks'),'bollards, hung lamps and roadworks stay');
+ const racks=rd.filter(i=>i.k==='bike-rack');assert.ok(racks.length>300&&racks.length<800,`${racks.length} bicycle racks in the carriageway (since 2026-12-23: four cargo bikes stood in a lane south of Rådhuspladsen)`);
+ assert.ok(racks.some(i=>Math.abs(i.x+264.66)<.01&&Math.abs(i.z-552.04)<.01),'the rack in that lane');
  assert.ok(rd.filter(i=>i.k==='traffic-light').length>200,'traffic lights that stood in a lane');
  const src=readFileSync(new URL('../src/main-furniture.js',import.meta.url),'utf8');
  assert.match(src,/!onRoad\(it\.x,it\.z\)&&!it\.rd/);assert.match(src,/kk-helle-/,'what stands on a drawn island is kept');

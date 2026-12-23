@@ -157,3 +157,6 @@ export function waterRaster(water,res=2){
   for(let k=Math.floor(Math.min(a[1],c[1])/4);k<=Math.floor(Math.max(a[1],c[1])/4);k++){let l=rows.get(k);if(!l)rows.set(k,l=[]);l.push(a[0],a[1],c[0],c[1],id);}}});
  return {x0,z0,res,w,h,cells,rows};
 }
+// trees: [{p:[x,z]}] (data.trees) -> (x,z,r) => the first trunk within r metres, else null
+export function trunksNear(trees=[]){const G=4,grid=new Map();for(const t of trees){const k=Math.floor(t.p[0]/G)+','+Math.floor(t.p[1]/G);let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(t.p);}
+ return (x,z,r)=>{const gx=Math.floor(x/G),gz=Math.floor(z/G);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of grid.get((gx+i)+','+(gz+j))||[])if(Math.hypot(q[0]-x,q[1]-z)<r)return q;return null;};}

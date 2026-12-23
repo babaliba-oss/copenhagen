@@ -6,14 +6,15 @@
 // it: benches, bins and lamps beside the park lawns half a metre in the air. main.js stands flagged items on that ground.
 // The test is the item's own spot: a post at the edge of the pavement whose foot is on the bare side stands on the lower,
 // bare ground (kept at the surface's height it floated up to half a metre over it).
-// Items the game moves (benches set back from the kerb, posts brought ashore: mapped-furniture.js placeBenches and
-// bringAshore, in main.js's order) are tested where they end up: `mb:1` (bare where moved).
+// Items the game moves (benches set back from the kerb and out of the trees, cabinets set against a wall or along the
+// kerb, posts brought ashore: mapped-furniture.js placeBenches, placeBoxes and bringAshore, in main-furniture.js's order)
+// are tested where they end up: `mb:1` (bare where moved).
 //   node scripts/furniture-ground.mjs copenhagen
 import {readFileSync,writeFileSync} from 'fs';
 import {gunzipSync} from 'zlib';
 import {expandCity} from '../src/city-pack.js';
-import {SpatialIndex,inWaterPolygons} from '../src/geo.js';
-import {placeBenches,bringAshore} from '../src/mapped-furniture.js';
+import {SpatialIndex,inWaterPolygons,trunksNear} from '../src/geo.js';
+import {placeBenches,placeBoxes,bringAshore} from '../src/mapped-furniture.js';
 
 const id=process.argv[2]||'copenhagen',dir=`public/cities/${id}`;
 const layer=JSON.parse(readFileSync(`${dir}/furniture.json`,'utf8')),index=JSON.parse(readFileSync(`${dir}/surface-index.json`,'utf8'));
@@ -29,20 +30,22 @@ const covered=(x,z)=>(grid.get(cell(x,z))||[]).some(([ax,az,bx,bz,cx,cz])=>{cons
 // on a carriageway polygon of city.pack, but the drawn carriageway is wider: the fill's carriageway holes in the junctions
 // (scripts/surface-fill.py) and what OpenStreetMap leaves out. 1,600 traffic lights, signs, posts, lamps and bins stood
 // in the asphalt there, most of them placed from street photos a few metres off, or on an island the game cannot draw
-// because its own lanes run over it. Only the kinds that never stand in a carriageway: bicycle racks (the corrals in
-// old parking bays), bollards and the trees of the parking lanes stay.
+// because its own lanes run over it. Only the kinds that never stand in a carriageway: bollards and the trees of the
+// parking lanes stay. Bicycle racks went the same way on 2026-12-23: the corrals in old parking bays stand within a
+// metre of the kerb and stay, but a rack with asphalt a metre all round stood in the middle of the road (four cargo
+// bikes in a lane south of Rådhuspladsen), and one placed from a street photo goes when its own spot is asphalt.
 const inside=(t,x,z)=>{const [ax,az,bx,bz,cx,cz]=t,d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)<1e-9)return false;const u=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d,v=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d;return u>=-1e-6&&v>=-1e-6&&u+v<=1+1e-6;};
 const asphalt=(x,z)=>{let top=-1,dark=false;for(const t of grid.get(cell(x,z))||[]){const y=t[6];if(y>top&&Math.abs(y-.095)>1e-4&&inside(t,x,z)){top=y;dark=t[7]<.35;}}return top>.065&&top<.0715&&dark;}; // the top layer under the paint, as the ground shader reads it (scripts/ground_raster.py)
-const NEVER=new Set(['traffic-light','crossing-light','sign','pole','lamp','mast-lamp','park-lamp','junction-box','bench','bin','hydrant','parking-meter','drinking-post','toilet','shelter']),RING=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[.7,-.7],[-.7,.7],[-.7,-.7]];
+const NEVER=new Set(['traffic-light','crossing-light','sign','pole','lamp','mast-lamp','park-lamp','junction-box','bench','bin','hydrant','parking-meter','drinking-post','toilet','shelter','bike-rack']),RING=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[.7,-.7],[-.7,.7],[-.7,-.7]];
 let inRoad=0;const roadKinds={};
-for(const it of layer.items){delete it.rd;if(!NEVER.has(it.k)||it.src==='kk-roadworks')continue;if(RING.every(([a,b])=>asphalt(it.x+a,it.z+b))){it.rd=1;inRoad++;roadKinds[it.k]=(roadKinds[it.k]||0)+1;}}
+for(const it of layer.items){delete it.rd;if(!NEVER.has(it.k)||it.src==='kk-roadworks')continue;if(RING.every(([a,b])=>asphalt(it.x+a,it.z+b))||it.k==='bike-rack'&&it.src==='mapillary'&&asphalt(it.x,it.z)){it.rd=1;inRoad++;roadKinds[it.k]=(roadKinds[it.k]||0)+1;}}
 let bare=0;const kinds={};
 for(const it of layer.items){delete it.bare;delete it.mb;if(it.k==='wire-lamp')continue; /* hung over the carriageway */if(covered(it.x,it.z))continue;it.bare=1;bare++;kinds[it.k]=(kinds[it.k]||0)+1;}
 // Where the game moves items (main.js: lane items dropped, benches set along the kerb, items out on the water dropped, the quay edge brought ashore).
 let moved=0,movedBare=0;{let c=readFileSync(`${dir}/city.pack`);if(c[0]===31&&c[1]===139)c=gunzipSync(c);const data=expandCity(JSON.parse(c.toString()));
  const lanes=new SpatialIndex(data.roads.filter(r=>/^Ajorata/.test(r.kind))),islands=new SpatialIndex(data.roads.filter(r=>/Koroke/.test(r.kind)||r.kind==='traffic_island'&&/^kk-helle-/.test(r.id||''))),walk=new SpatialIndex(data.pavement||[]),houses=new SpatialIndex(data.buildings||[]),wet=(x,z)=>inWaterPolygons(data.water||[],x,z);
  let items=layer.items.map(it=>({...it,src:it}));items=items.filter(it=>it.k==='wire-lamp'||!(lanes.at(it.x,it.z)&&!islands.at(it.x,it.z))&&!it.rd);
- items=placeBenches(items,{houses,wheels:new SpatialIndex(data.roads.filter(r=>!/Koroke/.test(r.kind))),walk}).items;
+ {const wheels=new SpatialIndex(data.roads.filter(r=>!/Koroke/.test(r.kind))),trunk=trunksNear(data.trees);items=placeBenches(items,{houses,wheels,walk,trunk}).items;items=placeBoxes(items,{houses,wheels,trunk}).items;}
  items=items.filter(it=>!([[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]].every(([a,b])=>wet(it.x+a,it.z+b))&&!lanes.at(it.x,it.z)&&!walk.at(it.x,it.z)));
  items=bringAshore(items,{wet,blocked:(x,z)=>!!houses.at(x,z)||lanes.at(x,z)&&!islands.at(x,z)}).items;
  for(const it of items){if(it.k==='wire-lamp'||it.x===it.src.x&&it.z===it.src.z)continue;moved++;if(!covered(it.x,it.z)){it.src.mb=1;movedBare++;}}}

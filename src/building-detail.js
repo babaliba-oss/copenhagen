@@ -176,10 +176,15 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
    let lo=Infinity,hi=-Infinity;for(const t of pl.tris){const L=t.v.map(loc);for(let i=0;i<3;i++){const a=L[i],b=L[(i+1)%3];if((a[1]-yd)*(b[1]-yd)>0||a[1]===b[1])continue;const s=a[0]+(b[0]-a[0])*(yd-a[1])/(b[1]-a[1]);lo=Math.min(lo,s);hi=Math.max(hi,s);}}
    if(!(hi-lo>4.5))continue;
    const n=Math.max(1,Math.floor((hi-lo-2.4)/3.6)),step=(hi-lo)/(n+1),yaw=Math.atan2(hx,hz);
-   for(let k=1;k<=n&&count<14;k++){const s0=lo+step*k;
-    // the roof point at (s0, yd): back along the horizontal normal to the plane
-    const t0=pl.tris[0].v[0],d=pl.n.x*t0[0]+pl.n.y*t0[1]+pl.n.z*t0[2];const bx=s0*ax,bz=s0*az,u=(d-pl.n.y*yd-(pl.n.x*bx+pl.n.z*bz))/(pl.n.x*hx+pl.n.z*hz);
-    const px=bx+hx*u,pz=bz+hz*u,W=1.15,H=1.25,D=2,cx=px+hx*(.25-D/2),cz=pz+hz*(.25-D/2);
+   // A dormer stands where the roof is. One plane's key (bins of the normal, and its distance from the world origin to
+   // the metre) can hold the roofs of two wings in line, with a yard between them, and roofs metres apart behind one
+   // another: a row laid along the whole range and set on the first triangle's plane put dormers in the air (one hung
+   // 8 m off the roof over a shed by Langebro). Each is set on the roof triangle that holds its spot, found in the
+   // plane's own flat coordinates (along the eaves, height) and taken back to 3D on that triangle; none where the
+   // middle or either cheek has no roof under it.
+   const flat=pl.tris.map(t=>t.v.map(loc)),roofAt=(s,y)=>{for(let i=0;i<flat.length;i++){const [a,b,c]=flat[i],q=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(q)<1e-9)continue;const u=((b[1]-c[1])*(s-c[0])+(c[0]-b[0])*(y-c[1]))/q,w=((c[1]-a[1])*(s-c[0])+(a[0]-c[0])*(y-c[1]))/q;if(u<-.001||w<-.001||u+w>1.001)continue;const v=pl.tris[i].v,k=1-u-w;return [u*v[0][0]+w*v[1][0]+k*v[2][0],u*v[0][2]+w*v[1][2]+k*v[2][2]];}return null;};
+   for(let k=1;k<=n&&count<14;k++){const s0=lo+step*k,at=roofAt(s0,yd);if(!at||!roofAt(s0-.7,yd)||!roofAt(s0+.7,yd))continue;
+    const px=at[0],pz=at[1],W=1.15,H=1.25,D=2,cx=px+hx*(.25-D/2),cz=pz+hz*(.25-D/2);
     const put=(g,list,y,ox=0,oz=0)=>{g.rotateY(yaw);g.translate(cx+hx*oz+ax*ox,y,cz+hz*oz+az*ox);list.push(g);};
     put(new THREE.BoxGeometry(W,H,D),dormerWalls,yd+H/2-.2);
     for(const sg of [-1,1]){const r=new THREE.BoxGeometry(W*.62,.08,D+.25);r.rotateZ(sg*-.62);r.translate(sg*W*.26,0,0);put(r,dormerRoofs,yd+H-.2+.2);}

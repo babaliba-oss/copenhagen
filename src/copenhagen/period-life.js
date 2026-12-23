@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {groundAt} from '../terrain.js';
-import {pointInPolygon,SpatialIndex} from '../geo.js';
+import {pointInPolygon,SpatialIndex,trunksNear} from '../geo.js';
 import {createInstancedPeople} from '../market-life.js';
 import {solidBox} from '../world-objects.js';
 import {createKnockables} from '../knockables.js';
@@ -129,10 +129,10 @@ export function createPeriodLife({city,world,water=[],squares=[],gates=[],animal
 // running (crowdPanics, market-life.js) over the same free ground they were placed on.
 // Until 2026-12-23 they were scenery: no collision, and no ground they were allowed to step onto, so a car on the
 // square drove straight through a group that stood still (Daniel at Kongens Nytorv).
-export function createSquareCrowds({world,water=[],places=[],avoid=[],seed=2026}){ // avoid: [{x,z}] nobody stands within 2.6 m of (the hot-dog stands)
+export function createSquareCrowds({world,water=[],places=[],avoid=[],trees=[],seed=2026}){ // avoid: [{x,z}] nobody stands within 2.6 m of (the hot-dog stands); trees: [{p:[x,z]}] nobody stands in (one stood inside a trunk)
  const group=new THREE.Group();group.name='Square crowds';const r=rnd(seed);
- const wet=(x,z)=>water.some(w=>{const b=w.bbox;return (!b||x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3])&&pointInPolygon(x,z,w.rings);});
- const free=(x,z)=>!world.buildings.at(x,z)&&!world.roads.at(x,z)&&!wet(x,z)&&!world.buildings.at(x+.6,z)&&!world.buildings.at(x-.6,z)&&!world.buildings.at(x,z+.6)&&!world.buildings.at(x,z-.6)&&!avoid.some(a=>Math.abs(a.x-x)<2.6&&Math.abs(a.z-z)<2.6);
+ const wet=(x,z)=>water.some(w=>{const b=w.bbox;return (!b||x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3])&&pointInPolygon(x,z,w.rings);}),trunk=trunksNear(trees);
+ const free=(x,z)=>!world.buildings.at(x,z)&&!world.roads.at(x,z)&&!wet(x,z)&&!world.buildings.at(x+.6,z)&&!world.buildings.at(x-.6,z)&&!world.buildings.at(x,z+.6)&&!world.buildings.at(x,z-.6)&&!avoid.some(a=>Math.abs(a.x-x)<2.6&&Math.abs(a.z-z)<2.6)&&!trunk(x,z,1.1);
  const list=[],cells=[];
  for(const sq of places){
   const groups=18+Math.floor(r()*12),cell={x:sq.x,z:sq.z,r:46,members:[]},add=p=>{cell.members.push(list.length);list.push({id:`square-${list.length}`,walking:false,...p});};

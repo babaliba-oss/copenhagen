@@ -21,7 +21,10 @@ export const HITTER_MASS={car:1500,traffic:1400,police:1800,bus:13000,tram:40000
 // Collision energy (J, in the centre-of-mass frame) where a stumble becomes a
 // knock-down and a knock-down a throw. Light hitters push harder before anyone
 // goes down and never throw anybody.
-export const SEVERITY={stumble:160,thrown:1100,lightStumble:300};
+// playerCar: the player's own car knocks a person down from walking pace (4 km/h), not from 7.6 km/h like the
+// traffic. Among the people standing on a square the car is stopped by every touch, so it never got past 5 km/h
+// there: each person it hit only stumbled and shook a fist, and nobody ever fell ("I hit one and they do not fall").
+export const SEVERITY={stumble:160,thrown:1100,lightStumble:300,playerCar:45};
 export const GRAVITY=9.81,GROUND_FRICTION=7,BOUNCE=.22,GET_UP=1.6,WALK_BACK=1.5;
 // Police heat equivalent of each outcome (police.js incidentHeat 'pedestrian').
 export const SEVERITY_REPORT={stumble:2,down:6,thrown:12};
@@ -29,7 +32,7 @@ export const SEVERITY_REPORT={stumble:2,down:6,thrown:12};
 // `gentle`: a bump that never knocks anyone down (the player walking into someone).
 export function impactSeverity(hitter='car',speed=0,{mass,gentle=false}={}){
  const M=mass??HITTER_MASS[hitter]??HITTER_MASS.car,m=PEDESTRIAN_MASS,v=Math.abs(speed),mu=M*m/(M+m),energy=.5*mu*v*v,light=M<200;
- const level=gentle||energy<(light?SEVERITY.lightStumble:SEVERITY.stumble)?'stumble':energy<SEVERITY.thrown||light?'down':'thrown';
+ const level=gentle||energy<(light?SEVERITY.lightStumble:hitter==='car'?SEVERITY.playerCar:SEVERITY.stumble)?'stumble':energy<SEVERITY.thrown||light?'down':'thrown';
  // The person leaves with part of the hitter's momentum; the hitter keeps the rest.
  const share=M/(M+m);
  const out=level==='stumble'?Math.min(1.5,.4+v*share*.35):level==='down'?Math.min(4.5,v*share*.55):Math.min(15,v*share*.68);

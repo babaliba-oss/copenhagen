@@ -40,6 +40,36 @@ test('one bench per spot: a second within a seat length of the first is dropped 
  assert.ok(benchesOverlap({x:0,z:0},{x:2.3,z:0}));assert.ok(!benchesOverlap({x:0,z:0},{x:2.5,z:0}));
 });
 
+test('a bench in a tree slides along its seat out of it, and goes when it cannot',async()=>{
+ const {placeBenches}=await import('../src/mapped-furniture.js');const {SpatialIndex,trunksNear}=await import('../src/geo.js');
+ const box=(x0,z0,x1,z1,kind)=>({kind,rings:[[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]]});
+ const wheels=new SpatialIndex([box(-50,-4,50,4,'Ajorata')]),walk=new SpatialIndex([box(-50,4,50,10)]),houses=new SpatialIndex([]);
+ // the kerb snap puts both at z 4.9 with the seat along x; a trunk 0.3 m beside the first, one right on the second with a house and a tree either side
+ const trunk=trunksNear([{p:[.3,4.9]},{p:[20,4.9]},{p:[21.7,4.9]}]),r=placeBenches([{k:'bench',x:0,z:4.5},{k:'bench',x:20,z:4.5},{k:'bench',x:-20,z:4.5}],{houses:new SpatialIndex([box(17.5,4.2,19,6)]),wheels,walk,trunk});
+ const b=r.items.filter(i=>i.k==='bench');assert.equal(r.treed,1);assert.equal(b.length,2,'the one hemmed in by a house and a second tree is dropped');
+ assert.ok(Math.abs(b[0].x-(.3-1.7))<.02&&Math.abs(b[0].z-4.9)<.02,`moved to 1.7 m from the trunk on its own side: ${b[0].x}, ${b[0].z}`);assert.equal(b[1].x,-20,'no tree near: untouched');
+ assert.equal(placeBenches([{k:'bench',x:0,z:4.5}],{houses,wheels,walk}).treed,0,'without trees nothing moves');
+});
+
+test('a cabinet stands against a wall or along the kerb, or not at all',async()=>{
+ const {placeBoxes,SOLIDS}=await import('../src/mapped-furniture.js');const {SpatialIndex,trunksNear}=await import('../src/geo.js');
+ const box=(x0,z0,x1,z1,kind)=>({kind,rings:[[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]]});
+ const houses=new SpatialIndex([box(-30,10,30,20)]),wheels=new SpatialIndex([box(-80,-4,80,4,'Ajorata')]),lamp={k:'lamp',x:0,z:5};
+ const items=[{k:'junction-box',x:0,z:6},     // 4 m off the wall: to the wall
+  {k:'junction-box',x:1.5,z:7},               // the same cabinet seen in a second photo: dropped
+  {k:'junction-box',x:29.9,z:8},              // at the house's corner: not hanging past it
+  {k:'junction-box',x:60,z:6},                // no wall within 8 m, the kerb 2 m off: along the kerb
+  {k:'junction-box',x:60,z:40},               // out on a square: dropped
+  {k:'junction-box',x:-20,z:6},lamp];         // a trunk where it would stand: dropped
+ const r=placeBoxes(items,{houses,wheels,trunk:trunksNear([{p:[-20,9.6]}])}),b=r.items.filter(i=>i.k==='junction-box');
+ assert.equal(r.walled,2);assert.equal(r.kerbed,1);assert.equal(r.dropped,3);assert.equal(r.items.at(-1),lamp,'other furniture untouched');
+ const back=SOLIDS['junction-box'][1]/2+.08;
+ assert.ok(Math.abs(b[0].x)<.01&&Math.abs(b[0].z-(10-back))<.011,`against the wall: ${b[0].x}, ${b[0].z}`);assert.ok(Math.abs(Math.sin(b[0].yaw))<.01,'its long side along the wall');
+ assert.ok(b[1].x<=30-SOLIDS['junction-box'][0]/2&&Math.abs(b[1].z-(10-back))<.011,`whole cabinet on the wall, not past the corner: ${b[1].x}`);
+ assert.ok(Math.abs(b[2].x-60)<.01&&Math.abs(b[2].z-4.7)<.011,`0.7 m behind the kerb: ${b[2].z}`);
+ for(const q of b)assert.ok(!houses.at(q.x,q.z)&&!wheels.at(q.x,q.z));
+});
+
 test('a wire lamp hangs from two wires or not at all, and wires share the poles they end at',async()=>{
  const {wireLines}=await import('../src/mapped-furniture.js');
  const wall=(x,z)=>Math.abs(x)>=8; // facades 8 m either side of the lamp
