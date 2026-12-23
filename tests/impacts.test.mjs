@@ -29,8 +29,11 @@ test('slow forward contact remains solid; retreat cannot pass through an actor',
  const actor={id:1,x:0,z:-2.6,heading:0,edge:{}},from={x:0,z:0,heading:0,speed:0},car={...from,z:-.01,speed:.2};
  new ImpactSystem().collide(from,car,[actor],[],[]);assert.equal(car.z,0);assert.equal(car.speed,0);assert.equal(actor.knockdown,undefined);
  assert.equal(sweptContact(from,{...from,z:-6},actor,true),true);
- // Retreat into a different person is still blocked by that person's footprint.
- const reverse={...from,z:.2,speed:-2};new ImpactSystem().collide(from,reverse,[actor,{...actor,id:2,z:2.7}],[],[]);assert.equal(reverse.z,0);
+ // Retreat into a different person is still blocked by that person's footprint, under the speed a hit counts from (1.2 m/s).
+ const reverse={...from,z:.2,speed:-1};new ImpactSystem().collide(from,reverse,[actor,{...actor,id:2,z:2.7}],[],[]);assert.equal(reverse.z,0);
+ // From 1.2 m/s the player's car knocks the person down, backing up as well as forwards (since 2026-12-23: a hit from
+ // a standstill was a gesture and the car stopped), and drives on.
+ const behind={...actor,id:3,z:2.7},back={...from,z:.2,speed:-2};new ImpactSystem().collide(from,back,[behind],[],[]);assert.equal(behind.knockdown?.level,'down');assert.equal(back.z,.2);
 });
 test('a fast hit throws the person, the car drives on a little slower, one report, then they lie still, get up and walk back',()=>{
  for(const kind of ['pedestrian','cyclist']){
