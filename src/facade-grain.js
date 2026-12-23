@@ -17,18 +17,21 @@ function grainTextures(){
 }
 // options.windows: also paint a storey-and-bay window grid on walls (far shells and shells waiting for detail,
 // which have no window geometry yet); windows glow at night like the real ones.
+// From above (the start overview, main.js sets it to 1 and back) a roof is the whole house: a flat roof under the sun was
+// near black and a tiled one blood red on the pale map. A quarter less colour, and a fifth of it given as light.
+export const FROM_ABOVE={value:0};
 export function facadeGrain(material,{windows=false,stone=false}={}){
  const prev=material.onBeforeCompile;
  material.onBeforeCompile=(shader,renderer)=>{prev?.(shader,renderer);
   shader.vertexShader=shader.vertexShader
    .replace('#include <common>','#include <common>\nvarying vec3 vGrainPos;varying vec3 vGrainNormal;'+(windows?'attribute vec2 aRel;varying vec2 vRel;attribute vec2 aOrg;varying vec3 vLocal;':''))
    .replace('#include <project_vertex>','#include <project_vertex>\nvGrainPos=(modelMatrix*vec4(transformed,1.)).xyz;vGrainNormal=normalize(mat3(modelMatrix)*objectNormal);'+(windows?'vRel=aRel;vLocal=vGrainPos-vec3(aOrg.x,0.,aOrg.y);':''));
-  shader.uniforms.uNight=WEATHER_UNIFORMS.night;const tex=grainTextures();if(tex)Object.assign(shader.uniforms,tex);
+  shader.uniforms.uNight=WEATHER_UNIFORMS.night;shader.uniforms.uAbove=FROM_ABOVE;const tex=grainTextures();if(tex)Object.assign(shader.uniforms,tex);
   shader.fragmentShader=shader.fragmentShader
    .replace('#include <common>',`#include <common>
 #define GRAIN_WINDOWS ${windows?1:0}
 #define GRAIN_STONE ${stone?1:0}
-uniform float uNight;uniform sampler2D tBrickC,tBrickN,tPlasterC,tPlasterN,tRoofC,tRoofN;${windows?'varying vec2 vRel;varying vec3 vLocal;':''}
+uniform float uNight,uAbove;uniform sampler2D tBrickC,tBrickN,tPlasterC,tPlasterN,tRoofC,tRoofN;${windows?'varying vec2 vRel;varying vec3 vLocal;':''}
 varying vec3 vGrainPos;varying vec3 vGrainNormal;
 float gHash(vec2 p){return fract(sin(mod(dot(p,vec2(1.,57.)),997.)*1.371)*4375.85);}
 float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gHash(i),gHash(i+vec2(1,0)),f.x),mix(gHash(i+vec2(0,1)),gHash(i+vec2(1,1)),f.x),f.y);}
@@ -116,9 +119,9 @@ float vWinLit=0.;vec3 fN=vec3(0.,0.,1.),fT=vec3(1.,0.,0.),fB=vec3(0.,1.,0.);floa
  diffuseColor.rgb=c;
 }`)
    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n if(fNw>0.){vec3 nW=normalize(fT*fN.x+fB*fN.y+normalize(vGrainNormal)*fN.z);normal=normalize(mix(normal,normalize((viewMatrix*vec4(nW,0.)).xyz)*(gl_FrontFacing?1.:-1.),fNw));}')
-   .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.62,.28)*vWinLit*.65;');
+   .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.62,.28)*vWinLit*.65;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.25*uAbove);totalEmissiveRadiance+=diffuseColor.rgb*(.2*uAbove);');
  };
  const key=material.customProgramCacheKey?.bind(material);
- material.customProgramCacheKey=()=>(key?key():'')+'|facade-grain3'+(windows?'-w':'')+(stone?'-s':'');
+ material.customProgramCacheKey=()=>(key?key():'')+'|facade-grain4'+(windows?'-w':'')+(stone?'-s':'');
  return material;
 }

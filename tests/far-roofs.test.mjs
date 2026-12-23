@@ -64,5 +64,5 @@ test('the far city is built with them: shared corners, courtyards open, windows 
  assert.match(far,/g\.setIndex\(new THREE\.BufferAttribute\(I\.slice\(0,n\),1\)\);/,'indexed');assert.match(far,/g\.setAttribute\('aWall',new THREE\.BufferAttribute\(W\.slice\(0,v\*2\),2\)\);/);
  assert.match(far,/const tri=earcut\(lid,yards\.length\?yards:undefined\);/,'the lid has its yards cut out');
  assert.match(far,/\.replace\('#include <color_fragment>',FAR_WINDOWS\)/);assert.match(src,/const FAR_WINDOWS=`#include <color_fragment>\nif\(vWall\.y>55\.\)\{/,'on walls 5.5 m and taller');
- assert.match(far,/customProgramCacheKey=\(\)=>'far-city2'/);
+ assert.match(far,/customProgramCacheKey=\(\)=>'far-city3'/);
 });

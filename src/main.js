@@ -117,7 +117,7 @@ import {createSky} from './sky.js';
 import {createPostPipeline} from './post.js';
 import {safeFlatShading} from './safe-flat.js';
 import {createLook,startLook,WEATHER_UNIFORMS} from './weather.js';
-import {facadeGrain} from './facade-grain.js';
+import {facadeGrain,FROM_ABOVE as HOUSES_FROM_ABOVE} from './facade-grain.js';
 import {createStreetFurniture,combineKnockables} from './street-furniture.js';
 import {breakableSigns} from './breakable-signs.js';
 import {createParkedMicromobility} from './parked-micromobility.js';
@@ -473,7 +473,7 @@ function createFallbackBuildings(buildings=data.buildings){
   g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('aRel',new THREE.BufferAttribute(rel,2));g.setAttribute('aOrg',new THREE.BufferAttribute(org,2));geoms.push(g);
  }
  if(geoms.length){const merged=mergeGeometries(geoms),material=facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}),{windows:true});console.info('Unmodelled houses',geoms.length);
-  {const grain=material.onBeforeCompile,key=material.customProgramCacheKey;material.onBeforeCompile=(sh,r)=>{grain.call(material,sh,r);sh.uniforms.uAbove=farAbove;sh.fragmentShader='uniform float uAbove;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',FROM_ABOVE);};material.customProgramCacheKey=()=>key.call(material)+'|above';} /* from above they stand among the far city's stand-ins and take the same calming (farAbove) */
+  // from above they stand among the far city's stand-ins and take the same calming: facade-grain.js has it for every house it paints (FROM_ABOVE)
   for(const g of splitByCell(merged,500)){const mesh=new THREE.Mesh(g,material);mesh.name='Unmodelled houses';mesh.castShadow=true;mesh.receiveShadow=true;cityModel.add(mesh);} /* 500 m cells: as one city-wide mesh its 26k triangles were drawn on every street */merged.dispose();geoms.forEach(g=>g.dispose());}
  createFarCity(modelled);
 }
@@ -492,17 +492,17 @@ if(vWall.y>55.){vec3 wn=normalize(cross(dFdx(vFarW),dFdy(vFarW)));
  vec2 w=vec2(along/2.7,(up-.25)/3.1),wf=fract(w),aa=fwidth(w)*.7+1e-4;float fw=max(fwidth(w.x),fwidth(w.y)),ex=step(1.,up)*step(up,tall-1.),sharp=1.-smoothstep(.1,.4,fw);
  float open=fBox(wf,vec2(.29,.3),vec2(.71,.83),aa)*ex,frame=fBox(wf,vec2(.25,.26),vec2(.75,.87),aa)*ex*(1.-open);
  vec3 c=diffuseColor.rgb;diffuseColor.rgb=mix(mix(c,c*.88,.5*(1.-sharp)*ex),mix(mix(c,c*1.12+.06,frame),vec3(.06,.08,.11),open),sharp);}`;
-const FAR_START=TILE_LOD.visible-15,farStart={value:FAR_START},farAbove={value:0}; /* farAbove: 1 from above, where a roof is the whole house: its colour is calmed and lifted (a flat roof under a low sun was near black, a tiled one blood red) */ // farStart: 0 while the city is seen from above (the start overview): every stand-in is drawn
+const FAR_START=TILE_LOD.visible-15,farStart={value:FAR_START},farAbove=HOUSES_FROM_ABOVE,farAt={value:new THREE.Vector2()}; /* farAt: where the stand-ins' hole is centred: the lens in play, the point looked at from above (set each frame) */ /* farAbove: 1 from above, where a roof is the whole house: its colour is calmed and lifted (a flat roof under a low sun was near black, a tiled one blood red) */ // farStart: 0 while the city is seen from above (the start overview): every stand-in is drawn
 function createFarCity(buildings){
  if(!buildings.length)return;
  const material=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}); // flat: face normals from derivatives, no normal attribute
  // aFar = building centre (x, z) and radius: a building wholly inside FAR_START is dropped in the vertex shader, so
  // the stand-ins near the camera (in view whenever their chunk is) no longer rasterise only to be discarded.
- material.onBeforeCompile=sh=>{sh.uniforms.uFarStart=farStart;sh.uniforms.uAbove=farAbove;
-  sh.vertexShader='varying vec3 vFarW;varying vec2 vWall;attribute vec3 aFar;attribute vec2 aWall;uniform float uFarStart;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvFarW=(modelMatrix*vec4(transformed,1.)).xyz;vWall=aWall;if(distance(aFar.xy,cameraPosition.xz)+aFar.z<uFarStart)gl_Position=vec4(0.,0.,2.,1.);');
-  sh.fragmentShader='uniform float uFarStart,uAbove;varying vec3 vFarW;varying vec2 vWall;\nfloat fBox(vec2 f,vec2 lo,vec2 hi,vec2 aa){vec2 a=smoothstep(lo-aa,lo+aa,f)*(1.-smoothstep(hi-aa,hi+aa,f));return a.x*a.y;}\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(distance(vFarW.xz,cameraPosition.xz)<uFarStart)discard;')
+ material.onBeforeCompile=sh=>{sh.uniforms.uFarStart=farStart;sh.uniforms.uAbove=farAbove;sh.uniforms.uFarAt=farAt;
+  sh.vertexShader='varying vec3 vFarW;varying vec2 vWall;attribute vec3 aFar;attribute vec2 aWall;uniform float uFarStart;uniform vec2 uFarAt;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvFarW=(modelMatrix*vec4(transformed,1.)).xyz;vWall=aWall;if(distance(aFar.xy,uFarAt)+aFar.z<uFarStart)gl_Position=vec4(0.,0.,2.,1.);');
+  sh.fragmentShader='uniform float uFarStart,uAbove;uniform vec2 uFarAt;varying vec3 vFarW;varying vec2 vWall;\nfloat fBox(vec2 f,vec2 lo,vec2 hi,vec2 aa){vec2 a=smoothstep(lo-aa,lo+aa,f)*(1.-smoothstep(hi-aa,hi+aa,f));return a.x*a.y;}\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(distance(vFarW.xz,uFarAt)<uFarStart)discard;')
    .replace('#include <color_fragment>',FAR_WINDOWS).replace('#include <emissivemap_fragment>',FROM_ABOVE);};
- material.customProgramCacheKey=()=>'far-city2';safeFlatShading(material);
+ material.customProgramCacheKey=()=>'far-city3';safeFlatShading(material);
  const group=farCity=new THREE.Group();group.name='Far city (beyond the measured tiles)';group.visible=!governor.has(3);cityModel.add(group);
  const C=800,chunks=new Map();for(const b of buildings){const bb=b.bbox,k=Math.floor((bb[0]+bb[2])/2/C)+','+Math.floor((bb[1]+bb[3])/2/C);let l=chunks.get(k);if(!l)chunks.set(k,l=[]);l.push(b);}
  const lists=[...chunks.values()]; // 800 m chunks: ~10 draws for the skyline instead of ~32 with 400 m
@@ -797,7 +797,7 @@ function behindCamera(t){
 async function runTilePass(){
  if(!roofIndex)return;
  // Tiles where the car is heading load as early as tiles where it is.
- const range=430,ahead=aheadPoint(car),priority=t=>tilePriority(t,focus,ahead);
+ const above=overviewOn&&aboveReal,range=above?ABOVE_REAL.reach+10:430,ahead=above?null:aheadPoint(car),priority=t=>tilePriority(t,focus,ahead); // from above: round the point looked at, as far as the view is real (realFromAbove)
  const near=roofIndex.tiles.filter(t=>priority(t)<range).sort((a,b)=>priority(a)-priority(b));
  // One tile that fails (a dropped fetch on 4G, a decode error) used to reject the pass before the unload/LOD loop
  // below, freezing both for as long as it stayed near; it is now skipped for 20 s and retried.
@@ -809,7 +809,7 @@ async function runTilePass(){
   // short drive from Nyhavn round Kongens Nytorv and Gothersgade took the fronts in memory from 2.1 M to 6.3 M vertices.
   if(PHONE&&m.userData.detailed&&d>DETAIL_BEHIND&&behindCamera(t)){dropTile(t,m);continue;}
   if(d>(PHONE?700:1000)){dropTile(t,m);continue;} // phones let a tile go at 700 m: none is loaded further than ~590 m ahead (430 m of the car or of the point it is heading for), so only what lies behind goes sooner
-  const level=applyTileLod(m,tileLevel(m.userData.level,d),focus);
+  const want=tileLevel(m.userData.level,d),level=applyTileLod(m,above?(d>ABOVE_REAL.reach+40?'hidden':'far'):overviewOn&&want==='near'?'far':want,focus); // from above a tile is its merged shell, however near the point looked at (roofs are all that shows), and drawn as far as they are loaded
   // Only near-level tiles are worth the worker's time, nearest first.
   if(level==='near'&&m.userData.pending)detailScheduler.request(t.file,priority(t),()=>detailTile(m),handleTileError);
   else if(level!=='near')detailScheduler.cancel(t.file);
@@ -1067,8 +1067,27 @@ const overviewHidden=[];
 function overviewUnder(on){
  if(on){const up=new Set();for(let o=farCity;o;o=o.parent)up.add(o);const hide=o=>{if(o.visible){o.visible=false;overviewHidden.push(o);}};
   for(const top of scene.children)if(!up.has(top)&&top!==overviewGround&&top!==overviewDetail?.mesh&&!top.isLight&&top!==sun.target&&top.name!=='sky')hide(top);
-  for(const o of farCity?.parent?.children||[])if(o!==farCity&&o.name!=='Unmodelled houses')hide(o);
+  const real=aboveReal?.shown?new Set(loadedTiles.values()):null; // near enough that every house in view is a modelled one: the tiles are drawn (realFromAbove)
+  for(const o of farCity?.parent?.children||[])if(o!==farCity&&o.name!=='Unmodelled houses'&&!real?.has(o))hide(o);
  }else if(overviewHidden.length){for(const o of overviewHidden)o.visible=true;overviewHidden.length=0;}
+}
+// The real houses from above, when the view is near (2026-12-23). Daniel, of the view brought close on his phone: "it
+// still looks cheap from above.. sorry": every house a box with a roof guessed from its outline, the big ones flat
+// slabs. The city model is drawn there instead, as it is from the street. Only when every house in the picture's lower
+// four fifths lies within the tiles' reach of the point looked at (ABOVE_REAL.reach: from above they load that far),
+// so the picture never shows real roofs in a field of stand-ins: the first try of 22 Dec did, and was taken out.
+// The focus follows the view (the tiles load and let go as on a drive), the stand-ins give way up to where every tile
+// is in (farStart, round farAt), and the tiles are kept at their merged shells: one draw each, no fronts built for a
+// view that sees roofs. Wider than that, or until the tiles are in, the view is the stand-ins as before.
+const ABOVE_REAL={reach:PHONE?560:700,enter:.93,settle:25,every:350};let aboveReal=null; // reach: how far round the point looked at the tiles are loaded and drawn from above (in play: 430 m loaded, 550 m drawn); a phone holds as many tiles on a drive
+function realFromAbove(now){
+ const v=roofIndex&&groundView(camera,1),need=v?hypot(Math.max(v.cx-v.box[0],v.box[2]-v.cx),Math.max(v.cz-v.box[1],v.box[3]-v.cz)):Infinity; // the far corner of the view from its middle
+ if(!(need<=ABOVE_REAL.reach*(aboveReal?1:ABOVE_REAL.enter))){if(aboveReal){aboveReal=null;farStart.value=0;}return;} // 7% of slack between coming in and going out
+ const a=aboveReal??={at:-1e9,shown:false};
+ if(hypot(v.cx-focus.x,v.cz-focus.z)>ABOVE_REAL.settle||now-a.at>ABOVE_REAL.every&&!a.complete){focus.set(v.cx,0,v.cz);a.at=now;updateTiles().catch(handleTileError);}
+ let r=ABOVE_REAL.reach+10;for(const t of roofIndex.tiles){if(loadedTiles.has(t.file))continue;const d=tileDistance(t);if(d<r)r=d;} // how far round the focus every tile is in
+ a.complete=r>=ABOVE_REAL.reach;if(!a.shown&&r>=Math.min(need,ABOVE_REAL.reach-ABOVE_REAL.settle))a.shown=true; // shown once the whole view is real, not tile by tile
+ farStart.value=a.shown?Math.max(0,r-6):0;farAt.value.set(focus.x,focus.z);
 }
 function endOverviewScene(){overviewLanding=false;farStart.value=FAR_START;farAbove.value=0;if(farCity)farCity.visible=!governor.has(3);
  const d=overviewDetail;
@@ -1077,6 +1096,7 @@ function endOverviewScene(){overviewLanding=false;farStart.value=FAR_START;farAb
  else if(overviewGround){overviewGround.visible=false;if(d){d.mesh.visible=false;d.have=null;}}} // in play both maps and their pictures are let go: some 40 MB of graphics memory for a view that does not come back
 function leaveOverview(land=false){
  if(!overviewOn)return;overviewOn=false;overview.leave();overviewUnder(false);$('intro').classList.remove('choosing');if(!FIXED)renderer.setPixelRatio(resolution.scale);
+ if(aboveReal){aboveReal=null;focus.set(car.x,0,car.z);updateTiles().catch(handleTileError);} // the tiles round the car again, at the street's levels, before the lens is down
  if(land&&chaseCamera){overviewLanding=true;cameraTransition={elapsed:0,duration:2.2,blend:0,position:camera.position.clone(),target:new THREE.Vector3(overview.state.x,0,overview.state.z)};}else endOverviewScene();
 }
 // Each frame of the flight down: the map gives way to the streets before the lens is near them (it lies 0.6 m over them).
@@ -1429,7 +1449,7 @@ function frame(now){
   if(cameraTransition){cameraTransition.elapsed+=paused||mapOpen?0:dt;const t=Math.min(1,cameraTransition.elapsed/(cameraTransition.duration||.5)),blend=t*t*(3-2*t);cameraTransition.blend=blend;pose.position=pose.position.map((v,i)=>cameraTransition.position.getComponent(i)+(v-cameraTransition.position.getComponent(i))*blend);pose.target=pose.target.map((v,i)=>cameraTransition.target.getComponent(i)+(v-cameraTransition.target.getComponent(i))*blend);if(t===1)cameraTransition=null;}
   camera.position.set(pose.position[0]+cameraShake[0]+cameraRumble[0],pose.position[1]+cameraShake[1]+cameraRumble[1],pose.position[2]+cameraShake[2]+cameraRumble[2]);camera.lookAt(...pose.target);camera.rotateZ(cameraRoll);
  }else if(started&&car){const pose=overviewCameraPose(car,heading,viewSpan,highCamera);camera.position.set(...pose.position);camera.lookAt(...pose.target);
- }else if(overviewOn){overview.update(dt,startPicker?.selected||startPoint);sharpenOverview(now);} // the city from above while a start is chosen (start-overview.js): it places the camera itself
+ }else if(overviewOn){overview.update(dt,startPicker?.selected||startPoint);sharpenOverview(now);realFromAbove(now);} // the city from above while a start is chosen (start-overview.js): it places the camera itself
  else{camera.position.set(focus.x+Math.sin(heading)*behind,height,focus.z+Math.cos(heading)*behind);camera.lookAt(focus);}
  if(overviewLanding)landFromAbove();
  trimDraws(now);
@@ -1497,7 +1517,8 @@ function frame(now){
  if(ready&&!FIXED&&!fromAbove&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
  if(ready&&!captureMode&&!FIXED&&!fromAbove&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)rememberLevel();}
  look.update(dt,now/1000); // blends the active look and re-applies its sun offset after the shadow target above
- if(overviewOn||overviewLanding){const b=overviewOn?0:cameraTransition?.blend??1;scene.fog.near=OVERVIEW_FOG[0]+(scene.fog.near-OVERVIEW_FOG[0])*b;scene.fog.far=OVERVIEW_FOG[1]+(scene.fog.far-OVERVIEW_FOG[1])*b;} // from above the fog stands past the map's far corner; on the flight down it comes back to the look's own (set just above, every frame)
+ if(!overviewOn)farAt.value.set(camera.position.x,camera.position.z); // the stand-ins' hole is round the lens in play; from above realFromAbove sets it
+ if(overviewOn||overviewLanding){const b=overviewOn?0:cameraTransition?.blend??1;scene.fog.near=OVERVIEW_FOG[0]+(scene.fog.near-OVERVIEW_FOG[0])*b;scene.fog.far=OVERVIEW_FOG[1]+(scene.fog.far-OVERVIEW_FOG[1])*b;farAbove.value=1-b;} // from above the fog stands past the map's far corner; on the flight down it comes back to the look's own (set just above, every frame)
  flushPeople(scene); // every crowd's instances into the shared person batches (person-model.js)
  const cpu1=performance.now();
  if(HIDE){if(now-hiddenAt>1000){hiddenAt=now;hiddenList=[];scene.traverse(o=>{if(o.name&&HIDE.test(o.name))hiddenList.push(o);});}for(const o of hiddenList)o.visible=false;}

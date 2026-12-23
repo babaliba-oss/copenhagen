@@ -81,11 +81,12 @@ test('the game wires it: every stand-in house from above, the fog pushed out, th
 // Daniel, of the first version on his phone (2026-12-22): "can we make the top view nicer? it looks unfinished, comic".
 // It drew the street under the map as well: real tiles round the start in a field of plain boxes, 330 draws and
 // 1.34 M triangles at 43 fps, at the street's low resolution.
-test('from above one look for the whole city: only the stand-in houses, the map and the sky are drawn',()=>{
+test('from above one look for the whole picture: the stand-in houses, the map and the sky, or the real houses when all of it is near',()=>{
  const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  assert.match(src,/if\(overviewOn\)overviewUnder\(true\);if\(post\)post\.render\(scene,camera\);else renderer\.render\(scene,camera\);if\(overviewOn\)overviewUnder\(false\);/,'hidden for the draw alone: the frame shows and hides its own things as ever');
  assert.match(src,/if\(!up\.has\(top\)&&top!==overviewGround&&top!==overviewDetail\?\.mesh&&!top\.isLight&&top!==sun\.target&&top\.name!=='sky'\)hide\(top\);/);
- assert.match(src,/if\(o!==farCity&&o\.name!=='Unmodelled houses'\)hide\(o\);/,'the tiles too');
+ assert.match(src,/const real=aboveReal\?\.shown\?new Set\(loadedTiles\.values\(\)\):null;/);
+ assert.match(src,/if\(o!==farCity&&o\.name!=='Unmodelled houses'&&!real\?\.has\(o\)\)hide\(o\);/,'the tiles too, unless the whole view is real (below)');
  assert.match(src,/if\(ready&&!overviewOn&&!paused&&!mapOpen&&!reading&&!police\?\.busted\)\{/,'and the street does not move under it');
 });
 
@@ -101,7 +102,12 @@ test('the map carries the houses\' shadows and the trees, and the picture is sha
 test('roofs are calmed from above, and the view from above teaches the quality steps nothing',()=>{
  const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  assert.match(src,/const FROM_ABOVE='#include <emissivemap_fragment>\\ndiffuseColor\.rgb=mix\(diffuseColor\.rgb,vec3\(dot\(diffuseColor\.rgb,vec3\(\.3,\.59,\.11\)\)\),\.25\*uAbove\);totalEmissiveRadiance\+=diffuseColor\.rgb\*\(\.2\*uAbove\);'/);
- assert.equal(src.split(".replace('#include <emissivemap_fragment>',FROM_ABOVE)").length,3,'the stand-ins and the houses with no model');
+ assert.equal(src.split(".replace('#include <emissivemap_fragment>',FROM_ABOVE)").length,2,'the stand-ins');
+ const grain=readFileSync(new URL('../src/facade-grain.js',import.meta.url),'utf8'); // and every house the grain shader paints: the houses with no model, and the model's own from above (2026-12-23)
+ assert.match(grain,/export const FROM_ABOVE=\{value:0\};/);assert.match(grain,/shader\.uniforms\.uAbove=FROM_ABOVE;/);
+ assert.match(grain,/diffuseColor\.rgb=mix\(diffuseColor\.rgb,vec3\(dot\(diffuseColor\.rgb,vec3\(\.3,\.59,\.11\)\)\),\.25\*uAbove\);totalEmissiveRadiance\+=diffuseColor\.rgb\*\(\.2\*uAbove\);/,'the same calming');
+ assert.match(src,/import \{facadeGrain,FROM_ABOVE as HOUSES_FROM_ABOVE\} from '\.\/facade-grain\.js';/);assert.match(src,/farAbove=HOUSES_FROM_ABOVE,/,'one switch for both');
+ assert.match(src,/scene\.fog\.far=OVERVIEW_FOG\[1\]\+\(scene\.fog\.far-OVERVIEW_FOG\[1\]\)\*b;farAbove\.value=1-b;\}/,'eased out on the flight down, not switched off at its end');
  assert.match(src,/farStart\.value=FAR_START;farAbove\.value=0;/,'as they were once landed');
  assert.match(src,/const fromAbove=overviewOn\|\|overviewLanding;/);assert.match(src,/if\(ready&&!captureMode&&!FIXED&&!fromAbove&&governor\.update\(dt,resolution\)\)/);
  assert.match(src,/if\(started&&!FIXED&&!overviewLanding\)\{const was=pacer\.slow;/,'nor does the flight down');
@@ -148,7 +154,7 @@ test('a sharp map serves until the view leaves it or comes much nearer',()=>{
 
 test('the game paints the part in view when it is near, and lets it go with the rest',()=>{
  const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(src,/\}else if\(overviewOn\)\{overview\.update\(dt,startPicker\?\.selected\|\|startPoint\);sharpenOverview\(now\);\}/);
+ assert.match(src,/\}else if\(overviewOn\)\{overview\.update\(dt,startPicker\?\.selected\|\|startPoint\);sharpenOverview\(now\);realFromAbove\(now\);\}/);
  assert.match(src,/if\(!want\|\|want\.span>mapView\.size\*\.62\)\{d\.mesh\.visible=false;d\.have=null;return;\}/,'from far the whole city\'s map is sharp enough');
  assert.match(src,/if\(detailServes\(d\.have,want\)\)return;/);assert.match(src,/if\(now-d\.still<120&&now-d\.painted<400\)return;/,'not on every frame of a drag');
  assert.match(src,/top!==overviewGround&&top!==overviewDetail\?\.mesh&&/,'drawn from above with the map');
@@ -172,4 +178,26 @@ test('while it loads on a phone held sideways the card is the narrow one already
  assert.match(block,/#intro\.boot-screen:not\(\.ready\):not\(\.failed\)\{width:min\(300px,calc\(100% - 32px\)\);grid-template-columns:1fr;/,'one column, 300 px');
  assert.match(block,/#intro\.boot-screen:not\(\.ready\):not\(\.failed\) \.boot-links\{display:none\}/);
  assert.match(block,/#intro\.boot-screen:not\(\.ready\):not\(\.failed\) \.lang-toggle\{top:10px;right:12px\}/,'the language switch at the card\'s corner, off the logo');
+});
+
+// Daniel, 2026-12-23, of the view brought close on his phone: "it still looks cheap from above.. sorry" (big houses as flat
+// slabs, every roof guessed from an outline). Near, the city model itself is drawn, as from the street.
+test('near, the view from above is the real houses: only when all of it is, loaded round the point looked at',()=>{
+ const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),fn=src.slice(src.indexOf('function realFromAbove(now){'),src.indexOf('function endOverviewScene(){'));
+ assert.ok(fn.length>600&&fn.length<1700,'realFromAbove');
+ assert.match(src,/const ABOVE_REAL=\{reach:PHONE\?560:700,enter:\.93,settle:25,every:350\};let aboveReal=null;/,'560 m round the point looked at on a phone, 700 m on a computer');
+ assert.match(fn,/const v=roofIndex&&groundView\(camera,1\),need=v\?hypot\(Math\.max\(v\.cx-v\.box\[0\],v\.box\[2\]-v\.cx\),Math\.max\(v\.cz-v\.box\[1\],v\.box\[3\]-v\.cz\)\):Infinity;/,'the far corner of the view from its middle');
+ assert.match(fn,/if\(!\(need<=ABOVE_REAL\.reach\*\(aboveReal\?1:ABOVE_REAL\.enter\)\)\)\{if\(aboveReal\)\{aboveReal=null;farStart\.value=0;\}return;\}/,'wider than the reach: the stand-ins, all of them, as before');
+ assert.match(fn,/focus\.set\(v\.cx,0,v\.cz\);a\.at=now;updateTiles\(\)\.catch\(handleTileError\);/,'the tiles follow the view');
+ assert.match(fn,/for\(const t of roofIndex\.tiles\)\{if\(loadedTiles\.has\(t\.file\)\)continue;const d=tileDistance\(t\);if\(d<r\)r=d;\}/,'how far round the focus every tile is in');
+ assert.match(fn,/if\(!a\.shown&&r>=Math\.min\(need,ABOVE_REAL\.reach-ABOVE_REAL\.settle\)\)a\.shown=true;/,'shown once the whole view is real, not tile by tile');
+ assert.match(fn,/farStart\.value=a\.shown\?Math\.max\(0,r-6\):0;farAt\.value\.set\(focus\.x,focus\.z\);/,'the stand-ins give way up to there, round the same point');
+ // the stand-ins' hole has a centre of its own: the lens in play, the point looked at from above
+ assert.match(src,/if\(distance\(aFar\.xy,uFarAt\)\+aFar\.z<uFarStart\)gl_Position=vec4\(0\.,0\.,2\.,1\.\);/);assert.match(src,/if\(distance\(vFarW\.xz,uFarAt\)<uFarStart\)discard;/);
+ assert.doesNotMatch(src.slice(src.indexOf('function createFarCity('),src.indexOf('function createFarCity(')+2600),/cameraPosition/,'not the lens: from above it stands 250 m and more off the point looked at');
+ assert.match(src,/if\(!overviewOn\)farAt\.value\.set\(camera\.position\.x,camera\.position\.z\);/);
+ // the tile pass: round the point looked at, as far as the view is real, merged shells only
+ assert.match(src,/const above=overviewOn&&aboveReal,range=above\?ABOVE_REAL\.reach\+10:430,ahead=above\?null:aheadPoint\(car\)/);
+ assert.match(src,/applyTileLod\(m,above\?\(d>ABOVE_REAL\.reach\+40\?'hidden':'far'\):overviewOn&&want==='near'\?'far':want,focus\)/,'no fronts are built for a view that sees roofs');
+ assert.match(src,/if\(aboveReal\)\{aboveReal=null;focus\.set\(car\.x,0,car\.z\);updateTiles\(\)\.catch\(handleTileError\);\}/,'and round the car again when the flight down begins');
 });

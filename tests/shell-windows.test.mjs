@@ -40,5 +40,5 @@ test('a window has a casing, a sill, bars and sky in its glass, with soft edges'
 
 test('the ground floor has whole windows, and the shader\'s cache key moved with it',()=>{
  assert.match(grain,/exists=tall\*step\(1\.,vRel\.x\)\*step\(vRel\.x,vRel\.y-1\.2\)/);assert.doesNotMatch(grain,/step\(2\.4,vRel\.x\)/,'from 2.4 m up the ground floor was a row of slivers');
- assert.match(grain,/'\|facade-grain3'/);
+ assert.match(grain,/'\|facade-grain4'/);
 });

@@ -383,6 +383,18 @@ Eight screenshots from his Pixel, with the frame-time line: 60 fps in play at 20
   Not done: the 1,423 low model-only pieces that do have a collision footprint (taking them out means their footprints
   and ground pads too, as kk-demolished.py does), free-standing small buildings (a blank 2.8 m box on the pavement by
   Kommunehospitalet), and two neighbours in clashing bricks that are both real buildings (its Bygning 33 and 25).
+- **"it still looks cheap from above.. sorry"** (the view brought close: Magasin and the Royal Theatre as flat grey
+  slabs). Near, the view from above is now the city model itself (main.js `realFromAbove`): when the far corner of the
+  picture's lower four fifths lies within `ABOVE_REAL.reach` of its middle (560 m on a phone, 700 m on a computer:
+  from the fifth of about eight wheel steps on a phone), the tile streamer's focus follows the point looked at, the
+  tiles load that far (range reach + 10 m, in play 430 m) and are drawn as their merged shells (no fronts are built for
+  a view that sees roofs), and the stand-ins give way round the same point (`farAt`, a centre of its own for their
+  hole: it was the lens, which from above stands 250 m and more off the point looked at) up to where every tile is in.
+  Shown only once the whole view is real, so never a patch of real roofs in a field of stand-ins (what the first try of
+  22 Dec did). The calming of colour from above (`FROM_ABOVE`, now in facade-grain.js for every house it paints) covers
+  the model too and eases out on the flight down. Sandbox, phone profile, Kongens Nytorv at five steps: 66 draws,
+  0.40 M triangles (stand-ins at four steps: 23 draws, 0.17 M); 1760: 73 draws, 0.58 M. Leaving, the focus goes back to
+  the car and the tiles to the street's levels before the lens is down. Wider views are the stand-ins as before.
 - **"loading screen too big?"** On a phone held sideways the loading card was the two-column 600 px card, half empty
   beside the progress line, and shrank to the narrow one when the city appeared. It is the narrow one from the start
   (loading-screen.css, `:not(.ready):not(.failed)`): 300 x 159 px on a 960 x 360 screen.
