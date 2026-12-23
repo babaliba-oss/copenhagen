@@ -89,6 +89,8 @@ node scripts/indoor-items.mjs copenhagen            # after furniture-ground, kk
 node scripts/furniture-ground.mjs copenhagen-1760   # the 1760 lanterns likewise
 python3 scripts/kk-demolished.py --again copenhagen  # last, today only: model houses demolished since 2013 out (below);
 python3 scripts/building-trim.py copenhagen           # then the stray roof sheets of the houses named in it (below);
+python3 scripts/building-annexes.py copenhagen        # small pieces built onto a house take its colours (annexes.json), low boxes with no
+                                                    # collision join duplicates.json (2026-12-23, below); before road-walls and indoor-items
 node scripts/road-walls.mjs copenhagen && node scripts/indoor-items.mjs copenhagen && python3 scripts/surface-fill.py copenhagen
 python3 scripts/kk-kerbs.py <kk data dir>/wfs copenhagen     # last, today only, and again after any surface-dissolve.mjs: the
                                                     # carriageways out to the city's kerb lines (k101 vejkant, below); then
@@ -349,6 +351,41 @@ moves nothing. tests/furniture-off-tracks.test.mjs.
   put its two lists last).
 - Rerun for this, in the pipeline's order: kk-islands, kerb-rows, bike-lines, furniture-off-tracks (moved nothing),
   furniture-ground, indoor-items, shelter-walks, kerb-walks (walkerCut and walkWide came out the same).
+
+**Daniel's phone, the morning after (2026-12-23): roadworks, the square in the junction, kerbs, glued boxes, the loading card.**
+Eight screenshots from his Pixel, with the frame-time line: 60 fps in play at 209 to 231 draws, 56 to 60 from above.
+- **"whats with the construction cones and barriers?"** They are the city's registered roadworks (Øster Søgade has two
+  until the end of January 2027), drawn as a 40 m row of barriers every 100 m. Now a 12 m site every 120 m
+  (kk-roadworks.py), rebuilt from today's list: 270 barriers and 48 cones for 26 works (1,058 and 69 on 24 November).
+- **"that circulation sign is sitting on a concrete square"** (the junction by Søtorvet). A 3 m² gap between road polygons
+  stayed pale because a sign stood on it, and the sign stood there because kk-signs.py had moved it 1.5 m to the nearest
+  paving. surface-fill.py no longer counts what a script put on a piece (anything with `moved`, and the roadworks' own
+  barriers, which also kept whole thin strips pale): 143 more pieces are carriageway, 568 m². furniture-ground.mjs then
+  flags the sign as standing in the road and the game leaves it out.
+  **Order matters:** surface-fill.py reads the islands kk-islands.py draws (7.09 cm) as solid ground, so a rerun with the
+  islands in place turns the asphalt at their tips pale (three junctions did, in a first try). Rerun it as
+  `kk-islands.py --undo`, `surface-fill.py`, `kk-islands.py`, then furniture-ground, indoor-items, kerb-rows, bike-lines,
+  shelter-walks --fix and kerb-walks. Checked with a before/after count of the drawn ground by class (25 cm pixels):
+  568 m² paving to road, 19 m² road to paving.
+- **"some curbs are uneven"**, with two kerb rows lying across a street's mouth on Øster Farimagsgade. Two things in
+  kerb-rows.py. (1) The register's lines cover Københavns Kommune's public streets: 38% of the drawn road edge had no
+  stones (private common roads, yards, all of Frederiksberg), so kerbs stopped and started. Where no row lies within a
+  metre, the row is now the drawn edge itself: the outline of the carriageway against track, paving, setts or lawn, and
+  of a track against those, read from the ground raster as one picture of the map (22,016 px a side; pieces under about a
+  metre wide are opened away on both sides so a sliver gets no stones), evened over seven pixels and simplified to
+  10 cm. 6,536 rows, 347 km. (2) Where a traffic lane's path crosses a row, the row is open 1.7 m to either side:
+  720 rows (129 before the edge rows): a pavement drawn across a side street's mouth, asphalt meeting setts.
+  In all 19,663 rows, 1,088 km (13,172 rows and 747 km before). city.pack grew by 0.24 MB.
+- **"we have to work on the buildings again, some are weird or dont make sense. Like that one glued to a house."**
+  scripts/building-annexes.py (above, in the run order): 1,375 small pieces standing against a larger house take its
+  wall and roof colours (annexes.json, applied in main-parts.js), and 542 low model-only boxes with no collision
+  footprint (the car drove through them: the red box on the end house of the Potato Rows) join duplicates.json.
+  Not done: the 1,423 low model-only pieces that do have a collision footprint (taking them out means their footprints
+  and ground pads too, as kk-demolished.py does), free-standing small buildings (a blank 2.8 m box on the pavement by
+  Kommunehospitalet), and two neighbours in clashing bricks that are both real buildings (its Bygning 33 and 25).
+- **"loading screen too big?"** On a phone held sideways the loading card was the two-column 600 px card, half empty
+  beside the progress line, and shrank to the narrow one when the city appeared. It is the narrow one from the start
+  (loading-screen.css, `:not(.ready):not(.failed)`): 300 x 159 px on a 960 x 360 screen.
 
 **The start from above, third round: roofs, windows, a sharp map (2026-12-22, night).** Daniel, of the start on a
 computer: "Starting still looks cheap, very cheap" (his screenshot: zoomed in on Kongens Nytorv, the ground a blur,
@@ -739,8 +776,10 @@ each group within 8 m on the same side of a street (the detector's repeat sighti
 The city's traffic messages (WFS `k101:trafikmelding`, 55 lines on 2026-11-10, with start and end times; CC BY 4.0) list its roadworks.
 Each that has not ended by the build date (`--date`, default today; 2026-11-10: 26 of 48 roadworks, demonstrations left
 out) gets a row of the knockable red and white barriers (`barrier`, mapped-furniture.js) every 1.3 m in the parking lane
-just inside the kerb on the line's side of the road, turned along it, and a cone past each end of a row; a stretch over
-60 m long gets a 40 m site every 100 m (2026-11-10: 1,046 barriers, 80 cones). A barrier is left out within 1.7 m of a traffic lane's
+just inside the kerb on the line's side of the road, turned along it, and a cone past each end of a row: a 12 m site at
+the start of the stretch and again every 120 m (since 2026-12-23; before, a 40 m site every 100 m, 1,058 barriers, which
+read as a fence along the street: "whats with the construction cones and barriers?". 2026-12-23: 26 works, 270 barriers,
+48 cones). A barrier is left out within 1.7 m of a traffic lane's
 centre line (so no lane, job, race or saga route is ever closed), on a parked car, in a house or the water. Every item
 carries the works' `since` and `until` dates and main.js shows it from the day before the first to the day after the
 last (`datedNow`), so a build goes stale only as works end and new ones start: rebuild for fresh dates. parked-cars.py

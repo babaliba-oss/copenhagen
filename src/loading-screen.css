@@ -198,6 +198,19 @@ body.booting #world{touch-action:none} /* a drag or a pinch on the city moves th
  #intro.boot-screen.choosing .boot-place-label{font-size:11px;letter-spacing:.04em}
  #intro.boot-screen.choosing .boot-credit{font-size:12px;line-height:16px}
 }
+/* While it loads, the same narrow card (Daniel, 2026-12-23, of his phone: "loading screen too big?"): the two-column card
+   was 600 px wide with half of it empty beside the progress line, over the picture it stands on, and shrank to the
+   narrow one when the city appeared. */
+@media(max-height:540px) and (min-width:560px){
+ #intro.boot-screen:not(.ready):not(.failed){width:min(300px,calc(100% - 32px));grid-template-columns:1fr;grid-template-rows:auto;padding:var(--s-12) var(--s-16)}
+ #intro.boot-screen:not(.ready):not(.failed)>.boot-brand{grid-column:1;grid-row:auto;margin-bottom:var(--s-8)}
+ #intro.boot-screen:not(.ready):not(.failed) .boot-brand .boot-logo{width:104px}
+ #intro.boot-screen:not(.ready):not(.failed)>.boot-main{grid-column:1;grid-row:auto}
+ #intro.boot-screen:not(.ready):not(.failed)>.boot-footer{grid-column:1;grid-row:auto;margin-top:var(--s-8)}
+ #intro.boot-screen:not(.ready):not(.failed) .boot-credit{font-size:12px;line-height:16px}
+ #intro.boot-screen:not(.ready):not(.failed) .boot-links{display:none}
+ #intro.boot-screen:not(.ready):not(.failed) .lang-toggle{top:10px;right:12px}
+}
 /* And a short one (a phone sideways in a browser that keeps its bars: 340 px of height): the card was 55 px taller than
    the screen and scrolled. The label goes (the picker names the place), everything else is a little lower, and the three
    links stay on the upright and the desktop card. */

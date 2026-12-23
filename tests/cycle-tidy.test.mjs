@@ -58,13 +58,13 @@ test('small pieces of paving in the carriageway are carriageway, and marked so t
 // ground changes across them. Before, the stones followed the pavement polygons: an eighth of the kerbs, half of that in
 // runs under 20 m, and rows lying in the asphalt (16 m of them at the Christiansborg Slotsplads junction).
 test('kerbstones follow the registered kerb lines in long rows',()=>{
- const rows=city.kerbs;assert.ok(Array.isArray(rows)&&rows.length>8000&&rows.length<14000,`${rows?.length} rows`);
+ const rows=city.kerbs;assert.ok(Array.isArray(rows)&&rows.length>16000&&rows.length<23000,`${rows?.length} rows`); // 13,172 until 2026-12-23: then the drawn road edge where the register has no line
  assert.ok(rows.every(r=>r.length>=4&&r.length%2===0&&r.every(Number.isInteger)),'a first point and steps, whole centimetres');
  assert.equal(city.kerbSkip,undefined,'the stopgap list of 16 Dec is gone');
  const near=(px,pz)=>{let best=Infinity;for(const r of rows){let x=r[0]/100,z=r[1]/100;for(let i=2;i<r.length;i+=2){const ax=x,az=z;x+=r[i]/100;z+=r[i+1]/100;
    const dx=x-ax,dz=z-az,t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-az)*dz)/(dx*dx+dz*dz||1)));best=Math.min(best,Math.hypot(ax+dx*t-px,az+dz*t-pz));}}return best;};
  let total=0,short=0;for(const r of rows){let l=0;for(let i=2;i<r.length;i+=2)l+=Math.hypot(r[i],r[i+1])/100;total+=l;if(l<20)short+=l;assert.ok(l>=4.9,'no row under 5 m');}
- assert.ok(total>600e3&&total<800e3,`${Math.round(total/1000)} km of kerb`);assert.ok(short/total<.1,`${Math.round(short/total*100)}% in rows under 20 m`);
+ assert.ok(total>1000e3&&total<1180e3,`${Math.round(total/1000)} km of kerb`);assert.ok(short/total<.1,`${Math.round(short/total*100)}% in rows under 20 m`);
  assert.ok(near(373.6,430)>1.5,'no row in the asphalt at the junction by Christiansborg');
  assert.ok(near(703,-105)<.5,'the cycle track\'s kerb on the north side of Kongens Nytorv');
  assert.ok(near(-900,-1500)<.6,'a side street in Nordvest');

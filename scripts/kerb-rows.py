@@ -141,16 +141,99 @@ if len(idx):
             for a, b in cells[r0:r1]:
                 for i in range(-reach, reach + 1):
                     for j in range(-reach, reach + 1): taken.add((int(a) + i, int(b) + j))
+
+# The drawn road's own edge where no row lies (2026-12-23). The register covers the public streets of Københavns Kommune: private
+# common roads (the Potato Rows had stones for the first 15 m of a street), yards and all of Frederiksberg had none, 38% of
+# the drawn road edge, so a kerb stopped part-way along a street. There the row is the edge itself: the outline of the
+# drawn carriageway against cycle track, paving, setts or lawn, and of a cycle track against those, read from the ground
+# raster (25 cm a pixel), where no row lies within EDGE_NEAR. Strips and specks under about a metre wide are passed over
+# (opened away) on both sides, so a sliver of asphalt gets no stones on either side of it.
+EDGE_NEAR, EDGE_GAP, EDGE_SMOOTH, EDGE_TOL = 1.0, 1.0, 7, .1
+edge = []; looked, changed, n_through, n_ok = len(S), int(valid.sum()), int(through.sum()), int(ok.sum())
+if '--no-edges' not in sys.argv:
+    import cv2
+    R = gr.RES; half = int(np.ceil((E + 2) / R)); W = 2 * half; g0 = -half * R  # one picture of the whole map: pixel (i, j) is the square from g0 + j R, g0 + i R
+    del S, out_l, out_r, left, right, valid, through  # half a gigabyte each from here on: the lookups above are done
+    kind = np.zeros((W, W), np.uint8); lut = np.full(256, 3, np.uint8); lut[[HOUSE, WATER, 255]] = 0; lut[ROAD] = 1; lut[TRACK] = 2  # 0 nothing to lay against, 1 carriageway, 2 cycle track, 3 paving, setts, lawn
+    for kx, kz, x0, z0, N, cls in G.cells():
+        pad = int(gr.PAD / R); j0 = int(round((x0 - g0) / R)) + pad; i0 = int(round((z0 - g0) / R)) + pad; n = N - 2 * pad
+        a0, a1, b0, b1 = max(i0, 0), min(i0 + n, W), max(j0, 0), min(j0 + n, W)
+        if a0 < a1 and b0 < b1: kind[a0:a1, b0:b1] = lut[cls[pad + a0 - i0:pad + a1 - i0, pad + b0 - j0:pad + b1 - j0]]
+    G.tiles.clear()
+    free = np.zeros((W, W), np.uint8)
+    for g in kept + moved: cv2.polylines(free, [np.round((np.asarray(g.coords) - g0) / R - .5).astype(np.int32)], False, 255, 1)
+    r = int(round(EDGE_NEAR / R)); cv2.dilate(free, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)), dst=free); cv2.bitwise_not(free, dst=free)  # 255 where no row lies near
+    k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    def opened(lo, hi): m = cv2.inRange(kind, lo, hi); cv2.morphologyEx(m, cv2.MORPH_OPEN, k5, dst=m); return m
+    gap = int(round(EDGE_GAP / R)); chains = 0
+    for mask, other in (((1, 1), (2, 3)), ((2, 2), (3, 3))):  # the carriageway against track and soft ground, a track against soft ground
+        beside = opened(*other); cv2.dilate(beside, k5, dst=beside); cv2.bitwise_and(beside, free, dst=beside)
+        m = opened(*mask); found = cv2.findContours(m, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)[0]; del m
+        for c in found:
+            c = c[:, 0, :]
+            if len(c) < SHORT / R * .7: continue
+            v = beside[c[:, 1], c[:, 0]] > 0
+            if not v.any(): continue
+            if v.all(): runs = [np.r_[c, c[:1]]]
+            else:
+                s = int(np.flatnonzero(~v)[0]); c = np.roll(c, -s, 0); v = np.roll(v, -s)  # starts on a pixel that is not part of a row
+                idx = np.flatnonzero(v)
+                for a, b in zip(idx[:-1], idx[1:]):  # a short gap that is not another row's ground is closed
+                    if 1 < b - a <= gap and free[c[a:b, 1], c[a:b, 0]].all(): v[a:b] = True
+                e = np.flatnonzero(np.diff(np.r_[0, v.astype(np.int8), 0])); runs = [c[a:b] for a, b in zip(e[::2], e[1::2])]
+            for run in runs:
+                if len(run) < SHORT / R * .7: continue
+                P = g0 + (run + .5) * R; closed = len(run) > 2 and (run[0] == run[-1]).all()
+                w = EDGE_SMOOTH; Q = np.pad(P, ((w // 2, w // 2), (0, 0)), mode='wrap' if closed else 'edge')  # the pixels' stairs evened out
+                Q = np.column_stack([np.convolve(Q[:, 0], np.ones(w) / w, 'valid'), np.convolve(Q[:, 1], np.ones(w) / w, 'valid')])
+                if closed: Q[-1] = Q[0]
+                g = shapely.LineString(Q).simplify(EDGE_TOL); chains += 1
+                if g.length >= SHORT and (np.abs(np.asarray(g.coords)) < E).all(): edge.append(g)
+        del found, beside
+    del kind, free
+    print(f'the drawn edge where no row lay within {EDGE_NEAR} m: {chains} runs, {len(edge)} rows of 5 m and more, {sum(g.length for g in edge) / 1000:.1f} km')
+
+# No stones across a street: where a traffic lane's path (mobility.json, at its lane offset) crosses a row, the row is open
+# for LANE_CUT to either side. A pavement drawn across a side street's mouth, or asphalt meeting a sett-paved carriageway,
+# put a raised row across the way in (129 rows before the edge rows; Daniel, 2026-12-23, of one in the Potato Rows).
+LANE_CUT = 1.7
+def open_for_lanes(rows):
+    mob_path = G.root + 'mobility.json'
+    if not os.path.exists(mob_path): return rows, 0
+    paths = []
+    for e in json.load(open(mob_path))['roads']['edges']:
+        if e.get('crossing') or len(e['points']) < 2: continue
+        pts = np.asarray(e['points'], float)[:, :2]; d = np.diff(pts, axis=0); L = np.hypot(*d.T)
+        if not (L > .05).any(): continue
+        nn = np.column_stack([-d[:, 1], d[:, 0]]) / np.maximum(L, 1e-9)[:, None]; n = np.zeros_like(pts); n[:-1] += nn; n[1:] += nn
+        n /= np.maximum(np.hypot(*n.T), 1e-9)[:, None]; paths.append(shapely.LineString(pts + n * (e.get('lane') or 0)))
+    tree = shapely.STRtree(paths); out = []; cuts = 0
+    for g in rows:
+        at = []
+        for i in tree.query(g, predicate='intersects'):
+            for p in shapely.get_parts(g.intersection(paths[i])): at.append(g.project(p.centroid))
+        if not at: out.append(g); continue
+        cuts += 1; at.sort(); spans = []; s = 0.
+        for a in at:
+            if a - LANE_CUT > s: spans.append((s, a - LANE_CUT))
+            s = max(s, a + LANE_CUT)
+        if s < g.length: spans.append((s, g.length))
+        for a, b in spans:
+            if b - a >= SHORT: out.append(shapely.ops.substring(g, a, b))
+    return out, cuts
+import shapely.ops
+all_rows, opened_rows = open_for_lanes(kept + moved + edge)
+print(f'opened where a traffic lane crosses: {opened_rows} rows; {len(all_rows)} rows after')
 out = []
-for k, g in enumerate(kept + moved):
-    c = np.round(np.asarray((g.simplify(SIMPLIFY) if k < len(kept) else g).coords) * 100).astype(int)
+for k, g in enumerate(all_rows):
+    c = np.round(np.asarray(g.simplify(SIMPLIFY).coords) * 100).astype(int)
     c = c[np.r_[True, np.any(c[1:] != c[:-1], axis=1)]]
     if len(c) > 1: out.append(np.concatenate([c[0], np.diff(c, axis=0).ravel()]).tolist())  # the first point, then steps: a third smaller zipped
-total = sum(g.length for g in kept); added = sum(g.length for g in moved); segs = sum(len(r) // 2 - 1 for r in out)
-print(f'kerb lines: {n_reg} of the register inside the map and {len(lines) - n_reg} island outlines; {len(S)} m looked up, {valid.sum()} with a change of surface across them')
+total = sum(g.length for g in kept); added = sum(g.length for g in moved); segs = sum(len(r) // 2 - 1 for r in out); laid = sum(g.length for g in all_rows)
+print(f'kerb lines: {n_reg} of the register inside the map and {len(lines) - n_reg} island outlines; {looked} m looked up, {changed} with a change of surface across them')
 print(f'rows: {len(rows)} runs, {len(merged)} after joining, {len(kept)} of 5 m and more: {total / 1000:.1f} km')
-print(f'through drawn asphalt: {through.sum()} m of line, {ok.sum()} with the drawn edge within {MOVE} m on one side; moved to it: {len(moved)} rows, {added / 1000:.1f} km')
-print(f'in all {len(out)} rows, {(total + added) / 1000:.1f} km in {segs} straight pieces')
+print(f'through drawn asphalt: {n_through} m of line, {n_ok} with the drawn edge within {MOVE} m on one side; moved to it: {len(moved)} rows, {added / 1000:.1f} km')
+print(f'in all {len(out)} rows, {laid / 1000:.1f} km in {segs} straight pieces')
 if not DRY:
     city.pop('kerbSkip', None); city['kerbs'] = out
     open(G.root + 'city.pack', 'wb').write(gzip.compress(json.dumps(city, separators=(',', ':'), ensure_ascii=False).encode(), 9, mtime=0))

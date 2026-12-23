@@ -213,7 +213,12 @@ keys = list(cells); cell_tree = shapely.STRtree([cells[k][0] for k in keys])
 fills = [(g, k) for k in keys for g in shapely.get_parts(cells[k][1]) if g.geom_type == 'Polygon' and g.area > .05]
 holes = [g for k in keys for g in shapely.get_parts(cells[k][2]) if g.geom_type == 'Polygon' and g.area > .05]
 fill_tree, hole_tree = shapely.STRtree([g for g, _ in fills]), shapely.STRtree(holes)
-stands = shapely.STRtree(shapely.points([(i['x'], i['z']) for i in json.load(open(ROOT + 'furniture.json', encoding='utf8'))['items']] + [tuple(t['p']) for t in city.get('trees', [])]))
+# What stands on a piece keeps it paving, except what a script put there: the roadworks' barriers and cones (kk-roadworks.py
+# stands them just inside a kerb: one on a thin strip kept the whole strip pale, and the strips changed with every rebuild),
+# and anything moved to the nearest paving (kk-signs.py moves a sign up to 1.5 m off the asphalt: at Søtorvet a no-left-turn
+# sign went onto a 3 m2 gap between road polygons in the middle of the junction and so kept it, "that circulation sign is
+# sitting on a concrete square", Daniel 2026-12-23). furniture-ground.mjs then flags what is left standing in asphalt.
+stands = shapely.STRtree(shapely.points([(i['x'], i['z']) for i in json.load(open(ROOT + 'furniture.json', encoding='utf8'))['items'] if i.get('src') != 'kk-roadworks' and not i.get('moved')] + [tuple(t['p']) for t in city.get('trees', [])]))
 u = lambda gs: shapely.union_all(np.asarray(gs, dtype=object)) if len(gs) else Polygon()
 islands, n_thin = [], 0
 for k in keys:

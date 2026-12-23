@@ -11,8 +11,14 @@ const city=JSON.parse(gunzipSync(readFileSync(new URL('city.pack',dir)))),mob=re
 
 test('roadworks barriers and cones carry the works\' dates, and show only while the works run',()=>{
  const barriers=items.filter(i=>i.k==='barrier'),cones=items.filter(i=>i.k==='cone');
- assert.ok(barriers.length>500&&barriers.length<1500,`${barriers.length} barriers`);assert.ok(cones.length>20,`${cones.length} cones`);
- assert.ok(items.every(i=>/^\d{4}-\d\d-\d\d$/.test(i.since)&&/^\d{4}-\d\d-\d\d$/.test(i.until)&&i.since<=i.until&&i.until>='2026-11-01'));
+ // Daniel, 2026-12-23: "whats with the construction cones and barriers?" of 40 m rows every 100 m along Øster Søgade (1,058 barriers
+ // in all). Now a works site is 12 m of barriers at the start of its stretch and again every 120 m: about ten in a row.
+ assert.ok(barriers.length>120&&barriers.length<600,`${barriers.length} barriers`);assert.ok(cones.length>20,`${cones.length} cones`);
+ {const byWork=new Map();for(const b of barriers){const l=byWork.get(b.ref[0])||[];l.push(b);byWork.set(b.ref[0],l);}
+  let longest=0;for(const l of byWork.values()){let run=1;for(let i=1;i<l.length;i++){run=Math.hypot(l[i].x-l[i-1].x,l[i].z-l[i-1].z)<2?run+1:1;longest=Math.max(longest,run);}}
+  assert.ok(longest<=11,`the longest unbroken row is ${longest} barriers`);
+  assert.match(readFileSync(new URL('../scripts/kk-roadworks.py',import.meta.url),'utf8'),/if along % 120 >= 12: continue/);}
+ assert.ok(items.every(i=>/^\d{4}-\d\d-\d\d$/.test(i.since)&&/^\d{4}-\d\d-\d\d$/.test(i.until)&&i.since<=i.until&&i.until>='2026-12-01'));
  assert.ok(new Set(items.map(i=>i.ref[0])).size>=15,'works');
  const it={since:'2026-11-03',until:'2027-08-02'},t=s=>Date.parse(s);
  assert.equal(datedNow(it,t('2026-11-01T12:00Z')),false,'two days before');assert.equal(datedNow(it,t('2026-11-02T12:00Z')),true,'the day before');

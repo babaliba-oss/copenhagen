@@ -162,3 +162,14 @@ test('a label under the welcome card is not shown through it',()=>{
  const {view,layer}=stage({covered:(x,y)=>x<400});view.setLabels([{name:'West',x:-700,z:0},{name:'East',x:500,z:0}],()=>{});view.enter();view.state.x=0;view.state.z=0;view.state.dist=1500;view.update(0);
  const [west,east]=layer.children;assert.equal(west.hidden,true);assert.equal(east.hidden,false);
 });
+
+// Daniel, 2026-12-23, of his phone held sideways at 68%: "loading screen too big?". While it loaded the card was the
+// two-column one, 600 px wide and half empty beside the progress line, then shrank when the city appeared.
+test('while it loads on a phone held sideways the card is the narrow one already',()=>{
+ const css=readFileSync(new URL('../src/loading-screen.css',import.meta.url),'utf8'),at=css.indexOf('/* While it loads, the same narrow card'),block=css.slice(at,css.indexOf('/* And a short one'));
+ assert.ok(at>0&&block.length>300&&block.length<1700,'a block of its own');
+ assert.match(block,/@media\(max-height:540px\) and \(min-width:560px\)\{/);
+ assert.match(block,/#intro\.boot-screen:not\(\.ready\):not\(\.failed\)\{width:min\(300px,calc\(100% - 32px\)\);grid-template-columns:1fr;/,'one column, 300 px');
+ assert.match(block,/#intro\.boot-screen:not\(\.ready\):not\(\.failed\) \.boot-links\{display:none\}/);
+ assert.match(block,/#intro\.boot-screen:not\(\.ready\):not\(\.failed\) \.lang-toggle\{top:10px;right:12px\}/,'the language switch at the card\'s corner, off the logo');
+});

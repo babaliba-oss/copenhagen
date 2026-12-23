@@ -6,7 +6,7 @@ knockable barrier of src/mapped-furniture.js) with a 'cone' past each end of a r
   python3 scripts/kk-roadworks.py <wfs dir> copenhagen [--date YYYY-MM-DD]
         (after parked-cars.py and parked-lanes.mjs; then furniture-ground, indoor-items: docs/COPENHAGEN.md)
 
-Along each roadworks line, every 1.3 m (on a stretch over 60 m long, a 40 m site every 100 m), a barrier stands in the parking lane just inside the kerb of the road the line
+Along each roadworks line, for 12 m at its start and again every 120 m, a barrier every 1.3 m stands in the parking lane just inside the kerb of the road the line
 follows (on the line's side of the road; a line down the middle takes the right-hand kerb), turned along the street.
 A barrier is left out where it would reach within 1.7 m of a traffic lane's centre line (mobility.json edges at their
 lane offsets), so no lane, and no job, race or saga route, is ever closed; where a parked car stands; in a house or the
@@ -111,7 +111,7 @@ for f in json.load(open(f'{SRC}/trafikmelding.json', encoding='utf8'))['features
         l = math.dist((ax, az), (bx, bz))
         for t in np.arange(0, l, 1.3):
             along = run + t
-            if total > 60 and along % 100 >= 40: continue  # a long stretch: a 40 m site every 100 m, not one fence along it all
+            if along % 120 >= 12: continue  # a 12 m site at the start and every 120 m, not a fence along the street (Daniel, 2026-12-23: "whats with the construction cones and barriers?" of the 40 m rows every 100 m along Øster Søgade)
             s = slot(ax + (bx - ax) * t / l, az + (bz - az) * t / l)
             if isinstance(s, str): why[s] += 1; continue
             if not free(s[0], s[1]): continue
