@@ -11,6 +11,7 @@ export const COPING_TOP=.13;
 const GROUND_Y=-.5;
 const BRIDGE=/silta/i;
 const LAND_PROBES=[.6,2];
+const SHORE_STEP=6,BARE_GAP=12; // a shore stretch is judged every 6 m; a rock bank under 12 m long between two granite walls is wall too
 
 // Fast "inside any water polygon" test: edges bucketed by 4 m z-rows, then an
 // even-odd +x ray. The municipal sea polygon has thousands of vertices, so a
@@ -37,6 +38,27 @@ function miters(normals){
 }
 function subdivide(r,step){const out=[];for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step));for(let k=0;k<n;k++)out.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}return out;}
 
+// A coarse map of the water for quick "nowhere near water" answers: 8 m cells that hold water or a shore. Every road and
+// pavement polygon in the city used to be walked edge by edge, with a water test every 1.8 m, to find the few that
+// reach the water: 1.3 s of a start on a fast computer, and more on a phone, in one piece. near(x0,z0,x1,z1): whether a
+// box, widened by a cell and 2 m, meets any such cell; false means no water within 2 m of anything in the box.
+const GRIDS=new WeakMap();
+export function waterGrid(water,cell=8){
+ if(GRIDS.has(water))return GRIDS.get(water);
+ let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const w of water||[])for(const r of w.rings||[])for(const p of r){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<z0)z0=p[1];if(p[1]>z1)z1=p[1];}
+ let near=()=>false;
+ if(x1>x0&&z1>z0){const nx=Math.floor((x1-x0)/cell)+1,nz=Math.floor((z1-z0)/cell)+1,g=new Uint8Array(nx*nz),xs=[];
+  for(const w of water){const rings=(w.rings||[]).filter(r=>r.length>2);let a0=Infinity,a1=-Infinity;for(const r of rings)for(const p of r){if(p[1]<a0)a0=p[1];if(p[1]>a1)a1=p[1];}
+   // inside: even-odd along the middle of each row of cells (island holes stay dry)
+   for(let j=Math.max(0,Math.floor((a0-z0)/cell));j<=Math.min(nz-1,Math.floor((a1-z0)/cell));j++){const z=z0+(j+.5)*cell;xs.length=0;
+    for(const r of rings)for(let i=0,k=r.length-1;i<r.length;k=i++){const a=r[i],b=r[k];if((a[1]>z)!==(b[1]>z))xs.push(a[0]+(z-a[1])*(b[0]-a[0])/(b[1]-a[1]));}
+    xs.sort((p,q)=>p-q);for(let i=0;i+1<xs.length;i+=2){const c1=Math.min(nx-1,Math.floor((xs[i+1]-x0)/cell));for(let c=Math.max(0,Math.floor((xs[i]-x0)/cell));c<=c1;c++)g[j*nx+c]=1;}}
+   // and every cell a shore passes through
+   for(const r of rings)for(let i=0,k=r.length-1;i<r.length;k=i++){const a=r[i],b=r[k],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/(cell*.5)));for(let t=0;t<=n;t++)g[Math.min(nz-1,Math.floor((a[1]+(b[1]-a[1])*t/n-z0)/cell))*nx+Math.min(nx-1,Math.floor((a[0]+(b[0]-a[0])*t/n-x0)/cell))]=1;}}
+  const pad=cell+2;near=(bx0,bz0,bx1,bz1)=>{const i0=Math.max(0,Math.floor((bx0-pad-x0)/cell)),i1=Math.min(nx-1,Math.floor((bx1+pad-x0)/cell)),j0=Math.max(0,Math.floor((bz0-pad-z0)/cell)),j1=Math.min(nz-1,Math.floor((bz1+pad-z0)/cell));
+   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(g[j*nx+i])return true;return false;};}
+ if(water&&typeof water==='object')GRIDS.set(water,near);return near;
+}
 // Returns quay/shore segments of the water polygons that border land. Edges on
 // the map boundary, edges shared with other water, and edges hidden under
 // paved quays mapped over the water are skipped. Paved (non-bridge) surfaces
@@ -50,7 +72,11 @@ export function extractQuayEdges(water,land={},{extent=WORLD_EXTENT}={}){
  const decks=[...(land.roads||[]),...(land.pavement||[])].filter(p=>p.rings?.[0]?.length>2&&BRIDGE.test(`${p.kind||''} ${p.name||''}`)),deckIndex=new SpatialIndex(decks),bridgeIndex=deckIndex;
  // Shore segments passing under a deck are cut every 2 m, so the part under the deck changes kind where the deck ends.
  const nearDeck=(a,b)=>{const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),z0=Math.min(a[1],b[1]),z1=Math.max(a[1],b[1]);for(const d of decks){const q=d.bbox;if(q[0]<=x1&&q[2]>=x0&&q[1]<=z1&&q[3]>=z0)return true;}return false;};
- const refine=r=>{if(!decks.length)return r;const out=[];for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];out.push(a);if(!nearDeck(a,b))continue;const m=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2);for(let k=1;k<m;k++)out.push([a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m]);}return out;};
+ // Every other stretch is cut every 6 m: a stretch is judged at its middle, and one straight 160 m side of Børsgraven
+ // was all "under a paved quay" because a road polygon lies over the water's edge at its middle: no wall for the 17 m
+ // by the bridge where that polygon does not reach (Daniel, 2026-12-23: "theres a problem with the water there").
+ // The pieces of one kind are joined into panels again below.
+ const refine=r=>{const out=[];for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];out.push(a);const m=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/(decks.length&&nearDeck(a,b)?2:SHORE_STEP));for(let k=1;k<m;k++)out.push([a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m]);}return out;};
  const pavedIndex=new SpatialIndex(paved),buildIndex=new SpatialIndex((land.buildings||[]).filter(p=>p.rings?.[0]?.length>2)),parkIndex=new SpatialIndex((land.parks||[]).filter(p=>p.rings?.[0]?.length>2));
  const classify=(x,z,nx,nz)=>{
   let park=false;
@@ -64,8 +90,13 @@ export function extractQuayEdges(water,land={},{extent=WORLD_EXTENT}={}){
   for(const p of [...run.inner,run.b]){const t=((p[0]-run.a[0])*dx+(p[1]-run.a[1])*dz)/(l*l);if(t<=0||t>=1||Math.abs((p[0]-run.a[0])*dz-(p[1]-run.a[1])*dx)/l>tol)return false;}return true;};
  // Consecutive, nearly collinear segments of one kind are merged into one
  // panel (fewer vertices); capA/capB mark panel ends that need an end cap.
- const emit=(r,normals,keep)=>{
+ const emit=(r,normals,keep,closeGaps=false)=>{
   const m=miters(normals),n=r.length,kinds=r.map((a,i)=>keep(a,r[(i+1)%n],normals[i]));
+  // A few metres of bare bank between two quay walls is where no mapped pavement happens to reach the edge (the
+  // street's own paving does): one wall, not wall, rocks, wall.
+  if(closeGaps&&kinds.includes('bare')&&kinds.includes('quay'))for(let i=0;i<n;i++){if(kinds[i]!=='bare'||kinds[(i-1+n)%n]!=='quay')continue;
+   let j=i,len=0;while(kinds[j%n]==='bare'&&j-i<n){const a=r[j%n],b=r[(j+1)%n];len+=Math.hypot(b[0]-a[0],b[1]-a[1]);j++;}
+   if(kinds[j%n]==='quay'&&len<BARE_GAP)for(let k=i;k<j;k++)kinds[k%n]='quay';i=j-1;}
   let start=kinds.findIndex((k,i)=>k&&kinds[(i-1+n)%n]!==k);if(start<0)start=kinds.some(Boolean)?0:-1;if(start<0)return;
   let run=null;
   for(let s=0;s<n;s++){const i=(start+s)%n,j=(i+1)%n,kind=kinds[i];
@@ -77,20 +108,23 @@ export function extractQuayEdges(water,land={},{extent=WORLD_EXTENT}={}){
   if(run)edges.push(run);
  };
 
+ // A shore mapped twice (Copenhagen's canals are polygons of their own inside the harbour's: 42 of 142 km) gets one wall.
+ const done=new Set(),twice=(a,b)=>{const f=p=>Math.round(p[0]*10)+','+Math.round(p[1]*10),ka=f(a),kb=f(b),k=ka<kb?ka+'|'+kb:kb+'|'+ka;if(done.has(k))return true;done.add(k);return false;};
  for(const {rings} of water)(rings||[]).forEach((ring,ri)=>{
   const r=refine(openRing(ring));if(r.length<3)return;
   // Outer ring: land is outside it; island holes: land is inside them.
   emit(r,ringNormals(r,ri?1:-1),(a,b,n)=>{
-   if(Math.hypot(b[0]-a[0],b[1]-a[1])<.02||onBoundary(a,b,extent))return null;
+   if(Math.hypot(b[0]-a[0],b[1]-a[1])<.02||onBoundary(a,b,extent)||twice(a,b))return null;
    const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
    if(inWater(mx+n[0]*.6,mz+n[1]*.6))return null;           // other water
    if(pavedIndex.at(mx-n[0]*.3,mz-n[1]*.3))return null;       // under a paved quay
    if(deckIndex.at(mx-n[0]*.3,mz-n[1]*.3))return 'deck';      // under a bridge: the wall stops below the deck
    return classify(mx,mz,n[0],n[1]);
-  });
+  },true);
  });
+ const nearWater=waterGrid(water);
  for(const p of paved){
-  const b=p.bbox;if(!inWater((b[0]+b[2])/2,(b[1]+b[3])/2)&&!p.rings[0].some(([x,z])=>inWater(x,z)))continue;
+  const b=p.bbox;if(!nearWater(b[0],b[1],b[2],b[3])||!inWater((b[0]+b[2])/2,(b[1]+b[3])/2)&&!p.rings[0].some(([x,z])=>inWater(x,z)))continue;
   const r=subdivide(openRing(p.rings[0]),2);if(r.length<3)continue;
   emit(r,ringNormals(r,1),(a,c,n)=>{
    const mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2,ox=mx-n[0]*.4,oz=mz-n[1]*.4;
@@ -195,8 +229,11 @@ export function buildBridgeRailings(water,land={},{height=1.05,ground=()=>0}={})
  // (from the first of the two decks only).
  const SLOT=4,deckOf=(x,z,self)=>paved.near(x,z).find(p=>p!==self&&x>=p.bbox[0]&&x<=p.bbox[2]&&z>=p.bbox[1]&&z<=p.bbox[3]&&pointInPolygon(x,z,p.rings)),order=new Map(decks.map((d,i)=>[d,i])),fillers=[];let slotLength=0;
  let runs=0;const railed=new Set(),deckY=new Map(),rails=[],runList=[];
- for(const deck of decks)for(const ring of deck.rings){const n=ring.length;let ringTop=-Infinity;for(const p of ring){const g=ground(p[0],p[1]);if(Number.isFinite(g))ringTop=Math.max(ringTop,g);}
-  for(let i=0;i<n;i++){const a=ring[i],b=ring[(i+1)%n],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<1.5)continue;
+ // A railing stands only where water lies within 1.5 m of a deck's edge: a polygon, and an edge, nowhere near water is
+ // passed over (waterGrid: most of the city's 44,000 road and pavement polygons).
+ const nearWater=waterGrid(water),boxOf=p=>p.bbox||(p.bbox=p.rings[0].reduce((q,v)=>[Math.min(q[0],v[0]),Math.min(q[1],v[1]),Math.max(q[2],v[0]),Math.max(q[3],v[1])],[Infinity,Infinity,-Infinity,-Infinity]));
+ for(const deck of decks){{const q=boxOf(deck);if(!nearWater(q[0],q[1],q[2],q[3]))continue;}for(const ring of deck.rings){const n=ring.length;let ringTop=-Infinity;for(const p of ring){const g=ground(p[0],p[1]);if(Number.isFinite(g))ringTop=Math.max(ringTop,g);}
+  for(let i=0;i<n;i++){const a=ring[i],b=ring[(i+1)%n],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<1.5||!nearWater(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])))continue;
    const ux=dx/l,uz=dz/l,nx=-uz,nz=ux,steps=Math.max(1,Math.round(l/1.8));let start=-1;
    // outer side: the one off the deck; a railing where that side is water and no other paving continues
    const inRing=(x,z)=>{let c=false;for(let j=0,m=ring.length,k2=m-1;j<m;k2=j++){const p=ring[j],q=ring[k2];if((p[1]>z)!==(q[1]>z)&&x<(q[0]-p[0])*(z-p[1])/(q[1]-p[1])+p[0])c=!c;}return c;};
@@ -224,7 +261,7 @@ export function buildBridgeRailings(water,land={},{height=1.05,ground=()=>0}={})
      railed.add(deck);start=-1;}
    }
   }
- }
+ }}
  // A tagged deck with paving along every side (Langebro's carriageway between its cycle tracks) has no railing of its
  // own, so it got no plate either: the paving over the water is dropped, and the road had a hole down to the harbour.
  // It gets a plate at its quay-end height when a fifth of it lies over the water.

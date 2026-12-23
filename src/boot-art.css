@@ -1,4 +1,7 @@
 #boot-art{position:absolute;inset:0;z-index:35;pointer-events:none;background:#0d1420;transition:opacity .8s,visibility .8s}
+/* While it loads the page itself is the picture's dark, not paper: a phone turned on its side mid-load shows the old
+   layout in the new shape until the loading code gives the page a turn, and the part not yet laid out was a pale slab. */
+html:has(body.booting){background:#0d1420}
 #boot-art .boot-art-layer{position:absolute;inset:0;background-size:cover;background-position:center 15%;transform-origin:50% 0;opacity:0;transition:opacity 1.6s;transform:scale(1.04);animation:boot-art-drift 26s ease-in-out infinite alternate}
 #boot-art .boot-art-layer.on{opacity:1}
 #boot-art::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0008 0,#0002 45%,#0000 70%)}

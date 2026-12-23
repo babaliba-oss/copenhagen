@@ -70,7 +70,7 @@ test('the last quality step: six characters, a thinner crowd, nearer furniture, 
  assert.match(main,/\(\)=>\{PEOPLE_RANGE\.kinds=6;PEOPLE_RANGE\.modelsTo=35;periodLife\?\.thin\?\.\(\.6\);crowdShare=\.6;KNOCKABLE_RANGE\.scale=\.45;PARKED_REACH\.scale=\.55;SIGNAL_REACH\.scale=\.5;/);
  assert.match(main,/LAMP_WIRES\.on=false;scene\.traverse\(o=>\{if\(o\.name==='Lamp wires'\)o\.visible=false;\}\);\},\n\],\{cpuStep:3,cpuLast:PHONE\?7:3,/,'the eighth, and a phone held back by its processor may take it');
  assert.match(main,/if\(crowdShare<1\)periodLife\.thin\(crowdShare\);/,'a phone that starts with it thins the crowd when it is made');
- assert.match(main,/level>0&&level<=9\?level:0;/,'a phone starts with the steps it learnt, not all of them');
+ assert.match(main,/level>0&&level<=9\?\(level===8&&at<Date\.UTC\(2026,11,23,16\)\?7:level\):0;/,'a phone starts with the steps it learnt, not all of them');
  const sk=readFileSync(new URL('../src/skinned-people.js',import.meta.url),'utf8');
  assert.equal(sk.split('%Math.min(kinds.length,PEOPLE_RANGE.kinds)').length-1,2,'the draw and the gait pick the same character');
  assert.match(sk,/d>=Math\.min\(range,PEOPLE_RANGE\.modelsTo\)\)return false;/,'past 35 m the plain far figure');assert.equal(PEOPLE_RANGE.modelsTo,Infinity);

@@ -83,3 +83,47 @@ test('createSea wires water, quays and shade into at most three meshes',()=>{
  assert.ok(sea.group.userData.quayEdges>0);assert.ok(sea.groundGeometry.attributes.position.count>0);
  const shade=sea.group.getObjectByName('Quay shade on water');assert.ok(shade.material.transparent&&!shade.material.depthWrite);
 });
+
+// Daniel, 2026-12-23, on the bridge east of Christiansborg: "theres a problem with the water there". The south bank of
+// Børsgraven is one straight 160 m side of the water polygon. A road polygon lies over the water's edge at its middle,
+// so the whole side was "under a paved quay": no wall for the 17 m by the bridge where that polygon does not reach, the
+// pavement ending in the water.
+test('a long straight shore is judged every 6 m, not once at its middle',()=>{
+ const water=[poly([sq(0,0,160,40)])];
+ // paving along the north bank; over the water's edge only from x=60 to 100 (a jetty reaching 3 m out)
+ const bank={pavement:[poly([sq(0,-10,160,0)]),poly([sq(60,-2,100,3)])],roads:[],buildings:[],parks:[]};
+ const edges=extractQuayEdges(water,bank,{extent:2400}),north=edges.filter(e=>e.kind==='quay'&&Math.abs(e.a[1])<.01&&Math.abs(e.b[1])<.01);
+ const covered=x=>north.some(e=>Math.min(e.a[0],e.b[0])<=x&&Math.max(e.a[0],e.b[0])>=x);
+ for(const x of [5,30,55,105,130,155])assert.ok(covered(x),`a wall along the bank at x=${x}`);
+ assert.ok(!covered(80),'not under the jetty: its own edge has the wall');
+ assert.ok(edges.some(e=>e.kind==='quay'&&Math.abs(e.a[1]-3)<.01&&Math.abs(e.b[1]-3)<.01),'the jetty\'s end is walled');
+ assert.ok(north.length<=4,`the pieces are joined into panels again (${north.length})`);
+});
+
+test('a few metres of bare bank between two quay walls is wall too; a long bare bank stays',()=>{
+ const water=[poly([sq(0,0,200,40)])];
+ // paving behind the north bank except for 8 m (x 40 to 48) and for 60 m (x 100 to 160)
+ const bank={pavement:[poly([sq(0,-10,40,0)]),poly([sq(48,-10,100,0)]),poly([sq(160,-10,200,0)])],roads:[],buildings:[],parks:[]};
+ const edges=extractQuayEdges(water,bank,{extent:2400}),at=x=>edges.find(e=>Math.abs(e.a[1])<.01&&Math.abs(e.b[1])<.01&&Math.min(e.a[0],e.b[0])<=x&&Math.max(e.a[0],e.b[0])>=x)?.kind;
+ assert.equal(at(44),'quay','the 8 m gap');assert.equal(at(130),'bare','the 60 m one is a bank');assert.equal(at(20),'quay');assert.equal(at(180),'quay');
+});
+
+test('a shore mapped twice gets one wall (a canal drawn as its own polygon inside the harbour\'s)',()=>{
+ const once=extractQuayEdges([basin],land,{extent:2400}),twice=extractQuayEdges([basin,poly([sq(0,-40,40,2400)])],land,{extent:2400});
+ const west=l=>l.filter(e=>e.a[0]===0&&e.b[0]===0).reduce((s,e)=>s+Math.abs(e.b[1]-e.a[1]),0);
+ assert.ok(west(once)>2000);assert.equal(west(twice),west(once));
+});
+
+test('the coarse water map says "nowhere near" only when that is true, and the railings are the same with it',async()=>{
+ const {waterGrid,buildBridgeRailings}=await import('../src/quay.js');
+ const water=[poly([sq(0,0,100,60),sq(40,20,60,40)])],near=waterGrid(water);
+ assert.equal(near(200,200,220,220),false);assert.equal(near(-30,10,-20,20),false,'20 m off the shore');
+ assert.equal(near(-9,10,-8,20),true,'8 m off: within a cell and 2 m');assert.equal(near(10,10,12,12),true);assert.equal(near(99,59,130,90),true,'a corner');
+ assert.equal(waterGrid(water),near,'made once for a city');
+ // every point in or within 2 m of the water answers true
+ for(let x=-2;x<=102;x+=3.7)for(let z=-2;z<=62;z+=3.3){const wet=x>=-2&&x<=102&&z>=-2&&z<=62&&!(x>42&&x<58&&z>22&&z<38);if(wet)assert.equal(near(x,z,x,z),true,`${x},${z}`);}
+ // a bridge over a canal, with streets all round that never reach the water
+ const canal=[poly([sq(-200,0,200,12)])],streets=[];for(let i=0;i<40;i++)streets.push(poly([sq(-195+i*10,40,-188+i*10,90)],{kind:'Ajorata'}));
+ const deck=poly([sq(-4,-6,4,18)],{kind:'Ajorata (Silta)'}),g=buildBridgeRailings(canal,{roads:[deck,...streets],pavement:[]},{});
+ assert.ok(g.attributes.position.count>0);assert.equal(g.userData.bridges.length,1);assert.equal(g.userData.runs,2,'a railing on each side of the bridge, none on the streets');
+});

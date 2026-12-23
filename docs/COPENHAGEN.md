@@ -447,6 +447,40 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
 
+**Daniel's phone, 13:25 (2026-12-23): back from another app at 30 fps, the phone turned mid-load, a bank with no wall.**
+- **"when i switch screens and come back i get lag"** Before: "60 FPS, 217 draws, 0.60M tris, cpu 10.1, 60 cap, x1.25,
+  q7". After switching apps and back: "29 FPS, cpu 15.7, 30 cap, x1.00, q8" in the same streets. The frames right after
+  a return (and those drawn through the pause card's blur, which is up when he comes back) were counted as the rate the
+  streets run at: the pacer halved the rate, the resolution went and the new eighth step was taken and stored for a
+  week. main.js `settle()`: for 4 s after the page shows again (2.5 s after a resize or focus, 1.5 s after the pause
+  card closes), and while paused or under a menu, no frame is counted and no resolution, rate or quality step is taken.
+  A level 8 stored before 23 Dec 17:00 is read as 7 (`learntLevel`). Not reproduced in the sandbox (it cannot put a
+  page in the background as a phone does): his next visit says. tests/resume-and-loading.test.mjs.
+- **"when you open game portrait and switch to landscape, it takes awhile to stretch"** His screenshot: mid-load, the
+  picture still in the upright shape on the left, the rest the page's pale paper. The page is laid out again only when
+  the loading code gives it a turn (`await breathe()`), and the longest stretches without one were seconds. Measured
+  with gtc-tools/boottasks.py (phone profile, processor slowed 3x, dev build; the line numbers of the yields round each
+  long block): 8.5 s createSea, 7.0 s createStreetLife, 4.5 s the terrain's steps, 3.7 and 3.1 s after the trees.
+  - Eight more turns between heavy steps (24 in all).
+  - quay.js `waterGrid`: an 8 m map of where water is. The bridge railings walked every edge of all 44,000 road and
+    pavement polygons with a water test every 1.8 m; now only polygons and edges near water. 1.2 s to 0.65 s here, the
+    same railings to the vertex. The quay pass skips the same polygons.
+  - crossing-markings.js `kerbSegments`: a kerb row with no crossing beside it is one piece, not a look every 60 cm
+    (1,088 km of rows since the morning: 0.7 s).
+  - Longest blocks after: 5.2 s createSea, 3.2, 3.0, 2.6 (same slowed profile); loading 65 to 72 s before, 51 s after.
+    Still seconds on a slow phone: createSea, createStreetLife, levelBanks and dropWalksThroughBuildings are single
+    calls of 0.6 to 1.7 s (unslowed) that would have to be made to work in steps.
+  - Meanwhile the page behind the picture is the picture's dark (`html:has(body.booting)`), not paper.
+- **"theres a problem with the water there"** (the bridge east of Christiansborg, looking at Børsgraven's south bank:
+  17 m of pavement ending in the water with no wall, and a block of wall alone by the bridge). The bank is one straight
+  160 m side of the water polygon, a shore was judged once at its middle, and at the middle a road polygon lies over
+  the water's edge ("under a paved quay": that polygon's own edge gets the wall), which it does not for the first 17 m.
+  quay.js `extractQuayEdges`: a shore is judged every 6 m (`SHORE_STEP`) and joined into panels again; under 12 m of
+  bare bank between two quay walls is wall (`BARE_GAP`). About 700 m more wall in the city. And a shore mapped twice
+  (the canals are polygons of their own inside the harbour's: 42 of 142 km) gets one wall, not two on top of each
+  other: 100 km of wall. Not touched: 46 km of shore are a rock bank ('bare') although the street's own paving reaches
+  the edge there (the map's pavement polygons do not); gtc-tools/shore.mjs counts them. tests/quay.test.mjs.
+
 **The start from above, third round: roofs, windows, a sharp map (2026-12-22, night).** Daniel, of the start on a
 computer: "Starting still looks cheap, very cheap" (his screenshot: zoomed in on Kongens Nytorv, the ground a blur,
 the houses flat-lidded boxes with their courtyards covered).

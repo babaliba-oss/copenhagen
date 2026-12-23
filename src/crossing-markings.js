@@ -121,6 +121,7 @@ export function kerbSegments(a,b,chains){
  if(!count)return out;
  const x0=Math.min(a[0],b[0])-2,x1=Math.max(a[0],b[0])+2,z0=Math.min(a[1],b[1])-2,z1=Math.max(a[1],b[1])+2;
  const nearby=chains.filter(c=>c.bbox[0]<=x1&&c.bbox[2]>=x0&&c.bbox[1]<=z1&&c.bbox[3]>=z0);
+ if(!nearby.length)return [{a:[a[0],a[1]],b:[a[0]+dx,a[1]+dz],lowered:false}]; // no crossing beside it: one piece, not a look every 60 cm (1,088 km of kerb rows at load: 0.7 s of a start, most of it here)
  for(let i=0;i<count;i++){
   const x=a[0]+dx*(i+.5)/count,z=a[1]+dz*(i+.5)/count,lowered=nearCrossing(x,z,nearby);
   const last=out.at(-1);if(last&&last.lowered===lowered){last.b=[a[0]+dx*(i+1)/count,a[1]+dz*(i+1)/count];}

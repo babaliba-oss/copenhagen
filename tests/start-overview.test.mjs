@@ -109,8 +109,8 @@ test('roofs are calmed from above, and the view from above teaches the quality s
  assert.match(src,/import \{facadeGrain,FROM_ABOVE as HOUSES_FROM_ABOVE\} from '\.\/facade-grain\.js';/);assert.match(src,/farAbove=HOUSES_FROM_ABOVE,/,'one switch for both');
  assert.match(src,/scene\.fog\.far=OVERVIEW_FOG\[1\]\+\(scene\.fog\.far-OVERVIEW_FOG\[1\]\)\*b;farAbove\.value=1-b;\}/,'eased out on the flight down, not switched off at its end');
  assert.match(src,/farStart\.value=FAR_START;farAbove\.value=0;/,'as they were once landed');
- assert.match(src,/const fromAbove=overviewOn\|\|overviewLanding;/);assert.match(src,/if\(ready&&!captureMode&&!FIXED&&!fromAbove&&governor\.update\(dt,resolution\)\)/);
- assert.match(src,/if\(started&&!FIXED&&!overviewLanding\)\{const was=pacer\.slow;/,'nor does the flight down');
+ assert.match(src,/const fromAbove=overviewOn\|\|overviewLanding;/);assert.match(src,/if\(ready&&!captureMode&&!FIXED&&!fromAbove&&counted&&governor\.update\(dt,resolution\)\)/);
+ assert.match(src,/if\(started&&!FIXED&&!overviewLanding&&counted\)\{const was=pacer\.slow;/,'nor does the flight down');
 });
 
 test('the card fits a phone held sideways in a browser that keeps its bars',()=>{
