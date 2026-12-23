@@ -398,7 +398,7 @@ export function headGeometry(){
 export const PERSON_LOD={face:18,detail:70,hide:220};
 // How far of that people are drawn at all (1: all of it). main.js pulls it in on a phone at the governor's last step:
 // past 130 m a walker is five of a phone's pixels tall, and every one drawn is posed and sent to the GPU each frame.
-export const PEOPLE_RANGE={scale:1,detail:1}; // detail: the distance at which the far figure takes over, times this
+export const PEOPLE_RANGE={scale:1,detail:1,kinds:Infinity,modelsTo:Infinity}; // detail: the distance at which the far figure takes over, times this. kinds: how many different characters are drawn (each is a draw call near and one far); modelsTo: no character model past this many metres, the plain far figure instead (skinned-people.js)
 export function limbLowGeometry(){return lathe([[0,0],[.9,.1],[.8,.9],[0,1]],4);}
 export function torsoLowGeometry(){return lathe([[0,0],[.85,.05],[.95,.6],[.85,.95],[0,1]],6);}
 export function headLowGeometry(){

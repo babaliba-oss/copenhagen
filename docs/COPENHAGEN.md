@@ -399,6 +399,54 @@ Eight screenshots from his Pixel, with the frame-time line: 60 fps in play at 20
   beside the progress line, and shrank to the narrow one when the city appeared. It is the narrow one from the start
   (loading-screen.css, `:not(.ready):not(.failed)`): 300 x 159 px on a 960 x 360 screen.
 
+**Daniel's phone, later that morning (2026-12-23): people the car drove through, hot-dog stands, the city's edge, the opening picture, 30 fps.**
+Four screenshots with the frame-time line: 59 fps standing on Kongens Nytorv at 274 draws and 0.90M triangles (cpu 10.3,
+q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
+- **"people do not react to the car anymore? and you can pass through them"** The people standing on the squares
+  (createSquareCrowds, period-life.js, since 22 Dec) were scenery: in no list the car collides with, and with no ground
+  they were allowed to step onto (`safe` not given, so every step was refused). They are now solid like the market's
+  people and run from a car at speed over the ground they were placed on (not buildings, roads or water). main.js keeps
+  `squarePeople` (the crowd's own list of who is near) beside `detailPeople` for the collisions and the reaction to a
+  crash; not for the police (a standing figure counts as a stopped car there) and not for talking. The 1760 crowds had
+  the same gap and got the same fix. Hitting four of them is a five-star chase, as with any pedestrian.
+  Only the squares within sight of the player are stepped and drawn now (36 people at Kongens Nytorv, not everyone on
+  all 14 squares every frame). tests/square-crowds.test.mjs.
+- **"the hot dog stands are placed weird"** src/copenhagen/street-food.js: the five spots were chosen against the city's
+  first pavement polygons. With the cycle tracks and walkers' paths drawn since, two stood on a cycle track
+  (Rådhuspladsen, Kongens Nytorv) and four of the five within 1.2 m of a walkers' path. Moved 1 to 7 m onto open ground
+  (3 m clear of carriageway, track, lawn and house, 2.4 m or more from a path, clear of furniture and trees). The second
+  one on Rådhuspladsen went 47 m, to Bent ('Pølsevogn, Rådhuspladsen' in the game's data), who sold from no stand.
+  The Christmas tree on Rådhuspladsen stood over the first stand: seasons.js moves a tree 7.5 m clear of a stand
+  (`avoid`), and the square crowds keep 2.6 m off them. tests/street-food.test.mjs.
+- **"cand we do something about the edges of the city? looks v bad"** From above the point looked at could be the map's
+  edge, so half the picture was the sky past the last houses, which end at a cut through streets and blocks.
+  clampOverview (start-overview.js) now keeps the picture on the map: the ends of its middle row, its top and its foot
+  stay inside the square the houses are drawn on (`extent`), except under the welcome card (or a place at the rim could
+  not be brought out from under it). And the last 380 m fade into the sky: `edgeHaze` in main.js, a second sky dome
+  drawn over the finished picture where the line of sight meets the ground near or past the edge, with the sky's own
+  shader and colours. Only from above, gone a quarter of the way down the landing flight.
+- **"opening image looks cut off"** (phone held upright). The pictures drawn tall for phones (public/art/*-portrait.webp)
+  were the wide ones with a painted reflection underneath, and the king ended at the seam. boot-art.js and the page's
+  own first-picture script no longer ask for them: the wide picture stands at the top, six tenths of the screen high,
+  cut to its subject (FOCUS, per picture) and fading into a blurred copy of itself (boot-art.css). The tall files are
+  still in public/art, unused. The ?fps line wraps on a narrow screen.
+- **"i am experiencing serious lag now, 30fps"** Yesterday's build (a2e00c5) against today's at four spots on the phone
+  profile, quality held at 7: within 4% of each other in triangles and draws, and the script time per frame the same
+  (median 13.0 against 11.6 ms in the sandbox). So not this morning's changes: Kongens Nytorv and Holmens Kanal are the
+  heaviest places there are (0.9M triangles, 250 draws at the last step; The Lakes 0.7M, 220), and a phone that had
+  taken every step had nothing left. What changed:
+  - an eighth quality step (main.js, after the seventh): six characters instead of eleven and none past 35 m, six in
+    ten of a square's crowd, bicycles, bins and benches to 55 m, parked cars and signals to 175 m, no lamp wires, street
+    surfaces to 280 m, trees nearer. Kongens Nytorv 962k triangles in 255 draws -> 784k in 233; Holmens Kanal
+    723k/243 -> 643k/222; The Lakes 715k/221 -> 605k/196 (phone profile, sandbox, one run each: traffic differs).
+    Tried and not kept: the characters only to 27 m (the plain figure in their place costs more triangles up close).
+  - a phone starts with the steps it learnt (`learntLevel`), no longer with all of them from six up.
+  - looking at another part of town from above no longer drops the tiles round the car (they all loaded again in the
+    first seconds of the drive).
+  Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
+  look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
+  here) and the 41 draws of street furniture.
+
 **The start from above, third round: roofs, windows, a sharp map (2026-12-22, night).** Daniel, of the start on a
 computer: "Starting still looks cheap, very cheap" (his screenshot: zoomed in on Kongens Nytorv, the ground a blur,
 the houses flat-lidded boxes with their courtyards covered).

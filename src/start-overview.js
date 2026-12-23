@@ -14,9 +14,19 @@ export function overviewPose(o){
  return {position:[o.x+Math.sin(turn)*back,up,o.z+Math.cos(turn)*back],target:[o.x,0,o.z]};
 }
 // Kept inside the map: the point looked at within `half` of the centre, the lens between its nearest and furthest.
-export function clampOverview(o,{cx=0,cz=0,half=2750}={}){
+// With the picture's shape (`aspect`, width over height) the picture itself stays on the map: the ends of its middle
+// row, its top and its foot do not pass the map's edge. Without it the point looked at could be the edge itself, and
+// half the picture was the empty sky past the last houses (Daniel, 2026-12-23: "the edges of the city, looks v bad").
+// `card`: the welcome card's shift (shares of the picture, as framed() uses): the part under the card may pass the
+// edge, or a place at the map's rim could never be brought out from under it.
+export function clampOverview(o,{cx=0,cz=0,half=2750,extent=half,aspect=0,card=[0,0]}={}){ // extent: half the side of the square the city is drawn on (the houses' edge); half: how far from the centre a start may lie
  o.dist=Math.max(OVERVIEW.near,Math.min(OVERVIEW.far,o.dist));
- o.x=Math.max(cx-half,Math.min(cx+half,o.x));o.z=Math.max(cz-half,Math.min(cz+half,o.z));return o;
+ let w=0,e=0,n=0,f=0;
+ if(aspect>0){const h=OVERVIEW.fov*Math.PI/360,up=Math.sin(OVERVIEW.tilt),back=Math.cos(OVERVIEW.tilt),side=Math.tan(h)*aspect*o.dist,[kx,ky]=card;
+  n=(up/Math.tan(OVERVIEW.tilt-h)-back)*o.dist;f=(back-up/Math.tan(OVERVIEW.tilt+h))*o.dist; // how far the picture's top and foot lie north and south of the point looked at
+  w=side*(1-4*Math.max(0,kx));e=side*(1-4*Math.max(0,-kx));f-=2*Math.max(0,ky)*(n+f);}
+ const x0=Math.max(cx-half,Math.min(cx,cx-extent+w)),x1=Math.min(cx+half,Math.max(cx,cx+extent-e)),z0=Math.max(cz-half,Math.min(cz,cz-extent+n)),z1=Math.min(cz+half,Math.max(cz,cz+extent-f));
+ o.x=Math.max(x0,Math.min(x1,o.x));o.z=Math.max(z0,Math.min(z1,o.z));return o;
 }
 // Where the ray through a screen point meets the ground (y = 0): [x, z], or null at and above the horizon.
 // nx, ny: -1..1 across and up the picture. The camera's matrices must be current.
@@ -48,7 +58,8 @@ export function createStartOverview({element,camera,bounds,start={x:0,z:0},onPic
  // `dist` times the lens's spread (and 1/sin(tilt) more up the picture, the ground lying at a slant).
  const framed=(x,z,dist)=>{const [sx,sy]=card?.()||[0,0],spread=2*dist*Math.tan(OVERVIEW.fov*Math.PI/360),aspect=element.clientWidth/Math.max(1,element.clientHeight);
   return {x:x-sx*spread*aspect,z:z+sy*spread/Math.sin(OVERVIEW.tilt),dist};};
- const o=clampOverview({...framed(start.x,start.z,OVERVIEW.first),turn:0},bounds);let aim=null,active=false,moved=0; // moved: counts changes of the view (the labels follow)
+ const lim=()=>({...bounds,aspect:element.clientWidth/Math.max(1,element.clientHeight),card:card?.()||[0,0]}); // the map's limits for the picture as it is now (clampOverview)
+ const o=clampOverview({...framed(start.x,start.z,OVERVIEW.first),turn:0},lim());let aim=null,active=false,moved=0; // moved: counts changes of the view (the labels follow)
  const pointers=new Map();let press=null,span=0;
  const ndc=e=>{const r=element.getBoundingClientRect();return [(e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1)];};
  const place=()=>{const p=overviewPose(o);camera.position.set(...p.position);camera.lookAt(...p.target);camera.updateMatrixWorld();};
@@ -57,12 +68,12 @@ export function createStartOverview({element,camera,bounds,start={x:0,z:0},onPic
   else{press=null;const [a,b]=[...pointers.values()];span=Math.hypot(a.x-b.x,a.y-b.y);}};
  const move=e=>{const p=pointers.get(e.pointerId);if(!active||!p)return;p.x=e.clientX;p.y=e.clientY;
   if(pointers.size===1&&press){if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)press.far=true;
-   if(press.far&&press.at){place();const g=groundPoint(camera,...ndc(e));if(g){o.x+=press.at[0]-g[0];o.z+=press.at[1]-g[1];clampOverview(o,bounds);moved++;}}}
-  else if(pointers.size>=2){const [a,b]=[...pointers.values()],s=Math.hypot(a.x-b.x,a.y-b.y);if(span>0&&s>0){o.dist*=span/s;clampOverview(o,bounds);moved++;}span=s;}};
+   if(press.far&&press.at){place();const g=groundPoint(camera,...ndc(e));if(g){o.x+=press.at[0]-g[0];o.z+=press.at[1]-g[1];clampOverview(o,lim());moved++;}}}
+  else if(pointers.size>=2){const [a,b]=[...pointers.values()],s=Math.hypot(a.x-b.x,a.y-b.y);if(span>0&&s>0){o.dist*=span/s;clampOverview(o,lim());moved++;}span=s;}};
  const up=e=>{if(!pointers.delete(e.pointerId))return;
   if(active&&press&&!press.far&&performance.now()-press.t<500&&press.at)onPick?.(press.at[0],press.at[1]);
   press=null;span=0;};
- const wheel=e=>{if(!active)return;e.preventDefault();aim=null;o.dist*=Math.exp(Math.max(-120,Math.min(120,e.deltaY))*.0016);clampOverview(o,bounds);moved++;};
+ const wheel=e=>{if(!active)return;e.preventDefault();aim=null;o.dist*=Math.exp(Math.max(-120,Math.min(120,e.deltaY))*.0016);clampOverview(o,lim());moved++;};
  element.addEventListener('pointerdown',down);element.addEventListener('pointermove',move);element.addEventListener('pointerup',up);element.addEventListener('pointercancel',up);element.addEventListener('wheel',wheel,{passive:false});
 
  // The labels: one button per starting point, laid over its place; the chosen start has its own pin.
@@ -88,7 +99,7 @@ export function createStartOverview({element,camera,bounds,start={x:0,z:0},onPic
   lookAt(x,z,dist=Math.min(o.dist,900)){aim=framed(x,z,dist);},
   // the camera for this frame; `chosen` is the current starting point (its label or pin is marked)
   update(dt,chosen=null){
-   if(aim){const k=1-Math.exp(-dt*3.2);o.x+=(aim.x-o.x)*k;o.z+=(aim.z-o.z)*k;o.dist+=(aim.dist-o.dist)*k;clampOverview(o,bounds);moved++;if(Math.hypot(aim.x-o.x,aim.z-o.z)<1&&Math.abs(aim.dist-o.dist)<2)aim=null;}
+   if(aim){const k=1-Math.exp(-dt*3.2);o.x+=(aim.x-o.x)*k;o.z+=(aim.z-o.z)*k;o.dist+=(aim.dist-o.dist)*k;clampOverview(o,lim());moved++;if(Math.hypot(aim.x-o.x,aim.z-o.z)<1&&Math.abs(aim.dist-o.dist)<2)aim=null;}
    place();layout(chosen);return overviewPose(o);
   },
   setLabels,

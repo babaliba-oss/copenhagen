@@ -1,7 +1,7 @@
 // Small FPS meter (P): frames per second, frame time and draw calls.
 export function createFpsMeter(renderer,extra=()=>''){ // extra(): more status after the numbers (pixel ratio, quality level, shadows)
  const el=document.createElement('div');el.id='fps-meter';el.hidden=true;
- el.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:60;padding:4px 10px;border-radius:6px;background:rgba(10,14,18,.72);color:#e9f3ea;font:600 12px/1.3 ui-monospace,Menlo,monospace;pointer-events:none;white-space:nowrap';
+ el.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:60;padding:4px 10px;border-radius:6px;background:rgba(10,14,18,.72);color:#e9f3ea;font:600 12px/1.3 ui-monospace,Menlo,monospace;pointer-events:none;width:max-content;max-width:calc(100vw - 16px);box-sizing:border-box;text-align:center'; /* wraps on an upright phone (one line there ran off both sides) */
  document.body.appendChild(el);
  let frames=0,acc=0,worst=0;
  // gpu: the graphics chip's own time for a frame (ms), where the browser gives it (EXT_disjoint_timer_query_webgl2;

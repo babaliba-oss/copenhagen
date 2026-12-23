@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {groundAt} from './terrain.js';
-import {smoothHeading} from './person-model.js';
+import {smoothHeading,PEOPLE_RANGE} from './person-model.js';
 import {rigOf,measure,pose,RIDE,SIT,POSE_HEIGHT,standSpecFrom} from './people-poses.js';
 import {MeshoptSimplifier} from 'meshoptimizer';
 let simplifier=null;MeshoptSimplifier.ready.then(()=>{simplifier=MeshoptSimplifier;}).catch(()=>{});
@@ -147,11 +147,11 @@ export function createBakedPeople(lib,{set='walk',capacity=32,range=140,pick=a=>
  let viewer=null,disposed=false;
  return {group,set,
   begin(v){viewer=v||null;for(const k of kinds)if(k)for(const im of k.ims){im.count=0;im.userData.sig=0;}},
-  kindOf:a=>kinds[Math.abs(pick(a)|0)%kinds.length],
+  kindOf:a=>kinds[Math.abs(pick(a)|0)%Math.min(kinds.length,PEOPLE_RANGE.kinds)],
   draw(a,look,f0,w0=1,f1=0,w1=0,{y=null,heading=a.heading||0}={}){
    const d=viewer?hypot(a.x-viewer.x,a.z-viewer.z):0;
-   if(!Number.isFinite(a.x)||!Number.isFinite(a.z)||d>=range)return false;
-   const k=kinds[Math.abs(pick(a)|0)%kinds.length];if(!k)return false;const im=k.ims[d>LOD_NEAR&&k.ims.length>1?1:0];if(im.count>=capacity)return false;
+   if(!Number.isFinite(a.x)||!Number.isFinite(a.z)||d>=Math.min(range,PEOPLE_RANGE.modelsTo))return false;
+   const k=kinds[Math.abs(pick(a)|0)%Math.min(kinds.length,PEOPLE_RANGE.kinds)];if(!k)return false; /* PEOPLE_RANGE: the last quality step draws six characters, not eleven, and none past 35 m (main.js) */const im=k.ims[d>LOD_NEAR&&k.ims.length>1?1:0];if(im.count>=capacity)return false;
    const idx=im.count++,scale=(look?.height||1.72)/k.height;
    im.setMatrixAt(idx,m.compose(v.set(a.x,y??(a.groundY??.13)+groundAt(a.x,a.z),a.z),q.setFromAxisAngle(UP,heading+Math.PI),sc.setScalar(scale)));
    const row=im.morphTexture.image.data,o=idx*len;row.fill(0,o,o+len);row[o+1+f0]+=w0;if(w1)row[o+1+f1]+=w1;

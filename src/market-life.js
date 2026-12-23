@@ -1,7 +1,7 @@
 import {SpatialIndex} from './geo.js';
 import {groundAt} from './terrain.js';
 const THREE_CLAMP=(v,a,b)=>Math.max(a,Math.min(b,v));
-import {createPersonBatch,advanceGait,personLook} from './person-model.js';
+import {createPersonBatch,advanceGait,personLook,PERSON_LOD,PEOPLE_RANGE} from './person-model.js';
 import {createLooseMicromobility} from './parked-micromobility.js';
 import {createBakedPeople,WALK_FRAMES} from './skinned-people.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
@@ -76,6 +76,15 @@ export function createInstancedPeople(records,options={}){
  // One shared articulated person batch (torso, head, hair, limbs, coats, bags/luggage).
  const batch=createPersonBatch(people.length,{name:options.name||'Instanced pedestrian crowd',luggage:!!options.luggage,frustumCulled:true});
  const group=batch.group;let time=0,lastDraw=-1,viewer=null,models=null;
+ // A crowd spread over the whole city (the squares, period-life.js) gives `cells`: [{x,z,r,members:[index]}]. Only the
+ // people of the cells within sight of the player are moved and drawn (all 700 of them every frame was 0.4 ms of a
+ // phone's frame, wherever the player was); `near` is that list, one array kept for the crowd's whole life.
+ const cells=options.cells||null,near=cells?[]:people;let nearAt=null;
+ function pickNear(player){
+  if(!cells||!player)return;const reach=PERSON_LOD.hide*PEOPLE_RANGE.scale+40;
+  if(nearAt&&nearAt.reach===reach&&hypot(player.x-nearAt.x,player.z-nearAt.z)<12)return;nearAt={x:player.x,z:player.z,reach};near.length=0;
+  for(const c of cells)if(hypot(player.x-c.x,player.z-c.z)<c.r+reach+12)for(const i of c.members)if(people[i].edge!==null)near.push(people[i]);
+ }
  // The character models (setBakedPeople): one renderer for walking and standing, one for sitting, made on first use.
  const hash=v=>{let h=2166136261;for(const c of String(v))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
  const phases=new Map(),FR=WALK_FRAMES;
@@ -98,14 +107,15 @@ export function createInstancedPeople(records,options={}){
  }
  // The batch picks each person's detail level from the viewer's position (see person-model.js).
  function render(){const m=modelsNow();batch.begin(viewer);if(m)for(const r of m.r)r.begin(viewer);
-  for(const p of people){if(m&&drawModel(m,p))continue;batch.draw(p,p,p,time);}
+  for(const p of near){if(p.edge===null)continue;if(m&&drawModel(m,p))continue;batch.draw(p,p,p,time);}
   batch.end();if(m)for(const r of m.r)r.end();}
- const clear=(x,z,p)=>safe(x,z)&&!people.some(q=>q!==p&&hypot(q.x-x,q.z-z)<.69)&&!scooters.some(q=>hypot(q.x-x,q.z-z)<1.2);
+ const clear=(x,z,p)=>safe(x,z)&&!near.some(q=>q!==p&&hypot(q.x-x,q.z-z)<.69)&&!scooters.some(q=>hypot(q.x-x,q.z-z)<1.2);
  function update(dt,player){
   const step=clamp(dt||0,0,.08);time+=step;viewer=player||null;
   const away=player?hypot(player.x-center.x,player.z-center.z):0,shown=options.range??650;group.visible=away<shown;
   if(!group.visible){if(models&&away>shown+150)releaseModels();return;} // far away: the character models go (rebuilt from the shared bakes on return); kept, every crowd passed added ~30 idle instanced meshes for good
-  for(const p of options.externalMotion?[]:people){
+  pickNear(player);
+  for(const p of options.externalMotion?[]:near){
    if(p.knockdown){p.speed=0;continue;}
    if(p.seated){p.speed=0;continue;} // café guests stay in their chairs
    // Crowd reactions (crowd-reaction.js): standing to watch, or running from a crash.
@@ -131,11 +141,14 @@ export function createInstancedPeople(records,options={}){
    }
   }
   // Gait follows each person's actual speed (idle, amble, walk, run).
-  for(const p of people)advanceGait(p,p,step);
+  for(const p of near)advanceGait(p,p,step);
   if(time-lastDraw>1/45){render();lastDraw=time;}
  }
  render();group.userData={people:people.length,drawCalls:batch.drawCalls};
- return {group,people,update,batch,reset(){time=0;lastDraw=-1;for(const p of people){p.x=p.homeX;p.z=p.homeZ;p.running=0;p.panicUntil=0;p.speed=0;}render();}};
+ // thin(share): only that share of the crowd stays (the last quality step on a phone). The others are gone for the car,
+ // the police and a chat as well (edge null), not left standing unseen.
+ const thin=share=>{people.forEach((p,i)=>{if((i*7919)%100>=share*100){p.edge=null;p.hidden=true;p.speed=0;}});nearAt=null;lastDraw=-1;};
+ return {group,people,near,update,batch,thin,reset(){time=0;lastDraw=-1;for(const p of people){p.x=p.homeX;p.z=p.homeZ;p.running=0;p.panicUntil=0;p.speed=0;}render();}};
 }
 
 export function createMarketLife(city,stalls=[],options={}){

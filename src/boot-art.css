@@ -6,14 +6,15 @@ body:not(.booting) #boot-art,#boot-art.aside{opacity:0;visibility:hidden}
 @keyframes boot-art-drift{from{transform:scale(1.04) translate(0,0)}to{transform:scale(1.08) translate(-1.5%,0)}}
 @media (prefers-reduced-motion:reduce){#boot-art .boot-art-layer{animation:none}}
 body:not(.booting) #boot-art .boot-art-layer{animation:none} /* hidden in play: no drift animation left running */
-/* Upright phones. A picture drawn for them (<name>-portrait.webp, data-fit=portrait) simply fills the screen. A 16:9 one
-   was cut to a sliver by cover (an arm and a wheel): it spans the width from the top and fades out at its foot, over a
-   blurred, dimmed copy of itself that fills the rest of the screen. */
+/* Upright phones. The 16:9 picture stands at the top, six tenths of the screen high and cut to its subject (--focus, set
+   per picture by boot-art.js: cover alone cut it to a sliver, an arm and a wheel), and fades out at its foot over a
+   blurred, dimmed copy of itself that fills the rest of the screen, where the welcome card is. */
 @media (orientation:portrait){
  #boot-art .boot-art-layer{animation:none;transform:none}
  #boot-art .boot-art-layer[data-fit=wide]{background-image:none!important}
  #boot-art .boot-art-layer[data-fit=wide]::before,#boot-art .boot-art-layer[data-fit=wide]::after{content:'';position:absolute;inset:0;background-image:var(--art);background-repeat:no-repeat}
- #boot-art .boot-art-layer[data-fit=wide]::before{background-size:cover;background-position:center;filter:blur(22px) brightness(.55) saturate(1.1);inset:-40px}
- #boot-art .boot-art-layer[data-fit=wide]::after{background-size:100% auto;background-position:center top;-webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100vw * .5625 - 90px),#0000 calc(100vw * .5625));mask-image:linear-gradient(180deg,#000 0,#000 calc(100vw * .5625 - 90px),#0000 calc(100vw * .5625))}
+ #boot-art .boot-art-layer[data-fit=wide]::before{background-size:cover;background-position:var(--focus,50%) center;filter:blur(22px) brightness(.5) saturate(1.1);inset:-40px}
+ #boot-art .boot-art-layer[data-fit=wide]::after{background-size:auto 60%;background-position:var(--focus,50%) top;-webkit-mask-image:linear-gradient(180deg,#000 0,#000 42%,#0000 60%);mask-image:linear-gradient(180deg,#000 0,#000 42%,#0000 60%)}
  #boot-art::after{background:linear-gradient(180deg,#0000 0,#0000 40%,#0006 100%)}
 }
+

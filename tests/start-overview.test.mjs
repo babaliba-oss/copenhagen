@@ -84,7 +84,7 @@ test('the game wires it: every stand-in house from above, the fog pushed out, th
 test('from above one look for the whole picture: the stand-in houses, the map and the sky, or the real houses when all of it is near',()=>{
  const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  assert.match(src,/if\(overviewOn\)overviewUnder\(true\);if\(post\)post\.render\(scene,camera\);else renderer\.render\(scene,camera\);if\(overviewOn\)overviewUnder\(false\);/,'hidden for the draw alone: the frame shows and hides its own things as ever');
- assert.match(src,/if\(!up\.has\(top\)&&top!==overviewGround&&top!==overviewDetail\?\.mesh&&!top\.isLight&&top!==sun\.target&&top\.name!=='sky'\)hide\(top\);/);
+ assert.match(src,/if\(!up\.has\(top\)&&top!==overviewGround&&top!==overviewDetail\?\.mesh&&!top\.isLight&&top!==sun\.target&&top\.name!=='sky'&&top!==edgeHaze\)hide\(top\);/);
  assert.match(src,/const real=aboveReal\?\.shown\?new Set\(loadedTiles\.values\(\)\):null;/);
  assert.match(src,/if\(o!==farCity&&o\.name!=='Unmodelled houses'&&!real\?\.has\(o\)\)hide\(o\);/,'the tiles too, unless the whole view is real (below)');
  assert.match(src,/if\(ready&&!overviewOn&&!paused&&!mapOpen&&!reading&&!police\?\.busted\)\{/,'and the street does not move under it');
@@ -200,4 +200,41 @@ test('near, the view from above is the real houses: only when all of it is, load
  assert.match(src,/const above=overviewOn&&aboveReal,range=above\?ABOVE_REAL\.reach\+10:430,ahead=above\?null:aheadPoint\(car\)/);
  assert.match(src,/applyTileLod\(m,above\?\(d>ABOVE_REAL\.reach\+40\?'hidden':'far'\):overviewOn&&want==='near'\?'far':want,focus\)/,'no fronts are built for a view that sees roofs');
  assert.match(src,/if\(aboveReal\)\{aboveReal=null;focus\.set\(car\.x,0,car\.z\);updateTiles\(\)\.catch\(handleTileError\);\}/,'and round the car again when the flight down begins');
+});
+
+// Daniel, 2026-12-23, of the start view brought to the west side: "cand we do something about the edges of the city? looks
+// v bad". The point looked at could be the map's edge itself, so half the picture was the sky past the last houses, and
+// the houses stopped at a cut through streets and blocks.
+test('the picture stays on the map: its middle row, top and foot do not pass the houses\' edge',()=>{
+ const b={cx:0,cz:0,half:2200,extent:2750,aspect:2.2},t=Math.tan(OVERVIEW.fov*Math.PI/360);
+ const o=clampOverview({x:9000,z:0,dist:1650},b);
+ assert.ok(Math.abs(o.x-(2750-t*2.2*1650))<.01,`the right end of the middle row on the edge (${o.x.toFixed(0)})`);
+ assert.ok(o.x<1500&&o.x>1300);
+ const n=clampOverview({x:0,z:-9000,dist:1650},b),s=clampOverview({x:0,z:9000,dist:1650},b);
+ assert.ok(n.z>-1800&&n.z<-1650,`the top of the picture on the north edge (${n.z.toFixed(0)})`);
+ assert.ok(s.z>2100&&s.z<=2200,`the foot on the south edge or the start limit (${s.z.toFixed(0)})`);
+ // brought near, the old limit (where a start may lie) is what holds
+ assert.equal(clampOverview({x:9000,z:0,dist:OVERVIEW.near},b).x,2200);
+ // from far off the point looked at never crosses the middle
+ const far=clampOverview({x:9000,z:-9000,dist:OVERVIEW.far},{...b,aspect:3});assert.ok(far.x>=0&&far.z<=0);
+ // the part under the welcome card may pass the edge: a place at the west rim comes out from under it
+ const card=clampOverview({x:-9000,z:0,dist:1650},{...b,card:[.2,0]}),bare=clampOverview({x:-9000,z:0,dist:1650},b);
+ assert.equal(card.x,-2200);assert.ok(bare.x>-1500,'without a card the left end stays on the map too');
+ // without the picture's shape: as before
+ assert.deepEqual(clampOverview({x:9000,z:-9000,dist:1650},{cx:0,cz:0,half:2400}),{x:2400,z:-2400,dist:1650});
+ const src=readFileSync(new URL('../src/start-overview.js',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.equal(src.split('clampOverview(o,lim())').length-1,4,'every gesture uses the picture\'s own limits');
+ assert.match(src,/const lim=\(\)=>\(\{\.\.\.bounds,aspect:element\.clientWidth\/Math\.max\(1,element\.clientHeight\),card:card\?\.\(\)\|\|\[0,0\]\}\);/);
+ assert.match(main,/half:Math\.min\(RADIUS,mapView\.size\/2\),extent:\(mapView\.size-200\)\/2\}/);
+});
+
+test('from above the last houses fade into the sky instead of ending at a cut',()=>{
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(main,/const edgeHaze=\(\(\)=>\{const uniforms=\{\.\.\.sky\.uniforms,uEdge:/,'a second sky dome with the sky\'s own colours');
+ assert.match(main,/smoothstep\(-380\.,20\.,max\(eq\.x,eq\.y\)-uEdge\.z\)\*uEdgeFade/,'there where the line of sight meets the ground within 380 m of the edge, or past it');
+ assert.match(main,/if\(ed\.y>-\.002\)discard;/,'never above the horizon');
+ assert.match(main,/const f=overviewOn\?1:overviewLanding\?Math\.max\(0,1-4\*\(cameraTransition\?\.blend\?\?1\)\):0;edgeHaze\.visible=f>0;/,'only from above, gone a quarter of the way down');
+ assert.match(main,/top\.name!=='sky'&&top!==edgeHaze\)hide\(top\);/,'and it is not hidden with the street-level scene');
+ const sky=readFileSync(new URL('../src/sky.js',import.meta.url),'utf8');
+ assert.ok(sky.includes('varying vec3 vDir;')&&sky.includes('gl_FragColor=vec4(col,1.0);'),'the two places of the sky shader the haze is made from');
 });

@@ -108,7 +108,7 @@ export function pumpkinDoorsteps(buildings,world,places,r,{open=(x,z)=>!world.ro
     for(const sg of [1,-1]){const x=mx+nx*out*sg,z=mz+nz*out*sg;if(open(x,z)&&!world.buildings.at(x+nx*sg*1.2,z+nz*sg*1.2)){doorsteps.push([x,z,Math.atan2(nx*sg,nz*sg)]);break;}}}}}
  return doorsteps;
 }
-export function createSeasonalDecor(season,{buildings=[],world,places=[],cafes=[],walks=[],seed=1031,pumpkins=null,phone=false,bare=null}={}){ /* bare: the terrain ground's height drawn off the paving (main.js 'Terrain ground' heightAt) */
+export function createSeasonalDecor(season,{buildings=[],world,places=[],cafes=[],walks=[],seed=1031,pumpkins=null,phone=false,bare=null,avoid=[]}={}){ /* bare: the terrain ground's height drawn off the paving (main.js 'Terrain ground' heightAt) */
  const group=new THREE.Group();group.name=`Seasonal decorations (${season})`;
  if(!season||!world)return {group,update(){},season:null};
  const r=rnd(seed),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),s=new THREE.Vector3(1,1,1),UP=new THREE.Vector3(0,1,0);
@@ -153,8 +153,11 @@ export function createSeasonalDecor(season,{buildings=[],world,places=[],cafes=[
  }
  if(season==='christmas'){
   const squares=places.filter(p=>/Kongens Nytorv|Rådhuspladsen|Nyhavn|Amagertorv|Gråbrødre|Torvehallerne/.test(p.name||''));
+  // A tree is 8.4 m across at its lowest branches: a spot within 7.5 m of something that stands on the square (`avoid`:
+  // the hot-dog stands; the one on Rådhuspladsen stood inside the tree) is moved straight away from it to that distance.
+  const apart=(x,z)=>{for(const o of avoid){const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz);if(d<7.5)return d>.01?[o.x+dx/d*7.5,o.z+dz/d*7.5]:[o.x+7.5,o.z];}return [x,z];};
   const trees=[];for(const p of squares){const set=TREE_SPOTS[p.name];if(set&&!world.buildings.at(...set)&&!world.roads.at(...set)){trees.push([set[0],set[1],r()*6.28]);anchors[p.name]=set;continue;}
-   for(let k=0;k<40;k++){const a=r()*6.28,d=r()*18,x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;if(onPavement(x,z)||(!world.roads.at(x,z)&&!world.buildings.at(x,z))){trees.push([x,z,r()*6.28]);anchors[p.name]=[x,z];break;}}}
+   for(let k=0;k<40;k++){const a=r()*6.28,d=r()*18,[x,z]=apart(p.x+Math.cos(a)*d,p.z+Math.sin(a)*d);if(onPavement(x,z)||(!world.roads.at(x,z)&&!world.buildings.at(x,z))){trees.push([x,z,r()*6.28]);anchors[p.name]=[x,z];break;}}}
   // a faint green glow keeps the cone from reading as a black silhouette at night
   instanced(treeGeometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,emissive:'#123d20',emissiveIntensity:.35}),trees,'Christmas trees',{range:900});
   instanced(new THREE.OctahedronGeometry(.62),glow('#ffd76a'),trees.map(t=>[t[0],t[1],t[2],15.4]),'Christmas tree stars',{range:900});

@@ -73,7 +73,8 @@ export function createPeriodLife({city,world,water=[],squares=[],gates=[],animal
  // build crowds (one instanced batch per 350 m cell: far cells are culled whole)
  const batches=[];let seed=1;
  for(const [k,list] of crowds){const cx=list.reduce((s,p)=>s+p.x,0)/list.length,cz=list.reduce((s,p)=>s+p.z,0)/list.length;
-  const b=createInstancedPeople(list,{name:'1760 crowd',center:{x:cx,z:cz},seed:seed++*97});group.add(b.group);batches.push(b);}
+  list.forEach((p,i)=>p.id=`crowd1760-${k}-${i}`);
+  const b=createInstancedPeople(list,{name:'1760 crowd',center:{x:cx,z:cz},seed:seed++*97,safe:(x,z)=>free(x,z)});group.add(b.group);batches.push(b);} // safe: the ground they may run over (without it nobody could take a step, and a coach drove through them)
  // props (one instanced mesh per kind per 400 m chunk)
  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85});const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),UP=new THREE.Vector3(0,1,0);
  const chunks=[];
@@ -118,26 +119,31 @@ export function createPeriodLife({city,world,water=[],squares=[],gates=[],animal
  const people=[...crowds.values()].reduce((n,l)=>n+l.length,0);
  group.worldObjects=bodies;
  group.userData={people,props:Object.fromEntries(Object.entries(props).map(([k,l])=>[k,l.length])),animals:flocks.reduce((n,f)=>n+f.members.length,0),batches:batches.length};
- return {group,update,knockables};
+ return {group,update,knockables,people:batches.flatMap(b=>b.people)};
 }
 
 // Modern Copenhagen: tourists and locals gathered at the named places (start points) the way the squares
 // and sights actually fill up: knots of two to four chatting, people browsing about, kept off buildings,
-// water and the carriageway. One instanced batch per place.
-export function createSquareCrowds({world,water=[],places=[],seed=2026}){
- const group=new THREE.Group();group.name='Square crowds';const r=rnd(seed),batches=[];
+// water and the carriageway. One instanced batch for all of them.
+// They are solid like the market's people: the car cannot drive through them, and a car coming at speed sends them
+// running (crowdPanics, market-life.js) over the same free ground they were placed on.
+// Until 2026-12-23 they were scenery: no collision, and no ground they were allowed to step onto, so a car on the
+// square drove straight through a group that stood still (Daniel at Kongens Nytorv).
+export function createSquareCrowds({world,water=[],places=[],avoid=[],seed=2026}){ // avoid: [{x,z}] nobody stands within 2.6 m of (the hot-dog stands)
+ const group=new THREE.Group();group.name='Square crowds';const r=rnd(seed);
  const wet=(x,z)=>water.some(w=>{const b=w.bbox;return (!b||x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3])&&pointInPolygon(x,z,w.rings);});
- const free=(x,z)=>!world.buildings.at(x,z)&&!world.roads.at(x,z)&&!wet(x,z)&&!world.buildings.at(x+.6,z)&&!world.buildings.at(x-.6,z)&&!world.buildings.at(x,z+.6)&&!world.buildings.at(x,z-.6);
- const list=[];
+ const free=(x,z)=>!world.buildings.at(x,z)&&!world.roads.at(x,z)&&!wet(x,z)&&!world.buildings.at(x+.6,z)&&!world.buildings.at(x-.6,z)&&!world.buildings.at(x,z+.6)&&!world.buildings.at(x,z-.6)&&!avoid.some(a=>Math.abs(a.x-x)<2.6&&Math.abs(a.z-z)<2.6);
+ const list=[],cells=[];
  for(const sq of places){
-  const groups=18+Math.floor(r()*12);
+  const groups=18+Math.floor(r()*12),cell={x:sq.x,z:sq.z,r:46,members:[]},add=p=>{cell.members.push(list.length);list.push({id:`square-${list.length}`,walking:false,...p});};
   for(let g=0;g<groups;g++){const a=r()*6.28,d=4+Math.sqrt(r())*40,cx=sq.x+Math.cos(a)*d,cz=sq.z+Math.sin(a)*d;
-   if(r()<.35){if(free(cx,cz))list.push({x:cx,z:cz,heading:r()*6.28,pose:'browse',walking:false});continue;} // someone alone, looking at the sights
-   const n=2+Math.floor(r()*3);for(let i=0;i<n;i++){const b=i/n*6.28+r()*.4,px=cx+Math.cos(b)*.75,pz=cz+Math.sin(b)*.75;if(free(px,pz))list.push({x:px,z:pz,heading:Math.atan2(px-cx,pz-cz),pose:r()<.7?'chat':'browse',walking:false});}}
+   if(r()<.35){if(free(cx,cz))add({x:cx,z:cz,heading:r()*6.28,pose:'browse'});continue;} // someone alone, looking at the sights
+   const n=2+Math.floor(r()*3);for(let i=0;i<n;i++){const b=i/n*6.28+r()*.4,px=cx+Math.cos(b)*.75,pz=cz+Math.sin(b)*.75;if(free(px,pz))add({x:px,z:pz,heading:Math.atan2(px-cx,pz-cz),pose:r()<.7?'chat':'browse'});}}
+  if(cell.members.length)cells.push(cell);
   }
  // one batch for all of them (about nine draws): the batch picks each person's detail by distance and its
- // meshes are frustum-culled, so one batch beats one per place
- if(list.length){const b=createInstancedPeople(list,{name:'Crowds at the squares',center:{x:0,z:0},seed,range:Infinity});group.add(b.group);batches.push(b);}
- group.userData={people:list.length,batches:batches.length};
- return {group,update(dt,player){for(const b of batches)b.update(dt,player);}};
+ // meshes are frustum-culled, so one batch beats one per place. Only the places near the player are stepped and drawn.
+ const crowd=list.length?createInstancedPeople(list,{name:'Crowds at the squares',center:{x:0,z:0},seed,range:Infinity,safe:free,cells}):null;if(crowd)group.add(crowd.group);
+ group.userData={people:list.length,batches:crowd?1:0};
+ return {group,people:crowd?.people||[],near:crowd?.near||[],thin:share=>crowd?.thin(share),update(dt,player){crowd?.update(dt,player);}};
 }

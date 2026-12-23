@@ -12,8 +12,13 @@ export function installBootArt(doc=document){
  const list=SETS[era],root=pre||doc.createElement('div');if(!pre){root.id='boot-art';root.dataset.era=era;root.setAttribute('aria-hidden','true');}
  const layers=pre?[...pre.querySelectorAll('.boot-art-layer')]:[0,1].map(()=>{const d=doc.createElement('div');d.className='boot-art-layer';root.append(d);return d;});
  if(!pre)doc.querySelector('#app')?.prepend(root);
- let i=pre?(+pre.dataset.i||0):Math.floor(Math.random()*list.length),front=0,first=!pre;const tall=()=>innerHeight>innerWidth*1.15; // an upright phone: a <name>-portrait.webp drawn for it is used when there is one, else the 16:9 picture is fitted (boot-art.css)
- const show=n=>{const up=tall(),id=list[n%list.length],img=new Image();let src=up?`/art/${id}-portrait.webp`:`/art/${id}.webp`;img.onerror=()=>{if(/-portrait/.test(src)){src=`/art/${id}.webp`;img.src=src;}};img.onload=()=>{const back=layers[1-front];back.style.backgroundImage=`url(${src})`;back.style.setProperty('--art',`url(${src})`);back.dataset.fit=/-portrait/.test(src)?'portrait':'wide';if(first){back.style.transition='none';first=false;requestAnimationFrame(()=>requestAnimationFrame(()=>back.style.transition=''));} /* the first picture is there at once (a busy start-up thread used to hold its fade) */back.classList.add('on');layers[front].classList.remove('on');front=1-front;};img.src=src;};
+ // An upright phone shows the same 16:9 picture, six tenths of the screen high, cut to its subject: FOCUS is where
+ // across the picture (per cent, as background-position-x) that cut lies (boot-art.css). The pictures drawn tall for
+ // phones (<name>-portrait.webp) are no longer used: each was the wide picture with a painted reflection under it, and
+ // the figure ended at the seam (Daniel, 2026-12-23: "opening image looks cut off").
+ const FOCUS={'title-1':17,'title-2':17,'title-3':33,'title-4':33,'period-1':53,'period-2':28,'period-3':16,'period-4':36};
+ let i=pre?(+pre.dataset.i||0):Math.floor(Math.random()*list.length),front=0,first=!pre;
+ const show=n=>{const id=list[n%list.length],img=new Image(),src=`/art/${id}.webp`;img.onload=()=>{const back=layers[1-front];back.style.backgroundImage=`url(${src})`;back.style.setProperty('--art',`url(${src})`);back.style.setProperty('--focus',`${FOCUS[id]??50}%`);back.dataset.fit='wide';if(first){back.style.transition='none';first=false;requestAnimationFrame(()=>requestAnimationFrame(()=>back.style.transition=''));} /* the first picture is there at once (a busy start-up thread used to hold its fade) */back.classList.add('on');layers[front].classList.remove('on');front=1-front;};img.src=src;};
  if(!pre)show(i);const timer=setInterval(()=>{if(!doc.body.classList.contains('booting')){clearInterval(timer);return;}if(list.length>1)show(++i);},6500);
  for(const id of ['start-prev','start-next'])doc.getElementById(id)?.addEventListener('click',()=>root.classList.add('aside'));
 }

@@ -17,6 +17,7 @@ const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised c
 // boxes, benches, bike racks, hydrants and stop shelters are solid. Works for any city that ships the file.
 // Posts are merged per 250 m chunk (two draw calls each: painted parts and sign plates) and chunks beyond
 // view range are not drawn; everything else is one InstancedMesh per kind.
+export const LAMP_WIRES={on:true}; // the wires the street lamps hang from (a draw call per chunk for a hairline): off at the last quality step
 export const SIGNAL_REACH={scale:1}; // the signal lenses' range, and with it the post chunks', times this (main.js: the quality governor's last step)
 export const CHUNK=500,VIEW_RANGE=380,SIGNAL_RANGE=350; // 500 m post chunks: posts, sign plates and lamp wires in ~10 draws instead of ~21
 export const POSTS={
@@ -244,7 +245,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  }
  const wireMaterial=new THREE.LineBasicMaterial({color:'#1f2325'});
  for(const chunk of chunks.values()){
-  if(chunk.wires?.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(chunk.wires,3));const m=new THREE.LineSegments(g,wireMaterial);m.name='Lamp wires';chunk.group.add(m);chunk.wires=null;}
+  if(chunk.wires?.length&&LAMP_WIRES.on){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(chunk.wires,3));const m=new THREE.LineSegments(g,wireMaterial);m.name='Lamp wires';chunk.group.add(m);chunk.wires=null;}
   chunk.group.add(chunk.signs.finish());
  }
  // Placed a few milliseconds a frame (the chunk starts 150 m before it shows), then merged in one go.
