@@ -127,3 +127,67 @@ test('the coarse water map says "nowhere near" only when that is true, and the r
  const deck=poly([sq(-4,-6,4,18)],{kind:'Ajorata (Silta)'}),g=buildBridgeRailings(canal,{roads:[deck,...streets],pavement:[]},{});
  assert.ok(g.attributes.position.count>0);assert.equal(g.userData.bridges.length,1);assert.equal(g.userData.runs,2,'a railing on each side of the bridge, none on the streets');
 });
+
+test('a bank with the street\'s own paving behind it is a quay, although no mapped pavement reaches it',async()=>{
+ const {shoreKey}=await import('../src/quay.js');
+ // a pond with a park along its north shore and nothing mapped anywhere else
+ const pond=[poly([sq(0,0,60,60)])],parks=[poly([sq(-10,-12,70,0)])],kinds=l=>{const k={};for(const e of l)k[e.kind]=(k[e.kind]||0)+Math.round(Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1]));return k;};
+ const plain=extractQuayEdges(pond,{parks},{extent:500});assert.deepEqual(kinds(plain),{park:60,bare:180},'as the map has it: a park bank and three bare ones');
+ // the drawn ground is paved west of the pond (and north of it, where the park is)
+ const keys=new Set(),paved=(x,z,nx,nz)=>{if(!(x+nx*2<0||z+nz*2<0))return false;keys.add(shoreKey(x,z));return true;};
+ const told=extractQuayEdges(pond,{parks,hardShores:paved},{extent:500});
+ assert.deepEqual(kinds(told),{park:60,quay:60,bare:120},'the west bank is a quay; the park keeps its bank');
+ for(const e of told)if(e.kind==='quay')assert.ok(e.a[0]===0&&e.b[0]===0);
+ // the list the script writes (the keys of the pieces that answered yes) gives the same walls
+ assert.ok(keys.size>=10,'a key per 6 m piece');const listed=extractQuayEdges(pond,{parks,hardShores:keys},{extent:500});
+ assert.deepEqual(listed.map(e=>[e.kind,...e.a,...e.b]),told.map(e=>[e.kind,...e.a,...e.b]));
+ assert.equal(shoreKey(12.24,-3.26),'24,-7','half-metre keys');
+});
+
+test('Copenhagen\'s list: Nyhavn, Gammel Strand and Christianshavns Kanal have quay walls',async()=>{
+ const {readFileSync}=await import('node:fs'),{gunzipSync}=await import('node:zlib');
+ const dir=new URL('../public/cities/copenhagen/',import.meta.url),raw=readFileSync(new URL('city.pack',dir)),city=JSON.parse(raw[0]===31&&raw[1]===139?gunzipSync(raw):raw);
+ const q=JSON.parse(readFileSync(new URL('quay-shores.json',dir),'utf8'));assert.ok(q.half.length%2===0&&q.half.length>10000&&q.half.every(Number.isInteger));
+ const hardShores=new Set();for(let i=0;i<q.half.length;i+=2)hardShores.add(q.half[i]+','+q.half[i+1]);
+ const edges=extractQuayEdges(city.water,{roads:city.roads,pavement:city.pavement,buildings:city.buildings,parks:city.parks,hardShores},{extent:city.extent});
+ const near=(x,z)=>{let best=null,bd=1e9;for(const e of edges){const dx=e.b[0]-e.a[0],dz=e.b[1]-e.a[1],t=Math.max(0,Math.min(1,((x-e.a[0])*dx+(z-e.a[1])*dz)/(dx*dx+dz*dz||1))),d=Math.hypot(e.a[0]+dx*t-x,e.a[1]+dz*t-z);if(d<bd){bd=d;best=e;}}return bd<3?best.kind:'none within 3 m';};
+ for(const [name,x,z] of [['Nyhavn, north quay',850.9,-25.9],['Nyhavn, south quay',844,1.8],['Gammel Strand',345.3,343.5],['Christianshavns Kanal',924.6,862],['Frederiksholms Kanal',44.4,538.1]])assert.equal(near(x,z),'quay',name);
+ const m=k=>edges.filter(e=>e.kind===k).reduce((s,e)=>s+Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1]),0)/1000;
+ assert.ok(m('quay')>50&&m('quay')<64,`quay walls ${m('quay').toFixed(1)} km`);assert.ok(m('bare')>10&&m('bare')<22,`bare banks ${m('bare').toFixed(1)} km`);assert.ok(m('park')>24&&m('park')<30,'the parks keep their banks');
+});
+
+test('wall edges are cut where the ground bends, and the wall mesh only has the profile\'s own heights',async()=>{
+ const {fitEdgesToGround,PROFILES}=await import('../src/quay.js');
+ const edge={a:[0,0],b:[48,0],n:[0,1],ma:[0,1],mb:[0,1],kind:'quay',capA:true,capB:true},short={...edge,b:[9,0]};
+ const slope=(x,z)=>x*.02+z*.01,step=(x,z)=>x>20&&x<27?.5:0;
+ assert.deepEqual(fitEdgesToGround([edge],slope),[edge],'a straight slope: one piece');
+ assert.deepEqual(fitEdgesToGround([short],step),[short],'10 m and under are left alone');
+ const cut=fitEdgesToGround([edge],step);assert.ok(cut.length>=4&&cut.length<=8,`${cut.length} pieces`);
+ assert.deepEqual(cut[0].a,[0,0]);assert.deepEqual(cut.at(-1).b,[48,0]);
+ cut.forEach((e,i)=>{if(i)assert.deepEqual(e.a,cut[i-1].b,'pieces share their ends');assert.equal(e.capA,i===0);assert.equal(e.capB,i===cut.length-1);assert.equal(e.kind,'quay');
+  const l=e.b[0]-e.a[0];if(l>10)for(let x=e.a[0];x<=e.b[0];x+=1)assert.ok(Math.abs(step(x,0)-(step(e.a[0],0)+(step(e.b[0],0)-step(e.a[0],0))*(x-e.a[0])/l))<=.1,'a long piece lies on straight ground');});
+ // the ground behind the coping counts too
+ assert.ok(fitEdgesToGround([edge],(x,z)=>z>.3&&x>20&&x<27?.5:0).length>1);
+ const {geometry}=buildQuayGeometry(cut),p=geometry.attributes.position.array,ys=new Set(PROFILES.quay.points.map(q=>+q[1].toFixed(3)));
+ for(let i=1;i<p.length;i+=3)if(p[i]<COPING_TOP+.01)assert.ok(ys.has(+p[i].toFixed(3)),`a wall vertex at ${p[i]}`);
+ const whole=buildQuayGeometry([edge]).geometry.attributes.position.array;let top=0,topCut=0;for(let i=1;i<whole.length;i+=3)top=Math.max(top,whole[i]);for(let i=1;i<p.length;i+=3)topCut=Math.max(topCut,p[i]);assert.equal(topCut,top,'same bollards');
+});
+
+test('the game builds its walls that way: the list is loaded, the edges fitted, the mesh lifted and not cut',async()=>{
+ const {readFileSync}=await import('node:fs'),sea=readFileSync(new URL('../src/sea.js',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(sea,/const wallEdges=hasTerrain\(\)\?fitEdgesToGround\(edges\.map\(e=>e\.kind==='bare'\?\{\.\.\.e,kind:'park'\}:e\),groundAt\):edges;/,'and a bare bank\'s rim stands at street level there');assert.match(sea,/buildQuayGeometry\(wallEdges,/);assert.match(sea,/const draped=drapeGeometry\(geometry,\{maxEdge:0\}\)/);
+ assert.match(main,/'annexes\.json','quay-shores\.json'\]/,'fetched ahead with the other city files');
+ assert.ok(main.indexOf('data.hardShores=keys')>0&&main.indexOf('data.hardShores=keys')<main.indexOf('sea=createSea(data.water,data,'),'known before the waterfront is built');
+});
+
+test('paving enclosed by decks over the water gets a deck plate (the island between a bridge\'s carriageways)',async()=>{
+ const {buildBridgeRailings}=await import('../src/quay.js');
+ // a canal (z 0..20) crossed by two carriageways tagged as bridge, 6 m apart, with an untagged island between them
+ const canal=[poly([sq(-100,0,100,20)])],west=poly([sq(-10,-5,-3,25)],{kind:'Ajorata (Silta)'}),east=poly([sq(3,-5,10,25)],{kind:'Ajorata (Silta)'}),island=poly([sq(-3,-5,3,25)],{kind:'Jalkakäytävä'});
+ const plates=g=>g.userData.bridges.filter(b=>b.rings===west.rings||b.rings===east.rings||b.rings===island.rings).length;
+ const g=buildBridgeRailings(canal,{roads:[west,east],pavement:[island]},{});
+ assert.equal(plates(g),3,'both carriageways and the island');assert.deepEqual(g.userData.enclosed,[['Jalkakäytävä',0,10]]);assert.equal(g.userData.runs,2,'railings on the two outer sides only');
+ // paving along the quay that only laps over the water's edge is no deck, and neither is paving away from the water
+ const quay=poly([sq(-100,-6,-12,1)],{kind:'Jalkakäytävä'}),inland=poly([sq(-60,-40,-20,-30)],{kind:'Jalkakäytävä'}),h=buildBridgeRailings(canal,{roads:[west,east],pavement:[quay,inland]},{});
+ assert.deepEqual(h.userData.enclosed,[]);assert.ok(!h.userData.bridges.some(b=>b.rings===quay.rings||b.rings===inland.rings));
+});

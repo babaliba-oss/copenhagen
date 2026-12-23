@@ -66,8 +66,13 @@ export function waterGrid(water,cell=8){
 // Under a bridge deck the shoreline gets a 'deck' wall: its top stays under the deck's paving. Draped on the
 // ground like the others, a granite coping or rock edge lay 13 cm proud across the bridge's carriageway (Langebro's
 // Islands Brygge end: a 36 m bar across both carriageways and the island between them).
+// land.hardShores: where the street's own paving is drawn up to the water although no mapped pavement polygon comes
+// within 2 m of it (the map's pavements stop 3 to 6 m short of most of Copenhagen's quays: both sides of Nyhavn, Gammel
+// Strand, Christianshavns Kanal). Those banks are quays too. A Set of shoreKey()s written by scripts/quay-shores.mjs
+// from the drawn ground, or a function (x, z, nx, nz) of a shore point and the way to land.
+export const shoreKey=(x,z)=>Math.round(x*2)+','+Math.round(z*2);
 export function extractQuayEdges(water,land={},{extent=WORLD_EXTENT}={}){
- const inWater=waterLocator(water);
+ const inWater=waterLocator(water),hs=land.hardShores,hardShore=typeof hs==='function'?hs:hs?.has?(x,z)=>hs.has(shoreKey(x,z)):null;
  const paved=[...(land.roads||[]),...(land.pavement||[])].filter(p=>p.rings?.[0]?.length>2&&!BRIDGE.test(`${p.kind||''} ${p.name||''}`));
  const decks=[...(land.roads||[]),...(land.pavement||[])].filter(p=>p.rings?.[0]?.length>2&&BRIDGE.test(`${p.kind||''} ${p.name||''}`)),deckIndex=new SpatialIndex(decks),bridgeIndex=deckIndex;
  // Shore segments passing under a deck are cut every 2 m, so the part under the deck changes kind where the deck ends.
@@ -81,7 +86,7 @@ export function extractQuayEdges(water,land={},{extent=WORLD_EXTENT}={}){
  const classify=(x,z,nx,nz)=>{
   let park=false;
   for(const d of LAND_PROBES){const px=x+nx*d,pz=z+nz*d;if(pavedIndex.at(px,pz)||buildIndex.at(px,pz))return 'quay';if(parkIndex.at(px,pz))park=true;}
-  return park?'park':'bare';
+  return park?'park':hardShore?.(x,z,nx,nz)?'quay':'bare';
  };
  const edges=[];
  // Panel may span points that deviate at most 6 cm (granite) / 20 cm (rock)
@@ -158,6 +163,23 @@ const jitter=(x,z)=>{const s=Math.sin(x*12.9898+z*78.233)*43758.5453;return .9+.
 
 const BOLLARD=(()=>{const g=new THREE.CylinderGeometry(.13,.17,.5,8,1,true).toNonIndexed(),top=new THREE.CircleGeometry(.14,8).toNonIndexed();top.rotateX(-Math.PI/2);top.translate(0,.25,0);const a=[...g.attributes.position.array,...top.attributes.position.array];g.dispose();top.dispose();return a;})();
 const IRON=linear('#2b2f2e');
+
+// Wall edges cut to follow the ground: an edge longer than `maxLength` whose ground (along the wall and along the
+// coping's back, every `step` metres) leaves the straight line between its ends by more than `tolerance` is halved,
+// and its halves again. The pieces share their end points, so the wall stays whole, and its mesh then only has to be
+// lifted onto the ground. (The drape used to cut the finished mesh triangle by triangle. A vertex it put on a strip's
+// diagonal belonged to neither end of the profile: on a quay 3.5 m over the water, Frederiksholms Kanal, the dark
+// foot folded up over the face in the same plane and flickered, and where only one of a strip's two triangles had
+// been cut, a wedge of the face was missing and the water showed through.)
+export function fitEdgesToGround(edges,height,{maxLength=10,tolerance=.1,step=3,back=.62}={}){
+ const out=[];
+ const bent=(e,d)=>{const ax=e.a[0]+e.n[0]*d,az=e.a[1]+e.n[1]*d,bx=e.b[0]+e.n[0]*d,bz=e.b[1]+e.n[1]*d,k=Math.ceil(Math.hypot(bx-ax,bz-az)/step),h0=height(ax,az),h1=height(bx,bz);
+  for(let i=1;i<k;i++){const t=i/k;if(Math.abs(height(ax+(bx-ax)*t,az+(bz-az)*t)-(h0+(h1-h0)*t))>tolerance)return true;}return false;};
+ const cut=e=>{
+  if(Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])<=maxLength||!(bent(e,0)||bent(e,back))){out.push(e);return;}
+  const m=[(e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2];cut({...e,b:m,mb:e.n,capB:false});cut({...e,a:m,ma:e.n,capA:false});};
+ for(const e of edges)cut(e);return out;
+}
 
 // One merged, vertex-coloured mesh for walls, coping, caps and bollards, and a
 // separate transparent darkening strip on the water along the walls.
@@ -265,9 +287,13 @@ export function buildBridgeRailings(water,land={},{height=1.05,ground=()=>0}={})
  // A tagged deck with paving along every side (Langebro's carriageway between its cycle tracks) has no railing of its
  // own, so it got no plate either: the paving over the water is dropped, and the road had a hole down to the harbour.
  // It gets a plate at its quay-end height when a fifth of it lies over the water.
- for(const deck of decks){if(railed.has(deck)||!BRIDGE.test(`${deck.kind||''} ${deck.name||''}`))continue;const ring=deck.rings[0],[x0,z0,x1,z1]=deck.bbox||[Math.min(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[1]))];
+ // So does paving without the tag that has other paving along every edge over the water: the traffic island between
+ // the two carriageways of Christian IV's Bro was a wedge of open water in the middle of the bridge. (Paving with a
+ // free edge over the water has its railing and plate already; what is left here is enclosed.)
+ const enclosed=[];
+ for(const deck of decks){if(railed.has(deck))continue;const isTagged=BRIDGE.test(`${deck.kind||''} ${deck.name||''}`);{const q=boxOf(deck);if(!isTagged&&!nearWater(q[0],q[1],q[2],q[3]))continue;}const ring=deck.rings[0],[x0,z0,x1,z1]=deck.bbox||[Math.min(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[1]))];
   const step=Math.max(2,Math.sqrt((x1-x0)*(z1-z0)/4000));let n=0,wet=0; /* fine enough for a thin strip lying diagonally */for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step)if(pointInPolygon(x,z,deck.rings)){n++;if(inWater(x,z))wet++;}
-  if(!n||wet<n*.2)continue;let top=-Infinity;for(const p of ring){const g=ground(p[0],p[1]);if(Number.isFinite(g))top=Math.max(top,g);}railed.add(deck);deckY.set(deck,Number.isFinite(top)?top:0);}
+  if(!n||wet<n*.2)continue;let top=-Infinity;for(const p of ring){const g=ground(p[0],p[1]);if(Number.isFinite(g))top=Math.max(top,g);}railed.add(deck);deckY.set(deck,Number.isFinite(top)?top:0);if(!isTagged)enclosed.push(deck);}
  // A span mapped on its own between two approaches (Langebro's middle, the lifting span of a drawbridge) has every corner
  // out over the water, where the 1760 canal bed is sunk: its plate and railings lay on the bed, 8 m under the approaches,
  // a hole in the bridge with the approaches' raised ground standing beyond it as a block. A bridge deck more than a metre
@@ -326,7 +352,7 @@ export function buildBridgeRailings(water,land={},{height=1.05,ground=()=>0}={})
  const pos=[];for(const g of parts){pos.push(...g.attributes.position.array);g.dispose();}
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.computeVertexNormals();geometry.userData.runs=runs;geometry.userData.rails=runList; // [x0,z0,x1,z1,deck id] per run
  geometry.userData.bridges=[...[...railed].map(d=>({rings:d.rings,y:deckY.get(d)+.035,...(plateHeight.has(d)?{heightAt:plateHeight.get(d)}:{}),name:d.name||'',kind:d.kind||''})),...slotPlates]; // the plates as drawn: what the ground under them must carry (raiseBridgeDecks); heightAt: a plate that follows its quay
- geometry.userData.slots=slotLength;
+ geometry.userData.slots=slotLength;geometry.userData.enclosed=enclosed.map(d=>[d.kind||'',Math.round((boxOf(d)[0]+boxOf(d)[2])/2),Math.round((boxOf(d)[1]+boxOf(d)[3])/2)]);
  if(deck.length){const g=new THREE.BufferGeometry(),uv=new Float32Array(deck.length/3*2);for(let i=0,j=0;i<deck.length;i+=3,j+=2){uv[j]=deck[i]/2.6;uv[j+1]=deck[i+2]/2.6;}g.setAttribute('position',new THREE.Float32BufferAttribute(deck,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));const base=new Float32Array(deck.length/3);for(let i=0;i<base.length;i++)base[i]=deck[i*3+1];g.setAttribute('deckBase',new THREE.BufferAttribute(base,1));g.computeVertexNormals();geometry.userData.deck=g;}
  return geometry;
 }

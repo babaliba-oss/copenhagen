@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {compactGeometry} from './compact-attributes.js';
 import {releaseAfterUpload} from './release-cpu.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {buildBridgeRailings,waterLocator,WATER_LEVEL,QUAY_FOOT,extractQuayEdges,buildQuayGeometry,createGroundGeometry,groundSizeForExtent,findRaisedDecks,buildRaisedDecks} from './quay.js';
+import {buildBridgeRailings,waterLocator,WATER_LEVEL,QUAY_FOOT,extractQuayEdges,buildQuayGeometry,fitEdgesToGround,createGroundGeometry,groundSizeForExtent,findRaisedDecks,buildRaisedDecks} from './quay.js';
 import {ALLAS} from './waterfront-landmarks.js';
 import {drapeGeometry,createLakeGeometry,removeLegacyWater} from './terrain-mesh.js';
 import {hasTerrain,seaLevel,terrain,groundAt,setRaisedDecks,isRaisedDeck} from './terrain.js';
@@ -179,11 +179,15 @@ export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,dec
  // below are for the ground level, without them.
  const raised=findRaisedDecks(water,land,{ground:hasTerrain()?groundAt:()=>0});setRaisedDecks(raised);if(raised.length)land={...land,roads:(land.roads||[]).filter(p=>!isRaisedDeck(p)),pavement:(land.pavement||[]).filter(p=>!isRaisedDeck(p))};
  const edges=extractQuayEdges(water,land);
- const {geometry,skirt}=buildQuayGeometry(edges,helsinkiHarbour?{skipBollards:kauppatoriBollards,pontoons:[{x:ALLAS.x,z:ALLAS.z,w:81.9,d:42.9,yaw:ALLAS.yaw,top:-.2}]}:{});
+ // On terrain a bare bank gets the park bank's profile, its rim at street level. Its own stops half a metre lower,
+ // where Helsinki's flat bare ground lies: here the ground comes to the water at street height, and since the paving
+ // ends at the water's edge (clipToShore) the sea showed through the slot between the two as a thin blue line.
+ const wallEdges=hasTerrain()?fitEdgesToGround(edges.map(e=>e.kind==='bare'?{...e,kind:'park'}:e),groundAt):edges;
+ const {geometry,skirt}=buildQuayGeometry(wallEdges,helsinkiHarbour?{skipBollards:kauppatoriBollards,pontoons:[{x:ALLAS.x,z:ALLAS.z,w:81.9,d:42.9,yaw:ALLAS.yaw,top:-.2}]}:{});
  if(geometry.attributes.position.count){
   // Split into 400 m cells so the quays behind the camera are frustum-culled (one city-wide mesh never is).
   const quayMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide});
-  const draped=drapeGeometry(geometry,{maxEdge:10,tolerance:.12}); // tolerance: straight runs on flat ground stay whole (557k triangles city-wide before)
+  const draped=drapeGeometry(geometry,{maxEdge:0}); // lifted only: fitEdgesToGround has cut the edges where the ground bends, so every vertex is one of the profile's (see there)
   // Terrain cities: the canal water sits metres below the street (Copenhagen ~3 m), but the wall profile is
   // Helsinki's (foot 1.75 m down), so a dark gap opened under every quay edge, as if you could drive under the
   // street. The foot and the waterline band follow the real water instead.

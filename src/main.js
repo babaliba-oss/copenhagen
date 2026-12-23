@@ -1,7 +1,7 @@
 import './cache-bust.js';
 import {still} from './still-matrices.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed)
-import {installBootArt} from './boot-art.js';import {expandCity} from './city-pack.js';import {createCinematic,pickShots} from './cinematic.js';import {createPerfOverlay} from './perf-overlay.js';import {surfaceTile,setSurfaceBridges} from './surface-tiles.js';import {expandMobility,dropWalksThroughBuildings,dropLateBridges,trimDeadEndsAtHouses,cutWalksAtKerbs,attachWalkWide} from './mobility-pack.js';installBootArt();
+import {installBootArt} from './boot-art.js';import {expandCity} from './city-pack.js';import {createCinematic,pickShots} from './cinematic.js';import {createPerfOverlay} from './perf-overlay.js';import {surfaceTile,setSurfaceBridges,openWater} from './surface-tiles.js';import {expandMobility,dropWalksThroughBuildings,dropLateBridges,trimDeadEndsAtHouses,cutWalksAtKerbs,attachWalkWide} from './mobility-pack.js';installBootArt();
 import './style.css';
 import './loading-screen.css';
 import './speedometer.css';
@@ -975,7 +975,7 @@ async function prefetchOtherEra(){
  const net=navigator.connection;if(net&&(net.saveData||net.type==='cellular'||/2g|3g/.test(net.effectiveType||'')))return; // 15-20 MB for a switch the player may never make: not on Data Saver, mobile data or a slow link (browsers that report it)
  const other=CITIES[city.id==='copenhagen'?'copenhagen-1760':'copenhagen'];if(!other?.dataRoot)return;
  const get=f=>fetch(`${other.dataRoot}/${f}`,{priority:'low'}).then(r=>r.ok?r:null).catch(()=>null);
- const files=['city.pack','mobility.json','surface-index.json','landcover.json','trams.json','terrain.pack','anchors.json','boats.json','furniture.json','bus-corridors.json','duplicates.json','insets.json','recolour.json',...(other.era===1760?['era.json','stalls.json']:['parked.json','cafes.json','facades.json','rails.json','annexes.json'])]; // only what that era has (no 404s)
+ const files=['city.pack','mobility.json','surface-index.json','landcover.json','trams.json','terrain.pack','anchors.json','boats.json','furniture.json','bus-corridors.json','duplicates.json','insets.json','recolour.json',...(other.era===1760?['era.json','stalls.json']:['parked.json','cafes.json','facades.json','rails.json','annexes.json','quay-shores.json'])]; // only what that era has (no 404s)
  for(const f of files)await get(f);
  const idx=await get('buildings3d-index.json').then(r=>r?.json()).catch(()=>null);
  const near=(idx?.tiles||[]).filter(t=>hypot((t.bbox[0]+t.bbox[2])/2-car.x,(t.bbox[1]+t.bbox[3])/2-car.z)<500);
@@ -1598,6 +1598,7 @@ async function boot(){
    const radioData=city.id==='copenhagen'?json(dataUrl('radio-stations.json')).catch(()=>null):null; // car radio playlists (public domain / CC recordings, streamed)
    const parkedData=city.id==='copenhagen'?json(dataUrl('parked.json')).catch(()=>null):null; // kerbside parked cars (scripts/parked-cars.py)
    const shutLaneData=city.id==='copenhagen'&&!/[?&]noshut\b/.test(location.search)?json(dataUrl('shut-lanes.json')).catch(()=>null):null; // lanes the robot driver could not get a car through (robot-driver.js): traffic keeps off them. ?noshut: without the list, for the robot's own run that writes it
+   const quayShoreData=city.id==='copenhagen'?json(dataUrl('quay-shores.json')).catch(()=>null):null; // banks that are quays by what is drawn behind them (scripts/quay-shores.mjs; quay.js hardShores)
    const roadWallData=city.id.startsWith('copenhagen')?json(dataUrl('road-walls.json')).catch(()=>null):null; // the model's walls standing on the roads (scripts/road-walls.mjs; 1760: gateways and house ends drawn shut across the carriageway)
    const furnitureData=city.furniture?json(dataUrl(city.furniture)).catch(()=>null):null; // street furniture detected in street-level photos (optional, any city)
    let mobilityData,landcoverData,tramData;[data,roofIndex,surfaceIndex,mobilityData,landcoverData,tramData,extensions]=await Promise.all([d,json(dataUrl('buildings3d-index.json')),json(dataUrl('surface-index.json')),json(dataUrl('mobility.json')).then(expandMobility),json(dataUrl('landcover.json')),json(dataUrl('trams.json')),loadExtensionIndex(json)]);
@@ -1651,6 +1652,7 @@ async function boot(){
    if((landcoverData.polygons||landcoverData.runs||[]).length)cityModel.add(settleObject(createLandcover(landcoverData)));
    if(city.id.startsWith('copenhagen')){const lawns=(data.parks||[]).filter(p=>/Nurmikko|Kenttä/.test(p.kind)&&p.rings?.[0]?.length>3).map(p=>p.rings);if(lawns.length){const g=settleObject(createLandcover({polygons:lawns,chunk:450}),{maxEdge:touchScreen?40:10,tolerance:touchScreen?.3:.18}); /* phones: 40 m and 30 cm (1760: 503k triangles at 20 m/18 cm) */ /* phones: 20 m (1760's fields drew ~840k triangles at 10 m) */ /* lawns lie under the surfaces: a coarser drape (1760's fields and ramparts made ~5M triangles); 450 m chunks, so the ones behind the camera are culled (900-1800 m chunks drew 1.4M triangles of a 1760 frame) */g.name='Mapped lawns (under the surfaces)';g.position.y-=touchScreen?.3:.22;g.updateMatrixWorld(true);cityModel.add(g);/* the coarse drape strays up to 18 cm: sunk below it, lawns no longer poke through paved squares (1760 blotches); terrain ground sits 50 cm down */}} // lawns the surface data leaves bare (Krinsen on Kongens Nytorv, park lawns)
    await breathe();
+   {const q=quayShoreData&&await quayShoreData;if(q?.half){const keys=new Set();for(let i=0;i+1<q.half.length;i+=2)keys.add(q.half[i]+','+q.half[i+1]);data.hardShores=keys;}}
    sea=createSea(data.water,data,{helsinkiHarbour:helsinki,deckColor:city.era===1760?'#6b5e4e':'#4a4b4d',deckTexture:city.era===1760?'setts':'asphalt'});tintSea(sea);await breathe();if(hasTerrain()){console.info('Ground raised under bridge decks the elevation model never saw',raiseBridgeDecks(sea.group.userData.bridges,(x,z)=>inWaterPolygons(data.water,x,z)));console.info('Bridge deck plates brought down under the paving',settleBridgeDecks(sea.group));}setSurfaceBridges(sea.group.userData.bridges);cityModel.add(sea.group);ground.geometry.dispose();ground.geometry=sea.groundGeometry;await breathe();
    pavements1760(city,data,touchScreen,ground,cityModel); // src/main-ground.js
    // Helsinki's hand-built scenery (landmarks, harbour, street life, signs). Other cities get the generic engine only.
@@ -1745,7 +1747,7 @@ async function boot(){
      const st=createStalls(sd,{skip:onLane,model:await loadColouredModel('/models/props/market-stall.glb').catch(()=>null) /* Daniel's food stand (CC BY bpcrews) where it loads */});cityModel.add(st.group);rangedProps.push(st.update);streetObstacles.push(...st.obstacles);
     if(st.people.length){const cx=st.people.reduce((a,p)=>a+p.x,0)/st.people.length,cz=st.people.reduce((a,p)=>a+p.z,0)/st.people.length;cafeGuests=createInstancedPeople(st.people,{name:'Market people',center:{x:cx,z:cz},seed:1760});cityModel.add(cafeGuests.group);}}}
    {const rd=railData&&await railData;if(rd){cityModel.add(createRails(rd).group);trains=createTrains(rd);cityModel.add(trains.group);}}
-   {const cm=cycleMarkData&&await cycleMarkData;if(cm?.marks?.length)cityModel.add(createCycleMarks(cm.marks));}
+   {const cm=cycleMarkData&&await cycleMarkData;if(cm?.marks?.length)cityModel.add(createCycleMarks(cm.marks.filter(m=>!openWater(data.water,m[0],m[1]))));} /* a track drawn a metre wider than its bridge is cut at the deck's edge (clipToShore): the bicycle painted on that metre lay on the water beside Christian IV's Bro */
    {radio?.dispose();radio=null;const rd=radioData&&await radioData;if(rd?.stations?.length){let shown='';const label=()=>{const s=radio.station?radio.stations[radio.station-1]:null;$('radio-label').textContent=s?s.name:'Radio off';};
     // The now-playing card (on screen while the radio is on: frame loop) and the top-bar label. A long CC BY credit is
     // clamped to two lines on the card, so all of it is in the tooltip too. A new station name makes the card glow.
@@ -1903,7 +1905,7 @@ async function boot(){
    if(import.meta.env.DEV)window.openCityDrive.data=()=>data; // debug: loaded city data
    if(import.meta.env.DEV)window.openCityDrive.groundAt=groundAt;window.openCityDrive.waterAt=waterAt;window.openCityDrive.terrain=()=>({f:terrain(),sea:seaLevel()});window.openCityDrive.wet=(x,z)=>inWaterPolygons(data.water,x,z);window.openCityDrive.surfaceAt=(x,z)=>({road:!!world.roads.at(x,z),pave:!!world.pavement.at(x,z)}); // debug: terrain height for inspection cameras
    if(import.meta.env.DEV)window.openCityDrive.characters=()=>detailPeople; // tests: the authored characters
-   if(import.meta.env.DEV)window.openCityDrive.mappedFurniture=mappedFurniture; // tests: placed furniture and its hittable posts
+   if(import.meta.env.DEV){window.openCityDrive.mappedFurniture=mappedFurniture;window.openCityDrive.mappedItems=()=>mapped?.items||[];} // tests: placed furniture and its hittable posts; the furniture list after the load's tidy-ups
    if(import.meta.env.DEV)window.openCityDrive.setDetailVisible=(name,visible)=>{let n=0;scene.traverse(o=>{if(o.name===name){o.visible=!!visible;n++;}});return n;};
  }catch(e){
   const stage=$('load-detail').textContent;

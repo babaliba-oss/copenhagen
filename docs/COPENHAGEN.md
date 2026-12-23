@@ -82,6 +82,9 @@ python3 scripts/kk-surfaces.py <kk data dir>/wfs copenhagen   # after surface-fi
 python3 scripts/kk-markings.py <kk data dir>/wfs copenhagen  # after kk-surfaces, and again after any surface-dissolve.mjs: the city's
                                                     # road markings (k101 afmaerkning_total) painted on the drawn roads and
                                                     # cycle tracks; road-markings.json turns the generated dashes/zebras off there
+node scripts/quay-shores.mjs copenhagen             # after anything that redraws the ground by the water (surface-fill,
+                                                    # kk-surfaces, kk-kerbs) or changes the water: which banks are quays by the
+                                                    # paving drawn behind them (quay-shores.json, 2026-12-23 below)
 node scripts/furniture-ground.mjs copenhagen        # after surface-fill and mapillary-features: flags the furniture with no
                                                     # surface under it, set down onto the bare ground or lawn (main.js)
 node scripts/indoor-items.mjs copenhagen            # after furniture-ground, kk-collision and collision-trim: drops furniture
@@ -446,6 +449,46 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**"more checks, around the water and in general" (2026-12-23, afternoon).** Daniel was away; the sandbox looked.
+- **Checked and found in order.** The running game on today's map: 58,077 pieces of furniture, none in open water;
+  45,743 trees, 22 on a bank's edge and none in the water; no start place in water; no lane over open water (the one
+  footway over it is Cykelslangen's deck); none of the 366 parked cars drawn there in water. All 14 start places of
+  today's map and the 8 of 1760 in a phone profile: no page error, no console error, the pictures in order.
+- **Paved quays drawn as rock banks: 31 km of them, both sides of Nyhavn among them.** The game called a bank a quay
+  when a mapped road, pavement or house stood within 2 m of the water. The map's pavement polygons stop 3 to 6 m short
+  of most of Copenhagen's quay edges (Nyhavn: 4 m); the paving up to the edge is the fill (surface-fill.py), which the
+  game's map data does not hold. So 46.4 km of shore was "bare": a rock slope under a wavy paving edge, with no
+  granite and no coping. `scripts/quay-shores.mjs` now marks the shore pieces (the 6 m pieces quay.js cuts) with drawn
+  paving, carriageway or cycle track within 2 m (scripts/drawn-ground.mjs) and writes their keys to
+  `quay-shores.json` (8,405 pieces, 33 kB zipped); main.js loads it, `extractQuayEdges` reads it as
+  `land.hardShores`, and those banks are quays. Parks keep their banks. Quay walls 26.0 -> 57.0 km, bare banks 46.4 ->
+  15.4 km, park banks 26.7 km as before. Run the script again when the ground by the water or the water changes.
+- **The wall's foot folded up over its face, and wedges of the face were missing.** The wall mesh was cut by the
+  drape, triangle by triangle. A vertex it put on a strip's diagonal was neither a foot nor a waterline vertex, so it
+  stayed at its own height under the street while its neighbours went down to the water: on a quay 3.5 m over the
+  water (Frederiksholms Kanal) the dark foot strip stood up over the face in the same plane and flickered, and where
+  only one of a strip's two triangles had been cut, a wedge of the face was open to the water. `fitEdgesToGround`
+  (quay.js) now cuts the wall's edges where the ground along them bends by more than 10 cm, the pieces share their end
+  points, and the mesh is lifted without being cut (`drapeGeometry(..., {maxEdge:0})`). 191,548 triangles in the walls.
+- **Paving hung out past the water's edge.** Draped surface triangles were kept or dropped whole. Along both sides of
+  Christian IV's Bro the kept ones stood out past the railings as a row of teeth up to 4 m long; on quays the paving
+  hung over the wall as a pale ledge under the coping. `clipToShore` (terrain-mesh.js) cuts every triangle with one or
+  two corners over open water (in a water polygon, on no bridge plate) at the water's edge and sets the new corners on
+  the ground there. Bicycle symbols painted on a track's cut-off part are left out (5 of 6,219).
+- **A wedge of open water in the middle of Christian IV's Bro.** The island between its two carriageways is mapped
+  as pavement without the bridge tag and has paving on every side, so it had no railing and got no deck plate: its
+  paving was dropped as "over water". Paving enclosed like that, with a fifth of it over the water, now gets a plate
+  (20 polygons on today's map, 7 in 1760; `userData.enclosed` lists them).
+- **Bare banks on terrain take the park bank's profile.** Their own rim stops half a metre under the street (Helsinki's
+  flat bare ground lies there). With the paving ending at the water's edge the sea showed through that slot as a thin
+  blue line, on both maps.
+- **Not done:** the ground under a coping can show as a hairline where the water mask's 2 m cells cut a few cm outside
+  the wall face; 146 wall runs under 6 m stand alone at jetty corners and pier ends (looked at eight: none looked
+  wrong); the cycle tracks of Christian IV's Bro are drawn a metre wider than the bridge's polygons and are now cut
+  to the plates.
+- A dev-server trap met on the way: the surface worker kept running the old terrain-mesh.js after an edit until vite
+  was restarted. Restart it before judging a change to anything the worker imports.
 
 **Daniel's phone, 13:25 (2026-12-23): back from another app at 30 fps, the phone turned mid-load, a bank with no wall.**
 - **"when i switch screens and come back i get lag"** Before: "60 FPS, 217 draws, 0.60M tris, cpu 10.1, 60 cap, x1.25,

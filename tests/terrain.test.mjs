@@ -229,6 +229,26 @@ test('surface triangles draped just above water are dropped, quay-level ones kep
  assert.deepEqual([...g.index.array],[3,4,5,6,7,8]);
 });
 
+test('paving that reaches out over the water is cut at the water\'s edge', async () => {
+ const {clipToShore}=await import('../src/terrain-mesh.js');
+ // a deck edge at z=0, water beyond (z>0). Four triangles: on the deck; one corner 3 m out; two corners 3 m out; all three out
+ const pos=[0,3,-2, 2,3,-2, 1,3,-.5,   4,3,-2, 6,3,-2, 5,0,3,   8,3,-2, 9,0,3, 7,0,3,   12,0,1, 14,0,1, 13,0,3];
+ const make=()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(pos.length).fill(.5),3));g.setAttribute('terrainY',new THREE.BufferAttribute(new Float32Array(pos.filter((v,i)=>i%3===1)),1));return g;};
+ const mapped=(x,z)=>z>0,g=clipToShore(make(),mapped),p=g.attributes.position,idx=[...g.index.array];
+ assert.equal(g.userData.shoreCut,2);assert.equal(idx.length,3+6+3+3,'the first as it was, a four-cornered piece of the second, the tip of the third, the fourth for dropSunkenSurfaces');
+ assert.equal(p.count,12+4);assert.equal(g.attributes.color.count,16);assert.equal(g.attributes.terrainY.count,16);
+ for(let j=12;j<16;j++){assert.ok(p.getZ(j)<=0&&p.getZ(j)>-.1,`new corner at the edge, on the dry side (z ${p.getZ(j)})`);assert.equal(g.attributes.color.getX(j),.5);}
+ for(const j of idx.slice(0,12))assert.ok(p.getZ(j)<=0,'nothing left of the first three reaches over the water');
+ // same winding as before (seen from above), and the area left is the dry part's: 1.5 + (3 - 0.75·... ) checked by sum
+ const area=k=>{const [a,b,c]=idx.slice(k,k+3).map(j=>[p.getX(j),p.getZ(j)]);return ((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]))/2;};
+ const before=((2-0)*(-.5+2)-(1-0)*(-2+2))/2;assert.ok(Math.sign(area(0))===Math.sign(before));for(let k=3;k<12;k+=3)assert.equal(Math.sign(area(k)),Math.sign(area(0)),'winding kept');
+ const dry2=Math.abs(area(3))+Math.abs(area(6)),dry3=Math.abs(area(9));assert.ok(Math.abs(dry2-(5-5*.36))<.15,`second: ${dry2}`);assert.ok(Math.abs(dry3-.8)<.08,`third: ${dry3}`); // 2/5 of its height is dry: 0.16 of its 5 m2
+ // the corners it asked about are passed on, and dropSunkenSurfaces then takes the triangle wholly over the water
+ assert.equal(g.userData.mappedV.length,16);dropSunkenSurfaces(g,{water:(x,z)=>mapped(x,z)?-.2:null,mapped});assert.equal(g.index.count,12);assert.equal(g.userData.mappedV,undefined);
+ // nothing over the water: the geometry is left as it was
+ const h=make();clipToShore(h,()=>false);assert.equal(h.index,null);assert.equal(h.attributes.position.count,12);
+});
+
 test('dry samples at sea-bed height outside the mapped water are raised to quay height', async () => {
  const {raiseDryHollows}=await import('../src/terrain.js');
  const size=5,ground=new Float32Array(size*size).fill(-8),water=new Float32Array(size*size).fill(-6);
@@ -337,9 +357,11 @@ test('paving over the mapped water is dropped, but not on a bridge deck (the dec
  const floats=()=>new Float32Array([...quad(-30,-10,0,6),...quad(-10,10,0,6),...quad(10,30,0,6)]);
  const canal=[{rings:[[[-10,-50],[10,-50],[10,50],[-10,50]]]}];
  const count=g=>(g.index?g.index.count:g.attributes.position.count)/3;
- const dry=count(buildSurfaceTile(floats(),[],[])),cut=count(buildSurfaceTile(floats(),canal,[])),deck=count(buildSurfaceTile(floats(),canal,[{rings:[[[-12,-1],[12,-1],[12,7],[-12,7]]]}]));
- assert.ok(cut<dry,`paving over the canal is dropped (${cut} of ${dry} triangles left)`);
- assert.equal(deck,dry,'on the bridge deck it stays');
+ // paved area, and how much of it lies over the canal (triangles are cut at the water's edge now, so counting them says little)
+ const area=(g,inside=()=>true)=>{const p=g.attributes.position,ix=g.index?.array,n=ix?ix.length:p.count;let s=0;for(let i=0;i<n;i+=3){const [a,b,c]=[0,1,2].map(k=>{const j=ix?ix[i+k]:i+k;return [p.getX(j),p.getZ(j)];});if(inside((a[0]+b[0]+c[0])/3))s+=Math.abs((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]))/2;}return s;};
+ const dryTile=buildSurfaceTile(floats(),[],[]),cutTile=buildSurfaceTile(floats(),canal,[]),deckTile=buildSurfaceTile(floats(),canal,[{rings:[[[-12,-1],[12,-1],[12,7],[-12,7]]]}]),over=x=>Math.abs(x)<9.9;
+ assert.equal(Math.round(area(dryTile)),360);assert.equal(area(cutTile,over),0,'no paving over the canal');assert.ok(Math.abs(area(cutTile)-240)<3,`the banks keep theirs, up to the water (${area(cutTile)} m2)`);
+ assert.equal(count(deckTile),count(dryTile),'on the bridge deck it stays');assert.equal(Math.round(area(deckTile,over)),Math.round(area(dryTile,over)));
  setTerrain(null);
 });
 

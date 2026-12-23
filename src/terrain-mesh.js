@@ -71,7 +71,7 @@ export function dropSunkenSurfaces(geometry,{clear=1.2,water=waterAt,mapped=null
  const p=geometry.attributes.position,y=geometry.attributes.terrainY,src=geometry.index?.array;if(!y)return geometry;
  const n=src?src.length:p.count,keep=[];let dropped=0;
  // per vertex once (indexed vertices are shared by up to six triangles): 0 unknown, 1 no, 2 yes
- const wetV=new Uint8Array(p.count),mapV=new Uint8Array(p.count);
+ const wetV=new Uint8Array(p.count),mapV=geometry.userData.mappedV?.length===p.count?geometry.userData.mappedV:new Uint8Array(p.count); // (clipToShore has asked already)
  const sunkAt=j=>{if(!wetV[j]){const w=water(p.getX(j),p.getZ(j));wetV[j]=w!==null&&y.getX(j)<w+clear?2:1;}return wetV[j]===2;};
  const mapAt=j=>{if(!mapV[j])mapV[j]=mapped(p.getX(j),p.getZ(j))?2:1;return mapV[j]===2;};
  for(let i=0;i<n;i+=3){
@@ -82,7 +82,31 @@ export function dropSunkenSurfaces(geometry,{clear=1.2,water=waterAt,mapped=null
   if(sunk)dropped++;else keep.push(...ids);
  }
  if(dropped){geometry.setIndex(keep);geometry.computeBoundingSphere();}
- geometry.userData.sunkenDropped=dropped;return geometry;
+ geometry.userData.sunkenDropped=dropped;delete geometry.userData.mappedV;return geometry;
+}
+// Draped paving ends at the water's edge. A triangle with one or two corners out over the mapped water (mapped(x,z):
+// in a water polygon and on no bridge plate) is cut where each of its edges meets the water, and the new corners are
+// set on the ground there. Whole triangles were kept or dropped before, by their corners and middle: along both sides
+// of Christian IV's Bro the kept ones stuck out past the railings as a row of teeth up to 4 m long, on the quays the
+// paving hung over the wall as a pale ledge, and where a triangle was dropped the paving had a notch behind the coping.
+// The edge is found by halving (`steps` times: 6 cm on a 4 m edge), on the dry side.
+export function clipToShore(geometry,mapped,{steps=6}={}){
+ const p=geometry.attributes.position,names=Object.keys(geometry.attributes),attrs=names.map(n=>geometry.attributes[n]);
+ if(!mapped||!p||attrs.some(a=>a.isInterleavedBufferAttribute))return geometry;
+ const src=geometry.index?.array,n=src?src.length:p.count,wetV=new Uint8Array(p.count),wet=j=>{if(!wetV[j])wetV[j]=mapped(p.getX(j),p.getZ(j))?2:1;return wetV[j]===2;};
+ const extra=names.map(()=>[]),index=[],kp=names.indexOf('position'),kt=names.indexOf('terrainY'),y=geometry.attributes.terrainY,flat=j=>p.getY(j)-(y?y.getX(j):0);let count=p.count,cut=0;
+ const shore=(d,w)=>{const dx=p.getX(d),dz=p.getZ(d),wx=p.getX(w),wz=p.getZ(w);let lo=0,hi=1;for(let i=0;i<steps;i++){const t=(lo+hi)/2;if(mapped(dx+(wx-dx)*t,dz+(wz-dz)*t))hi=t;else lo=t;}
+  attrs.forEach((a,k)=>{for(let c=0;c<a.itemSize;c++){const v=a.getComponent(d,c);extra[k].push(v+(a.getComponent(w,c)-v)*lo);}});
+  if(y){const g=groundAt(dx+(wx-dx)*lo,dz+(wz-dz)*lo);extra[kp][extra[kp].length-2]=flat(d)+(flat(w)-flat(d))*lo+g;extra[kt][extra[kt].length-1]=g;}
+  return count++;};
+ for(let i=0;i<n;i+=3){const a=src?src[i]:i,b=src?src[i+1]:i+1,c=src?src[i+2]:i+2,wa=wet(a),wb=wet(b),wc=wet(c),w=wa+wb+wc;
+  if(w===0||w===3){index.push(a,b,c);continue;}cut++;
+  if(w===1){const [o,q,r]=wa?[a,b,c]:wb?[b,c,a]:[c,a,b],s1=shore(q,o),s2=shore(r,o);index.push(s1,q,r,s1,r,s2);} // one corner out: what is left has four
+  else{const [o,q,r]=!wa?[a,b,c]:!wb?[b,c,a]:[c,a,b];index.push(o,shore(o,q),shore(o,r));}}
+ if(!cut){geometry.userData.mappedV=wetV;return geometry;}
+ attrs.forEach((a,k)=>{const arr=new Float32Array(count*a.itemSize);arr.set(a.array.subarray(0,p.count*a.itemSize));arr.set(extra[k],p.count*a.itemSize);geometry.setAttribute(names[k],new THREE.BufferAttribute(arr,a.itemSize,a.normalized));});
+ const known=new Uint8Array(count).fill(1);known.set(wetV);geometry.userData.mappedV=known; // the new corners are dry
+ geometry.setIndex(index);geometry.computeBoundingSphere();geometry.userData.shoreCut=cut;return geometry;
 }
 
 // True when the ground under a triangle is a plane through its corners (edge midpoints and centre checked).

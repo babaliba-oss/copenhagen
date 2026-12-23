@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {terrain,waterAt,raisedDecks,groundAt} from './terrain.js';
-import {drapeGeometry,dropSunkenSurfaces,removeLegacyWater} from './terrain-mesh.js';
+import {drapeGeometry,dropSunkenSurfaces,clipToShore,removeLegacyWater} from './terrain-mesh.js';
 import {inWaterPolygons,SpatialIndex,pointInPolygon} from './geo.js';
 
 // Ground surface tiles (roads, pavements, parks: interleaved position+colour, stride 6) are subdivided,
@@ -12,6 +12,8 @@ import {inWaterPolygons,SpatialIndex,pointInPolygon} from './geo.js';
 // saw-tooth seam at each end of the bridge (Knippelsbro from above looked patched together).
 let bridgeDecks=[];const bridgeIndexes=new WeakMap();
 export function setSurfaceBridges(decks){bridgeDecks=(decks||[]).filter(d=>d.rings?.[0]?.length>2).map(d=>({rings:d.rings}));}
+// Open water as the street surfaces see it: in a water polygon and on no bridge plate.
+export const openWater=(water,x,z)=>inWaterPolygons(water,x,z)&&!onBridge(bridgeDecks,x,z);
 function onBridge(decks,x,z){if(!decks?.length)return false;let index=bridgeIndexes.get(decks);if(!index){index=new SpatialIndex(decks);bridgeIndexes.set(decks,index);}return !!index.at(x,z);}
 // Under a raised deck (terrain.js, quay.js findRaisedDecks: Cykelslangen) the tiles carry the deck's own paving on the ground,
 // cut out of the footway it crosses (the dissolve puts cycle tracks over footways): the ground there takes the paving
@@ -37,7 +39,7 @@ export function buildSurfaceTile(floats,water,bridges=bridgeDecks,raised=raisedR
  const g=new THREE.BufferGeometry(),buffer=new THREE.InterleavedBuffer(floats,6);
  g.setAttribute('position',new THREE.InterleavedBufferAttribute(buffer,3,0));g.setAttribute('color',new THREE.InterleavedBufferAttribute(buffer,3,3));g.computeVertexNormals();
  const wet=(x,z)=>inWaterPolygons(water,x,z)&&!onBridge(bridges,x,z); // the mapped water, not the level spread onto the banks; a bridge deck is not water
- return dropSunkenSurfaces(drapeGeometry(removeLegacyWater(g),{maxEdge:4,mark:true}),{water:(x,z)=>wet(x,z)?waterAt(x,z):null,mapped:wet});
+ return dropSunkenSurfaces(clipToShore(drapeGeometry(removeLegacyWater(g),{maxEdge:4,mark:true}),wet),{water:(x,z)=>wet(x,z)?waterAt(x,z):null,mapped:wet});
 }
 export function serialiseGeometry(g){
  const attrs=[],transfer=[];
