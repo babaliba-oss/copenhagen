@@ -52,6 +52,7 @@ python3 scripts/parked-cars.py copenhagen <kk data dir>/wfs   # after the buildi
                                                     # roofs; cars only on the city's kerbside parking (k101 p_pladser)
 node scripts/parked-lanes.mjs copenhagen            # drops parked cars in a traffic lane or overlapping, turns each to face the way of its lane
 python3 scripts/boats.py copenhagen
+node scripts/tour-route.mjs copenhagen --write        # after boats.py: every leg of the tour boats' loop led round the land, on the water
 python3 scripts/havnebus.py copenhagen                   # harbour bus route (after boats.py)
 python3 scripts/rails.py Copenhagen.osm.pbf copenhagen
 python3 scripts/cafes.py copenhagen
@@ -117,6 +118,7 @@ python3 scripts/kk-kerbs.py <kk data dir>/wfs copenhagen     # last, today only,
 python3 scripts/kerb-fit.py <kk data dir>/wfs copenhagen     # the carriageways cut back where they run on past a kerb (below)
 node scripts/stone-strips.mjs copenhagen --write      # after kerb-fit and anything that rewrites the 6.8 cm strips: asphalt-coloured
                                                     # strips that show in a street of setts take the stone's colour (review round 12 below)
+node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving, a kerbed pad gets an island
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
 node scripts/road-walls.mjs copenhagen
 python3 scripts/kk-shelters.py <kk data dir>/wfs copenhagen && python3 scripts/kk-water-toilets.py <kk data dir>/wfs copenhagen
@@ -469,6 +471,36 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Review round 14 (2026-12-25): asphalt behind a kerb row, and tour boats that sailed over land.**
+- **Kerb rings in the road hold a paved island, and asphalt on the pavement side of a kerb is paving**
+  (scripts/kerb-pads.mjs, new). A kerb row parts small pieces of carriageway from every lane. Two kinds, both seen in
+  the coverage drive's frames: kerb rings lying in the road with the road's own surface inside (eight in the
+  streets between 497,-503 and 568,-439, the largest 11 m2 at 540,-439), and wedges of asphalt beyond the kerb on the
+  pavement (834,-595 by a church; 11 m2 with benches on it at 896,-1404). On a 0.25 m raster of what lies on top, the carriageway
+  is filled from the lanes without crossing a kerb row; what the fill does not reach, in pieces of 0.3 to 12 m2 that
+  touch a kerb row within 6 m of the driven road, is such a piece.
+  - 137 closed kerb rows of up to 40 m2 with such carriageway over 60% of their inside (1,122 m2) get an island of
+    their own, cut to the row (1,351 triangles added at the end of their tiles, at the island's 7.09 cm, so
+    `liftIslands` paves and lifts them). Their asphalt is part of triangles that run on under the kerb into the road,
+    so nothing whole could be turned.
+  - 3,118 whole triangles (936 m2) of the other pieces take the paving the piece lies against (slabs, a cycle track,
+    gravel: its height and colour), or the island's where kerb runs along 70% and more of the piece's edge (a ring
+    with a gap: 987,-1498) or no paving is near. Run three times: 3,107 triangles, then 11, then 0.
+  - Left: 2,035 pieces (1,295 m2) whose triangles reach into the driven road, where a kerb row crosses large
+    carriageway triangles. They need the triangles cut along the kerb.
+  286 tiles changed; no corner of an old triangle moved. Four corners of the new islands lie up to 4 cm outside their
+  tile's box in surface-index.json (the box is for streaming; left).
+- **The canal tour boats' loop stays on the water** (scripts/tour-route.mjs, new; copenhagen/boats.js). Two frames
+  showed a tour boat on land: its bow over a building's roof at 1468,-1148 and its hull beside the car on the quay
+  road at 1461,-1078. boats.py snaps the loop's eleven waypoints to open water and joins them with straight legs;
+  1,497 m of the 5,593 m lay off the mapped water in 13 stretches (200 m across the quay at x 1475 twice, two legs
+  across a block to the waypoint in the canal at 918,30, the quays of the south-west). Every leg that leaves the
+  water or comes within 3 m of land is replaced by the shortest way over water 8 m off the land (A* on a 2 m raster of
+  `inWaterPolygons`, dearer near the shore), pulled straight where the line is clear; a short trip into a dead end
+  and straight back out is cut (the north end lay in a basin behind the quay). 21 points now, 5,851 m, 0 m off the
+  water; a second run changes nothing. Only the loop is rewritten in boats.json, as text. A boat comes round at a
+  bend and where the loop turns back (its heading eased, as the harbour buses': it snapped to each leg's).
 
 **Review round 13 (2026-12-24, late night): parked cars face the way of their lane.**
 - **A parked car stands nose forward at its kerb** (scripts/parked-lanes.mjs, parked-cars.py). 10,753 of the 13,065

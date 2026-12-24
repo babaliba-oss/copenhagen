@@ -120,7 +120,7 @@ export function createBoats(data,{waterY=-1.2,era=null,models={},wet=undefined,b
  return {group,update(dt,player){
   t+=dt;acc+=dt;
   if(tourMesh){movers.forEach((m,i)=>{m.s=(m.s+dt*3.2)%m.len;let k=1;while(k<m.cum.length-1&&m.cum[k]<m.s)k++;const a=m.pts[k-1],b=m.pts[k],f=(m.s-m.cum[k-1])/Math.max(.01,m.cum[k]-m.cum[k-1]);
-   const x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f,yaw=Math.atan2(-(b[0]-a[0]),-(b[1]-a[1]));e.set(0,yaw,Math.sin(t+i)*.02);m4.compose(v.set(x,level(x,z)-.25,z),q.setFromEuler(e),s.set(1,1,1));tourMesh.setMatrixAt(i,m4);});tourMesh.instanceMatrix.needsUpdate=true;}
+   const x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f,to=Math.atan2(-(b[0]-a[0]),-(b[1]-a[1]));m.yaw??=to;m.yaw+=Math.atan2(Math.sin(to-m.yaw),Math.cos(to-m.yaw))*Math.min(1,dt*.9); /* comes round at a bend and where the loop turns back, like the harbour buses: it snapped to each leg's heading, and the loop has 21 legs since scripts/tour-route.mjs led it round the land */e.set(0,m.yaw,Math.sin(t+i)*.02);m4.compose(v.set(x,level(x,z)-.25,z),q.setFromEuler(e),s.set(1,1,1));tourMesh.setMatrixAt(i,m4);});tourMesh.instanceMatrix.needsUpdate=true;}
   if(ferryMesh){ferries.forEach((f,i)=>{
     if(f.wait>0)f.wait-=dt;else{const before=f.s,L=f.cum.at(-1);f.s=Math.max(0,Math.min(L,f.s+f.dir*dt*5.5));
      const hit=f.stops.find(x=>(before-x)*(f.s-x)<0||Math.abs(f.s-x)<.01&&Math.abs(before-x)>.01);if(hit!=null){f.s=hit;f.wait=15;}
