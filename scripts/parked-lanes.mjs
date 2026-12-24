@@ -2,7 +2,8 @@
 // Second pass over parked.json (after scripts/parked-cars.py): drops the parked cars that stand in a traffic lane of
 // any road edge (parked-cars.py only kept clear of the lane of the edge it was placing along, so on multi-edge and
 // one-way streets some sat in the next lane: traffic drove through them and the player got stuck behind rows of them)
-// and the second of two parked cars that overlap.
+// and the second of two parked cars that overlap. Then every car is turned to face the way the lane beside it runs
+// (right-hand traffic: nose forward at the right kerb; on a one-way street both kerbs face the way of travel).
 //   node scripts/parked-lanes.mjs copenhagen
 import {readFileSync,writeFileSync} from 'fs';
 import {expandMobility} from '../src/mobility-pack.js';
@@ -35,5 +36,12 @@ for(const c of parked.cars){
  if(near(placed,c[0],c[1]).some(o=>overlap(o,c))){pairs++;continue;}
  kept.push(c);add(placed,cell(c[0],c[1]),c);
 }
+// A car's front is its -Z, as the moving cars': forward is (-sin yaw, -cos yaw), the heading routePoint gives. parked-cars.py
+// wrote atan2(ux, uz) of the way the car should face, half a turn off, so 10,752 of 13,065 cars stood nose to the oncoming
+// traffic of their own side. The lane beside a car is the nearest one that runs along it, either way, within 9 m.
+const REACH=9,ALONG=.7;let turned=0,noLane=0;
+for(const c of kept){let best=null,bd=REACH;for(const m of near(movingGrid,c[0],c[1])){const d=Math.hypot(m[0]-c[0],m[1]-c[1]);if(d<bd&&Math.abs(Math.cos(c[2]-m[2]))>ALONG){bd=d;best=m;}}
+ if(!best){noLane++;continue;}
+ if(Math.cos(c[2]-best[2])<0){const y=c[2]+Math.PI;c[2]=+(y>Math.PI?y-2*Math.PI:y).toFixed(3);turned++;}}
 parked.cars=kept;writeFileSync(`${dir}/parked.json`,JSON.stringify(parked));
-console.log(`parked cars: ${before} -> ${kept.length} (${lanes} in a traffic lane, ${pairs} overlapping another)`);
+console.log(`parked cars: ${before} -> ${kept.length} (${lanes} in a traffic lane, ${pairs} overlapping another); ${turned} turned to face the way of their lane, ${noLane} with no lane along them within ${REACH} m`);

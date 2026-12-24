@@ -45,6 +45,18 @@ test('no parked car stands where a car driving its lane would touch it, on the b
  assert.equal(hit.size,0,JSON.stringify([...hit].slice(0,5))); // 8 of 13,204 before (one across the lane at -2194,-1363)
 });
 
+test('a parked car faces the way the lane beside it runs: nose forward at the right kerb, not at its own side\'s oncoming traffic (parked-lanes.mjs)',()=>{
+ // A car's front is its -Z (parked-cars.js), so its yaw is a heading as routePoint gives it. The lane beside it: the nearest one along it within 9 m.
+ const roads=prepareGraph(expandMobility(read('mobility.json')).roads),C=10,lanes=new Map();
+ for(const e of roads.edges){if(e.crossing)continue;for(const off of new Set([e.lane,...(e.laneOffsets||[])]))for(let s=0;s<=e.length;s+=.5){const p=routePoint(e,s,off),k=Math.floor(p.x/C)+','+Math.floor(p.z/C);if(!lanes.has(k))lanes.set(k,[]);lanes.get(k).push([p.x,p.z,p.heading]);}}
+ let against=0,none=0;const bad=[];
+ for(const c of parked.cars){let best=null,bd=9;const gx=Math.floor(c[0]/C),gz=Math.floor(c[1]/C);
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const m of lanes.get((gx+i)+','+(gz+j))||[]){const d=Math.hypot(m[0]-c[0],m[1]-c[1]);if(d<bd&&Math.abs(Math.cos(c[2]-m[2]))>.7){bd=d;best=m;}}
+  if(!best){none++;continue;}if(Math.cos(c[2]-best[2])<0){against++;if(bad.length<5)bad.push(c);}}
+ assert.equal(against,0,JSON.stringify(bad)); // 10,753 of 13,065 before: parked-cars.py wrote atan2(ux,uz) of the way to face, half a turn off the game's heading
+ assert.ok(none<20,String(none)); // 0
+});
+
 // Walkers and the bus shelters (scripts/shelter-walks.mjs): footways ran through 18 of the 125 shelters' boxes (within a
 // walker's reach, 1.15 m, of 29), and walkers stood against them until they were recycled.
 test('no walker\'s footway runs through a bus shelter, and those taken round one keep to the pavement',async()=>{

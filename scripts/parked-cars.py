@@ -80,7 +80,7 @@ def edge_slots():
                         key = (round(px / 3), round(pz / 3))
                         if key in taken: break
                         taken.add(key)
-                        slots.append([round(px, 2), round(pz, 2), round(math.atan2(ux, uz) + (math.pi if sgn < 0 else 0), 3), ux, uz])
+                        slots.append([round(px, 2), round(pz, 2), round(math.atan2(-ux * sgn, -uz * sgn), 3), ux, uz])  # a car's front is its -Z: yaw is the heading routePoint gives, atan2(-dx, -dz)
                         break
                 s += 5.8 + rnd.random() * .8
             run += L
@@ -191,7 +191,7 @@ else:
                 if not lanes_clear(x, z, ux, uz): WHY['lane'] += 1; return None
                 if not clear_of_junctions(x, z): WHY['junction'] += 1; return None
                 if on_furniture(x, z, ux, uz): WHY['furniture'] += 1; return None
-                return [round(x, 2), round(z, 2), round(math.atan2(ux, uz), 3)]
+                return [round(x, 2), round(z, 2), round(math.atan2(-ux, -uz), 3)]  # the game's heading: forward is (-sin yaw, -cos yaw). atan2(ux, uz) stood every car nose to its own side's traffic (parked-lanes.mjs turns them too)
             o -= .1
         WHY['no room'] += 1; return None
     cars = []; with_car = 0; tried = 0

@@ -50,7 +50,7 @@ python3 scripts/kk-water-toilets.py <kk data dir>/wfs copenhagen   # drinking po
                                                     # toilet_puma_agg_tmf_kk); then furniture-ground and indoor-items again
 python3 scripts/parked-cars.py copenhagen <kk data dir>/wfs   # after the buildings and shelters: tested against the drawn 3D
                                                     # roofs; cars only on the city's kerbside parking (k101 p_pladser)
-node scripts/parked-lanes.mjs copenhagen            # drops parked cars in a traffic lane or overlapping
+node scripts/parked-lanes.mjs copenhagen            # drops parked cars in a traffic lane or overlapping, turns each to face the way of its lane
 python3 scripts/boats.py copenhagen
 python3 scripts/havnebus.py copenhagen                   # harbour bus route (after boats.py)
 python3 scripts/rails.py Copenhagen.osm.pbf copenhagen
@@ -469,6 +469,16 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Review round 13 (2026-12-24, late night): parked cars face the way of their lane.**
+- **A parked car stands nose forward at its kerb** (scripts/parked-lanes.mjs, parked-cars.py). 10,753 of the 13,065
+  parked cars faced the oncoming traffic of their own side: every row at the right kerb showed its headlamps to the
+  car driving past. parked-cars.py picked the right way to face (the traffic of that side) and wrote it as
+  `atan2(ux, uz)`, but a car's front is its -Z, as the moving cars': the yaw is a heading as `routePoint` gives it,
+  `atan2(-dx, -dz)`, half a turn off. parked-lanes.mjs now turns each car to the nearest lane that runs along it
+  within 9 m (on a one-way street both kerbs face the way of travel), and parked-cars.py writes the heading. Only
+  the yaw of those cars changed in parked.json; places, paints and count are the same. Seen in the coverage drive's
+  frames, which are kept at 848 x 410 from this round on (424 x 205 before).
 
 **Review round 12 (2026-12-24, night): dark strips in stone streets, and a frame drawn in a hidden tab.**
 - **Asphalt-coloured strips in stone-paved streets take the stone's colour** (scripts/stone-strips.mjs, new). The
