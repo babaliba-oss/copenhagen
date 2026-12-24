@@ -115,6 +115,8 @@ python3 scripts/kk-kerbs.py <kk data dir>/wfs copenhagen     # last, today only,
                                                     # carriageways out to the city's kerb lines (k101 vejkant, below); then
                                                     # everything that reads the road's width, in this order:
 python3 scripts/kerb-fit.py <kk data dir>/wfs copenhagen     # the carriageways cut back where they run on past a kerb (below)
+node scripts/stone-strips.mjs copenhagen --write      # after kerb-fit and anything that rewrites the 6.8 cm strips: asphalt-coloured
+                                                    # strips that show in a street of setts take the stone's colour (review round 12 below)
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
 node scripts/road-walls.mjs copenhagen
 python3 scripts/kk-shelters.py <kk data dir>/wfs copenhagen && python3 scripts/kk-water-toilets.py <kk data dir>/wfs copenhagen
@@ -467,6 +469,20 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Review round 12 (2026-12-24, night): dark strips in stone streets, and a frame drawn in a hidden tab.**
+- **Asphalt-coloured strips in stone-paved streets take the stone's colour** (scripts/stone-strips.mjs, new). The
+  carriageway strips at 6.8 cm (kk-kerbs.py, kerb-fit.py's cuts) are asphalt-coloured in places where the carriageway
+  mapped beside them is setts: dark strips between the setts and the kerb, and the island at 1370,-933 sat in a dark
+  frame. A strip triangle that shows is recoloured where the carriageway within 3.5 m is 60% and more setts mapped at
+  7 cm and under 5% asphalt mapped at 7 cm. 1,945 triangles in 104 tiles, 2,679 m2 of them to be seen. Only colours
+  change. A wide asphalt-coloured piece stays (a first try that judged by the mapped paving alone turned 17,000 m2 to
+  setts and spread from strip to strip: recoloured strips count for nothing now, and the strips themselves count as
+  carriageway that is not setts).
+- **A hidden tab draws one frame when asked** (main.js `bgDrawOnce`). `?bg` steps the game in a hidden tab without
+  drawing. The coverage drive's script keeps a small picture of the game every 35 m to be looked through afterwards
+  and saw nothing with the tab behind another. It sets `openCityDrive.drawHidden`; the next hidden step is drawn,
+  once, and the flag cleared; the script reads the canvas in `afterFrame`.
 
 **Review round 11 (2026-12-24, evening): what Daniel saw while the car drove itself.**
 - **A traffic island shows its paving** (surface-tiles.js `liftIslands`). In the surface tiles an island lies 0.9 mm over

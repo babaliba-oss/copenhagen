@@ -48,3 +48,10 @@ test('a kerb row with no crossing beside it is one piece, and the same piece as 
  assert.deepEqual(two,one,'a crossing far away changes nothing');
  assert.deepEqual(kerbSegments([0,0],[0,0],[]),[],'no length, no piece');
 });
+
+// The coverage driver's eyes (a picture of the game every 35 m, looked through afterwards) saw nothing while the tab was
+// behind another: a hidden step is not drawn.
+test('a hidden tab stepped with ?bg draws one frame when a script asks for it',()=>{
+ assert.match(main,/const bgDrawOnce=\(\)=>\{const h=window\.openCityDrive;if\(!h\?\.drawHidden\)return false;h\.drawHidden=false;return true;\};/);
+ assert.match(main,/else if\(!skipRender&&\(!bgCall\|\|bgDrawOnce\(\)\)&&!\(covered&&now-coveredDrawAt<400\)\)\{/,'only then: a hidden step is otherwise not drawn');
+});
