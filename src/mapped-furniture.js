@@ -75,6 +75,23 @@ export function placeBoxes(items,{houses,wheels,trunk=()=>null}){
   it.x=+to.x.toFixed(2);it.z=+to.z.toFixed(2);it.yaw=+to.yaw.toFixed(3);it.bare=it.mb;kept.push(it);return true;});
  return {items:out,walled,kerbed,dropped};
 }
+// The city's rack register lists several racks at one address on one point (232 pairs on the same spot, 84 within
+// 0.35 m): they were drawn through each other. One rack per 0.35 m. -> {items, dropped}
+export function dropDoubledRacks(items){const G=1,grid=new Map();let dropped=0;
+ const out=items.filter(it=>{if(it.k!=='bike-rack')return true;const gx=Math.floor(it.x/G),gz=Math.floor(it.z/G);
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of grid.get((gx+i)+','+(gz+j))||[])if(hypot(q.x-it.x,q.z-it.z)<.35){dropped++;return false;}
+  const k=gx+','+gz;let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(it);return true;});
+ return {items:out,dropped};}
+// A post, rack, bin or bollard within 0.45 m of a tree's trunk stood in the tree (93 pieces: the registers and the
+// tree register each place their own to within half a metre). It steps 0.9 m out from the trunk's middle, the way it
+// already lay from it, and goes when that spot is a carriageway, a cycle track, a house or another trunk. Benches have
+// their own rule (placeBenches), lamps on wires hang over the street. trunk: trunksNear(trees) of geo.js. -> {items, moved, dropped}
+export function outOfTrunks(items,{trunk,houses,wheels}){let moved=0,dropped=0;
+ const out=items.filter(it=>{if(it.k==='bench'||it.k==='wire-lamp')return true;const p=trunk(it.x,it.z,.45);if(!p)return true;
+  let dx=it.x-p[0],dz=it.z-p[1];const l=hypot(dx,dz);if(l<.02){dx=1;dz=0;}else{dx/=l;dz/=l;}
+  for(const [ux,uz] of [[dx,dz],[-dz,dx],[dz,-dx],[-dx,-dz]]){const x=p[0]+ux*.9,z=p[1]+uz*.9;if(trunk(x,z,.45)||wheels.at(x,z)||houses.at(x,z))continue;it.x=+x.toFixed(2);it.z=+z.toFixed(2);it.bare=it.mb;moved++;return true;}
+  dropped++;return false;});
+ return {items:out,moved,dropped};}
 // Benches are photo detections placed to within a few metres, and 920 came with no heading (all faced north). One
 // beside a street now stands 0.9 m back from the kerb with its seat along it, facing the street; one placed in
 // the carriageway is moved off it (dropped when that puts it in a house or another lane). houses, wheels (carriageway

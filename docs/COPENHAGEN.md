@@ -468,6 +468,10 @@ held to 0.25 m beside a house (50 samples: the walls' feet reach 0.3 m into the 
 degrees and more on 0.2 km in 26 places, lanes beside water (the game levels the banks at load) and a few steep
 junctions. Not solved: Langebro's Amager end (267..348, 1108..1192), where the bridge ramp, the rampart and the low
 street between them are one height field: the car pitches 7 to 10 degrees there.
+Furniture in the same round, from a scan of the game's own list (gtc-tools/clashes.mjs): the city's rack register
+lists several racks at one address on one point, drawn through each other (`dropDoubledRacks`: 183 of 9,071 racks
+go), and 93 posts, racks, bins and bollards stood within 0.45 m of a tree's trunk (`outOfTrunks`: 91 step 0.9 m out
+of it, 2 go). Both in mapped-furniture.js, after `placeBoxes`, mirrored in furniture-ground.mjs.
 
 **"yes" to the two left open, and "keep reviewing" (2026-12-24).**
 - **Traffic islands under 4 m2 are left out** (kk-islands.py `SMALL`): 340 of 836 pieces, 793 of 22,621 m2. 496

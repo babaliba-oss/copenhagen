@@ -7,14 +7,15 @@
 // The test is the item's own spot: a post at the edge of the pavement whose foot is on the bare side stands on the lower,
 // bare ground (kept at the surface's height it floated up to half a metre over it).
 // Items the game moves (benches set back from the kerb and out of the trees, cabinets set against a wall or along the
-// kerb, posts brought ashore: mapped-furniture.js placeBenches, placeBoxes and bringAshore, in main-furniture.js's order)
+// kerb, what stood in a trunk stepped out of it, posts brought ashore: mapped-furniture.js placeBenches, placeBoxes,
+// outOfTrunks and bringAshore, in main-furniture.js's order)
 // are tested where they end up: `mb:1` (bare where moved).
 //   node scripts/furniture-ground.mjs copenhagen
 import {readFileSync,writeFileSync} from 'fs';
 import {gunzipSync} from 'zlib';
 import {expandCity} from '../src/city-pack.js';
 import {SpatialIndex,inWaterPolygons,trunksNear} from '../src/geo.js';
-import {placeBenches,placeBoxes,bringAshore} from '../src/mapped-furniture.js';
+import {placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore} from '../src/mapped-furniture.js';
 
 const id=process.argv[2]||'copenhagen',dir=`public/cities/${id}`;
 const layer=JSON.parse(readFileSync(`${dir}/furniture.json`,'utf8')),index=JSON.parse(readFileSync(`${dir}/surface-index.json`,'utf8'));
@@ -45,7 +46,7 @@ for(const it of layer.items){delete it.bare;delete it.mb;if(it.k==='wire-lamp')c
 let moved=0,movedBare=0;{let c=readFileSync(`${dir}/city.pack`);if(c[0]===31&&c[1]===139)c=gunzipSync(c);const data=expandCity(JSON.parse(c.toString()));
  const lanes=new SpatialIndex(data.roads.filter(r=>/^Ajorata/.test(r.kind))),islands=new SpatialIndex(data.roads.filter(r=>/Koroke/.test(r.kind)||r.kind==='traffic_island'&&/^kk-helle-/.test(r.id||''))),walk=new SpatialIndex(data.pavement||[]),houses=new SpatialIndex(data.buildings||[]),wet=(x,z)=>inWaterPolygons(data.water||[],x,z);
  let items=layer.items.map(it=>({...it,src:it}));items=items.filter(it=>it.k==='wire-lamp'||!(lanes.at(it.x,it.z)&&!islands.at(it.x,it.z))&&!it.rd);
- {const wheels=new SpatialIndex(data.roads.filter(r=>!/Koroke/.test(r.kind))),trunk=trunksNear(data.trees);items=placeBenches(items,{houses,wheels,walk,trunk}).items;items=placeBoxes(items,{houses,wheels,trunk}).items;}
+ {const wheels=new SpatialIndex(data.roads.filter(r=>!/Koroke/.test(r.kind))),trunk=trunksNear(data.trees);items=placeBenches(items,{houses,wheels,walk,trunk}).items;items=placeBoxes(items,{houses,wheels,trunk}).items;items=dropDoubledRacks(items).items;items=outOfTrunks(items,{trunk,houses,wheels}).items;}
  items=items.filter(it=>!([[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]].every(([a,b])=>wet(it.x+a,it.z+b))&&!lanes.at(it.x,it.z)&&!walk.at(it.x,it.z)));
  items=bringAshore(items,{wet,blocked:(x,z)=>!!houses.at(x,z)||lanes.at(x,z)&&!islands.at(x,z)}).items;
  for(const it of items){if(it.k==='wire-lamp'||it.x===it.src.x&&it.z===it.src.z)continue;moved++;if(!covered(it.x,it.z)){it.src.mb=1;movedBare++;}}}

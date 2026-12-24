@@ -70,6 +70,19 @@ test('a cabinet stands against a wall or along the kerb, or not at all',async()=
  for(const q of b)assert.ok(!houses.at(q.x,q.z)&&!wheels.at(q.x,q.z));
 });
 
+test('racks on one spot are one rack, and nothing stands in a tree\'s trunk',async()=>{
+ const {dropDoubledRacks,outOfTrunks}=await import('../src/mapped-furniture.js');const {SpatialIndex,trunksNear}=await import('../src/geo.js');
+ const box=(x0,z0,x1,z1)=>({rings:[[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]]});
+ const d=dropDoubledRacks([{k:'bike-rack',x:0,z:0},{k:'bike-rack',x:0,z:0},{k:'bike-rack',x:.2,z:.1},{k:'bike-rack',x:2,z:0},{k:'bin',x:0,z:0}]);
+ assert.equal(d.dropped,2);assert.deepEqual(d.items.map(i=>i.k+i.x),['bike-rack0','bike-rack2','bin0']);
+ const trunk=trunksNear([{p:[10,10]},{p:[30,10]},{p:[50,10]}]),wheels=new SpatialIndex([box(29,8,31,12)]),houses=new SpatialIndex([]);
+ const lamp={k:'wire-lamp',x:10,z:10.1},bench={k:'bench',x:10,z:10.2};
+ const o=outOfTrunks([{k:'sign',x:10.2,z:10},{k:'bollard',x:30.1,z:10},{k:'bin',x:50,z:10},{k:'pole',x:70,z:10},lamp,bench],{trunk,houses,wheels});
+ assert.equal(o.moved,2);assert.equal(o.dropped,1,'the one whose every side is carriageway goes');
+ const [sign,bin,pole]=o.items;assert.ok(Math.abs(sign.x-10.9)<.011&&sign.z===10,`out the way it lay: ${sign.x}`);assert.ok(Math.abs(Math.hypot(bin.x-50,bin.z-10)-.9)<.011,'the one on the trunk itself steps out too');
+ assert.equal(pole.x,70);assert.ok(o.items.includes(lamp)&&lamp.z===10.1&&o.items.includes(bench)&&bench.z===10.2,'hung lamps and benches are left to their own rules');
+});
+
 test('a wire lamp hangs from two wires or not at all, and wires share the poles they end at',async()=>{
  const {wireLines}=await import('../src/mapped-furniture.js');
  const wall=(x,z)=>Math.abs(x)>=8; // facades 8 m either side of the lamp
