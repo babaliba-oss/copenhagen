@@ -11,6 +11,11 @@ follow the real ones there) is drawn as what is left beside the lane, a narrower
 without its parts under 0.9 m wide (34 islands, since 2026-12-22); otherwise it is left out (179: a lane runs right
 over them). Off the houses and the water, and only over drawn carriageway.
 
+A drawn piece under SMALL (4 m2) is left out (since 2026-12-24): a kerb ring round two paving slabs in the middle of a
+wide junction, where the game's lanes and paint are not the real ones, reads as rubble and tips the car (Daniel's "weird
+slabs in the ground": 2.2 and 2.7 m2 east of Lille Langebro). What stood on one stands in the carriageway again, and
+furniture-ground.mjs flags it.
+
 Written:
   surfaces/*.bin.pack  + the islands at 7.09 cm in a pale paving (c8c4ba: over the carriageway at 7 cm, inside the road
                        band, where the ground shader draws pale as small setts), and the road paint (9.5 cm) lying on
@@ -18,7 +23,8 @@ Written:
   city.pack roads      + each drawn island (id kk-helle-<n>, kind traffic_island, material Betonikivi): main-furniture.js
                        keeps what stands on an island, kerb-rows.py lays the kerbstones round them
 Rerunnable: earlier output (the 7.09 cm triangles, the kk-helle-* roads) is undone first (--undo: only that).
-Run after kk-markings.py and before kerb-rows.py.
+Run after kk-markings.py and before kerb-rows.py (the paint that lay on an island left out since comes back only with
+kk-markings.py: 4.7 m2 in all on 2026-12-24, not redone).
 
   python3 scripts/kk-islands.py <wfs dir> copenhagen [--dry]
   python3 scripts/kk-islands.py --undo copenhagen
@@ -34,6 +40,7 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]; DRY = '--dry' in sys
 SRC, CID = (None, args[0] if args else 'copenhagen') if UNDO else (args[0], args[1] if len(args) > 1 else 'copenhagen')
 ROOT = f'public/cities/{CID}/'
 Y, Y_PAINT, LANE, LEAST, SHARE, TILE = .0709, .095, 1.2, 1.0, .6, 300.0
+SMALL = 4.0  # m2: a drawn piece under this is left out
 NARROW, WIDE, PIECE = .3, .45, 2.0  # an island mostly in a lane: drawn if this share is left in pieces of 2 m2 that are 0.9 m wide
 srgb = lambda h: [((v / 255) / 12.92 if v / 255 <= .04045 else ((v / 255 + .055) / 1.055) ** 2.4) for v in bytes.fromhex(h)]
 PALE = srgb('c8c4ba')
@@ -118,6 +125,7 @@ for p in islands:
     if narrow: tally['narrowed'] += 1; narrowed += on
     else: tally['trimmed' if len(li) and g.area < p.area - .05 else 'whole'] += 1; drawn += on
 drawn += narrowed  # after the others: their ids (kk-helle-<n>) stay as they were
+tally['pieces under 4 m2 left out'] = sum(p.area < SMALL for p in drawn); drawn = [p for p in drawn if p.area >= SMALL]
 
 # triangles into their chunks, the paint lying on an island out
 def triangles(p):

@@ -388,3 +388,17 @@ test('shallow terrain ground: under the field everywhere, 8 cm below it where fl
   assert.ok(Math.abs(h(10,10)+.5)<1e-6,'under the lawn: half a metre down');assert.ok(Math.abs(h(75,75)+.08)<1e-6,`outside it, inside its box: 8 cm (${h(75,75)})`);}
  setTerrain(null);
 });
+
+// The ramp down to the underground car park on Applebys Plads was a bowl 1.4 m deep in the height field, in the
+// middle of a hairpin road (Daniel's "bumpy road", 2026-12-23). scripts/terrain-pits.mjs fills small closed pits level.
+test('small closed pits in today\'s ground are filled: the hairpin on Applebys Plads is level',async()=>{
+ const {readFileSync}=await import('node:fs'),{gunzipSync}=await import('node:zlib'),{execFileSync}=await import('node:child_process');
+ const {decodeTerrain}=await import('../src/terrain.js');
+ let raw=readFileSync(new URL('../public/cities/copenhagen/terrain.pack',import.meta.url));if(raw[0]===0x1f)raw=gunzipSync(raw);
+ const t=decodeTerrain(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)),at=(x,z)=>t.ground[Math.round((z+t.extent)/t.cell)*t.size+Math.round((x+t.extent)/t.cell)];
+ let lo=Infinity,hi=-Infinity;for(let x=494;x<=518;x+=3)for(let z=943;z<=964;z+=3){const h=at(x,z);lo=Math.min(lo,h);hi=Math.max(hi,h);}
+ assert.ok(hi-lo<.3,`the ground over the ramp lies within ${(hi-lo).toFixed(2)} m (was 1.4)`);
+ // and the script finds nothing more to fill in the committed field
+ const out=execFileSync('node',['scripts/terrain-pits.mjs','copenhagen'],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
+ assert.match(out,/filled: 0 pits/);assert.match(out,/under houses and \d+ park hollows stay/);
+});

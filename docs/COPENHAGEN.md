@@ -16,6 +16,8 @@ node scripts/city-build.mjs copenhagen                               # move .env
 python3 scripts/kk-buildings.py bymodel3dkobenhavnbygningerdxf.zip copenhagen   # municipal LOD2 buildings, split into houses (see below)
 python3 scripts/kk-collision.py copenhagen        # footprints for the model's own houses (no OSM footprint): kk-footprints.json,
                                                   # added to the collision set at load, so the car stops at them
+node scripts/terrain-pits.mjs copenhagen --write  # after city:terrain: small closed pits (car-park ramps, sunken yards) filled level;
+                                                  # road-walls.mjs after it (walls that now reach the ground)
 node scripts/road-walls.mjs copenhagen            # after kk-collision and collision-trim: the model's walls standing on
                                                   # the roads as solid strips (road-walls.json); traffic routes round them
 node scripts/surface-dissolve.mjs copenhagen      # street surfaces layered by road class, trimmed at the water; cycle
@@ -118,6 +120,8 @@ python3 scripts/cycle-tidy.py <kk data dir>/wfs copenhagen && python3 scripts/su
                                                     # the fill again paves what that drops
 python3 scripts/kk-markings.py <kk data dir>/wfs copenhagen
 python3 scripts/kk-islands.py <kk data dir>/wfs copenhagen  # the traffic islands, over the carriageway (after the markings: it takes the paint off them)
+                                                    # pieces under 4 m2 are left out. After it: kerb-rows, bike-lines, furniture-ground,
+                                                    # indoor-items and kerb-walks (walkers may stand on an island)
 python3 scripts/kerb-rows.py <kk data dir>/wfs copenhagen   # last of the ground steps: the kerbstones' rows (city.pack kerbs, below)
 python3 scripts/bike-lines.py copenhagen            # after anything that redraws the tracks or the carriageway: where the cyclists
                                                     # ride on each street (mobility.json bikeLine, bikeKerb; below)
@@ -451,6 +455,20 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**"yes" to the two left open, and "keep reviewing" (2026-12-24).**
+- **Traffic islands under 4 m2 are left out** (kk-islands.py `SMALL`): 340 of 836 pieces, 793 of 22,621 m2. 496
+  islands stay. kk-islands.py, kerb-rows.py, bike-lines.py and kerb-walks.mjs each give the committed files back
+  when rerun on the committed data (checked in a scratch copy), so only the islands changed: 111 surface tiles,
+  263 kerb rows less (1.6 km), bikeKerb, the walkers' cut, and 62 more pieces of furniture flagged `rd` (29 signs, 15
+  traffic lights, 13 crossing lights, 4 lamps, a rack: they stood on a small island). kk-markings.py was not rerun
+  (it does not give the committed paint back: the road band has changed since); the paint that lay on the small
+  islands is 4.7 m2 in all.
+- **Small closed pits in the ground are filled** (new step scripts/terrain-pits.mjs, see its header): 253 pits up to
+  1,000 m2 and 0.25 to 3 m deep, 10.7 ha, 30,370 m3, the deepest 2.33 m. The hairpin on Applebys Plads was a bowl
+  1.4 m deep (819 m2) and is level. 367 pits under houses and 22 park hollows stay as measured, and so does every pit
+  over 1,000 m2 (296). road-walls.json after it: 30 runs new, 25 gone (walls at a ramp's foot now reach the ground).
+  Not done for 1760: its dry ditches are closed hollows too.
 
 **Daniel on a computer, 19:11 (2026-12-23): thirteen screenshots from Rådhuspladsen over Langebro to Christianshavn.**
 - **A person hit at walking pace did not fall.** `impactSeverity` knocked a walker down from 160 J; a car that pulls

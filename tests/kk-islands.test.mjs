@@ -15,7 +15,7 @@ const inside=(t,x,z)=>{const [ax,az,bx,bz,cx,cz]=t,d=(bz-cz)*(ax-cx)+(cx-bx)*(az
 const islands=city.roads.filter(r=>/^kk-helle-/.test(r.id||''));
 
 test('the registered traffic islands are drawn over the carriageway',()=>{
- assert.ok(islands.length>600&&islands.length<1000,`${islands.length} islands`);
+ assert.ok(islands.length>450&&islands.length<560,`${islands.length} islands`);
  assert.ok(islands.every(r=>r.kind==='traffic_island'&&r.rings?.[0]?.length>3&&r.bbox?.length===4),'traffic islands with a ring and a box');
  assert.ok(tris.length>12000&&tris.length<40000,`${tris.length} triangles at 7.09 cm`);
  const pale=lin('c8c4ba');assert.ok(tris.every(t=>[0,1,2].every(i=>Math.abs(t[6+i]-pale[i])<1e-3)),'pale: the road band draws it as small setts, not as asphalt');
@@ -29,10 +29,19 @@ test('the registered traffic islands are drawn over the carriageway',()=>{
 // Since 2026-12-22 the part beside the lane is drawn where it is still 30% of the island in pieces 0.9 m wide: 34 islands,
 // a narrower median or refuge each. The other 179 have a lane right over them.
 test('an island mostly under a lane is drawn as the part beside the lane',()=>{
- assert.ok(islands.length>825&&islands.length<860,`${islands.length} pieces`);
+ assert.ok(islands.length>480&&islands.length<520,`${islands.length} pieces`);
  for(const [x,z] of [[1041.7,2582.4],[1066.3,2277.4],[-2019.6,1465.4]])assert.ok(tris.some(t=>inside(t,x,z)),`the narrowed island at ${x}, ${z}`);
  const src=readFileSync(new URL('../scripts/kk-islands.py',import.meta.url),'utf8');
  assert.match(src,/NARROW, WIDE, PIECE = \.3, \.45, 2\.0/);assert.match(src,/drawn \+= narrowed/,'after the others, so the ids of the islands drawn before stay');
+});
+
+// A kerb ring round two paving slabs in the middle of a wide junction read as rubble and tipped the car (Daniel's "weird
+// slabs in the ground", 2026-12-23: 2.2 and 2.7 m2 east of Lille Langebro). Pieces under 4 m2 are left out since: 340 of 836.
+test('no island under 4 m2 is drawn',()=>{
+ const area=r=>{const g=r.rings[0];let a=0;for(let i=0;i<g.length;i++){const [x,z]=g[i],[u,w]=g[(i+1)%g.length];a+=x*w-u*z;}return Math.abs(a/2);};
+ const least=Math.min(...islands.map(area));assert.ok(least>=3.95,`the smallest island is ${least.toFixed(2)} m2`);
+ for(const [x,z] of [[341.1,1032.9],[347.6,1030.7]])assert.ok(!tris.some(t=>inside(t,x,z)),`no slab at ${x}, ${z}`);
+ assert.match(readFileSync(new URL('../scripts/kk-islands.py',import.meta.url),'utf8'),/SMALL = 4\.0/);
 });
 
 test('kerbstones run round the islands',()=>{
