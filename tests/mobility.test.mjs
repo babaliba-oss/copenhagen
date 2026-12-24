@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {Mobility,prepareGraph,routePoint,signalGreen,SPAWN_WORK,FIT_WARM} from '../src/mobility.js';
+import {Mobility,prepareGraph,routePoint,signalGreen,SPAWN_WORK,FIT_WARM,WRECK_IN_THE_WAY} from '../src/mobility.js';
 import {SpatialIndex} from '../src/geo.js';
 import {trafficFootprintsOverlap} from '../src/road-safety.js';
 const network=JSON.parse(readFileSync('public/data/mobility.json'));
@@ -187,22 +187,49 @@ test('a shoved coach (1760) pulls back into its lane once it has come to rest, i
  for(let i=0;i<240;i++)sim.step(1/30,player);
  assert.equal(a.knocked,undefined);assert.ok(a.z<-45,`drives on along its lane, z=${a.z.toFixed(1)}`);assert.ok(Math.abs(a.x-1.5)<.3,`back in the lane, x=${a.x.toFixed(2)}`);
 });
+test('a wreck with traffic held behind it drives on after a while; one in nobody\'s way stays',()=>{
+ // Nothing goes round a car the player knocked, and it lay there for as long as the player was near and looking: every
+ // car behind it stood too (2026-12-24, the coverage drive: six cars behind two wrecks for a quarter of an hour).
+ const graph={nodes:[[0,0],[0,-200]],edges:[{from:0,to:1,points:[[0,0],[0,-200]],length:200,lane:1.5,signal:-1}]};
+ const make=cars=>{const sim=new Mobility({roads:structuredClone(graph),walks:{nodes:[],edges:[]},signals:[]},{roads:{at:()=>true},pavement:{at:()=>false},buildings:{at:()=>undefined},water:[]},{cars,people:0});sim.visibilityTest=()=>true;sim.time=10;return sim;};
+ const wreck=(sim,a)=>Object.assign(a,{edge:sim.roads.edges[0],s:80,x:1.9,z:-80,heading:.2,speed:0,cruise:6,knocked:{vx:0,vz:0,spin:0,rest:sim.time,pushedAt:-9}});
+ const player={x:40,z:-80,heading:0,speed:0},run=(sim,seconds)=>{for(let i=0;i<seconds*30;i++)sim.step(1/30,player);};
+ const jam=make(2),[w,b]=jam.cars;wreck(jam,w);Object.assign(b,{edge:jam.roads.edges[0],s:50,speed:6,cruise:6,plan:[]});Object.assign(b,jam.position(b));
+ run(jam,12);assert.ok(w.knocked,'it lies there at first');assert.ok(b.speed<.3&&b.z>-80,`the car behind stands behind it (z ${b.z.toFixed(1)}, ${b.hold})`);
+ run(jam,WRECK_IN_THE_WAY+10);assert.equal(w.knocked,undefined,'then it pulls back into its lane');assert.ok(w.z<-85||!w.edge,`and drives on (z ${w.z.toFixed(1)})`);assert.ok(b.z<-62||!b.edge,`and so does the car behind it (z ${b.z.toFixed(1)})`);
+ const alone=make(1),[v]=alone.cars;wreck(alone,v);run(alone,WRECK_IN_THE_WAY+25);assert.ok(v.knocked&&Math.abs(v.z+80)<.5,'a wreck in nobody\'s way stays where it is');
+});
+test('cars behind a player who stands in their lane go round after a while where the street leaves room',async()=>{
+ // Behind the player the same way a car waited as behind one at a red light, for good, and every car behind it too.
+ const {boxesOverlap,carBox}=await import('../src/lane-model.js');
+ const run=(width,seconds)=>{
+  const graph={nodes:[[0,0],[0,-200]],edges:[{from:0,to:1,points:[[0,0],[0,-200]],length:200,lane:1.6,signal:-1},{from:1,to:0,points:[[0,-200],[0,0]],length:200,lane:1.6,signal:-1}]};
+  const m=new Mobility({roads:graph,walks:{nodes:[],edges:[]},signals:[]},{roads:{at:x=>x>width[0]&&x<width[1]},buildings:{at:()=>undefined},water:[]},{cars:2,people:0});
+  m.time=10;m.visibilityTest=()=>true;m.spawn=a=>{a.edge=null;};
+  const [a,b]=m.cars,put=(c,s)=>{Object.assign(c,{edge:m.roads.edges[0],s,plan:[],cruise:6,speed:4});Object.assign(c,m.position(c));};put(a,30);put(b,20);
+  const player={x:1.6,z:-60,heading:0,speed:0};let touched=false; // in their lane, facing their way, standing
+  for(let t=0;t<seconds;t+=1/30){m.step(1/30,player);touched||=boxesOverlap(carBox(a),carBox(player))||boxesOverlap(carBox(b),carBox(a));}
+  return {a,b,touched};};
+ {const {a,b,touched}=run([-6,6],15);assert.ok(a.z>-58&&a.speed<.3&&b.z>a.z,`for a red light's length they wait behind (z ${a.z.toFixed(0)}, ${b.z.toFixed(0)})`);assert.ok(!touched);}
+ {const {a,b,touched}=run([-6,6],75);assert.ok(a.z<-70&&b.z<-70,`then both go round by the other lane (z ${a.z.toFixed(0)}, ${b.z.toFixed(0)})`);assert.ok(!touched,'without touching');}
+ {const {a,b,touched}=run([.3,2.9],75);assert.ok(a.z>-58&&b.z>a.z,`on a street of one lane's width they go on waiting (z ${a.z.toFixed(0)}, ${b.z.toFixed(0)})`);assert.ok(!touched);}
+});
 test('coaches held by the player standing in their way go round it where the street leaves room, or back off, instead of waiting for good',async()=>{
  // Seen in 1760 (and today): the player stopped head-on in a coach's lane, or across it, held it and the one queued behind
  // it for 70 s and more, and the player pressed between them could move neither way until R.
  const {boxesOverlap,carBox}=await import('../src/lane-model.js');
- const run=(width,heading)=>{
+ const run=(width,heading,seconds=40)=>{
   const graph={nodes:[[0,0],[0,-200]],edges:[{from:0,to:1,points:[[0,0],[0,-200]],length:200,lane:1.6,signal:-1},{from:1,to:0,points:[[0,-200],[0,0]],length:200,lane:1.6,signal:-1}]};
   const m=new Mobility({roads:graph,walks:{nodes:[],edges:[]},signals:[]},{roads:{at:x=>Math.abs(x)<width},buildings:{at:()=>undefined},water:[]},{cars:2,people:0});
   m.time=10;m.visibilityTest=()=>true;m.spawn=a=>{a.edge=null;}; // nothing respawns: a recycled coach would just vanish
   const [a,b]=m.cars,put=(c,s)=>{Object.assign(c,{edge:m.roads.edges[0],s,plan:[],cruise:6,speed:4,halfLength:3.4,halfWidth:.95});Object.assign(c,m.position(c));};put(a,30);put(b,20);
   const player={x:1.6,z:-60,heading,speed:0,halfLength:3.4,halfWidth:.95};let held=0,touched=false;
-  for(let t=0;t<40;t+=1/30){m.step(1/30,player);if(Math.abs(a.speed)<.3&&Math.hypot(a.x-player.x,a.z-player.z)<10)held+=1/30;touched||=boxesOverlap(carBox(a),carBox(player))||boxesOverlap(carBox(b),carBox(a));}
+  for(let t=0;t<seconds;t+=1/30){m.step(1/30,player);if(Math.abs(a.speed)<.3&&Math.hypot(a.x-player.x,a.z-player.z)<10)held+=1/30;touched||=boxesOverlap(carBox(a),carBox(player))||boxesOverlap(carBox(b),carBox(a));}
   return {a,b,held,touched,player};};
  {const {a,b,held,touched}=run(6,Math.PI); // head-on in its lane on a two-lane street: round it by the other lane, then back to its own
   assert.ok(held<8,`held ${held.toFixed(1)} s`);assert.ok(a.z<-100&&b.z<-75,`both went on past (z ${a.z.toFixed(0)}, ${b.z.toFixed(0)})`);assert.ok(Math.abs(a.x-1.6)<.3,'back in its lane');assert.ok(!touched);}
  {const {a,b,touched,player}=run(2.9,Math.PI/2); // across a narrow street: no way round; the two back off and leave the player room
   assert.ok(player.z-a.z<-(3.4+3.4+3),`a gap of ${(a.z-player.z-6.8).toFixed(1)} m in front of the player`);assert.ok(b.z-a.z>6.8&&!touched,'the one behind backed off first');}
- {const {a,player}=run(6,0); // the player stopped the same way (at a red light, say): the coach behind waits its turn
+ {const {a,player}=run(6,0,20); // the player stopped the same way (at a red light, say): the coach behind waits its turn (for 25 s: the test above)
   assert.ok(a.z>player.z+6&&!a.around&&a.hold==='follow','still queued behind the player');}
 });

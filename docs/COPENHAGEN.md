@@ -466,6 +466,26 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
 
+**Review round 6 (2026-12-24): three ways the traffic stood for good.** All three read off the live game with the
+new `hold`/`why` fields at the places the coverage driver noted as jams, and reproduced in node (the traffic harness).
+- **A bus at the end of its run** stood in its lane for as long as the player was within 60 m and looking: a 14 and
+  a 23 by Sortedams Sø (256,-1799) with thirty cars standing round them, a 26 at Peter Bangs Vej. 275 of the path
+  ends lie inside the playable circle. Now a bus goes (back to its start, or off the street) after `END_STAND` 20 s
+  at its end whatever the distance, and likewise after `STREET_HOLD` 20 s held by the street itself (it does not fit
+  ahead), should a path ever misfit again (bus-simulation.js).
+- **A wreck** (a car the player knocked, at rest) stays while the player is near and looking, and nothing goes round
+  it: six cars stood behind two wrecks on Prinsessegade for a quarter of an hour. A wreck with a car held behind it
+  now drives on after `WRECK_IN_THE_WAY` 20 s at rest, where it lies near enough its lane to pull back into it
+  (mobility.js stepKnocked, as coaches do in 1760 after 4 s); a wreck in nobody's way stays where it is.
+- **Behind a player who stands in the lane** a car waited its turn for good, as behind one at a red light, and so
+  did every car behind it. After `BEHIND_WAIT` 25 s (a red light lasts 19 s) it goes round where the street leaves
+  room; with no room it goes on waiting.
+- Kept as it is: kerb-fit-2070 and kerb-fit-1602 on Nørrebrogade are the pavement the city's kerb register draws
+  across side-street mouths and round a refuge; the bus route line (OpenStreetMap's) runs over them, and the paths
+  are cut there. kerb-fit.py was not rerun: a dry run today gives 8,580 pieces against the 7,169 in city.pack (the
+  lanes and islands have changed since 15 Dec), so a rerun is not a local change. Most path ends inside the map
+  have no other stretch of their route beginning within 40 m, so stitching the stretches together would not help.
+
 **Review round 5 (2026-12-24): steep lanes, and a computer's resolution.**
 - **No lane steeper than 6 degrees where there is room** (lane-ground.mjs `GRADE`): along the smooth line the heights
   give way to their neighbours for 36 m to either side of a steep step; a lane is smoothed with 36 m of the lanes it

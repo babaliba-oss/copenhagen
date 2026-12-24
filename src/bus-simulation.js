@@ -30,6 +30,7 @@ const SWEEP={x:0,z:0,heading:0,kind:'city',halfLength:undefined,halfWidth:undefi
 // both directions would share it head-on. `lanes` (from scripts/bus-lanes.mjs) holds a right-hand offset
 // every LANE_STEP metres, as far right as the bus fits; buses then keep to their own side like cars.
 export const LANE_STEP=3,BUS_LANE_OFFSETS=[1.6,1.2,.8,.4];
+export const END_STAND=20,STREET_HOLD=20; // seconds a bus may stand at the end of its run, or held by the street, with the player beside it (step, below)
 export function laneOffset(path,s){const l=path.lanes;if(!l?.length)return 0;const i=Math.max(0,Math.min(l.length-1,s/LANE_STEP)),k=Math.floor(i),t=i-k;return k+1<l.length?l[k]+(l[k+1]-l[k])*t:l[k];}
 // `pull(s)` is an extra offset to the right: the bus pulling in to a stop and out again (busStopPull).
 export function busPose(path,s,kind='city',pull=null){
@@ -176,7 +177,11 @@ export class BusSimulation{
    // mapped run does not stand in a live lane for as long as the player stays nearby.
    // At the end of its mapped run a bus stands like a parked one: cars steer round it (mobility.js).
    b.standing=remaining<1;b.standFor=b.standing?(b.standFor||0)+dt:0;
-   const distance=hypot(b.x-player.x,b.z-player.z),away=distance>150||distance>40&&this.visibilityTest&&!this.visibilityTest(b)||b.standFor>20&&distance>60;
+   // Near the player and in view it stood for as long as the player stayed, and at a junction that was thirty cars standing
+   // round it for as long (2026-12-24: a 14 and a 23 at the ends of their runs by Sortedams Sø; a 26 at Peter Bangs Vej).
+   // So after END_STAND s at the end of its run, or STREET_HOLD s held by the street itself (it does not fit ahead: no
+   // vehicle will ever let it on), it goes whatever the distance.
+   const distance=hypot(b.x-player.x,b.z-player.z),away=distance>150||distance>40&&this.visibilityTest&&!this.visibilityTest(b)||b.standFor>20&&distance>60||b.standFor>END_STAND||!b.clearUntil&&(b.held||0)>STREET_HOLD;
    // The route start must be clear: restarting on top of queued cars used to wedge them inside the bus.
    if((remaining<1||(b.held||0)>12)&&away){const start=busPose(b.path,b.path.start,b.kind);if(![player,...traffic,...this.buses].some(o=>o!==b&&o.edge!==null&&busOverlaps(start,o,1))){b.s=b.path.start;b.held=0;b.clearUntil=0;b.stop=b.pull=b.nextStop=null;Object.assign(b,start);}else b.done=true;}
   }

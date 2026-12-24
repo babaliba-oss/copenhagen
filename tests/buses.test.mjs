@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {SpatialIndex} from '../src/geo.js';
-import {BUS_DIMENSIONS,busSamples,busOverlaps,busFitsRoad,busPose,safeBusSweep,BusSimulation} from '../src/bus-simulation.js';
+import {BUS_DIMENSIONS,busSamples,busOverlaps,busFitsRoad,busPose,safeBusSweep,BusSimulation,END_STAND,STREET_HOLD} from '../src/bus-simulation.js';
 import {createBusModel,createBusRenderer} from '../src/bus-renderer.js';
 import {terminalAnchors} from '../src/bus-terminal.js';
 import {HARBOUR_START} from '../src/demo-route.js';
@@ -36,6 +36,21 @@ test('a bus waits beside the player\'s car left touching it (nudge-out blocked b
  const w={roads:{at:()=>true},buildings:{at:x=>x>2.1}},sim=new BusSimulation({paths:[{id:'straight',kind:'city',points:[[0,0],[0,-300]]}]},w,{cityCount:1});sim.supplyAt=1e9;
  const b={id:0,path:sim.paths[0],s:100,speed:0,edge:true,...busPose(sim.paths[0],100,'city')};sim.buses=[b];const player={x:b.x+2,z:b.z,heading:b.heading,speed:0};
  for(let i=0;i<600;i++){sim.step(1/60,player);player.speed=0;}assert.ok(busOverlaps(b,player),'still touching: the wall stops the nudge');assert.ok(b.s-100<.01,`the bus held (moved ${(b.s-100).toFixed(3)} m)`);
+});
+test('a bus at the end of its run, or held by the street, does not stand beside the player for good',()=>{
+ // It left only once the player was 60 m off (or looked away): with the player in the queue behind it that was never.
+ const make=w=>{const sim=new BusSimulation({paths:[{id:'straight',kind:'city',points:[[0,0],[0,-300]]}]},w,{cityCount:1});sim.supplyAt=1e9;sim.visibilityTest=()=>true;return sim;};
+ const run=(sim,b,player,seconds)=>{for(let i=0;i<seconds*30;i++)sim.step(1/30,player);};
+ const end=make(world),path=end.paths[0],b={id:0,path,s:path.end-.5,speed:0,edge:true,...busPose(path,path.end-.5,'city')};end.buses=[b];
+ const behind={x:b.x,z:b.z+14,heading:b.heading,speed:0,edge:true};
+ run(end,b,behind,12);assert.ok(end.buses.includes(b)&&b.s>path.end-1.5,'it stands at its end for a while, as at a terminus');
+ run(end,b,behind,12);assert.ok(!end.buses.includes(b)||b.s<path.end-50,`after ${END_STAND} s it is gone or back at its start (s ${b.s.toFixed(0)} of ${path.end.toFixed(0)})`);
+ // held by the street: the road ends 150 m along and the path, checked at build time against another street, goes on
+ const cut={roads:{at:(x,z)=>z>-150},buildings:{at:()=>false}},held=new BusSimulation({clearancePrecomputed:true,paths:[{id:'straight',kind:'city',points:[[0,0],[0,-300]],length:300,start:8,end:292}]},cut,{cityCount:1});held.supplyAt=1e9;held.visibilityTest=()=>true;
+ const p2=held.paths[0],c={id:0,path:p2,s:100,speed:0,edge:true,...busPose(p2,100,'city')};held.buses=[c];
+ const near={x:c.x+6,z:c.z-30,heading:c.heading,speed:0,edge:true}; // beside the street, not in its way
+ run(held,c,near,25);assert.ok(c.s>120&&c.s<150&&c.speed===0&&c.held>5&&p2.end-c.s>100,`it stops where it no longer fits (s ${c.s.toFixed(0)}, held ${c.held?.toFixed(0)} s)`);
+ run(held,c,near,12);assert.ok(!held.buses.includes(c)||c.s<100,`and after ${STREET_HOLD} s there it is gone or back at its start (s ${c.s.toFixed(0)}; it then drives up again)`);
 });
 test('solid traffic obstruction brakes buses before contact',()=>{
  const sim=new BusSimulation({paths:[{id:'straight',kind:'city',points:[[0,0],[0,-300]]}]},world,{cityCount:1});const player={x:30,z:0,speed:0,heading:0};sim.reset(player);const b=sim.buses[0],obstacle={x:b.x,z:b.z-25,heading:0,edge:true};for(let i=0;i<900;i++)sim.step(1/30,player,[obstacle]);assert.equal(busOverlaps(b,obstacle),false);assert.ok(b.speed<.1);

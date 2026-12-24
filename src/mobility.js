@@ -8,7 +8,7 @@ const hypot=(x,z)=>Math.sqrt(x*x+z*z); // not Math.hypot: in optimised code it a
 // Every car and walker is made with all the fields step() and spawn() give it, in one order: they were added as each
 // first came up, in different orders, so the agents had dozens of shapes and step() was thrown back out of its
 // optimised code ('wrong map') every few seconds, running at half speed and twice the garbage until optimised again.
-const newAgent=(id,walking,cruise,side,stationOnly,corridorOnly)=>settleShape({id,stationOnly,corridorOnly,walking,edge:null,s:0,speed:0,cruise,side,dodge:0,yieldSide:undefined,yieldHeld:0,unpocket:false,x:0,z:0,heading:0,playerTaken:undefined,conversation:undefined,knocked:undefined,damage:undefined,plan:[],prevDir:undefined,ox:undefined,oz:undefined,gapBy:null,gapHeld:0,offset:undefined,waiting:0,passing:null,unjam:null,unjamUntil:0,gridlock:0,hold:null,holdBy:null,atSignal:false,deadlocked:false,hiddenFor:0,panicUntil:0,turnAfter:0,turnedAt:undefined,holdUntil:0,retryAt:0,running:false,stuck:0,progressPoint:null,waitFrom:null,kerbUntil:0,playerHeld:0,playerWait:0,unitWait:0,around:null,backUntil:0,backQueued:false,backBy:null,spawnTrials:0,halfLength:undefined,halfWidth:undefined,knockdown:undefined,impactCooldown:undefined,pose:undefined,reaction:undefined}); // the last six: the 1760 coach's size (main.js), knock-downs (impacts.js), poses (crowd-reaction.js, people-interaction.js)
+const newAgent=(id,walking,cruise,side,stationOnly,corridorOnly)=>settleShape({id,stationOnly,corridorOnly,walking,edge:null,s:0,speed:0,cruise,side,dodge:0,yieldSide:undefined,yieldHeld:0,unpocket:false,x:0,z:0,heading:0,playerTaken:undefined,conversation:undefined,knocked:undefined,damage:undefined,plan:[],prevDir:undefined,ox:undefined,oz:undefined,gapBy:null,gapHeld:0,offset:undefined,waiting:0,passing:null,unjam:null,unjamUntil:0,gridlock:0,hold:null,holdBy:null,atSignal:false,deadlocked:false,hiddenFor:0,panicUntil:0,turnAfter:0,turnedAt:undefined,holdUntil:0,retryAt:0,running:false,stuck:0,progressPoint:null,waitFrom:null,kerbUntil:0,playerHeld:0,playerWait:0,unitWait:0,behindWait:0,around:null,backUntil:0,backQueued:false,backBy:null,spawnTrials:0,halfLength:undefined,halfWidth:undefined,knockdown:undefined,impactCooldown:undefined,pose:undefined,reaction:undefined}); // the last six: the 1760 coach's size (main.js), knock-downs (impacts.js), poses (crowd-reaction.js, people-interaction.js)
 // Each field is given, once, every kind of value it will ever hold, then set back: its first fraction where it started at 0, its first
 // number where it started null or undefined (or the reverse), or its first object of another shape each changed every agent's shape
 // mid-game (field representations: V8 deprecates the map), and all the optimised code that had seen agents was thrown out at once
@@ -123,7 +123,8 @@ export function threatens(person,player,roads){
 }
 // Recycle a car that has made no real progress this long when it is away from the player (last resort).
 const STALLED_AFTER=40;
-const PLAYER_WAIT=6,BACK_HOLD=6,UNIT_WAIT=2; // s a car stands held by the player (in its way, head-on or across its lane) before it goes round or backs off; s it then keeps off; s held by a police unit standing in its lane (not in a queue) before it goes round that
+export const WRECK_IN_THE_WAY=20; // s a car the player knocked lies at rest with traffic held behind it before it drives on (stepKnocked)
+const PLAYER_WAIT=6,BACK_HOLD=6,UNIT_WAIT=2,BEHIND_WAIT=25; // s a car stands held by the player (in its way, head-on or across its lane) before it goes round or backs off; s it then keeps off; s held by a police unit standing in its lane (not in a queue) before it goes round that
 // How far ahead a car plans its route, and so how far it looks for junctions and tram tracks.
 const LOOKAHEAD=45;
 // Spawning: no walker placed with WALK_CROWD.max others already within WALK_CROWD.r metres. The per-edge limit (one per 8 m) let
@@ -720,7 +721,12 @@ export class Mobility {
  }
  // A car the player knocked (stepAgent): coasting, at rest as an obstacle, pulled back into its lane (a coach) or recycled.
  stepKnocked(a,player){const dt=this.dt;
-  if(this.recoverKnocked&&a.knocked.rest!=null&&this.time-a.knocked.rest>this.recoverKnocked&&this.rejoinLane(a)){a.knocked=undefined;return;}
+  // A wreck with traffic held behind it (stepAgent notes it on the wreck: `blocks`) drives on after WRECK_IN_THE_WAY s at
+  // rest, where it lies near enough its lane to pull back into it. It stood for as long as the player was near and
+  // looking, and so did every car behind it: nothing goes round a wreck (2026-12-24: six cars behind two wrecks on
+  // Prinsessegade for a quarter of an hour). A wreck in nobody's way stays where it is.
+  const after=this.recoverKnocked||(this.time-(a.knocked.blocks??-9)<1?WRECK_IN_THE_WAY:0);
+  if(after&&a.knocked.rest!=null&&this.time-a.knocked.rest>after&&this.rejoinLane(a)){a.knocked=undefined;return;}
   if(!stepKnocked(a,dt,this.world,this.time,{cars:this.cars,obstacles:this.externalObstacles,knock:(b,pose,impulse)=>{if(this.cars[b.id]===b&&b.edge){knockCar(b,impulse,this.time);this.collisions++;}}})&&(this.time-a.knocked.rest>REST_RECYCLE_AFTER&&hypot(a.x-player.x,a.z-player.z)>80&&!this.visibilityTest?.(a)||/* not while in view: wrecks vanished in front of the player */this.canRecycle(a,player)&&hypot(a.x-player.x,a.z-player.z)>160)){a.knocked=undefined;a.damage=undefined;a.edge=null;this.spawn(a,player);}
  }
  // Station and corridor cars (Helsinki) live only near their area: true when the step is done for this one.
@@ -795,6 +801,12 @@ export class Mobility {
    if(this.time<a.backUntil-BACK_HOLD){const hl=a.halfLength??CAR_HALF_LENGTH,b=this.edgeCars.get(a.edge)?.find(b=>b!==a&&b.s<a.s&&a.s-b.s<hl+(b.halfLength??CAR_HALF_LENGTH)+2.5);if(a.backQueued||hypot(by.x-a.x,by.z-a.z)<=hl+(by.halfLength??CAR_HALF_LENGTH)+4.5){if(a.s>(a.backBy?hl+1:2*hl+2)&&!b)desired=-1.2;else if(b&&!(this.time<b.backUntil)){b.backUntil=a.backUntil;b.backQueued=true;b.backBy=a.backBy;}}}}} /* 4.5 m clear of the player is room enough; the car behind backs for the one ahead */
   a.playerWait=(holdBy===player&&Math.cos((player.heading||0)-a.heading)<.5||a.hold==='contact'&&a.holdBy===player)&&a.speed<.5?(a.playerWait||0)+dt:0; // not behind the player waiting its turn the same way (at a red light): only one it faces or that stands across it, or backs into it
   if(a.playerWait>PLAYER_WAIT){a.playerWait=0;const k=this.roomAround(a,plan,player);if(k!==null)a.around={k,until:this.time+12,by:player,also:null};else{a.backUntil=this.time+3+BACK_HOLD;a.backQueued=false;a.backBy=null;}}
+  // Behind the player the same way a car waited its turn for good, as behind one at a red light, and so did every car behind
+  // it: a player who stops in a lane to look about had thirty cars standing behind them after a few minutes (2026-12-24).
+  // A red light lasts 19 s: after BEHIND_WAIT s behind a player who stands, the car goes round where the street leaves
+  // room (no backing off here: with no room it goes on waiting).
+  a.behindWait=holdBy===player&&!a.around&&a.speed<.5&&Math.abs(player.speed||0)<.5&&Math.cos((player.heading||0)-a.heading)>=.5?(a.behindWait||0)+dt:0;
+  if(a.behindWait>BEHIND_WAIT){a.behindWait=0;const k=this.roomAround(a,plan,player);if(k!==null)a.around={k,until:this.time+12,by:player,also:null};}
   // A police unit standing in the lane (its officer out on foot, stopped by the player, wedged) is not a car in a queue that
   // will move on: the cars behind it stood there 40 s and more. After UNIT_WAIT s the car goes round it as round the player,
   // unless the unit itself stands at the back of a queue that moves (a stopped car just ahead of it waiting its turn: round
@@ -803,7 +815,7 @@ export class Mobility {
   a.unitWait=uh&&!a.around&&a.speed<.5&&(Math.abs(uh.speed||0)<.1||uh.stuck>1)&&this.externalVehicles.includes(uh)?a.unitWait+dt:0; // a stuck unit counts as standing: one refused every few frames set off again each time (0.3-1 m/s) and the car facing it never went round or backed off (20 s)
   if(a.unitWait>UNIT_WAIT){a.unitWait=0;const u=uh,q=this.queuedAhead(u),also=q&&this.standingQueue(q);let k=null;if(!q||also){k=this.roomAround(a,plan,u,0,.2,also);if(k===null&&plan.length)for(const e of this.roads.outgoing[a.edge.to]){if(e===plan[0]||e.to===a.edge.from||this.trap(e,3))continue;k=this.roomAround(a,[e],u,0,.2,also);if(k!==null){plan.length=0;plan.push(e);break;}} /* one standing at the junction mouth: the way round it and on into the turn crossed its nose; another way out may not */if(k!==null)a.around={k,until:Infinity,by:u,also};}
    if(k===null&&u.stuck>UNIT_WAIT&&!(this.time<a.backUntil)&&hypot(u.x-a.x,u.z-a.z)<10){a.backUntil=this.time+3+BACK_HOLD;a.backQueued=false;a.backBy=u;}} /* a unit stuck beside it (not waiting its turn: its every move refused), with no way round it: in its way on a turn (it stood 20-40 s with the car waiting at the box it turned through, now it may not drive through the car): it backs off as from the player, nearer the start of its edge if it must */
-  a.hold=hold;a.holdBy=holdBy;a.atSignal=hold==='signal';
+  a.hold=hold;a.holdBy=holdBy;a.atSignal=hold==='signal';if(holdBy?.knocked&&a.speed<.5)holdBy.knocked.blocks=this.time; // a wreck in this car's way (stepKnocked)
   return desired;
  }
  // The player's sweep from `from` to `car` hit NPC `a`: shove it (see crash-physics.js). Returns the impulse,
