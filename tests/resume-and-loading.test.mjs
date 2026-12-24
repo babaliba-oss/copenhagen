@@ -12,9 +12,9 @@ test('back from another app, turned on its side or out of a menu: those frames a
  assert.match(main,/let settleUntil=0;const settle=\(ms=4000\)=>\{settleUntil=Math\.max\(settleUntil,performance\.now\(\)\+ms\);pacer\.forgive\(\);\};/);
  assert.match(main,/document\.addEventListener\('visibilitychange',\(\)=>\{if\(!document\.hidden\)settle\(\);\}\);addEventListener\('pageshow',\(\)=>settle\(\)\);addEventListener\('focus',\(\)=>settle\(2500\)\);addEventListener\('resize',\(\)=>settle\(2500\)\);addEventListener\('orientationchange',\(\)=>settle\(\)\);/);
  assert.match(main,/if\(paused&&!value\)settle\(1500\);paused=value;/,'closing the pause card too');
- assert.match(main,/const counted=now>=settleUntil&&!paused&&!mapOpen;/,'nor under a menu');
+ assert.match(main,/const counted=now>=settleUntil&&!paused&&!mapOpen&&!bgCall;/,'nor under a menu, nor a step taken while the tab is hidden (bg in the address)');
  assert.match(main,/if\(started&&!FIXED&&!overviewLanding&&counted\)\{const was=pacer\.slow;pacer\.record\(frameMs,dt\);/,'the frame pacer');
- assert.match(main,/if\(ready&&!FIXED&&!fromAbove&&counted&&resolution\.update\(/,'the resolution');
+ assert.match(main,/if\(ready&&!FIXED&&!fromAbove&&counted\)\{const was=resolution\.scale;if\(resolution\.update\(/,'the resolution');
  assert.match(main,/if\(ready&&!captureMode&&!FIXED&&!fromAbove&&counted&&governor\.update\(dt,resolution\)\)/,'the quality steps');
 });
 
