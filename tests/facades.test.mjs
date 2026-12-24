@@ -129,6 +129,28 @@ test('a tall building gets an estimated front; a mast, a chimney and a church to
  assert.ok(hotel.facade.storeys>=16&&hotel.facade.storeys<=28,`${hotel.facade.storeys} storeys`);
 });
 
+test('a building under 4 m gets a quiet front of its own: a door, a roof edge, and windows from 3.2 m',async()=>{
+ // sheds, garages, kiosks and small houses of unknown height stood as blank boxes (2,035 inside today's Copenhagen)
+ const {estimateFacades,SMALL_FRONT}=await import('../src/facade-data.js');const {createFacade}=await import('../src/facade-renderer.js');const THREE=await import('three');
+ const part=(id,height,extra={})=>({id,height,bbox:[0,0,6,4],color:[.9,.85,.7],roofColor:[.35,.37,.4],count:36,...extra});
+ const index={tiles:[{parts:[part('shed',2.6),part('lodge',3.4),part('wall',1.2),part('house',9),part('tower',3,{noFacade:true}),part('stall',2.4)]}]};
+ assert.equal(estimateFacades(index,{era:1760}),4);const [shed,lodge,wall,house,tower,stall]=index.tiles[0].parts;
+ assert.ok(shed.facade.small&&lodge.facade.small&&stall.facade.small&&shed.facade.storeys===1&&shed.facade.height===2.6);assert.equal(wall.facade,undefined,'under 1.6 m: a wall, a bin box');assert.equal(tower.facade,undefined);assert.ok(house.facade.estimated&&!house.facade.small);
+ assert.ok(SMALL_FRONT.below===4&&SMALL_FRONT.windowsFrom===3.2,'3.2 m is where the far shell starts its one row of windows (facade-grain.js)');
+ assert.match((await import('node:fs')).readFileSync(new URL('../src/facade-grain.js',import.meta.url),'utf8'),/step\(3\.2,vRel\.y\)\*\(1\.-tall\)/);
+ // the four walls of a 6 x 4 m box as analyseBuilding gives them: s along the wall, y up, d the wall's distance out
+ const face=(w,h,nx,nz,d)=>({normal:{x:nx,y:0,z:nz},d,s0:0,s1:w,y0:0,y1:h,triangles:[{local:[[0,0],[w,0],[w,h]]},{local:[[0,0],[w,h],[0,h]]}]});
+ const built=p=>createFacade([face(4,p.height,1,0,3),face(6,p.height,0,1,2),face(4,p.height,-1,0,3),face(6,p.height,0,-1,2)],p.facade);
+ const doors=(r,p)=>{const c=new THREE.Color(p.facade.door),pos=r.relief.attributes.position,col=r.relief.attributes.color,at=[];for(let i=0;i<pos.count;i++)if(Math.abs(col.getX(i)-c.r)<1e-4&&Math.abs(col.getY(i)-c.g)<1e-4&&Math.abs(col.getZ(i)-c.b)<1e-4)at.push([pos.getX(i),pos.getY(i),pos.getZ(i)]);return at;};
+ const a=built(shed),b=built(lodge);
+ assert.equal(a.windows,0);assert.equal(a.glass,null,'no glass under 3.2 m');assert.ok(b.windows>=4&&b.glass,`${b.windows} windows`);
+ for(const [r,p] of [[a,shed],[b,lodge]]){const d=doors(r,p);assert.equal(d.length,6,'one door leaf');
+  assert.ok(d.every(v=>Math.abs(Math.abs(v[2])-2.07)<.011&&v[0]>.3&&v[0]<5.7&&v[1]>=0&&v[1]<=2.03),'in a 6 m wall, whole, 2 m high at most');
+  const pos=r.relief.attributes.position;let top=-Infinity,low=Infinity;for(let i=0;i<pos.count;i++){top=Math.max(top,pos.getY(i));low=Math.min(low,pos.getY(i));}
+  assert.ok(top<=p.height+.001&&top>p.height-.05&&low>=0,`the roof edge ends at the wall's top (${top})`);}
+ assert.equal(doors(built({...stall,height:1.8,facade:{...stall.facade,height:1.8}}),stall).length,0,'no door in a wall too low for one');
+});
+
 test('a window\'s surround carries no faces that cannot be seen',async()=>{
  // jambs without their top and bottom ends, the head without its top: 10 of a window's 58 triangles
  const {createFacade,FaceFrame}=await import('../src/facade-renderer.js');const src=(await import('node:fs')).readFileSync(new URL('../src/facade-renderer.js',import.meta.url),'utf8');

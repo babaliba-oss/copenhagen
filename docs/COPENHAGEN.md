@@ -466,6 +466,30 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
 
+**Review round 8 (2026-12-24): small buildings get a front, and furniture standing in furniture.**
+- **A building under 4 m had no front at all.** `estimateFacades` gave one from 4 m up, so a shed, a garage, a kiosk
+  or a small house of unknown height stood as a blank box: 2,327 parts inside today's playable circle (1,792 of 1.6
+  to 3.2 m, 535 of 3.2 to 4 m), 366 in 1760. They now get a quiet front of their own (facade-data.js `smallFacade`,
+  `SMALL_FRONT`; facade-renderer.js `smallFront`): a plain door in the longest stretch of wall that can take it
+  whole, a board along every level roof edge, a base, and from 3.2 m one row of windows. 3.2 m is where the far
+  shell's shader already painted one row (facade-grain.js), so those windows no longer vanish as you come near.
+  Under 1.6 m (a wall, a bin box, a stair) nothing; a wall too low for a 1.5 m door gets none.
+- **Furniture standing in furniture** (mapped-furniture.js `dropClashing`, the last of main-furniture.js's tidy-ups).
+  The game's own list after all its tidy-ups still had 416 pairs of pieces within 0.35 m of each other inside the
+  circle. 135 of them were a loose piece in something else: 16 pairs of bollards, bins on sign posts, signal posts
+  and lamp posts, benches through bicycle racks, racks with a post through them, cabinets on a post. Of two such
+  pieces the looser one goes (a bin before a bench before a rack before a bollard, a hydrant, a drinking post, a
+  cabinet), of two of a kind the second: 131 pieces (53 bins, 24 bollards, 20 racks, 19 benches, 7 cabinets, 4
+  hydrants, 2 lamps, a shelter, a drinking post). The 281 pairs left are posts on or beside one spot. A walk signal
+  beside a traffic light (118 pairs, 73 of them 15 to 35 cm apart: one real post seen in two photos, drawn as two
+  posts side by side) now takes the traffic light's spot, and so do two heads of one kind: one post carrying both.
+  Signs beside a signal or a lamp, and two sign posts (69), stay where they are: a plate set on a signal's post
+  would hang in its head. Nothing moves further than 35 cm, so furniture-ground.mjs needs no rerun.
+- How it was looked at: the dev game kept open in headless Chrome, the car set down with `openCityDrive.teleport`
+  and a free camera with `openCityDrive.inspectCamera` (tools outside the repo). Software GL draws a frame in
+  seconds; with one frame every 0.6 s the page stays free to load tiles, and a picture is read off the canvas right
+  after the game's own frame.
+
 **Review round 6 (2026-12-24): three ways the traffic stood for good.** All three read off the live game with the
 new `hold`/`why` fields at the places the coverage driver noted as jams, and reproduced in node (the traffic harness).
 - **A bus at the end of its run** stood in its lane for as long as the player was within 60 m and looking: a 14 and

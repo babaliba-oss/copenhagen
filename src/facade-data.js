@@ -134,11 +134,29 @@ export function estimatedFacade(p,{era=null}={}){
   ground:era===1760||p.height>60 /* a palace, a town hall, a hospital: no shop fronts guessed onto them */?{type:'solid'}:storeys>=3&&r(7)<.68?{type:r(10)<.2?'glass':'shops',band:['#2e3134','#5a2a22','#1f3a2c','#2a3550','#3d2b1f'][Math.floor(r(8)*5)],...(r(11)<.35?{awning:['#7a2a20','#1f3a2c','#2d3550','#c8a24a','#e9e3d4'][Math.floor(r(12)*5)]}:{})}:{type:'solid'}
  },p.height);
 }
+// A part under 4 m got no front at all: a shed, a garage, a kiosk, a small house of unknown height stood as a blank box
+// (2,035 of them stand alone inside today's Copenhagen; the beige sheds on Christianshavn and the grey box before
+// Kommunehospitalet in the screenshots of 23 and 24 Dec). They get a quiet front of their own (facade-renderer.js
+// smallFront): a plain door in the widest wall, a roof edge and a base on every wall, and from 3.2 m up, where the far
+// shell already paints one row of windows (facade-grain.js), that row. Under 1.6 m (a wall, a bin box, a stair) nothing.
+export const SMALL_FRONT={below:4,least:1.6,windowsFrom:3.2,door:1.5};
+export function smallFacade(p,{era=null}={}){
+ let seed=0;for(const ch of String(p.id))seed=(seed*31+ch.charCodeAt(0))>>>0;
+ const r=k=>{const x=Math.sin(seed*.0001+k*12.9898)*43758.5453;return x-Math.floor(x);};
+ const brick=p.color[0]>.5&&p.color[1]<.42&&p.color[2]<.36,roof=p.roofColor||[.3,.32,.34];
+ return normaliseFacade({
+  wall:hexOf(p.color),roof:hexOf(roof),material:brick?'brick':'render',storeys:1,estimated:true,small:true,
+  door:(era===1760?['#4a3626','#3a2a20','#5a4630','#2f4a3c']:['#3a2a20','#1f3a2c','#2d3550','#5a2a22','#2b2b2b','#4a4f52'])[Math.floor(r(13)*(era===1760?4:6))],
+  cornice:hexOf(roof.map(v=>v*.74)),surround:brick?['#d8ccb4','#e6dfd0','#cbbfa6'][Math.floor(r(14)*3)]:hexOf(p.color.map(v=>v+(1-v)*.55)),plinth:['#5d5a55','#6b6660','#4f4d4a','#7a7068'][Math.floor(r(15)*4)],
+  windows:{shape:'rect',pitch:2.7,width:.95+r(4)*.15,height:1.15+r(5)*.15,frame:era===1760||r(6)<.75?'#ece8de':'#3b3f3c',glass:'#2c3a42'},ground:{type:'solid'}
+ },p.height);
+}
 export function estimateFacades(index,{era=null}={}){
  // Over 60 m a part used to get no front at all: meant for masts and chimneys, it left Christiansborg (98 m to the top of
  // its tower), the Town Hall, Rigshospitalet and the tall hotels as blank grey walls. Now only what is slender (a mast, a
  // chimney, the telecom tower: under 14 m across), a church by name or a silo stays plain.
  const plainTower=p=>p.height>60&&(Math.min(p.bbox[2]-p.bbox[0],p.bbox[3]-p.bbox[1])<14||/kirke|kapel|nikolaj|silo/i.test(p.name||''));
- let n=0;for(const t of index.tiles)for(const p of t.parts){if(p.texture||p.noFacade)continue;if(!p.roofColor)ensurePartColours(p,era);if(!p.facade&&p.height>=4&&!plainTower(p)){p.facade=estimatedFacade(p,{era});n++;}}
+ let n=0;for(const t of index.tiles)for(const p of t.parts){if(p.texture||p.noFacade)continue;if(!p.roofColor)ensurePartColours(p,era);if(p.facade||plainTower(p))continue;
+  if(p.height>=SMALL_FRONT.below){p.facade=estimatedFacade(p,{era});n++;}else if(p.height>=SMALL_FRONT.least){p.facade=smallFacade(p,{era});n++;}}
  return n;
 }

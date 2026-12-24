@@ -1,7 +1,7 @@
 // Split out of main.js: Copenhagen's mapped street furniture tidied before it is built
 // (items in traffic lanes or on the water, benches along the kerb, duplicate signs, signal heads and poles).
 import {SpatialIndex,inWaterPolygons,trunksNear} from './geo.js';
-import {datedNow,placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore} from './mapped-furniture.js';
+import {datedNow,placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore,dropClashing} from './mapped-furniture.js';
 export function tidyFurniture(mapped,city,data,sea){
    if(mapped?.items?.length&&city.id.startsWith('copenhagen')){ /* furniture placed from photos can land on the carriageway: drop what stands in a traffic lane, off the pavement */
     const lanes=new SpatialIndex(data.roads.filter(r=>/^Ajorata/.test(r.kind))),islands=new SpatialIndex(data.roads.filter(r=>/Koroke/.test(r.kind)||r.kind==='traffic_island'&&/^kk-helle-/.test(r.id||''))) /* and the drawn traffic islands (scripts/kk-islands.py): their lights, signs and bollards stand on paving now */,walk=new SpatialIndex(data.pavement);const before=mapped.items.length;
@@ -39,5 +39,6 @@ export function tidyFurniture(mapped,city,data,sea){
      for(const it of mapped.items)if(POSTED.test(it.k)){const k=cell(it.x,it.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(it);}
      const close=(x,z,r,test)=>{const gx=Math.floor(x/6),gz=Math.floor(z/6);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of grid.get((gx+i)+','+(gz+j))||[])if(test(q)&&Math.hypot(q.x-x,q.z-z)<r)return true;return false;};
      let dropped=0;mapped.items=mapped.items.filter(it=>{if(it.k!=='pole')return true;if(close(it.x,it.z,2.5,q=>q.k!=='steel-pole')||close(it.x,it.z,6,q=>q.k==='steel-pole')){dropped++;return false;}it.k='steel-pole';const k=cell(it.x,it.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(it);return true;});
-     console.info(`Street furniture: ${dropped} duplicate poles dropped`);}}
+     console.info(`Street furniture: ${dropped} duplicate poles dropped`);}
+    {const c=dropClashing(mapped.items);mapped.items=c.items;console.info(`Street furniture: ${c.dropped} pieces standing in another dropped, ${c.shared} signal heads set on the post beside them`,c.kinds);}} // a bin on a sign's post, a bench through a rack, a bollard listed twice (mapped-furniture.js)
 }

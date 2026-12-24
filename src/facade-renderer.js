@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {storeyBands,storeyStyle} from './facade-data.js';
+import {storeyBands,storeyStyle,SMALL_FRONT} from './facade-data.js';
 import {signCell,SHOP_NAMES} from './shop-sign-layout.js';
 
 // Data-driven street fronts for buildings described in a city's facades.json (src/facade-data.js).
@@ -149,6 +149,19 @@ function groundStorey(F,G,B,band,g,c){
  return n;
 }
 
+// One wall of a building under 4 m (facade-data.js smallFacade): a board along a level roof edge, a base, the door where
+// `door` gives its place on this wall, and a row of windows where the part's walls stand 3.2 m (`tall`). Returns the number of windows.
+function smallFront(F,G,B,spec,c,door,tall){
+ const height=F.y1-F.y0;let n=0;
+ for(const [a,b] of runs(F,F.y1-.2,[F.s0,F.s1]))if(F.rect(a,b,F.y1-.3,F.y1-.06))slab(F,B,(a+b)/2,F.y1-.09,0,b-a+.08,.18,.07,c.cornice); // not under a gable's sloping edge
+ for(const [a0,b0] of runs(F,F.y0+.15,[F.s0,F.s1]))for(const [a,b] of door===null?[[a0,b0]]:[[a0,Math.min(b0,door-.6)],[Math.max(a0,door+.6),b0]])if(b-a>.3)ledge(F,B,(a+b)/2,F.y0+.11,0,b-a,.22,.04,c.plinth);
+ if(door!==null){const h=Math.min(2.02,height-.4);
+  flat(F,B,door,F.y0+h/2+.03,.06,1.08,h+.06,c.surround);flat(F,B,door,F.y0+h/2,.07,.92,h,c.door);
+  flat(F,B,door+.34,F.y0+Math.min(1.02,h*.52),.08,.05,.14,linear('#b9b4a8'));slab(F,B,door,F.y0+.04,0,1.2,.08,.28,c.plinth);}
+ if(tall&&height>=SMALL_FRONT.windowsFrom-.4)n+=upperStorey(F,G,B,{y0:F.y0,y1:F.y1-.25},{...spec.windows,hood:false},c,door);
+ return n;
+}
+
 // Meshes for every wall face of one described building part. Returns {glass,relief,windows,triangles}.
 export function createFacade(faces,spec){
  const c={glass:linear(spec.windows.glass),frame:linear(spec.windows.frame),trim:linear(spec.trim||spec.windows.frame),
@@ -156,6 +169,17 @@ export function createFacade(faces,spec){
   awning:linear(spec.ground?.awning||'#2b2d2f'),canopy:linear(spec.ground?.canopy||'#2b2d2f'),door:linear(spec.door||'#3a2a20'),lower:spec.wallLower&&linear(spec.wallLower),cornice:linear(spec.cornice||spec.trim||spec.wall)};
  c.plinth=linear(spec.plinth||'#5d5a55');c.rail=linear(spec.rail||'#3a3f42');c.shutter=spec.windows.shutters?linear(spec.windows.shutters):null;c.surround=linear(spec.surround||spec.cornice||spec.trim||spec.windows.frame);
  const G=new Batch(),B=new Batch();let windows=0;c.signs=[];
+ if(spec.small){
+  // the door goes in the longest stretch of wall that can take it whole
+  const walls=faces.filter(f=>Math.abs(f.normal.y)<=.12).map(f=>new FaceFrame(f)).filter(F=>F.s1-F.s0>=1.2&&F.y1-F.y0>=1.2);let at=null;
+  for(const F of walls){const h=Math.min(2.02,F.y1-F.y0-.4);if(h<SMALL_FRONT.door)continue;
+   for(const [a,b] of runs(F,F.y0+1,[F.s0,F.s1])){if(b-a<1.5||(at&&b-a<=at.w))continue;const half=(b-a)/2,s=(a+b)/2+(hash(F.s0,F.d)-.5)*2*Math.min(half*.4,Math.max(0,half-.8));if(F.rect(s-.6,s+.6,F.y0+.1,F.y0+h+.1))at={F,s,w:b-a};}}
+  // windows by the walls' own height, as the far shell's shader decides (shell-colors.js shellHeightAttribute): the model's
+  // walls reach down to the lowest ground under the part, so a part listed at 2.8 m can stand 3.3 m over the pavement
+  const tall=Math.max(0,...walls.map(F=>F.y1-F.y0))>=SMALL_FRONT.windowsFrom;
+  for(const F of walls)windows+=smallFront(F,G,B,spec,c,at?.F===F?at.s:null,tall);
+  return {triangles:G.triangles+B.triangles,glass:G.finish(),relief:B.finish(),signs:null,windows};
+ }
  for(const face of faces){
   const F=new FaceFrame(face),width=F.s1-F.s0,height=F.y1-F.y0;
   if(width<2.5||height<2.4||Math.abs(face.normal.y)>.12)continue;

@@ -92,3 +92,18 @@ test('a wire lamp hangs from two wires or not at all, and wires share the poles 
  out=[];assert.equal(wireLines({x:0,z:2,yaw:Math.PI/2,a:8,b:15},out,poles,{wallAt:(x,z)=>x>=8||x<=-20}),2);assert.equal(poles.length,1,'the next lamp shares that pole');
  out=[];assert.equal(wireLines({x:0,z:40,yaw:Math.PI/2,a:8,b:15},out,poles,{wallAt:(x,z)=>x>=8||x<=-20,crowded:()=>true}),0,'crowded: no new pole, no lamp');assert.equal(poles.length,1);
 });
+
+test('of two pieces standing in each other the looser one goes, and posts share a spot',async()=>{
+ // the game's own list, 24 Dec: bollards listed twice, bins on sign posts, benches through racks
+ const {dropClashing}=await import('../src/mapped-furniture.js');
+ const items=[{k:'bollard',x:0,z:0},{k:'bollard',x:.2,z:.1},{k:'bollard',x:.5,z:0}, // the second of a pair goes, the third is clear of the first
+  {k:'sign',x:10,z:0},{k:'bin',x:10.1,z:.1},{k:'bench',x:20,z:0},{k:'bike-rack',x:20.2,z:0},{k:'bin',x:20.1,z:.2}, // a bin on a post; a bench and a bin in a rack
+  {k:'traffic-light',x:30,z:0},{k:'crossing-light',x:30.1,z:0},{k:'sign',x:30,z:.1},{k:'lamp',x:40,z:0},{k:'lamp',x:40.1,z:0}, // two signal heads share a post, the sign stays beside it; a lamp listed twice
+  {k:'wire-lamp',x:50,z:0},{k:'bench',x:50,z:.1},{k:'barrier',x:60,z:0},{k:'barrier',x:60.2,z:0},{k:'junction-box',x:70,z:0},{k:'steel-pole',x:70.2,z:0},{k:'bin',x:80,z:0},{k:'bin',x:80.4,z:0}];
+ const r=dropClashing(items),left=r.items.map(i=>i.k+':'+i.x);
+ assert.deepEqual(left,['bollard:0','bollard:0.5','sign:10','bike-rack:20.2','traffic-light:30','crossing-light:30','sign:30','lamp:40','wire-lamp:50','bench:50','barrier:60','barrier:60.2','steel-pole:70.2','bin:80','bin:80.4']);
+ assert.equal(r.dropped,6);assert.deepEqual(r.kinds,{bollard:1,bin:2,bench:1,lamp:1,'junction-box':1});
+ assert.equal(r.shared,1,'the walk signal 10 cm from the traffic light stands on its post');assert.equal(r.items.find(i=>i.k==='sign'&&i.z===.1).x,30,'a sign beside a signal stays where it is');
+ const again=dropClashing(r.items);assert.equal(again.dropped,0,'nothing more the second time');assert.equal(again.shared,0);
+ assert.match((await import('node:fs')).readFileSync(new URL('../src/main-furniture.js',import.meta.url),'utf8'),/duplicate poles dropped`\);\}\n\s+\{const c=dropClashing\(mapped\.items\)/,'the last of the tidy-ups');
+});
