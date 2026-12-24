@@ -99,11 +99,19 @@ test('of two pieces standing in each other the looser one goes, and posts share 
  const items=[{k:'bollard',x:0,z:0},{k:'bollard',x:.2,z:.1},{k:'bollard',x:.5,z:0}, // the second of a pair goes, the third is clear of the first
   {k:'sign',x:10,z:0},{k:'bin',x:10.1,z:.1},{k:'bench',x:20,z:0},{k:'bike-rack',x:20.2,z:0},{k:'bin',x:20.1,z:.2}, // a bin on a post; a bench and a bin in a rack
   {k:'traffic-light',x:30,z:0},{k:'crossing-light',x:30.1,z:0},{k:'sign',x:30,z:.1},{k:'lamp',x:40,z:0},{k:'lamp',x:40.1,z:0}, // two signal heads share a post, the sign stays beside it; a lamp listed twice
-  {k:'wire-lamp',x:50,z:0},{k:'bench',x:50,z:.1},{k:'barrier',x:60,z:0},{k:'barrier',x:60.2,z:0},{k:'junction-box',x:70,z:0},{k:'steel-pole',x:70.2,z:0},{k:'bin',x:80,z:0},{k:'bin',x:80.4,z:0}];
+  {k:'wire-lamp',x:50,z:0},{k:'bench',x:50,z:.1},{k:'barrier',x:60,z:0},{k:'barrier',x:60.2,z:0},{k:'junction-box',x:70,z:0},{k:'steel-pole',x:70.2,z:0},{k:'bin',x:80,z:0},{k:'bin',x:80.4,z:0},
+  {k:'sign',x:90,z:0,faces:['dk-c11','dk-u-text'],yaws:[1,1]},{k:'sign',x:90.2,z:0,faces:['dk-c11','dk-u-text'],yaws:[1.1,1.1]}, // one sign listed twice
+  {k:'sign',x:95,z:0,faces:['dk-e33'],yaws:[0]},{k:'sign',x:95.2,z:0,faces:['dk-e33','dk-e17','dk-e33'],yaws:[3.1,0,.1]}, // the same plate facing the other way and another plate move onto the first post; a second copy facing the same way goes
+  {k:'sign',x:99,z:0,faces:['dk-c11','dk-c22','dk-c31'],yaws:[0,0,0]},{k:'sign',x:99.2,z:0,faces:['dk-c55','dk-c61'],yaws:[0,0]}]; // five discs do not fit one post: two posts stay
  const r=dropClashing(items),left=r.items.map(i=>i.k+':'+i.x);
- assert.deepEqual(left,['bollard:0','bollard:0.5','sign:10','bike-rack:20.2','traffic-light:30','crossing-light:30','sign:30','lamp:40','wire-lamp:50','bench:50','barrier:60','barrier:60.2','steel-pole:70.2','bin:80','bin:80.4']);
- assert.equal(r.dropped,6);assert.deepEqual(r.kinds,{bollard:1,bin:2,bench:1,lamp:1,'junction-box':1});
+ assert.deepEqual(left,['bollard:0','bollard:0.5','sign:10','bike-rack:20.2','traffic-light:30','crossing-light:30','sign:30','lamp:40','wire-lamp:50','bench:50','barrier:60','barrier:60.2','steel-pole:70.2','bin:80','bin:80.4','sign:90','sign:95','sign:99','sign:99.2']);
+ assert.equal(r.dropped,8);assert.deepEqual(r.kinds,{bollard:1,bin:2,bench:1,lamp:1,'junction-box':1,sign:2});
+ const one=r.items.at(-3);assert.deepEqual([one.faces,one.yaws],[['dk-e33','dk-e33','dk-e17'],[0,3.1,0]]);assert.equal(r.plates,1,'one plate the post beside it already shows');assert.equal(r.merged,1);
+ assert.deepEqual(r.items.slice(-2).map(i=>i.faces.length),[3,2],'the two posts with five discs between them are as they were');
  assert.equal(r.shared,1,'the walk signal 10 cm from the traffic light stands on its post');assert.equal(r.items.find(i=>i.k==='sign'&&i.z===.1).x,30,'a sign beside a signal stays where it is');
- const again=dropClashing(r.items);assert.equal(again.dropped,0,'nothing more the second time');assert.equal(again.shared,0);
- assert.match((await import('node:fs')).readFileSync(new URL('../src/main-furniture.js',import.meta.url),'utf8'),/duplicate poles dropped`\);\}\n\s+\{const c=dropClashing\(mapped\.items\)/,'the last of the tidy-ups');
+ // with the register's codes the plates have their real sizes: two small under-plates leave room for a second disc on one post
+ const codes={'dk-c11-2':'DK:C11,2','dk-u-text':'DK:U:text','dk-u-bike':'DK:U:bike','dk-c22-1':'DK:C22,1'},pair=()=>[{k:'sign',x:0,z:0,faces:['dk-c11-2','dk-u-text','dk-u-bike'],yaws:[1.9,1.9,1.9]},{k:'sign',x:.15,z:.08,faces:['dk-c22-1'],yaws:[1.9]}];
+ assert.equal(dropClashing(pair()).merged,0,'four full-size plates would hang too low');const real=dropClashing(pair(),.35,f=>codes[f]);assert.equal(real.merged,1);assert.deepEqual(real.items.map(i=>i.faces),[['dk-c11-2','dk-u-text','dk-u-bike','dk-c22-1']]);
+ const again=dropClashing(r.items);assert.equal(again.dropped,0,'nothing more the second time');assert.equal(again.shared,0);assert.equal(again.plates,0);assert.equal(again.merged,0);
+ assert.match((await import('node:fs')).readFileSync(new URL('../src/main-furniture.js',import.meta.url),'utf8'),/duplicate poles dropped`\);\}\n\s+\{const c=dropClashing\(mapped\.items,\.35,face=>mapped\.faces\?\.find\(f=>f\.face===face\)\?\.code\)/,'the last of the tidy-ups');
 });

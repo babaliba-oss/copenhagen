@@ -42,3 +42,19 @@ test('the game paints the pieces at boot',()=>{
  assert.ok(src.indexOf("dataUrl('annexes.json')")>src.indexOf("dataUrl('duplicates.json')"),'after the parts that are not drawn are marked');
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/'rails\.json','annexes\.json'\]/,'fetched ahead with the other era\'s files');
 });
+
+test('the numbered buildings of one campus stand in one wall colour',async()=>{
+ // Kommunehospitalet's "Bygning 25" and "Bygning 33": the model's colours are drawn per building, so one hospital stood in six bricks
+ const {campusPalette}=await import('../src/main-parts.js');
+ const part=(name,x,z,w,color,extra={})=>({name,bbox:[x,z,x+w,z+w],color:[...color],roofColor:[.3,.3,.3],...extra}),red=[.6,.3,.2],cream=[.95,.94,.9],grey=[.75,.72,.65];
+ const parts=[part('Bygning 1, 2, 4',0,0,200,cream),part('Bygning 25',260,0,40,red),part('Bygning 33',100,250,30,grey),part('Bygning 9',0,-60,20,cream), // one campus: 60 and 50 m between them
+  part('Bygning A',900,0,50,red),part('Bygning B',960,0,40,grey), // two only
+  part('Rådhuset',230,40,30,red),part('',240,80,10,grey),part('Bygning 7',210,100,30,red,{duplicate:true}),part('Bygning 40',0,600,30,grey)]; // not numbered, unnamed, not drawn, 400 m off
+ assert.equal(campusPalette(parts),2,'two repainted: the two that differed from the largest');
+ assert.deepEqual(parts.slice(0,4).map(p=>p.color),[cream,cream,cream,cream]);assert.deepEqual(parts.slice(0,4).map(p=>p.roofColor),Array(4).fill([.3,.3,.3]),'roofs stay their own');
+ assert.deepEqual(parts.slice(4).map(p=>p.color),[red,grey,red,grey,red,grey],'nothing else changes');assert.equal(campusPalette(parts),0,'and nothing the second time');
+ const index=read('buildings3d-index.json'),all=index.tiles.flatMap(t=>t.parts).map(p=>({...p})),n=campusPalette(all);
+ assert.ok(n>=10&&n<=24,`${n} parts repainted in today's Copenhagen`);const kh=all.filter(p=>/^Bygning\b/.test(p.name||'')&&Math.hypot((p.bbox[0]+p.bbox[2])/2+422,(p.bbox[1]+p.bbox[3])/2+838)<260);
+ assert.equal(kh.length,16);assert.equal(new Set(kh.map(p=>p.color.join())).size,1,'Kommunehospitalet in one colour');
+ const src=readFileSync(new URL('../src/main-parts.js',import.meta.url),'utf8');assert.ok(src.indexOf('campusPalette(roofIndex')<src.indexOf("dataUrl('annexes.json')")&&src.indexOf('campusPalette(roofIndex')>0,'before the annexes take their houses\' colours');
+});

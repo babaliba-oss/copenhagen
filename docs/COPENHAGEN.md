@@ -466,6 +466,26 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
 
+**Review round 9 (2026-12-24): wrecks nobody went round, one sign listed twice, a campus in one brick.**
+- **Cars held behind a wreck go round it** (mobility.js `behindWait`, `AROUND_WRECK`). Round 6 let a wreck with traffic
+  behind it drive on after 20 s, where it lies near enough its lane to pull back in (`rejoinLane`: within 4 m and
+  within 63 degrees of the lane's heading). One lying across the lane, or further off, stayed, and so did every car
+  behind it for as long as the player was near: four of the five jams the coverage drive noted that evening had a
+  wreck in them. After `BEHIND_WAIT` 25 s behind a wreck at rest a car now goes round it where the street leaves
+  room, up to 4.6 m to the side (a car across the lane is 5.4 m of obstacle; round the player and police units the
+  shifts stay at 3.4 m). With no room it goes on waiting: a wreck across a one-lane street still holds it.
+- **One sign listed twice** (mapped-furniture.js `dropClashing`): of the 69 pairs of sign posts within 0.35 m, 43
+  carry a plate both have, facing the same way (the register lists the sign twice: two no-left-turn discs half over
+  each other, two keep-right arrows on one island). The second post loses the plates the first already shows and
+  goes when none is left; plates the first does not show move onto its post, stacked under the others, where the
+  lowest still hangs 0.8 m up (`LOWEST_PLATE`; two different discs 17 cm apart stood half over each other on Vester
+  Voldgade). Signs beside a signal or a lamp post were looked at in pictures and left: they read as a sign on or by
+  that post.
+- **A campus in one wall colour** (main-parts.js `campusPalette`): the model's wall colours are drawn per building,
+  so the 16 numbered buildings of Kommunehospitalet ("Bygning 25", "Bygning 33") stood in six bricks and renders
+  side by side. Numbered buildings with under 100 m between them, three and more, take the wall colour of the
+  largest of them; roofs stay their own. Before the annexes are painted, so a piece built onto one follows it.
+
 **Review round 8 (2026-12-24): small buildings get a front, and furniture standing in furniture.**
 - **A building under 4 m had no front at all.** `estimateFacades` gave one from 4 m up, so a shed, a garage, a kiosk
   or a small house of unknown height stood as a blank box: 2,327 parts inside today's playable circle (1,792 of 1.6

@@ -199,6 +199,23 @@ test('a wreck with traffic held behind it drives on after a while; one in nobody
  run(jam,WRECK_IN_THE_WAY+10);assert.equal(w.knocked,undefined,'then it pulls back into its lane');assert.ok(w.z<-85||!w.edge,`and drives on (z ${w.z.toFixed(1)})`);assert.ok(b.z<-62||!b.edge,`and so does the car behind it (z ${b.z.toFixed(1)})`);
  const alone=make(1),[v]=alone.cars;wreck(alone,v);run(alone,WRECK_IN_THE_WAY+25);assert.ok(v.knocked&&Math.abs(v.z+80)<.5,'a wreck in nobody\'s way stays where it is');
 });
+test('cars held behind a wreck that cannot pull back into its lane go round it where the street leaves room',async()=>{
+ // A wreck lying across its lane, or over 4 m off it, cannot rejoin (rejoinLane) and stayed; so did every car behind it
+ // (2026-12-24: four of the five jams the coverage drive noted that evening had a wreck in them).
+ const {boxesOverlap,carBox}=await import('../src/lane-model.js');
+ const run=(width,seconds)=>{
+  const graph={nodes:[[0,0],[0,-200]],edges:[{from:0,to:1,points:[[0,0],[0,-200]],length:200,lane:1.6,signal:-1}]};
+  const m=new Mobility({roads:graph,walks:{nodes:[],edges:[]},signals:[]},{roads:{at:x=>x>width[0]&&x<width[1]},buildings:{at:()=>undefined},water:[]},{cars:2,people:0});
+  m.time=10;m.visibilityTest=()=>true;m.spawn=a=>{a.edge=null;};
+  const [w,b]=m.cars;Object.assign(w,{edge:m.roads.edges[0],s:80,x:1.9,z:-80,heading:1.5,speed:0,cruise:6,plan:[],knocked:{vx:0,vz:0,spin:0,rest:m.time,pushedAt:-9}}); // across the lane
+  Object.assign(b,{edge:m.roads.edges[0],s:50,plan:[],cruise:6,speed:4});Object.assign(b,m.position(b));
+  const player={x:40,z:-80,heading:0,speed:0};let touched=false; // near, looking, not in the way
+  for(let t=0;t<seconds;t+=1/30){m.step(1/30,player);touched||=!!b.edge&&boxesOverlap(carBox(b),carBox(w));}
+  return {w,b,touched};};
+ const early=run([-6,6],WRECK_IN_THE_WAY+2);assert.ok(early.w.knocked&&early.b.speed<.3&&early.b.z>-78,`it waits behind it first (z ${early.b.z.toFixed(1)})`);
+ const wide=run([-6,6],60);assert.ok(wide.w.knocked&&Math.abs(wide.w.z+80)<.5,'the wreck stays where it lies');assert.ok(!wide.b.edge||wide.b.z<-88,`the car behind has gone round it (z ${wide.b.z.toFixed(1)}, ${wide.b.hold})`);assert.ok(!wide.touched,'without touching it');
+ const narrow=run([-1,4.6],60);assert.ok(narrow.w.knocked&&narrow.b.z>-78&&narrow.b.speed<.3,`with no room it goes on waiting (z ${narrow.b.z.toFixed(1)})`);
+});
 test('cars behind a player who stands in their lane go round after a while where the street leaves room',async()=>{
  // Behind the player the same way a car waited as behind one at a red light, for good, and every car behind it too.
  const {boxesOverlap,carBox}=await import('../src/lane-model.js');

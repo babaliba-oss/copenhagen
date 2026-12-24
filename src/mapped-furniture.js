@@ -89,19 +89,32 @@ export function dropDoubledRacks(items){const G=1,grid=new Map();let dropped=0;
 // and signal heads stay: two of those on one spot read as one post that carries both (a walk signal under a traffic
 // light, a sign on a lamp post), except two lamps or two shelters, which are one listed twice. Two signal heads a
 // hand's width apart stood as two posts side by side (73 walk signals 15 to 35 cm from a traffic light: one real post
-// seen in two photos): the second takes the first one's spot. Hung lamps and the roadworks' barriers are not looked
-// at. Last of the tidy-ups (main-furniture.js): nothing moves further than that, so the ground flags
-// (scripts/furniture-ground.mjs) hold. -> {items, dropped, kinds, shared}
+// seen in two photos): the second takes the first one's spot. Two sign posts on one spot are often one sign listed
+// twice in the register (43 of 69 pairs carry a plate both have, facing the same way: two no-left-turn discs half over
+// each other): the second loses the plates the first already shows, and goes when none is left; plates the first
+// does not show move onto its post, stacked under the others, where the lowest still hangs 0.8 m up (LOWEST_PLATE).
+// Hung lamps and the roadworks' barriers are not looked at. Last of the tidy-ups (main-furniture.js): nothing moves
+// further than 35 cm, so the ground flags (scripts/furniture-ground.mjs) hold.
+// -> {items, dropped, kinds, shared, plates, merged}
+export const LOWEST_PLATE=.8;
 export const LOOSE=['bin','bench','bike-rack','bollard','hydrant','drinking-post','junction-box'],ONE_OF=new Set(['lamp','mast-lamp','park-lamp','steel-pole','shelter','toilet']),SIGNALS=new Set(['traffic-light','crossing-light']);
-export function dropClashing(items,reach=.35){const G=1,grid=new Map(),gone=new Set(),kinds={},rank=k=>{const i=LOOSE.indexOf(k);return i<0?99:i;};let shared=0;
+export function dropClashing(items,reach=.35,codeOf=null){ /* codeOf(face): the register's code of a sign face (the layer's `faces`), for the plates' real sizes */const G=1,grid=new Map(),gone=new Set(),kinds={},rank=k=>{const i=LOOSE.indexOf(k);return i<0?99:i;};let shared=0,plates=0,merged=0;
+ const facing=(it,i)=>it.yaws?.[i]??it.yaw??0,sameWay=(p,q)=>Math.abs(Math.atan2(Math.sin(p-q),Math.cos(p-q)))<.35;
  const seen=it=>it.k!=='wire-lamp'&&it.k!=='barrier'&&it.k!=='cone';
  items.forEach((it,i)=>{if(!seen(it))return;const k=Math.floor(it.x/G)+','+Math.floor(it.z/G);let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(i);});
  const out=i=>{gone.add(i);kinds[items[i].k]=(kinds[items[i].k]||0)+1;};
  items.forEach((a,i)=>{if(!seen(a)||gone.has(i))return;const gx=Math.floor(a.x/G),gz=Math.floor(a.z/G),ra=rank(a.k);
   for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const j of grid.get((gx+dx)+','+(gz+dz))||[]){if(j<=i||gone.has(j))continue;const b=items[j];if(hypot(a.x-b.x,a.z-b.z)>=reach)continue;
-   const rb=rank(b.k);if(ra===99&&rb===99){if(a.k===b.k&&ONE_OF.has(a.k))out(j);else if(SIGNALS.has(a.k)&&SIGNALS.has(b.k)&&(b.x!==a.x||b.z!==a.z)){b.x=a.x;b.z=a.z;shared++;}continue;}
+   const rb=rank(b.k);if(ra===99&&rb===99){if(a.k===b.k&&ONE_OF.has(a.k))out(j);else if(SIGNALS.has(a.k)&&SIGNALS.has(b.k)&&(b.x!==a.x||b.z!==a.z)){b.x=a.x;b.z=a.z;shared++;}
+    else if(a.k==='sign'&&b.k==='sign'&&b.faces?.length&&a.faces?.length){const keep=[];b.faces.forEach((f,q)=>{if(!a.faces.some((g,p)=>g===f&&sameWay(facing(a,p),facing(b,q))))keep.push(q);});
+     if(!keep.length){out(j);continue;}
+     // what is left is another sign, 15 to 35 cm from the first: its plates go onto the first post where they fit under the others (two discs stood half over each other)
+     const faces=[...a.faces,...keep.map(q=>b.faces[q])],yaws=[...a.faces.map((_,p)=>facing(a,p)),...keep.map(q=>facing(b,q))];
+     if(Math.min(...plateLayout(codeOf?faces.map(face=>({face,code:codeOf(face)})):faces,yaws).map(pl=>pl.y-pl.height/2))>=LOWEST_PLATE){plates+=b.faces.length-keep.length;a.faces=faces;a.yaws=yaws;merged++;out(j);}
+     else if(keep.length<b.faces.length){plates+=b.faces.length-keep.length;if(Array.isArray(b.yaws)&&b.yaws.length===b.faces.length)b.yaws=keep.map(q=>b.yaws[q]);b.faces=keep.map(q=>b.faces[q]);}}
+    continue;}
    if(ra<rb){out(i);return;}out(j);}});
- return {items:items.filter((_,i)=>!gone.has(i)),dropped:gone.size,kinds,shared};}
+ return {items:items.filter((_,i)=>!gone.has(i)),dropped:gone.size,kinds,shared,plates,merged};}
 // A post, rack, bin or bollard within 0.45 m of a tree's trunk stood in the tree (93 pieces: the registers and the
 // tree register each place their own to within half a metre). It steps 0.9 m out from the trunk's middle, the way it
 // already lay from it, and goes when that spot is a carriageway, a cycle track, a house or another trunk. Benches have

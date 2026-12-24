@@ -3,12 +3,26 @@
 // Scripts read GONE from this file.
 import {dataUrl} from './cities.js';
 import {SpatialIndex,inWaterPolygons} from './geo.js';
+// A campus numbers its buildings ("Bygning 25", "Bygning 33"), and the model's wall colours are drawn per building: the 16
+// numbered buildings of Kommunehospitalet stood in six different bricks and renders side by side (Daniel, 23 Dec: the red
+// block glued to a yellow one). Numbered buildings with under 100 m between them, three and more, take the wall colour
+// of the largest of them; roofs stay their own. -> the number of parts repainted
+export function campusPalette(parts,reach=100){
+ const named=parts.filter(p=>/^Bygning\b/i.test(p.name||'')&&p.color&&p.bbox&&!p.duplicate),group=named.map((_,i)=>i);
+ const top=i=>{while(group[i]!==i)i=group[i]=group[group[i]];return i;},gap=(a,b)=>Math.hypot(Math.max(0,a[0]-b[2],b[0]-a[2]),Math.max(0,a[1]-b[3],b[1]-a[3])); // between the two outlines' boxes: a main building 200 m long has its middle far from everything
+ for(let i=0;i<named.length;i++)for(let j=0;j<i;j++)if(gap(named[i].bbox,named[j].bbox)<reach)group[top(i)]=top(j);
+ const sets=new Map();named.forEach((p,i)=>{const k=top(i);if(!sets.has(k))sets.set(k,[]);sets.get(k).push(p);});let n=0;
+ for(const set of sets.values()){if(set.length<3)continue;const area=p=>(p.bbox[2]-p.bbox[0])*(p.bbox[3]-p.bbox[1]),lead=set.reduce((a,b)=>area(b)>area(a)?b:a);
+  for(const p of set)if(p!==lead&&p.color.some((v,i)=>v!==lead.color[i])){p.color=[...lead.color];n++;}}
+ return n;
+}
 export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWAY_CLEAR,json){
    if(city.id.startsWith('copenhagen')){const dup=new Set(await json(dataUrl('duplicates.json')).catch(()=>[]));const ins=new Set(await json(dataUrl('insets.json')).catch(()=>[]));const late=new Set((eraData&&(await eraData)?.anachronisms)||[]);let n=0;for(const t of roofIndex.tiles)for(const p of t.parts){const k=t.file+':'+p.start;if(dup.has(k)||late.has(p.id)){p.duplicate=true;n++;if(late.has(p.id))placeHidden.add(p.id);}else if(ins.has(k))p.inset=true;} /* anachronisms (era.json): models from today left in 1760, Knippelsbro's 1937 tower */
   {const kk=new Map();for(const t of roofIndex.tiles)for(const p of t.parts)if(p.id.startsWith('kk-osm-'))kk.set(p.id.slice(3),p.bbox);let n=0; // the OpenStreetMap box of a building the municipal model also has (kk-<same id>) stood inside it, two houses built into each other (10 m box through a 16 m model): the box goes when the model covers most of it
    if(city.era!==1760){const kind=new Map(data.buildings.map(b=>[b.id,b.kind])),lanes=new SpatialIndex(data.roads.filter(r=>/^Ajorata/.test(r.kind||'')));let n=0;for(const t of roofIndex.tiles)for(const p of t.parts){if(p.duplicate||kind.get(p.id.replace(/^kk-/,''))!=='bridge'||!(p.height>SKYWAY_CLEAR+3))continue;const [a,b,c,d]=p.bbox,st=Math.max(.5,Math.min(c-a,d-b)/6);let s=0,r=0;for(let x=a+st/2;x<c;x+=st)for(let z=b+st/2;z<d;z+=st){s++;if(lanes.at(x,z))r++;}if(s&&r/s>=.85){p.skyway=true;n++;}}if(n)console.info('Skyways over the street lifted off the carriageway',n);} /* today's skyways (Gutenberghus over Vognmagergade, the Black Diamond's two over Christians Brygge) are modelled as solid blocks from the ground up: cars drove through them (their footprints are kind bridge, no collision). 1760 removes them (below) */
    for(const t of roofIndex.tiles)for(const p of t.parts){const b=kk.get(p.id),a=p.bbox;if(!b||p.duplicate)continue;const share=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]))/Math.max(1e-6,(a[2]-a[0])*(a[3]-a[1]));if(share>=.5){p.duplicate=true;n++;}}
    if(n)console.info('OpenStreetMap boxes standing inside the model\'s own building, dropped',n);}
+  if(city.id==='copenhagen'){const n=campusPalette(roofIndex.tiles.flatMap(t=>t.parts));if(n)console.info('Numbered buildings of one campus, in its main building\'s wall colour',n);} // before the annexes: a piece built onto one of them follows it
   // A small piece built onto a house (a shed, a stair tower, a lean-to) is drawn in the house's colours, not as a box of
   // another brick glued to it (annexes.json, scripts/building-annexes.py; the low boxes nothing can bump into are in duplicates.json).
   if(city.id==='copenhagen'){const ax=await json(dataUrl('annexes.json')).catch(()=>null);if(ax?.paint){const at=new Map();for(const t of roofIndex.tiles)for(const p of t.parts)at.set(t.file+':'+p.start,p);let n=0;
