@@ -813,5 +813,5 @@ export class Mobility {
   const impulse=crashImpulse(from,car,a);if(!impulse)return null;
   knockCar(a,impulse,this.time);this.collisions++;if(!impulse.push)this.onCrash?.(a,impulse);return impulse;
  }
- snapshot(){return {time:this.time,collisions:this.collisions,cars:this.cars.filter(a=>a.edge).map(({x,z,speed,heading})=>({x,z,speed,heading})),people:this.people.filter(a=>a.edge).map(({id,x,z,speed,heading,running,edge})=>({id,x,z,speed,heading,running,crossing:edge.crossing,onRoad:!!this.world.roads.at(x,z)}))};}
+ snapshot(){return {time:this.time,collisions:this.collisions,cars:this.cars.filter(a=>a.edge).map(({x,z,speed,heading,hold,waiting,knocked})=>({x,z,speed,heading,hold:hold||'',waiting:Math.round(waiting||0),knocked:!!knocked})), /* hold, waiting (s), knocked: why a car stands, for reading a jam off the live game */people:this.people.filter(a=>a.edge).map(({id,x,z,speed,heading,running,edge})=>({id,x,z,speed,heading,running,crossing:edge.crossing,onRoad:!!this.world.roads.at(x,z)}))};}
 }

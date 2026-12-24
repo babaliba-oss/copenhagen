@@ -429,7 +429,8 @@ test('streets stay smooth through the ground the game shapes at load',async()=>{
  const {execFileSync}=await import('node:child_process'),{readFileSync}=await import('node:fs'),{gunzipSync}=await import('node:zlib');
  const out=execFileSync('node',['scripts/lane-ground.mjs','copenhagen'],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
  const m=out.match(/kinks of 5 degrees and more along the lanes: (\d+) as the game shaped the ground, (\d+) with lane-ground\.json/);
- assert.ok(m&&+m[1]>150,`the shaping alone leaves ${m?.[1]} kinks`);assert.ok(+m[2]<15,`${m[2]} kinks left with the list (7 when written)`);
+ assert.ok(m&&+m[1]>150,`the shaping alone leaves ${m?.[1]} kinks`);assert.ok(+m[2]<10,`${m[2]} kinks left with the list (2 when written)`);
+ const steep=out.match(/6 degrees and steeper: ([\d.]+) km, ([\d.]+) km/);assert.ok(steep&&+steep[2]<.4&&+steep[2]<+steep[1]/2,`${steep?.[2]} km of lane steeper than 6 degrees with the list (0.30 when written, ${steep?.[1]} as shaped)`);
  assert.match(out,/the committed list is this one/,'lane-ground.json is not what the script makes of the committed data: node scripts/lane-ground.mjs copenhagen --write');
  const T=await import('../src/terrain.js'),{expandCity}=await import('../src/city-pack.js'),{inWaterPolygons}=await import('../src/geo.js');
  const read=f=>{let b=readFileSync(new URL('../public/cities/copenhagen/'+f,import.meta.url));if(b[0]===0x1f&&b[1]===0x8b)b=gunzipSync(b);return b;};

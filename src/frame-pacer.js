@@ -19,7 +19,10 @@
 // that is the rate).
 // On a fast screen the top rate is given up for good once it has not been held: no trials above ~60 fps.
 // even: use the screen's real rate (else every screen is taken for 60 Hz). main.js turns the pacer on for phones only.
-export function createFramePacer({enabled=true,even=true,slowMs=21,stepTol=.05,holdFor=3,retryEvery=15,retryMax=120,trialFor=4}={}){
+// measure (with enabled false: computers): no refresh is skipped and no rate is held, but the frames are watched the same
+// way, so the sharpener can tell whether the screen's own rate is being kept: `calm` counts the seconds since the last
+// holdFor-second window with late frames, `late` and `frames` are the current window's.
+export function createFramePacer({enabled=true,measure=false,even=true,slowMs=21,stepTol=.05,holdFor=3,retryEvery=15,retryMax=120,trialFor=4}={}){
  const halfTol=slowMs/16.7-1;
  let n=1,base=16.7,known=false,floor=1, // a frame on every n-th refresh of `base` ms; known: base is the screen's measured refresh; floor: no trials faster than this
   vsync=16.7,prev=0,last=0, // shortest callback interval seen (slowly forgotten), the previous callback, the last drawn frame
@@ -54,17 +57,18 @@ export function createFramePacer({enabled=true,even=true,slowMs=21,stepTol=.05,h
   // true: skip this refresh (nothing is simulated or drawn). A frame is due half a refresh before its slot, so jitter in
   // the callback times does not push it to the next one.
   skip(now){
-   if(!enabled)return false;
+   if(!enabled&&!measure)return false;
    const d=now-prev;prev=now;if(d>3&&d<40)vsync=Math.min(vsync*1.002,d);
    if(even&&!known&&d>3&&d<60){seen++;const not60=miss(d,16.667)>2;for(const r of RATES){const m=miss(d,r.ms);if(m>1.2)r.off++;else if(m<.35&&not60)r.on++;}
     const r=seen>120?RATES.find(r=>r.on>=12&&r.off<=seen*.02):null; // the slowest rate that fits
     if(r){ // the same hold, counted in this screen's refreshes; if it was taken for a 60 Hz screen and held at 30, the rates between are tried soon
      const held=n>1?n*base:0;known=true;base=r.ms;n=held?Math.max(sixty(),Math.round(held/base)):1;if(held){floor=sixty();since=Math.max(since,retry-2);}calm=0;window();}}
-   if(n<2)return false;if(last&&now-last<n*base-(known?base:vsync)/2)return true;last=now;return false;},
+   if(!enabled||n<2)return false;if(last&&now-last<n*base-(known?base:vsync)/2)return true;last=now;return false;},
   // frameMs: time since the last drawn frame; dt in seconds.
   record(frameMs,dt){
-   if(!enabled||!(frameMs>0)||frameMs>250)return;
+   if(!enabled&&!measure||!(frameMs>0)||frameMs>250)return;
    const T=n*base;if(wN<buf.length)buf[wN]=frameMs;wMs+=frameMs;wN++;wT+=dt;calm+=dt;
+   if(!enabled){if(wT>=holdFor){if(share(1)>stepTol)calm=0;window();}return;} // watching only: the rate is the screen's own, n stays 1
    if(trial>0){ // trying the next rate up: back down at once when it is clearly not held, or when the late frames allowed for the whole trial are used up
     trial-=dt;const t=tol(n),f=share(n),count=Math.min(wN,buf.length);
     if(f*count>t*trialFor*1000/T||count>=30&&f>t*3){n=next(n);trial=0;since=0;last=0;retry=Math.min(retry*2,retryMax);window();}

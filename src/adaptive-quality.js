@@ -87,6 +87,7 @@ export function createSharpener(resolution,{step=.25,calmFor=10,trialFor=6,settl
     // The frame rate itself was stepped down (main.js gives the resolution up for it; call this first). If a step up
     // had been gained, the scale it reached counts as too much and the next try waits longer; a rate lost at the
     // resolution the visit began with (the first heavy seconds) costs no wait.
-    failed(){if(gained||trial>0)fail(resolution.scale);else trial=settling=0;}
+    // scale: the one that proved too much, when the resolution has been stepped down already (a computer: main.js).
+    failed(scale=resolution.scale){if(gained||trial>0)fail(scale);else trial=settling=0;}
   };
 }

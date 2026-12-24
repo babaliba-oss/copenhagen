@@ -97,3 +97,14 @@ test('a trial of the next rate up survives a long frame, and the waits stop doub
  const trials=short.filter((t,i,a)=>!i||t-a[i-1]>1000).map(t=>Math.round(t/1000)),gaps=trials.slice(1).map((t,i)=>t-trials[i]);
  assert.ok(gaps.length>=4,`trials at ${trials}`);assert.ok(Math.max(...gaps)<=125,`never more than two minutes apart: ${gaps}`);assert.ok(gaps[0]<gaps[1],'the first waits double');
 });
+
+// A computer's frames are watched, not paced (measure): the sharpener needs to know whether the screen's rate is held.
+test('watching only: no refresh skipped, calm while the rate holds, not after late frames',()=>{
+ const p=createFramePacer({enabled:false,measure:true});let t=0,skipped=0;
+ for(let i=0;i<700;i++){t+=16.7;if(p.skip(t))skipped++;p.record(16.7,.0167);}
+ assert.equal(skipped,0);assert.equal(p.half,false);assert.equal(p.cap,0);assert.ok(p.calm>10,`calm for ${p.calm.toFixed(1)} s`);assert.equal(p.late,0);assert.ok(Math.abs(p.interval-16.7)<.1);
+ for(let i=0;i<120;i++){t+=33.4;p.skip(t);p.record(33.4,.0334);} // the screen's rate is missed: every frame a refresh late
+ assert.ok(p.calm<3.5,`calm starts again (${p.calm.toFixed(1)} s)`);assert.equal(p.half,false,'and no rate is stepped');assert.equal(p.cap,0);
+ for(let i=0;i<100;i++)p.record(33.4,.0334);assert.ok(p.late>.9||p.frames<3,'the window says so');
+ const off=createFramePacer({enabled:false});for(let i=0;i<300;i++)off.record(16.7,.0167);assert.equal(off.calm,0,'without measure nothing is watched');
+});

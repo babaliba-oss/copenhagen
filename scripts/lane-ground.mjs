@@ -19,6 +19,10 @@
 // (levelBanks' shelf) follow the land beside them. Since 2026-12-24 (round 4) every bend counts, also the few the
 // height file has itself and those terrain-lanes.mjs leaves where a levelled stretch begins: this is the last word on
 // how a street runs along.
+// And no lane runs steeper than GRADE degrees where there is room to spread the climb: along the smooth line, heights
+// give way to their neighbours for three REACH to either side of a steep step. Beside a house the ground may rise
+// BY_HOUSE_UP m (a wall's foot goes into the ground) but drop only BY_HOUSE (daylight under a wall). NEXT is 24
+// samples (36 m) so that a ramp shared by two lanes is spread over both.
 //
 // Writes public/cities/<city>/lane-ground.json: {check, i, d}: grid samples (index steps) and what to add to each in
 // cm, and `check`, the height file's checksum (terrain.js groundChecksum). main.js adds them right after levelBanks
@@ -31,7 +35,7 @@ import {decodeTerrain,setTerrain,terrain,flattenWaterBodies,raiseDryHollows,leve
 import {expandCity} from '../src/city-pack.js';
 import {inWaterPolygons,SpatialIndex} from '../src/geo.js';
 const args=process.argv.slice(2).filter(a=>!a.startsWith('--')),city=args[0]||'copenhagen',WRITE=process.argv.includes('--write');
-export const STEP=1.5,BEND=.06,REACH=12,NEXT=10,GAP=24,GAP_UP=.5,STIFF=120,FULL=3,FADE=3.5,RAMP=6,MOST=1.5,BY_HOUSE=.25,PASSES=3;
+export const STEP=1.5,BEND=.06,GRADE=6,REACH=12,NEXT=24,GAP=24,GAP_UP=.5,STIFF=120,FULL=3,FADE=3.5,RAMP=6,MOST=1.5,BY_HOUSE=.25,BY_HOUSE_UP=.7,PASSES=4;
 const root=`public/cities/${city}/`;let raw=fs.readFileSync(root+'terrain.pack');if(raw[0]===0x1f&&raw[1]===0x8b)raw=zlib.gunzipSync(raw);
 const t=setTerrain(decodeTerrain(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength))),n=t.size,g=t.ground,N=n*n,check=groundChecksum(),file=Float32Array.from(g);
 let pack=fs.readFileSync(root+'city.pack');if(pack[0]===0x1f)pack=zlib.gunzipSync(pack);const data=expandCity(JSON.parse(pack.toString())),isWet=(x,z)=>inWaterPolygons(data.water,x,z);
@@ -60,7 +64,7 @@ function spline(y,w){const m=y.length,d0=new Float64Array(m),d1=new Float64Array
  // the factors L sit in d1/d0 and d2/d0 of the reduced rows: back substitution
  const T=new Float64Array(m);for(let k=m-1;k>=0;k--){let v=b[k];if(k+1<m)v-=d1[k]*T[k+1];if(k+2<m)v-=d2[k]*T[k+2];T[k]=v/d0[k];}return T;}
 const R=FULL+FADE,reach=Math.ceil(REACH/STEP),held=new Set();let report=[];
-for(let pass=0;pass<PASSES;pass++){const now=Float32Array.from(g),at=sample(now),was=sample(file),num=new Float32Array(N),den=new Float32Array(N),most=new Float32Array(N);let bent=0,done=0,filled=0;
+for(let pass=0;pass<PASSES;pass++){const now=Float32Array.from(g),at=sample(now),was=sample(file),num=new Float32Array(N),den=new Float32Array(N),most=new Float32Array(N);let bent=0,done=0,filled=0,steepN=0;
  for(const L of lanes){const pre=L.before?L.before.S.slice(-NEXT):[],post=L.after?L.after.S.slice(0,NEXT):[],S=[...pre,...L.S,...post],fixed=[...(L.before?L.before.fixed.slice(-NEXT):[]),...L.fixed,...(L.after?L.after.fixed.slice(0,NEXT):[])],own0=pre.length,own1=pre.length+L.S.length; // own0..own1: the lane's own samples
   const m=S.length,y=new Float64Array(m),now0=new Float64Array(m);
   for(let k=0;k<m;k++){const [x,z]=S[k];y[k]=now0[k]=at(x,z);}
@@ -70,8 +74,13 @@ for(let pass=0;pass<PASSES;pass++){const now=Float32Array.from(g),at=sample(now)
     if(j<m&&up(j)&&(j-k)*STEP<=GAP&&Math.min(y[k-1],y[j])-Math.min(...y.subarray(k,j))>=GAP_UP/2){for(let q=k;q<j;q++)y[q]=y[k-1]+(y[j]-y[k-1])*(q-k+1)/(j-k+1);filled+=j-k;}k=j+1;}}
   let rough=false;const near=new Uint8Array(m); // near: within REACH m of a bend, the stretch the line may move
   for(let k=1;k+1<m;k++)if(!fixed[k]&&Math.abs(y[k-1]-2*y[k]+y[k+1])>=BEND){if(k>=own0-1&&k<=own1){rough=true;bent++;}for(let j=Math.max(0,k-reach);j<=Math.min(m-1,k+reach);j++)near[j]=1;}
+  {const rise=Math.tan(GRADE*Math.PI/180);for(let k=own0;k+1<own1;k++)if(!fixed[k]&&!fixed[k+1]&&Math.abs(y[k+1]-y[k])>rise*Math.max(.5,Math.hypot(S[k+1][0]-S[k][0],S[k+1][1]-S[k][1]))){rough=true;for(let j=Math.max(0,k-reach*3);j<=Math.min(m-1,k+1+reach*3);j++)near[j]=1;}}
   if(!rough)continue;done++;
   const w=new Float64Array(m);for(let k=0;k<m;k++)w[k]=fixed[k]||!near[k]?1e4:1;const T=spline(y,w);
+  // no steeper than GRADE along the lane: heights give way to their neighbours within REACH*2 of a steep step
+  {const rise=Math.tan(GRADE*Math.PI/180),gap=new Float64Array(m);for(let k=0;k+1<m;k++)gap[k]=Math.max(.5,Math.hypot(S[k+1][0]-S[k][0],S[k+1][1]-S[k][1]));
+   const free=new Uint8Array(m);let any=false;for(let k=0;k+1<m;k++)if(Math.abs(T[k+1]-T[k])>rise*gap[k]&&!fixed[k]&&!fixed[k+1]){any=true;steepN++;for(let j=Math.max(0,k-reach*3);j<=Math.min(m-1,k+1+reach*3);j++)if(!fixed[j])free[j]=1;}
+   if(any){for(let it=0;it<4000;it++){const d=new Float64Array(m);let moved=false;for(let k=0;k+1<m;k++){const diff=T[k+1]-T[k],over=Math.abs(diff)-rise*gap[k];if(over<=1e-3||!free[k]&&!free[k+1])continue;const s=Math.sign(diff)*over*.5;moved=true;if(!free[k])d[k+1]-=s;else if(!free[k+1])d[k]+=s;else{d[k]+=s*.5;d[k+1]-=s*.5;}}if(!moved)break;for(let k=0;k<m;k++)T[k]+=d[k];}}}
   // the street is laid on that line where the line left the ground by 2 cm and more, with RAMP m to either side along the lane
   const off=new Uint8Array(m);for(let k=0;k<m;k++)if(!fixed[k]&&Math.abs(T[k]-now0[k])>=.02)off[k]=1;
   const ramp=Math.ceil(RAMP/STEP),along=new Float32Array(m);for(let k=0;k<m;k++){if(fixed[k])continue;for(let j=Math.max(0,k-ramp);j<=Math.min(m-1,k+ramp);j++)if(off[j])along[k]=Math.max(along[k],1-Math.abs(k-j)*STEP/RAMP);}
@@ -79,8 +88,8 @@ for(let pass=0;pass<PASSES;pass++){const now=Float32Array.from(g),at=sample(now)
    const c0=Math.max(0,Math.floor((x-R+t.extent)/t.cell)),c1=Math.min(n-1,Math.ceil((x+R+t.extent)/t.cell)),r0=Math.max(0,Math.floor((z-R+t.extent)/t.cell)),r1=Math.min(n-1,Math.ceil((z+R+t.extent)/t.cell));
    for(let r=r0;r<=r1;r++)for(let q=c0;q<=c1;q++){const d=Math.hypot(-t.extent+q*t.cell-x,-t.extent+r*t.cell-z);if(d>=R)continue;let v=along[k];if(d>FULL){const f=1-(d-FULL)/FADE;v*=f*f*(3-2*f);}const i=r*n+q;num[i]+=v*T[k];den[i]+=v;if(v>most[i])most[i]=v;}}}
  let changed=0;for(let i=0;i<N;i++){if(!den[i])continue;const r=(i/n)|0;if(isWet(-t.extent+(i-r*n)*t.cell,-t.extent+r*t.cell))continue;const d=most[i]*(num[i]/den[i]-now[i]);if(Math.abs(d)<.005)continue;
-  let all=now[i]+d-shaped[i];all=Math.max(-MOST,Math.min(MOST,all));if(Math.abs(all)>BY_HOUSE&&byHouse(i)){all=Math.sign(all)*BY_HOUSE;held.add(i);}g[i]=shaped[i]+all;changed++;}
- report.push(`pass ${pass+1}: ${done} lanes with a bend of ${BEND} m and more (${bent} samples), ${filled} samples of causeway filled, ${changed} grid samples moved`);}
+  let all=now[i]+d-shaped[i];all=Math.max(-MOST,Math.min(MOST,all));if((all>BY_HOUSE_UP||all<-BY_HOUSE)&&byHouse(i)){all=all>0?BY_HOUSE_UP:-BY_HOUSE;held.add(i);}g[i]=shaped[i]+all;changed++;}
+ report.push(`pass ${pass+1}: ${done} lanes with a bend of ${BEND} m and more (${bent} samples), ${filled} samples of causeway filled, ${steepN} steep steps, ${changed} grid samples moved`);}
 // The quay shelf follows: levelBanks gave every water sample beside land the land's height (level ground up to the
 // quay's edge); where the passes moved that land, the water sample that had its height takes the new one.
 let shelf=0;{const water=t.water,wetAt=i=>{const r=(i/n)|0;return !!water&&!Number.isNaN(water[i])&&isWet(-t.extent+(i-r*n)*t.cell,-t.extent+r*t.cell);},beside=new Set(),
@@ -92,7 +101,7 @@ let shelf=0;{const water=t.water,wetAt=i=>{const r=(i/n)|0;return !!water&&!Numb
 // What main.js adds: whole centimetres, samples in index order.
 const idx=[],cm=[];let last=0,sum=0,worst=0,up=0;for(let i=0;i<N;i++){const d=Math.round((g[i]-shaped[i])*100);if(!d)continue;idx.push(i-last);last=i;cm.push(d);sum+=Math.abs(d);if(d>0)up++;if(Math.abs(d)>worst)worst=Math.abs(d);}
 console.log(`${city}: ${lanes.length} lanes walked`);for(const r of report)console.log(r);
-console.log(`lane-ground: ${idx.length} samples (${idx.length*t.cell*t.cell} m2), ${up} up and ${idx.length-up} down, mean ${idx.length?(sum/idx.length).toFixed(1):0} cm, most ${worst} cm (capped at ${MOST*100}); held to ${BY_HOUSE*100} cm by a house: ${held.size}; quay shelf samples that follow: ${shelf}; checksum ${check}`);
+console.log(`lane-ground: ${idx.length} samples (${idx.length*t.cell*t.cell} m2), ${up} up and ${idx.length-up} down, mean ${idx.length?(sum/idx.length).toFixed(1):0} cm, most ${worst} cm (capped at ${MOST*100}); held by a house (${BY_HOUSE_UP*100} cm up, ${BY_HOUSE*100} down): ${held.size}; quay shelf samples that follow: ${shelf}; checksum ${check}`);
 // How rough the lanes are on the ground as given: the count the 182 comes from (2.5 m steps along each lane at its offset).
 function kinks(a){const at=sample(a);let n5=0,steep=0;for(const e of edges){const p=e.points,P=[];for(let i=0;i+1<p.length;i++){const [ax,az]=p[i],[bx,bz]=p[i+1],l=Math.hypot(bx-ax,bz-az);if(l<.5)continue;const dx=(bx-ax)/l,dz=(bz-az)/l;for(let q=0;q<l;q+=2.5)P.push([ax+dx*q-dz*e.lane,az+dz*q+dx*e.lane]);}
  let prev=null;for(let k=0;k+1<P.length;k++){const [x,z]=P[k],[x2,z2]=P[k+1],d=Math.hypot(x2-x,z2-z);if(d<1||Math.abs(x)>2600||Math.abs(z)>2600){prev=null;continue;}const s=Math.atan2(at(x2,z2)-at(x,z),d)*57.2958,bend=prev===null?0:Math.abs(s-prev);prev=s;if(isWet(x,z))continue;if(bend>=5)n5++;if(Math.abs(s)>=6)steep+=d;}}return [n5,steep/1000];}

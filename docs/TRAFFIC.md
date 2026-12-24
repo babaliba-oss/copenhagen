@@ -93,4 +93,5 @@ deadlock, more than 2 stuck per 100 vehicle-minutes, overlapping bodies, or tram
 | `contact` at a junction | A lane drawn through the junction where the surfaces do not match; check the way geometry. |
 | `tram` for a long time | Very frequent trams across a lane with no signal; map the `highway=traffic_signals` node. |
 | Buses waiting head-on | The route line runs where the road is too narrow for a lane each way; run `npm run bus:lanes -- <city>` after fixing the street. |
+| A bus standing in its lane with a queue behind it, for as long as you watch | It no longer fits its street there (the carriageway was redrawn after the lanes were worked out): `getState().buses[].why` says 'street'. Run `npm run bus:lanes -- <city>`: it works the lanes out again, cuts the paths where even the route line does not fit, and ends with a check (0 places). |
 | Trams never stopping | Tram stops are taken from `railway=tram_stop`, `tram=yes` and `light_rail=yes` nodes near the track. |

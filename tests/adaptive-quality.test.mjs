@@ -125,3 +125,17 @@ test('a start with ?quality= does not change the level a phone remembers',async(
  for(const q of ['4','0','low','high','7'])assert.equal(asked(q),true,`?quality=${q}`);
  for(const q of [null,'','abc'])assert.equal(asked(q),false,`quality ${JSON.stringify(q)}: the phone's own start`);
 });
+
+// A computer (main.js): the governor's step, and a step down by the governor itself counts against the scale it left.
+test('sharpener on a computer: an eighth at a time, and a governor step down makes the next try wait',async()=>{
+ const {createSharpener}=await import('../src/adaptive-quality.js');
+ const r=createAdaptiveResolution({max:1.5,min:.75,start:.75}),s=createSharpener(r,{step:.125,giveUpAfter:4});
+ const hold=(sec,late=0)=>{let out=[];for(let t=0;t<sec;t+=.1){const m=s.update(.1,{calm:20,late,frames:120,cpu:.4});if(m)out.push(m);}return out;};
+ assert.deepEqual(hold(1),['up','settled']);assert.equal(r.scale,.875);
+ hold(18);assert.equal(r.scale,1,'the next eighth once the first has held (6 s) and stayed calm (10 s)');
+ r.set(.875);s.failed(1); // the governor stepped down from x1.0 on a heavy street
+ assert.deepEqual(hold(100),[],'no new try for two minutes');assert.equal(r.scale,.875);
+ assert.ok(hold(30).includes('up'));assert.equal(r.scale,1,'then x1.0 again');
+ for(let k=0;k<3;k++){r.set(.875);s.failed(1);hold(700);r.set(.875);} // too much four times in all
+ s.failed(1);assert.deepEqual(hold(700),[],'left alone for the visit');assert.equal(r.scale,.875);
+});

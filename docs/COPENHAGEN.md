@@ -466,6 +466,50 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
 
+**Review round 5 (2026-12-24): steep lanes, and a computer's resolution.**
+- **No lane steeper than 6 degrees where there is room** (lane-ground.mjs `GRADE`): along the smooth line the heights
+  give way to their neighbours for 36 m to either side of a steep step; a lane is smoothed with 36 m of the lanes it
+  meets (`NEXT` 24, so a ramp shared by two lanes is spread over both: with 15 m the ramp at Langebro's city end went
+  from 8 to 11 degrees); four passes; beside a house the ground may rise 0.7 m (`BY_HOUSE_UP`) but drop only 0.25.
+  The list has 13,949 samples. As loaded: 4 kinks of 5 degrees and more (8), 0.31 km steeper than 6 degrees (0.46),
+  lean of 4 degrees and more in 8 places (11). What stays steep: Dybbølsbro's ramps (8 to 9.7 degrees), 736,613 at
+  Knippelsbro (8.9), a ramp on a building at -450,1244 (8.7).
+- **Computers get their resolution back** (frame-pacer.js `measure`, main.js `SHARP`): the adaptive resolution steps
+  down when frames take over 18 ms and back up only when they take under 13, and a 60 Hz screen never shows a frame
+  under 16.7 ms. So what a computer gave up in its first heavy seconds never came back: Daniel's MacBook sat at
+  x0.75 on a x2 screen at a steady 60 fps. The sharpener (adaptive-quality.js, until now phones with `?sharp`) is on
+  for computers unless `?nosharp`: once the screen's rate has been held for 10 s it tries a quarter step up and
+  takes it back within a second or two if frames come late (a scale that failed twice is not tried again that
+  visit). For that the pacer watches a computer's frames without pacing them (`measure`: `calm`, `late`, `frames`
+  as on phones; no refresh is skipped, no rate is held). Whether his Mac holds x1.0 is read off his `?fps` line.
+
+- **Buses fit their streets again** (scripts/bus-lanes.mjs, bus-corridors.json). A bus that does not fit somewhere on
+  its path stops there for as long as the player is near (bus-simulation.js: held by the street) and the traffic
+  queues behind it. The coverage drive stood behind such a queue on Børsgade for twenty minutes: a 31 at 536,476, its
+  lane offset right for the carriageway of November and its side now over the kerb kerb-fit.py had cut since. The
+  lanes had not been worked out again after any of the kerb, island and road-wall steps: 178 of the 431 paths had a
+  place a bus did not fit, 20.9 km in all. Now: the lanes worked out again (the model's road walls count, as in the
+  game), which left 425 m where the route line itself no longer fits; there the paths are cut (`cutAtMisfits`: clear
+  stretches of 60 m and more become paths of their own, 431 paths are 497, 688 m of path left out). The script ends
+  with a check the way the game checks (`misfits`: the whole body every metre and the sweep between): 0 places.
+  `--check` only checks. tests/bus-lanes.test.mjs: no pose of any path misfits. **Run it after any step that changes
+  the drawn carriageway** (kk-kerbs, kerb-fit, kk-islands, road-walls).
+  Open: on bus-only stretches kerb-fit.py has no car lane to tell the road side by and drew pavement across the
+  carriageway (Nørrebrogade at -1125,-985: kerb-fit-2070; -1266,-882: kerb-fit-1602; the places busleft finds with
+  no way either side). kerb-fit.py should count the bus route lines as traffic; that is a rerun of the ground steps.
+- **Reading a jam off the live game**: `openCityDrive.getState()` gives each car its `hold` (what the model says holds
+  it), `waiting` (s) and `knocked`, each bus `held` (s) and `why` ('street': it does not fit ahead; 'signal',
+  'traffic').
+- **`?bg`**: the world keeps going while the tab is hidden: a worker ticks 30 times a second (src/tick-worker.js: a
+  hidden page gets no animation frame and its own timers run once a second), nothing is drawn, nothing pauses, and
+  `openCityDrive.afterFrame` (if set) is called after each such step. For test drives that must not stop whenever
+  another tab is in front.
+- **The coverage driver** (kept outside the repo, pasted into the page) had three faults of its own, all found by
+  Daniel watching it: it pushed into queues (and so froze a bus it touched), it waited 75 s behind standing traffic,
+  and turning round it circled a point it could not reach. It now waits 14 s (a red light), goes round standing
+  traffic left or right, turns round forward-and-back, backs up when its target stays off the nose, and calls
+  anything under 20 m in 45 s a jam.
+
 **Review round 4 (2026-12-24): the map's edge, loose pieces, the lane's whole width.** Daniel, 12:11: "We need to
 cover ALL the map, modern and 1700s", "fix everything you see. No things like: Looked at and left", "Continue until
 done even if it takes 30 days". A coverage driver now runs in his browser (gtc-tools/autopilot2.js: every street

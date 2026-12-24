@@ -209,7 +209,7 @@ layoutFrame();
 const camera=new THREE.PerspectiveCamera(58,captureFrame.w/captureFrame.h,.25,1500);camera.layers.enable(1); // layer 1: mission beams and route ribbons (hidden in ?cinematic)
 let readyOpen;const readyGate=new Promise(r=>{readyOpen=r;}); // opens when the welcome card's button does: what the first street does not need loads behind it (two statues, Andersen in Nyhavn, the nisse)
 let inspectionCamera=null,cinematic=null,peopleLoading=false; // peopleLoading: the character models on their way (the trailer waits for them and their bakes)
-const CINEMATIC=/[?&]cinematic\b/.test(location.search),FIXED=CINEMATIC?+(new URLSearchParams(location.search).get('fixed'))||0:0;let fixedNow=0,fixedCall=false,frameNow=0,skipRender=false,holdDraw=0; /* ?cinematic&fixed=30: a capture script steps each shot frame by frame (1/30 s a frame) at full quality */if(CINEMATIC)try{for(const e of ['h','m'])sessionStorage.setItem('cph-paper-'+e,'1');}catch{} // no newspaper over the trailer
+const CINEMATIC=/[?&]cinematic\b/.test(location.search),FIXED=CINEMATIC?+(new URLSearchParams(location.search).get('fixed'))||0:0;let fixedNow=0,fixedCall=false,frameNow=0,skipRender=false,holdDraw=0;const BACKGROUND=/[?&]bg\b/.test(location.search);let bgCall=false; /* ?bg: the world keeps going while the tab is hidden (30 steps a second from a worker, nothing drawn, no pause), so a test drive is not held up whenever another tab is in front (2026-12-24; the tick is set up after openCityDrive, below) */ /* ?cinematic&fixed=30: a capture script steps each shot frame by frame (1/30 s a frame) at full quality */if(CINEMATIC)try{for(const e of ['h','m'])sessionStorage.setItem('cph-paper-'+e,'1');}catch{} // no newspaper over the trailer
 const trafficFrustum=new THREE.Frustum(),trafficProjection=new THREE.Matrix4(),trafficSphere=new THREE.Sphere(new THREE.Vector3(),4);
 const trafficInView=a=>{trafficSphere.center.set(a.x,1.5+groundAt(a.x,a.z),a.z);return trafficFrustum.intersectsSphere(trafficSphere);};
 const focus=new THREE.Vector3(0,0,85);
@@ -244,8 +244,8 @@ const gpuLostRecently=(()=>{try{return Date.now()-Number(localStorage.getItem('g
 const crashedLastStart=(()=>{try{const q=new URLSearchParams(location.search).has('quality'),t=Number(localStorage.getItem('boot-pending')||0);localStorage.setItem('boot-pending',String(Date.now()));return !q&&Date.now()-t<3*60e3;}catch{return false;}})();
 addEventListener('pagehide',()=>{try{localStorage.removeItem('boot-pending');}catch{}});
 const lowMemoryStart=gpuLostRecently||crashedLastStart;
-const PHONE=matchMedia('(pointer:coarse)').matches,SHARP=/[?&]sharp\b/.test(location.search),maxPixelRatio=Math.min(devicePixelRatio,PHONE&&SHARP?2:1.5) /* ?sharp on a phone: up to x2, a step at a time while the frame rate holds (the sharpener, below) */,resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,PHONE?1:.75),start:PHONE?1.25:undefined,downCooldown:PHONE?1:1.5,downAfter:PHONE?1.5:0}); /* phones begin at 1.25 and come down a step a second: at 1.5 Daniel's phone (Android, Brave) drew its first seconds at 20 fps (x1.38 in its ?fps line) */ /* phones: never below 1 (0.75 on a 2.6x screen was a blur) */
-const pacer=createFramePacer({enabled:PHONE&&!/[?&]fps60\b/.test(location.search)}); /* phones: the fastest even rate the game holds on this screen (60 or 30; on a 120 Hz screen 120, 60, 40 or 30), not a mix of frame lengths (frame-pacer.js) */
+const PHONE=matchMedia('(pointer:coarse)').matches,SHARP=/[?&]sharp\b/.test(location.search)||!PHONE&&!/[?&]nosharp\b/.test(location.search) /* computers: on unless ?nosharp (2026-12-24: a 60 Hz screen never shows a frame under 16.7 ms, so the resolution given up in the first heavy seconds never came back: Daniel's Mac sat at x0.75 on a x2 screen at a steady 60 fps) */,maxPixelRatio=Math.min(devicePixelRatio,PHONE&&SHARP?2:1.5) /* ?sharp on a phone: up to x2, a step at a time while the frame rate holds (the sharpener, below) */,resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,PHONE?1:.75),start:PHONE?1.25:undefined,downCooldown:PHONE?1:1.5,downAfter:PHONE?1.5:0}); /* phones begin at 1.25 and come down a step a second: at 1.5 Daniel's phone (Android, Brave) drew its first seconds at 20 fps (x1.38 in its ?fps line) */ /* phones: never below 1 (0.75 on a 2.6x screen was a blur) */
+const pacer=createFramePacer({enabled:PHONE&&!/[?&]fps60\b/.test(location.search),measure:!PHONE}); /* phones: the fastest even rate the game holds on this screen (60 or 30; on a 120 Hz screen 120, 60, 40 or 30), not a mix of frame lengths (frame-pacer.js) */
 // Back from another app or tab, turned on its side, or a menu just closed: the next seconds are the browser's own
 // (buffers and textures coming back, a resize, timers that all fire at once), and under the pause card the page is
 // drawn through a blur. None of that is the rate the streets run at. Until 2026-12-23 those frames counted: Daniel's
@@ -257,7 +257,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)settle();}
 // ?sharp: a phone holding its rate with room to spare gets its resolution back, a step at a time (adaptive-quality.js).
 // Asked for, not the default: it went live for an hour on 2026-12-16 while the pacer still held Daniel's phone at 40 fps
 // for other reasons, and whether a phone's graphics chip has the room is not known until one has shown its gpu time.
-const sharpener=createSharpener(resolution);
+const sharpener=createSharpener(resolution,PHONE?{}:{step:.125,giveUpAfter:4}); /* computers: the governor's own step (x0.75 to x1.5 in six), and a heavy street may cost a scale four times before it is left alone for the visit (each time the next try waits two minutes or more) */
 renderer.setPixelRatio(resolution.scale);
 if(FIXED){captureMode=true;resolution.lock(1);renderer.setPixelRatio(1);globalThis.__skyClock=()=>frameNow;} /* frame-by-frame capture: full quality at the window's size, clouds on the trailer's clock */
 renderer.setSize(captureFrame.w,captureFrame.h);
@@ -1274,8 +1274,8 @@ window.addEventListener('keydown',e=>{
  if(!started&&ready&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))start();
  if(!paused)keys.add(e.code);
 });
-window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code.startsWith('Meta'))keys.clear();});window.addEventListener('blur',()=>{keys.clear();if(!perfOverlay&&!CINEMATIC)setPaused(true);}); // ?perf: no pause on blur, so a screenshot tool can be opened mid-stall
-document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();setPaused(true);}}); // perf mode keeps the blur off, not this
+window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code.startsWith('Meta'))keys.clear();});window.addEventListener('blur',()=>{keys.clear();if(!perfOverlay&&!CINEMATIC&&!BACKGROUND)setPaused(true);}); // ?perf: no pause on blur, so a screenshot tool can be opened mid-stall
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!BACKGROUND){keys.clear();setPaused(true);}}); // perf mode keeps the blur off, not this
 // Hidden tab or locked phone: frames stop, so the engine hum, city bed and radio would play on at their last level.
 document.addEventListener('visibilitychange',()=>{if(document.hidden){audioContext?.suspend?.().catch?.(()=>{});radio?.update(10,{on:false});}else if(sound&&!(started&&paused))audioContext?.resume?.().catch?.(()=>{});}); /* back to a paused game: the context stays asleep until the key or tap that resumes play (below), so the engine and music frozen at their driving level do not blare under the pause card while they fade */
 // iOS suspends audio when the app is backgrounded or a call comes in ('interrupted'), and a context created outside a
@@ -1398,7 +1398,7 @@ function fillList(out,...lists){out.length=0;for(const l of lists)if(l)for(let i
 const kerbCarsNearUnits=out=>{out.length=0;if(parkedCars&&police)for(const u of police.units)if(!u.parked)parkedCars.near(u.x,u.z,8,out);return out;}; // the kerb-parked cars within 8 m of each police unit (all a step or a passing offset can reach): units passing a queue on the kerb side drove through them
 function frame(now){
  if(gameIsStopped())return;
- if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}if(started&&pacer.skip(now))return;} /* ?fixed: while a shot plays, only the capture script advances the world */frameNow=now;
+ if(!fixedCall){if(!bgCall)requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}if(!bgCall&&started&&pacer.skip(now))return;} /* ?fixed: while a shot plays, only the capture script advances the world */frameNow=now;
  const cpu0=performance.now(),frameMs=fixedCall?1000/FIXED:lastTime?now-lastTime:0;fpsMeter?.tick(frameMs);perfOverlay?.tick(frameMs,now);const steps=fixedCall?[1/FIXED]:simulationSteps(lastTime?(now-lastTime)/1000:0),dt=steps.reduce((a,b)=>a+b,0);if(!fixedCall)lastTime=now;
  // A saga card, treasure map or the journal is read with the world held (their timers, traffic, the car) and the keys let go.
  const reading=!!(cph?.blocking?.()&&!cinematic);if(reading!==wasReading){wasReading=reading;if(reading){keys.clear();keys.tilt=0;}}
@@ -1537,7 +1537,7 @@ function frame(now){
  marketScene?.update(now/1000,car);
  stationStreetLife?.update(car,ready&&!paused&&!mapOpen?dt:0);
  // Resize before drawing: changing the pixel ratio clears the canvas, which flashed a blank frame when done after.
- const counted=now>=settleUntil&&!paused&&!mapOpen; // not just back from elsewhere, and no menu over the picture (settle, above)
+ const counted=now>=settleUntil&&!paused&&!mapOpen&&!bgCall; // not just back from elsewhere, and no menu over the picture (settle, above)
  if(started&&!FIXED&&!overviewLanding&&counted){const was=pacer.slow;pacer.record(frameMs,dt);
   // A phone that has just fallen back from 60 fps to 30 gives something up for it, so that the next try at 60 can hold:
   // first the resolution, then the governor's next step. (Held at 30 the frame looks fast enough to both of them: an
@@ -1546,7 +1546,7 @@ function frame(now){
   // And the other way: at its full rate, on time and with the processor to spare, a sharper picture is tried.
   else if(SHARP&&!captureMode&&!paused&&!mapOpen&&!cinematic){const move=sharpener.update(dt,{calm:pacer.slow?0:pacer.calm,late:pacer.late,frames:pacer.frames,cpu:cpuShown/pacer.interval});if(move){if(move!=='settled')renderer.setPixelRatio(resolution.scale);pacer.forgive();}}}
  const fromAbove=overviewOn||overviewLanding; // the view from above and the flight down say nothing about how the streets run: no resolution or quality step is taken (or remembered) on their frames
- if(ready&&!FIXED&&!fromAbove&&counted&&resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs)))renderer.setPixelRatio(resolution.scale); // last frame's CPU time: CPU-bound frames keep their resolution
+ if(ready&&!FIXED&&!fromAbove&&counted){const was=resolution.scale;if(resolution.update(pacer.effective(frameMs),dt,pacer.effective(lastCpuMs))){renderer.setPixelRatio(resolution.scale);if(SHARP&&!PHONE&&resolution.scale<was)sharpener.failed(was);}} /* a computer's step down: the sharpener hears which scale was too much, so its next try waits */ // last frame's CPU time: CPU-bound frames keep their resolution
  if(ready&&!captureMode&&!FIXED&&!fromAbove&&counted&&governor.update(dt,resolution)){console.info('Quality step',governor.level,'to hold the frame rate');if(PHONE)rememberLevel();}
  look.update(dt,now/1000); // blends the active look and re-applies its sun offset after the shadow target above
  if(!overviewOn)farAt.value.set(camera.position.x,camera.position.z); // the stand-ins' hole is round the lens in play; from above realFromAbove sets it
@@ -1558,7 +1558,7 @@ function frame(now){
  // Behind the opaque title art (loading and the start card, until the art is set aside) a frame every 400 ms is enough:
  // it still compiles and uploads what appears, without drawing the whole city 60 times a second under a picture.
  const covered=bootArtEl&&document.body.classList.contains('booting')&&!bootArtEl.classList.contains('aside')&&!CINEMATIC;
- if(holdDraw>0)holdDraw--;else if(!skipRender&&!(covered&&now-coveredDrawAt<400)){coveredDrawAt=now;fpsMeter?.begin();if(overviewOn)overviewUnder(true);if(post)post.render(scene,camera);else renderer.render(scene,camera);if(overviewOn)overviewUnder(false);fpsMeter?.end();} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */
+ if(holdDraw>0)holdDraw--;else if(!skipRender&&!bgCall&&!(covered&&now-coveredDrawAt<400)){coveredDrawAt=now;fpsMeter?.begin();if(overviewOn)overviewUnder(true);if(post)post.render(scene,camera);else renderer.render(scene,camera);if(overviewOn)overviewUnder(false);fpsMeter?.end();} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */
  const cpu2=performance.now();lastCpuMs=cpu2-cpu0;cpuShown+=(lastCpuMs-cpuShown)*.05;
  if(perfOverlay)perfOverlay.split(cpu1-cpu0,cpu2-cpu1); // game code vs. render submission: CPU- or GPU-bound
 }
@@ -1887,6 +1887,7 @@ async function boot(){
    if(import.meta.env.DEV){window.openCityDrive.mobility=mobility;window.openCityDrive.travel=travel;window.openCityDrive.objects=world.objects;window.openCityDrive.npcScooters=npcScooters;} // tests: stage NPC cars for crash checks
    if(import.meta.env.DEV){window.openCityDrive.queues=()=>({uploads:uploads.size});window.__scene=scene;window.openCityDrive.cph=()=>cph;window.__renderer=renderer;window.openCityDrive.police=police;window.openCityDrive.tramSim=tramSim;window.openCityDrive.roadblock=roadblock;window.openCityDrive.car=()=>car;window.openCityDrive.mobileControls=mobileControls;window.openCityDrive.extensionStreamer=extensionStreamer;window.openCityDrive.streetLife=streetLife;window.openCityDrive.mobility=mobility;window.openCityDrive.travelRenderer=travelRenderer;} // tests: surge/arrest diagnostics, tram fleet A/B for frame-rate checks
    if(import.meta.env.DEV){window.openCityDrive.birds=birds;window.openCityDrive.impacts=impacts;window.openCityDrive.crowd=crowd;window.openCityDrive.detailPeople=()=>detailPeople;window.openCityDrive.squarePeople=()=>squarePeople;} // bird flocks: snapshot(), advance()
+   if(BACKGROUND)try{const tick=new Worker(new URL('./tick-worker.js',import.meta.url),{type:'module'});tick.onmessage=()=>{if(!document.hidden||!started||paused||gameIsStopped())return;bgCall=true;try{frame(performance.now());}finally{bgCall=false;}window.openCityDrive.afterFrame?.();};}catch{} /* ?bg: hidden, no animation frame comes; a worker's timer is not slowed down as a hidden page's own is. afterFrame: a test driver's own step, for the same reason */
    if(import.meta.env.DEV){window.openCityDrive.season=()=>seasonal;window.openCityDrive.world=()=>world;window.openCityDrive.buses=()=>buses;window.openCityDrive.carriage=()=>carriage;}if(import.meta.env.DEV)window.openCityDrive.scene=scene; // perf inspection: triangle/draw breakdown by object
    // Repeatable street-level debug viewpoints; absent from production builds.
    if(import.meta.env.DEV)window.openCityDrive.inspectView=({x,z,heading=0})=>{
