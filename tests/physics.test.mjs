@@ -67,6 +67,17 @@ test('water blocks driving but mapped bridges are driveable',()=>{
  car=makeCar(0,0);car.speed=20;const bridge=driveStep(car,new Set(['KeyW']),.2,world([],water,[rect(-3,-100,6,110)]));assert.equal(bridge.collision,null);assert(car.z<-3);
 });
 test('two-kilometre boundary blocks exit',()=>{const car=makeCar(0,-RADIUS+5);car.speed=30;const result=driveStep(car,new Set(['KeyW']),.2,world());assert.equal(result.collision,'boundary');assert(Math.hypot(car.x,car.z)<RADIUS);});
+// The edge stops a car 3 m inside it. R near the edge set the car on a lane spot closer than that (2026-12-24, at
+// 2044,-808 on Krudtløbsvej and twice more on a drive of the live game): every step, forwards or back, was "out", and
+// the car stood for good. It may drive back in now, and R keeps EDGE_ROOM from the edge.
+test('a car standing past the edge margin can drive back in, not further out',()=>{
+ const out=makeCar(0,-RADIUS+1),r=driveStep(out,new Set(['KeyW']),.2,world());assert.equal(r.collision,'boundary');assert.equal(out.z,-RADIUS+1,'further out: still stopped');
+ const back=makeCar(0,-RADIUS+1);back.heading=Math.PI;for(let i=0;i<30;i++)driveStep(back,new Set(['KeyW']),.1,world());assert.ok(back.z>-RADIUS+4,`turned round, it drives in (z ${back.z.toFixed(1)})`);
+ const rev=makeCar(0,-RADIUS+1);for(let i=0;i<30;i++)driveStep(rev,new Set(['KeyS']),.1,world());assert.ok(rev.z>-RADIUS+3,`and backs in (z ${rev.z.toFixed(1)})`);
+ let again=null;Object.assign(back,{heading:0,speed:30});for(let i=0;i<20&&!again;i++)again=driveStep(back,new Set(['KeyW']),.2,world()).collision;assert.equal(again,'boundary','once inside, the edge holds as before');assert.ok(Math.hypot(back.x,back.z)<=RADIUS-3+1e-6);
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(main,/accept:q=>insidePlayable\(q\.x,q\.z,EDGE_ROOM\)&&/,'the reset and the picked start keep room from the edge');assert.match(main,/const EDGE_ROOM=12;/);
+});
 test('car collision samples rotate with the rendered car',()=>{const car=makeCar(0,0,Math.PI/2);const front=carSamples(car)[5];assert(front[0]<-2);assert(Math.abs(front[1])<1e-8);});
 test('handbrake stops a moving car and reverse works',()=>{const car=makeCar(0,0);car.speed=15;for(let i=0;i<80;i++)driveStep(car,new Set(['Space']),1/60,world());assert.equal(car.speed,0);for(let i=0;i<60;i++)driveStep(car,new Set(['KeyS']),1/60,world());assert(car.speed<0);});
 test('all bundled meshes exist and every actual landmark spawns clear of buildings and water',()=>{

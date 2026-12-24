@@ -105,6 +105,9 @@ python3 scripts/kk-demolished.py --again copenhagen  # last, today only: model h
 python3 scripts/building-trim.py copenhagen           # then the stray roof sheets of the houses named in it (below);
 python3 scripts/building-annexes.py copenhagen        # small pieces built onto a house take its colours (annexes.json), low boxes with no
                                                     # collision join duplicates.json (2026-12-23, below); before road-walls and indoor-items
+node scripts/building-floaters.mjs copenhagen --write  # after building-annexes and any terrain step: the model's own loose pieces
+                                                    # hanging in the air (a roof triangle, a box over the railway cutting) join
+                                                    # duplicates.json and lose their collision footprint (review round 4 below)
 node scripts/road-walls.mjs copenhagen && node scripts/indoor-items.mjs copenhagen && python3 scripts/surface-fill.py copenhagen
 python3 scripts/kk-kerbs.py <kk data dir>/wfs copenhagen     # last, today only, and again after any surface-dissolve.mjs: the
                                                     # carriageways out to the city's kerb lines (k101 vejkant, below); then
@@ -462,6 +465,35 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Review round 4 (2026-12-24): the map's edge, loose pieces, the lane's whole width.** Daniel, 12:11: "We need to
+cover ALL the map, modern and 1700s", "fix everything you see. No things like: Looked at and left", "Continue until
+done even if it takes 30 days". A coverage driver now runs in his browser (gtc-tools/autopilot2.js: every street
+once, nearest undriven first; 197 km of through streets inside the playable circle on today's map, 46 km in 1760).
+- **A car at the map's edge stood for good.** The playable area is a circle (city.radius, 2,200 m); physics.js stops
+  the car 3 m inside it. R (`recoverCar`, main.js `clearLaneSpot`) picked a clear lane spot with no look at the edge,
+  so a car that pressed R near it was set down inside those 3 m, where every step, forwards or back, counted as
+  driving out: pedal down, speed 0, and R gave the same spot again. Hit three times on drives of the live game
+  (2044,-808 on Krudtløbsvej; 2164,-377; -439,2154 on Islands Brygge, the "trap" of rounds 1 and 2). Now a car past
+  the margin may move wherever that brings it nearer the middle, and a reset or a picked start keeps `EDGE_ROOM`
+  (12 m) from the edge.
+- **Loose pieces of the model in the air** (scripts/building-floaters.mjs, new): four of the model's own pieces hung
+  with nothing under them (a roof triangle 16 m up in a block at -1384,-571; a 6.5 m box 4 m over the railway cutting
+  at -511,1058; a beacon over the sea; a box on a wall). They join duplicates.json, lose their footprints in
+  kk-footprints.json (cut out as text) and two leave annexes.json. Two hanging pieces that are mapped buildings (a
+  footbridge between two houses at 1155,-2638 and a canopy at 1234,-2665, both 700 m outside the playable circle) are
+  as built and stay.
+- **Streets level over the lane's whole width** (terrain-lanes.mjs `WIDE`, `RAMP` 15): the first version levelled the
+  wheel track; a car a metre off the lane's line still sat 4 to 5 degrees tilted along the rampart. By the lane's
+  width 8.45 km leaned; two passes level 13,900 samples and leave 4.13 km (beside water and between houses).
+- **lane-ground.mjs is the last word on how a street runs along**: every bend counts now (not only those the load
+  steps made), a lane is smoothed together with the lanes it meets most nearly straight on (`NEXT`), and a causeway's
+  unraised middle between two raised ends is filled first (`GAP`, `GAP_UP`: 86 samples; Refshaleøen's is level within
+  0.2 m, it was a 1.4 m pit and then a 0.65 m dip). As loaded: kinks of 5 degrees and more 8 (182 before round 3),
+  6 degrees and steeper 0.46 km (0.94), lean of 4 degrees and more on the wheel track 0.1 km in 11 places.
+- Left for the next rounds: lanes steeper than 6 degrees (0.46 km: ramps on buildings at -443,1248, the side street
+  up to Torvegade at 731,631, Dybbølsbro's ramps), the kinks at 694,574 and 730,631, -513,-1288, 1488,-1736,
+  -1119,1664, 1214,-1106.
 
 **Review round 3 (2026-12-24): the bumps were the game's own.** terrain.pack is smooth along the traffic lanes: 4
 kinks of 5 degrees and more between two 2.5 m steps on 710 km of lane (gtc-tools/pitchscan.mjs). The ground the car

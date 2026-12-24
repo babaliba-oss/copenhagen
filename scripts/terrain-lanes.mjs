@@ -6,13 +6,20 @@
 // leaves what is across it as measured.
 //
 // Every traffic lane (mobility.json roads, at its lane offset as the cars drive it) is walked in 1.5 m steps, and
-// where the ground across the car's track (1.7 m) leans TILT degrees or more, the street is benched into the slope:
-// within the lane's width of the street's middle line the ground takes the middle line's own height (smoothed over
-// 9 m along it), fading out over FADE m to the sides and RAMP m along the lane before and after. Both directions of a
-// street share the middle line, so the whole street comes out level. Not where the lane is over mapped water (a
-// bridge: the game lays the deck), and no sample under mapped water is touched. Run it twice (the second pass takes
-// what the blending left: 4.4 km of leaning lane, then 1.1, then 0.9), and terrain-pits.mjs after it (a cut can close
-// a hollow).
+// where the ground across the car's track (1.7 m), or from the lane's line to either edge of the lane (WIDE m),
+// leans TILT degrees or more, the street is benched into the slope: within the lane's width and 0.6 m of kerb of the
+// street's middle line the ground takes the middle line's own height (smoothed over 9 m along it), fading out over
+// FADE m to the sides and RAMP m along the lane before and after. Both directions of a street share the middle
+// line, so the whole street comes out level. Not where the lane is over mapped water (a bridge: the game lays the
+// deck), and no sample under mapped water is touched. Run it twice, and terrain-pits.mjs after it (a cut can close a
+// hollow), then lane-ground.mjs (the height file's checksum changes, and it smooths the bends a levelled stretch
+// leaves where it begins).
+// The lane's edges count since 2026-12-24, round 4: the first version looked at the wheel track only and benched 2.9 m
+// to each side, and a car a metre off the lane's line still sat 4 to 5 degrees tilted along the rampart (its outer
+// wheels on the bank, measured on a drive of the live game). By the wider measure 8.45 km of lane leaned, 4.13 km
+// after two passes (what is left lies beside water, where the game levels the banks at load, or between houses).
+// RAMP went from 6 to 15 m with it: a short run-in bent the lane where the bench began (13 kinks of 5 degrees in the
+// height file with 6 m, 10 with 15; lane-ground.mjs takes the rest).
 //
 //   node scripts/terrain-lanes.mjs copenhagen [--write]     (after terrain-pits.mjs; then terrain-pits.mjs again, road-walls.mjs)
 import fs from 'node:fs';import zlib from 'node:zlib';
@@ -20,7 +27,7 @@ import {decodeTerrain,encodeTerrain} from '../src/terrain.js';
 import {expandCity} from '../src/city-pack.js';
 import {inWaterPolygons,SpatialIndex} from '../src/geo.js';
 const args=process.argv.slice(2).filter(a=>!a.startsWith('--')),city=args[0]||'copenhagen',WRITE=process.argv.includes('--write');
-export const TILT=3,TRACK=.85,STEP=1.5,FADE=3.5,RAMP=6,MOST=1.5,BY_HOUSE=.25;
+export const TILT=3,TRACK=.85,WIDE=1.6,STEP=1.5,FADE=3.5,RAMP=15,MOST=1.5,BY_HOUSE=.25;
 const root=`public/cities/${city}/`;let raw=fs.readFileSync(root+'terrain.pack');const zipped=raw[0]===0x1f&&raw[1]===0x8b;if(zipped)raw=zlib.gunzipSync(raw);
 const t=decodeTerrain(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)),n=t.size,g=t.ground,N=n*n,first=Float32Array.from(g);
 const wet=i=>(t.water&&!Number.isNaN(t.water[i]))||(t.lake&&!Number.isNaN(t.lake[i]));
@@ -31,11 +38,11 @@ const num=new Float32Array(N),den=new Float32Array(N),most=new Float32Array(N);l
 for(const e of edges){const p=e.points,S=[]; // samples along the street's middle line: [x, z, dx, dz]
  for(let i=0;i+1<p.length;i++){const [ax,az]=p[i],[bx,bz]=p[i+1],l=Math.hypot(bx-ax,bz-az);if(l<.3)continue;const dx=(bx-ax)/l,dz=(bz-az)/l,k=Math.max(1,Math.round(l/STEP));for(let q=0;q<k;q++){const f=(q+.5)/k;S.push([ax+(bx-ax)*f,az+(bz-az)*f,dx,dz]);}}
  if(S.length<3)continue;walked+=S.length;
- const lean=S.map(([x,z,dx,dz])=>{const lx=x-dz*e.lane,lz=z+dx*e.lane;if(Math.abs(lx)>t.extent-9||Math.abs(lz)>t.extent-9||inWaterPolygons(data.water,lx,lz)||inWaterPolygons(data.water,x,z))return 0;return Math.abs(at(lx+dz*TRACK,lz-dx*TRACK)-at(lx-dz*TRACK,lz+dx*TRACK))/(2*TRACK)>=tan?1:0;});
+ const lean=S.map(([x,z,dx,dz])=>{const lx=x-dz*e.lane,lz=z+dx*e.lane;if(Math.abs(lx)>t.extent-9||Math.abs(lz)>t.extent-9||inWaterPolygons(data.water,lx,lz)||inWaterPolygons(data.water,x,z))return 0;const mid=at(lx,lz);return Math.abs(at(lx+dz*TRACK,lz-dx*TRACK)-at(lx-dz*TRACK,lz+dx*TRACK))/(2*TRACK)>=tan||Math.abs(at(lx+dz*WIDE,lz-dx*WIDE)-mid)/WIDE>=tan||Math.abs(at(lx-dz*WIDE,lz+dx*WIDE)-mid)/WIDE>=tan?1:0;});
  if(!lean.some(Boolean))continue;runs++;leaning+=lean.reduce((s,v)=>s+v,0);
  const reach=Math.ceil(RAMP/STEP),along=S.map((_,k)=>{let w=0;for(let j=Math.max(0,k-reach);j<=Math.min(S.length-1,k+reach);j++)if(lean[j])w=Math.max(w,1-Math.abs(k-j)*STEP/RAMP);return w;});
  const mid=S.map(([x,z])=>at(x,z)),level=mid.map((_,k)=>{let s=0,c=0;for(let j=Math.max(0,k-3);j<=Math.min(S.length-1,k+3);j++){s+=mid[j];c++;}return s/c;});
- const full=Math.max(2.6,Math.abs(e.lane)+1.3),R=full+FADE; // 2.6 m: every sample of the cell the line runs through
+ const full=Math.max(2.6,Math.abs(e.lane)+WIDE+.6),R=full+FADE; // 2.6 m: every sample of the cell the line runs through; the lane's own width and 0.6 m of kerb
  for(let k=0;k<S.length;k++){if(!along[k])continue;const [x,z]=S[k];if(inWaterPolygons(data.water,x,z))continue;
   const c0=Math.max(0,Math.floor((x-R+t.extent)/t.cell)),c1=Math.min(n-1,Math.ceil((x+R+t.extent)/t.cell)),r0=Math.max(0,Math.floor((z-R+t.extent)/t.cell)),r1=Math.min(n-1,Math.ceil((z+R+t.extent)/t.cell));
   for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const d=Math.hypot(-t.extent+c*t.cell-x,-t.extent+r*t.cell-z);if(d>=R)continue;const i=r*n+c;if(wet(i))continue;

@@ -105,7 +105,9 @@ export function driveStep(car,keys,dt,world) {
  let collision=null,scrape=0;
  for(let i=0;i<steps;i++){
    const nx=car.x-Math.sin(car.heading)*travel/steps,nz=car.z-Math.cos(car.heading)*travel/steps;
-   if(!insidePlayable(nx,nz,3)){collision='boundary';break;}
+   // The map's edge stops a car that drives out. One that already stands past it (set there by a reset or a start
+   // before 2026-12-24: every step of it was "out", forwards and back, and it stood for good) may drive back in.
+   if(!insidePlayable(nx,nz,3)&&(insidePlayable(car.x,car.z,3)||hypot(nx,nz)>=hypot(car.x,car.z))){collision='boundary';break;}
    const from={...car,heading:i?car.heading:oldHeading};let item=null;
    const hit=next=>{const samples=carSamples(next,next.x,next.z,STEP_SAMPLES);item=world.objects?.blocksStep(from,next)||null;
     let inside=false;for(const p of samples)if(collisionBuildings.at(p[0],p[1])){inside=true;break;}
