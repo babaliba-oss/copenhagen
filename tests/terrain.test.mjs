@@ -402,3 +402,18 @@ test('small closed pits in today\'s ground are filled: the hairpin on Applebys P
  const out=execFileSync('node',['scripts/terrain-pits.mjs','copenhagen'],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
  assert.match(out,/filled: 0 pits/);assert.match(out,/under houses and \d+ park hollows stay/);
 });
+
+// Streets on a slope's flank leaned the car: 4.37 km of lane had the ground 3 degrees and more off level across the
+// car's track (10.7 degrees measured on a drive along the foot of Christianshavns Vold, 2026-12-24).
+// scripts/terrain-lanes.mjs benches them level, run twice: under a kilometre is left (lanes beside water, steep junctions).
+test('streets that leaned sideways are level across',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const out=execFileSync('node',['scripts/terrain-lanes.mjs','copenhagen'],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
+ const km=+out.match(/leaning 3 degrees or more: ([\d.]+) km/)[1];assert.ok(km<1.2,`${km} km of lane still leans 3 degrees or more (4.37 before)`);
+ const {decodeTerrain,setTerrain,groundAt}=await import('../src/terrain.js'),{readFileSync}=await import('node:fs'),{gunzipSync}=await import('node:zlib');
+ let raw=readFileSync(new URL('../public/cities/copenhagen/terrain.pack',import.meta.url));if(raw[0]===0x1f)raw=gunzipSync(raw);
+ setTerrain(decodeTerrain(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)));
+ // the street along the rampart (lane 16856, from 1010,1079 to 919,1109): its south lane's wheel tracks at 945 east
+ const lean=Math.abs(groundAt(945,1103)-groundAt(945,1101.3))/1.7;setTerrain(null);
+ assert.ok(lean<Math.tan(3*Math.PI/180),`the south lane by the rampart leans ${(Math.atan(lean)*57.3).toFixed(1)} degrees`);
+});

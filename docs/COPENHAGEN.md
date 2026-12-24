@@ -18,6 +18,8 @@ python3 scripts/kk-collision.py copenhagen        # footprints for the model's o
                                                   # added to the collision set at load, so the car stops at them
 node scripts/terrain-pits.mjs copenhagen --write  # after city:terrain: small closed pits (car-park ramps, sunken yards) filled level;
                                                   # road-walls.mjs after it (walls that now reach the ground)
+node scripts/terrain-lanes.mjs copenhagen --write # twice, after terrain-pits: streets that lean sideways benched level across;
+                                                  # then terrain-pits.mjs once more (should fill nothing) and road-walls.mjs
 node scripts/road-walls.mjs copenhagen            # after kk-collision and collision-trim: the model's walls standing on
                                                   # the roads as solid strips (road-walls.json); traffic routes round them
 node scripts/surface-dissolve.mjs copenhagen      # street surfaces layered by road class, trimmed at the water; cycle
@@ -455,6 +457,17 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Review round 2 (2026-12-24): streets that lean.** A drive on the live site in Daniel's browser (an autopilot on the
+traffic lanes, logging the car's roll and pitch) had the car leaning 5 to 10.7 degrees along the foot of
+Christianshavns Vold: the street lies on the rampart's flank in the height field. A scan of every lane
+(gtc-tools/crossfall.mjs) found the ground 3 degrees and more off level across the car's track on 4.37 km, 4 degrees
+and more on 2.2 km in 197 places. New step scripts/terrain-lanes.mjs (see its header) benches those streets level
+across, both directions on the street's middle line: 6,595 samples in two passes (5.9 ha, mean 0.11 m, most 0.84 m),
+held to 0.25 m beside a house (50 samples: the walls' feet reach 0.3 m into the ground they were built on). Left: 4
+degrees and more on 0.2 km in 26 places, lanes beside water (the game levels the banks at load) and a few steep
+junctions. Not solved: Langebro's Amager end (267..348, 1108..1192), where the bridge ramp, the rampart and the low
+street between them are one height field: the car pitches 7 to 10 degrees there.
 
 **"yes" to the two left open, and "keep reviewing" (2026-12-24).**
 - **Traffic islands under 4 m2 are left out** (kk-islands.py `SMALL`): 340 of 836 pieces, 793 of 22,621 m2. 496
