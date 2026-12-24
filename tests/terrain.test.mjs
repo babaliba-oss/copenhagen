@@ -365,6 +365,30 @@ test('paving over the mapped water is dropped, but not on a bridge deck (the dec
  setTerrain(null);
 });
 
+test('a traffic island lies clear over the carriageway it is drawn on, and the shader still reads its layer',async()=>{
+ // The island at 7.09 cm and the road at 7 cm are draped triangle by triangle, each to within 3 cm of the ground, so on a
+ // cambered street the asphalt came up through the island's paving along its triangles' edges (Daniel, 2026-12-24: an
+ // island at -710,636 with asphalt inside its kerb, cut off on a slant).
+ const {buildSurfaceTile,liftIslands,ISLAND_Y,ISLAND_LIFT}=await import('../src/surface-tiles.js');
+ const tri=(a,b,c,y,col)=>[a,b,c].flatMap(([x,z])=>[x,y,z,...col]);
+ const tile=()=>new Float32Array([...tri([-20,-20],[20,-20],[20,20],.07,[.3,.33,.32]),...tri([-20,-20],[20,20],[-20,20],.07,[.3,.33,.32]),...tri([-3,-9],[4,-2],[-1,8],ISLAND_Y,[.58,.55,.5])]);
+ for(const [name,fn] of [['a cambered street',(x,z)=>.0008*x*x+.03*z],['rolling ground',(x,z)=>Math.sin(x/9)*.3+z*.02]]){
+  setTerrain(field(fn));
+  const g=buildSurfaceTile(tile(),[],[]),p=g.attributes.position,t=g.attributes.terrainY,ix=g.index?.array,n=ix?ix.length:p.count,tris=[];let islands=0,roads=0;
+  for(let i=0;i<p.count;i++){const layer=p.getY(i)-t.getX(i),over=p.getY(i)-groundAt(p.getX(i),p.getZ(i));
+   if(Math.abs(layer-ISLAND_Y)<3e-5){islands++;assert.ok(Math.abs(over-ISLAND_Y-ISLAND_LIFT)<1e-4,`${name}: an island's vertex ${over}`);}
+   else{roads++;assert.ok(Math.abs(layer-.07)<3e-5&&Math.abs(over-.07)<1e-4,`${name}: a road's vertex ${over}`);}}
+  assert.ok(islands>=3&&roads>=6,`${islands} island and ${roads} road vertices`);
+  // the island's surface against the road's under it, every 25 cm: before, the road stood up to 1.8 cm over it
+  for(let i=0;i<n;i+=3)tris.push([0,1,2].map(k=>{const j=ix?ix[i+k]:i+k;return [p.getX(j),p.getY(j),p.getZ(j),Math.abs(p.getY(j)-t.getX(j)-ISLAND_Y)<3e-5];}));
+  const at=(island,x,z)=>{for(const [a,b,c] of tris){if(a[3]!==island)continue;const d=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2]);if(Math.abs(d)<1e-12)continue;const u=((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/d,v=((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/d;if(u>=-1e-9&&v>=-1e-9&&u+v<=1+1e-9)return u*a[1]+v*b[1]+(1-u-v)*c[1];}return null;};
+  let low=Infinity,samples=0;for(let x=-3;x<=4;x+=.25)for(let z=-9;z<=8;z+=.25){const i=at(true,x,z),r=at(false,x,z);if(i===null||r===null)continue;samples++;low=Math.min(low,i-r);}
+  assert.ok(samples>400&&low>.01,`${name}: the island is ${(low*100).toFixed(1)} cm over the road at the least`);assert.ok(low-ISLAND_LIFT<0,`${name}: without the lift the road came through (${((low-ISLAND_LIFT)*100).toFixed(1)} cm)`);
+ }
+ setTerrain(null);const flat=new THREE.BufferGeometry();flat.setAttribute('position',new THREE.BufferAttribute(new Float32Array([0,ISLAND_Y,0, 1,ISLAND_Y,0, 0,ISLAND_Y,1]),3));
+ assert.equal(liftIslands(flat).attributes.position.getY(0),Math.fround(ISLAND_Y),'a city with no terrain: nothing to lift');
+});
+
 test('shallow terrain ground: under the field everywhere, 8 cm below it where flat, deep where something is sunk under the streets',async()=>{
  const {createTerrainGround,groundSag}=await import('../src/terrain-mesh.js');
  // a bowl and a ridge on 3 m samples, drawn on a 10 m grid: the grid's triangles bulge above the concave parts

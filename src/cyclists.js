@@ -83,5 +83,6 @@ export function createCyclistRenderer(scene,sim){
   riders.end();baked?.end();
  },
  // the characters on the bikes (skinned-people.js createBakedPeople, set 'ride'); the procedural rider where they cannot be
- setBaked(people){if(baked)group.remove(baked.group);baked=people;if(people)group.add(people.group);}};
+ setBaked(people){if(baked)group.remove(baked.group);baked=people;if(people)group.add(people.group);},
+ dress(lookOf){actors.forEach((a,i)=>{const l=lookOf(a,i);if(l)looks[i]=l;});}}; // a fallen or far rider is the plain figure: dressed as the character on the bike (copenhagen/people-looks.js)
 }

@@ -27,7 +27,8 @@ test('the low boxes with no collision are not drawn, and the list the game had i
  const before=190;assert.ok(dups.length>before+400&&dups.length<before+800,`${dups.length} parts not drawn`);
  assert.equal(new Set(dups).size,dups.length,'each once');
  const hanging=new Set(['buildings3d/205.pack:474','buildings3d/320.pack:129','buildings3d/684.pack:0','buildings3d/85.pack:3183']); // after them: the loose pieces in the air (scripts/building-floaters.mjs, tests/building-floaters.test.mjs)
- const added=dups.slice(before).filter(k=>!hanging.has(k));assert.deepEqual(added,[...added].sort(),'the added ones after the old list');assert.deepEqual(dups.slice(before+added.length),[...hanging].sort(),'and the hanging pieces after those');
+ const slivers=['buildings3d/284.pack:12426','buildings3d/388.pack:3516','buildings3d/501.pack:1248']; // and last the pieces made of thin slabs (scripts/building-slivers.mjs, tests/building-slivers.test.mjs)
+ const added=dups.slice(before).filter(k=>!hanging.has(k)&&!slivers.includes(k));assert.deepEqual(added,[...added].sort(),'the added ones after the old list');assert.deepEqual(dups.slice(before+added.length),[...[...hanging].sort(),...slivers],'and the hanging pieces after those, then the thin slabs');
  const box=keyOf('kk--141--1328');assert.ok(box&&dups.includes(box),'the red box on the end house of the Potato Rows, by Øster Søgade');
  const feet=new Set(read('kk-footprints.json').map(f=>f.id)),city=JSON.parse(gunzipSync(readFileSync(new URL('city.pack',dir))));
  for(const b of city.buildings)if(String(b.id).startsWith('model-'))feet.add(String(b.id).replace(/^model-(.*)-\d+$/,'$1'));

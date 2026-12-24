@@ -17,6 +17,14 @@ test('a cyclist in sight rides on through the junction at the end of its route i
  assert.equal(jumps,0);
  assert.ok(sim.riders.every(r=>r.route&&r.route.length<=12),'routes are trimmed as they grow');
 });
+test('a rider rides on over a stub of a street inside a junction, it does not stand at the end of its own for good',()=>{
+ // a street, a 1.6 m stub between two nodes of the junction, the street beyond: the stub is the only way on
+ const n=[[0,0],[100,0],[101.6,0],[200,0]],e=[[0,1],[1,2],[2,3]].map(([a,b])=>({from:a,to:b,points:[n[a],n[b]],lane:1.7}));
+ const sim=new CityCyclists(prepareGraph({nodes:n,edges:e}),world,2,()=>.5),player={x:100,z:-40,heading:Math.PI};sim.visibilityTest=()=>true;
+ const G=sim.roads.edges;sim.riders.forEach((r,k)=>{Object.assign(r,{route:[G[0]],leg:0,s:60-k*12,speed:r.cruise,link:null,wait:0,x:60-k*12,z:0});});
+ for(let i=0;i<30*40;i++)sim.step(1/30,player);
+ for(const r of sim.riders)assert.ok(r.x>150,`the rider is on the street beyond the junction (x ${r.x.toFixed(1)}, it stood at 100)`);
+});
 test('out of sight, a finished rider is re-spawned',()=>{
  const sim=new CityCyclists(prepareGraph({nodes,edges}),world,1,()=>.5),player={x:50,z:-150,heading:Math.PI};
  sim.visibilityTest=()=>false;assert.ok(sim.spawn(sim.riders[0],{x:50,z:-60}));const r=sim.riders[0];r.route=[r.route[0]];r.s=r.route[0].length-.01;r.x=r.z=50;

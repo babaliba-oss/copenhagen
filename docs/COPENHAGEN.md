@@ -108,6 +108,8 @@ python3 scripts/building-annexes.py copenhagen        # small pieces built onto 
 node scripts/building-floaters.mjs copenhagen --write  # after building-annexes and any terrain step: the model's own loose pieces
                                                     # hanging in the air (a roof triangle, a box over the railway cutting) join
                                                     # duplicates.json and lose their collision footprint (review round 4 below)
+node scripts/building-slivers.mjs copenhagen --write   # after building-floaters: the model's own pieces made of thin tall slabs
+                                                    # (a stair modelled step by step, loose needles) likewise (review round 11 below)
 node scripts/road-walls.mjs copenhagen && node scripts/indoor-items.mjs copenhagen && python3 scripts/surface-fill.py copenhagen
 python3 scripts/kk-kerbs.py <kk data dir>/wfs copenhagen     # last, today only, and again after any surface-dissolve.mjs: the
                                                     # carriageways out to the city's kerb lines (k101 vejkant, below); then
@@ -465,6 +467,33 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Review round 11 (2026-12-24, evening): what Daniel saw while the car drove itself.**
+- **A traffic island shows its paving** (surface-tiles.js `liftIslands`). In the surface tiles an island lies 0.9 mm over
+  the carriageway (kk-islands.py: inside the road band, where the ground shader paves it). Both are draped over the
+  terrain triangle by triangle, each to within 3 cm of it, so on a cambered street the asphalt came up through the
+  paving along its own triangles' edges: the island at -710,636 had asphalt inside its kerb for 3 m from its nose, cut
+  off on a slant; a 47 m2 one at -582,-1557 was all asphalt; a large one at -280,-1227 was dark jagged patches. After
+  draping, an island's vertices are set `ISLAND_LIFT` 4 cm higher and their `terrainY` with them, so the shader still
+  reads 7.09 cm. Its kerbstones (16 cm) ring it. 21,800 m2 of island paving in the tiles.
+- **Riders ride on through a junction** (copenhagen/city-cyclists.js `extend`). A rider's way on was a street over 4 m
+  long. Where a junction offers only a stub (1.6 m between two of its nodes) there was none: the rider stood at the
+  end of its street for as long as the camera saw it, and the next one stood on the same spot. Ten stood on one point
+  in the junction at -602,-1513 with the traffic locked up round them. 77 street ends in the playable area were such
+  dead ends. A stub is now the way on when it is the only one.
+- **One walker, one look** (copenhagen/people-looks.js `lookLike`; street-life.js and cyclists.js `dress`). The walkers
+  nearest the camera are character models; one who runs, falls, talks or is far off is the plain figure, whose sex,
+  hair and clothes came from a draw of its own: a woman who ran from the car turned into a man as she set off. The
+  plain figure is now dressed as the walker's character (the models' own colours, `MODEL_LOOKS`), riders too. The near
+  and the far crowd also pick the same character on the last quality step (main.js `pick`: both wrap at
+  `PEOPLE_RANGE.kinds`; the near ones did not).
+- **Three pieces of the model that are no building are not drawn** (scripts/building-slivers.mjs, new). The model has
+  a stair modelled step by step along the west end of Sølvgades Kaserne (kk-190--834: 66 slabs 20 cm wide and 8.7 m
+  tall); the game drew it as a paper-thin yellow brick house with a door and windows. The script finds the model's own
+  parts (no mapped footprint) whose walls are mostly thin tall slabs standing one behind the other: that one and two
+  sets of loose needles up to 20 m tall (kk--603--1197, kk-941-566). They join duplicates.json, their fitted
+  footprints are switched off in collision-trim.json and their camera walls cut out of kk-footprints.json. Mapped
+  buildings with pilasters, round towers and barrel-roofed sheds have thin faces too and stay.
 
 **Review round 10 (2026-12-24): a wreck is turned back into its lane.**
 - Round 9 let cars go round a wreck that cannot pull back into its lane; on a one-lane street there is no way round,

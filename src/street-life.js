@@ -108,7 +108,9 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
  }
  append();
  let skinned=null,baked=null; // the nearest walkers as rigged characters, the rest out to ~130 m baked (skinned-people.js), once their models load
- return {group,traffic,append,staticCounts:()=>({...counts,signals:signalObjects.length}),setSkinned(crowd){if(skinned){group.remove(skinned.group);skinned.dispose();}skinned=crowd;if(crowd)group.add(crowd.group);},setBaked(crowd){if(baked){group.remove(baked.group);baked.dispose();}baked=crowd;if(crowd)group.add(crowd.group);},update(dt,player){
+ return {group,traffic,append,staticCounts:()=>({...counts,signals:signalObjects.length}),
+  dress(lookOf){for(let i=0;i<count;i++){const l=lookOf(mobility.people[i],i);if(l)looks[i]=l;}}, // each walker's plain figure as its character model (copenhagen/people-looks.js)
+  setSkinned(crowd){if(skinned){group.remove(skinned.group);skinned.dispose();}skinned=crowd;if(crowd)group.add(crowd.group);},setBaked(crowd){if(baked){group.remove(baked.group);baked.dispose();}baked=crowd;if(crowd)group.add(crowd.group);},update(dt,player){
   traffic.update(dt,player);for(const kerbs of kerbGroups)kerbs.userData.update(player);
   const near=skinned?skinned.update(dt,player,mobility.people,looks):null;
   const crowd=baked?baked.update(dt,player,mobility.people,looks,near):null;

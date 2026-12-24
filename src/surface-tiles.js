@@ -33,13 +33,26 @@ export function underRaisedDecks(floats,raised){
   if(src<0)continue;keep.push(i);for(let k=0;k<18;k+=6){floats[i+k+3]=floats[src+3];floats[i+k+4]=floats[src+4];floats[i+k+5]=floats[src+5];}}
  if(keep.length===under.length)return floats;const kept=new Set(keep),res=new Float32Array(floats.length-(under.length-keep.length)*18);let o=0;for(let i=0;i<floats.length;i+=18)if(!set.has(i)||kept.has(i)){res.set(floats.subarray(i,i+18),o);o+=18;}return res;
 }
+// The traffic islands lie 0.9 mm over the carriageway (scripts/kk-islands.py Y: inside the road band, where the ground
+// shader draws pale as small setts). Both are draped over the terrain triangle by triangle, each to within 3 cm of it
+// (drapeGeometry's tolerance), so the asphalt came up through an island's paving along its own triangles' edges: the
+// island at -710,636 had asphalt inside its kerb for 3 m from its nose, cut off on a slant (Daniel, 2026-12-24).
+// An island's vertices are set ISLAND_LIFT higher, and their `terrainY` with them: the shader, which reads the layer as
+// position.y - terrainY, still finds 7.09 cm. Kerbstones ring an island, so its edge does not show.
+export const ISLAND_Y=.0709,ISLAND_LIFT=.04;
+export function liftIslands(g){
+ const p=g.attributes.position,t=g.attributes.terrainY;if(!t)return g;let n=0;
+ for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i)-t.getX(i)-ISLAND_Y)<3e-5){p.setY(i,p.getY(i)+ISLAND_LIFT);t.setX(i,t.getX(i)+ISLAND_LIFT);n++;}
+ if(n){p.needsUpdate=true;t.needsUpdate=true;g.computeBoundingSphere();g.computeBoundingBox();}
+ return g;
+}
 const raisedRings=()=>raisedDecks().map(d=>({rings:d.rings,bbox:d.bbox,caps:d.caps,top:d.top,ramp:d.ramp}));
 export function buildSurfaceTile(floats,water,bridges=bridgeDecks,raised=raisedRings()){
  floats=underRaisedDecks(floats,raised);
  const g=new THREE.BufferGeometry(),buffer=new THREE.InterleavedBuffer(floats,6);
  g.setAttribute('position',new THREE.InterleavedBufferAttribute(buffer,3,0));g.setAttribute('color',new THREE.InterleavedBufferAttribute(buffer,3,3));g.computeVertexNormals();
  const wet=(x,z)=>inWaterPolygons(water,x,z)&&!onBridge(bridges,x,z); // the mapped water, not the level spread onto the banks; a bridge deck is not water
- return dropSunkenSurfaces(clipToShore(drapeGeometry(removeLegacyWater(g),{maxEdge:4,mark:true}),wet),{water:(x,z)=>wet(x,z)?waterAt(x,z):null,mapped:wet});
+ return dropSunkenSurfaces(clipToShore(liftIslands(drapeGeometry(removeLegacyWater(g),{maxEdge:4,mark:true})),wet),{water:(x,z)=>wet(x,z)?waterAt(x,z):null,mapped:wet});
 }
 export function serialiseGeometry(g){
  const attrs=[],transfer=[];

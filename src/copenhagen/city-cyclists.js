@@ -119,7 +119,11 @@ export class CityCyclists{
  }
  // visibilityTest: set by main.js (the camera frustum, as for the traffic); without one, anything within 160 m counts as seen.
  visible(r,player){const d=hypot(r.x-player.x,r.z-player.z);return d<RANGE&&(this.visibilityTest?d<12||this.visibilityTest(r):d<160);}
- extend(r){const E=this.roads.edges,cur=r.route.at(-1),out=(this.roads.outgoing[cur.to]||[]).map(i=>typeof i==='number'?E[i]:i).filter(n=>n.length>4&&!n.crossing),on=out.filter(n=>n.to!==cur.from),usual=on.filter(n=>this.offset(n)!==null);
+ // The way on is a street of some length, not a crossing. Where a junction has only a stub of a street to offer (1.6 m between
+ // two of its nodes) that is the way on: riders found none, stood at the street's end for as long as the camera saw them, and
+ // the next one stood in the same spot (ten on one point in the junction at -602,-1513, the cars waiting round them; 77 such
+ // street ends in the playable area, 2026-12-24).
+ extend(r){const E=this.roads.edges,cur=r.route.at(-1),all=(this.roads.outgoing[cur.to]||[]).map(i=>typeof i==='number'?E[i]:i),long=all.filter(n=>n.length>4&&!n.crossing),short=long.length?long:all.filter(n=>!n.crossing),out=short.length?short:all,on=out.filter(n=>n.to!==cur.from),usual=on.filter(n=>this.offset(n)!==null);
   const list=this.onward(cur,this.keepRight(cur,usual.length?usual:on.length?on:out));if(!list.length)return false;r.route.push(this.pick(list));return true;}
  // The ways on that are not a left turn or a turn back, if there is one: a rider turning left rode a curve across the
  // junction through the cars waiting in it (a cyclist here turns left in two stages, along the kerb). Left: the next
