@@ -417,3 +417,27 @@ test('streets that leaned sideways are level across',async()=>{
  const lean=Math.abs(groundAt(945,1103)-groundAt(945,1101.3))/1.7;setTerrain(null);
  assert.ok(lean<Math.tan(3*Math.PI/180),`the south lane by the rampart leans ${(Math.atan(lean)*57.3).toFixed(1)} degrees`);
 });
+
+// The game shapes the ground at load (raiseDryHollows, levelBanks), sample by sample, and a street that passes through
+// what they moved came out with steps in it: 182 kinks of 5 degrees and more along the lanes on the loaded game
+// (Daniel's browser, 2026-12-24) where terrain.pack has 4. scripts/lane-ground.mjs writes what the streets get back
+// (lane-ground.json), main.js adds it after the banks.
+test('streets stay smooth through the ground the game shapes at load',async()=>{
+ const {execFileSync}=await import('node:child_process'),{readFileSync}=await import('node:fs'),{gunzipSync}=await import('node:zlib');
+ const out=execFileSync('node',['scripts/lane-ground.mjs','copenhagen'],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
+ const m=out.match(/kinks of 5 degrees and more along the lanes: (\d+) as the game shaped the ground, (\d+) with lane-ground\.json/);
+ assert.ok(m&&+m[1]>150,`the shaping alone leaves ${m?.[1]} kinks`);assert.ok(+m[2]<15,`${m[2]} kinks left with the list (7 when written)`);
+ assert.match(out,/the committed list is this one/,'lane-ground.json is not what the script makes of the committed data: node scripts/lane-ground.mjs copenhagen --write');
+ const T=await import('../src/terrain.js'),{expandCity}=await import('../src/city-pack.js'),{inWaterPolygons}=await import('../src/geo.js');
+ const read=f=>{let b=readFileSync(new URL('../public/cities/copenhagen/'+f,import.meta.url));if(b[0]===0x1f&&b[1]===0x8b)b=gunzipSync(b);return b;};
+ const tb=read('terrain.pack'),list=JSON.parse(read('lane-ground.json')),data=expandCity(JSON.parse(read('city.pack').toString())),wet=(x,z)=>inWaterPolygons(data.water,x,z);
+ T.setTerrain(T.decodeTerrain(tb.buffer.slice(tb.byteOffset,tb.byteOffset+tb.byteLength)));const check=T.groundChecksum();
+ assert.equal(list.check,check,'the list names the committed height file, so the game takes it');
+ T.flattenWaterBodies();T.raiseDryHollows(wet);T.levelBanks(wet); // as main.js
+ // the low street at Langebro's Amager end (its north lane, 316,1171 to 340,1189): the bank raised across it was a step
+ const step=()=>{let worst=0,prev=null;for(let s=0;s<=30;s+=1.5){const h=T.groundAt(316+24*s/30,1171+18*s/30);if(prev!==null)worst=Math.max(worst,Math.abs(h-prev));prev=h;}return worst;};
+ const before=step();assert.equal(T.smoothLaneGround({...list,check:check+1},check),0,'a list made for another height file is left out');assert.equal(step(),before);
+ assert.equal(T.smoothLaneGround(list,check),list.i.length);const after=step();
+ assert.ok(before>.25,`shaped alone, the street steps ${before.toFixed(2)} m in 1.5 m`);assert.ok(after<.1,`with the list ${after.toFixed(2)} m in 1.5 m`);
+ T.setTerrain(null);
+});

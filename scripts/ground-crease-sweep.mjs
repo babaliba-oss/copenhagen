@@ -6,7 +6,7 @@
 // node scripts/ground-crease-sweep.mjs copenhagen-1760 [--raw] [--min=0.45] -> clusters to stdout
 import fs from 'node:fs';import zlib from 'node:zlib';
 import {expandCity} from '../src/city-pack.js';
-import {decodeTerrain,setTerrain,flattenWaterBodies,sinkShallowWater,raiseDryHollows,levelBanks} from '../src/terrain.js';
+import {decodeTerrain,setTerrain,flattenWaterBodies,sinkShallowWater,raiseDryHollows,levelBanks,groundChecksum,smoothLaneGround} from '../src/terrain.js';
 import {inWaterPolygons,SpatialIndex} from '../src/geo.js';
 const city=process.argv[2]||'copenhagen-1760',raw=process.argv.includes('--raw'),root=`public/cities/${city}`;
 const MIN=+(process.argv.find(a=>a.startsWith('--min='))?.slice(6)??.45);
@@ -14,7 +14,7 @@ const read=f=>{let b=fs.readFileSync(`${root}/${f}`);if(b[0]===31&&b[1]===139)b=
 const data=expandCity(JSON.parse(new TextDecoder().decode(read('city.pack'))));
 const tb=read('terrain.pack'),f=setTerrain(decodeTerrain(tb.buffer.slice(tb.byteOffset,tb.byteOffset+tb.byteLength)));
 const wet=(x,z)=>inWaterPolygons(data.water,x,z);
-if(!raw){if(city==='copenhagen')flattenWaterBodies();if(city.endsWith('1760'))sinkShallowWater(wet);raiseDryHollows(wet);levelBanks(wet);}
+if(!raw){const check=groundChecksum();if(city==='copenhagen')flattenWaterBodies();if(city.endsWith('1760'))sinkShallowWater(wet);raiseDryHollows(wet);levelBanks(wet);if(fs.existsSync(`${root}/lane-ground.json`))smoothLaneGround(JSON.parse(read('lane-ground.json')),check);} // as main.js: the streets' own list after the banks (scripts/lane-ground.mjs)
 const roads=new SpatialIndex(data.roads.filter(r=>r.rings?.length)),pav=new SpatialIndex(data.pavement.filter(r=>r.rings?.length));
 const n=f.size,c=f.cell,E=f.extent,g=f.ground,lim=data.radius||1300,street=new Uint8Array(n*n),name=new Map();
 for(let j=0;j<n;j++){const z=-E+j*c;if(Math.abs(z)>lim)continue;for(let i=0;i<n;i++){const x=-E+i*c;if(Math.abs(x)>lim||wet(x,z))continue;const r=roads.at(x,z)||pav.at(x,z);if(r){street[j*n+i]=1;if(r.name)name.set(j*n+i,r.name);}}}

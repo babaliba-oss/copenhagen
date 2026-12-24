@@ -97,6 +97,17 @@ export function groundPose(x,z,heading,halfLength=2.2,halfWidth=.9,out={y:0,pitc
  out.y=Math.max(groundAt(x,z),(front+back)/2,(left+right)/2);out.pitch=Math.atan2(front-back,2*halfLength);out.roll=Math.atan2(right-left,2*halfWidth);
  return out;
 }
+// The streets after the shaping below: raiseDryHollows and levelBanks move the ground sample by sample, and a street that
+// passes through what they moved came out with steps in it (182 kinks of 5 degrees and more along the lanes where the
+// height file has 4). scripts/lane-ground.mjs runs the same steps, lays a smooth line through every lane they bent and
+// writes what to add per grid sample (lane-ground.json: {check, i: steps between samples, d: centimetres}).
+// groundChecksum is taken from the height file as it arrives, before any shaping; a list made for another file is left out.
+export function groundChecksum(f=field){if(!f)return 0;const g=f.ground;let s=0;for(let k=0;k<g.length;k+=101){const v=g[k];if(v===v)s=(s+Math.round(v*100))|0;}return s;}
+export function smoothLaneGround(fix,check,f=field){
+ if(!f||!fix?.i?.length||fix.check!==check)return 0;const g=f.ground,m=g.length;let k=0,moved=0;
+ for(let x=0;x<fix.i.length;x++){k+=fix.i[x];if(k>=m)break;g[k]+=fix.d[x]/100;moved++;}
+ return moved;
+}
 // Building tiles ([x,y,z,u,v] per vertex, parts with start/count): each part stands on the lowest ground
 // under its own vertices, so the downhill side never floats; the uphill side runs into the slope. Parts marked `abs`
 // carry surveyed heights on this terrain and stay where they are, but meet the ground as the game shapes it (settleSurveyed).

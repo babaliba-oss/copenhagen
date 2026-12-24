@@ -20,6 +20,11 @@ node scripts/terrain-pits.mjs copenhagen --write  # after city:terrain: small cl
                                                   # road-walls.mjs after it (walls that now reach the ground)
 node scripts/terrain-lanes.mjs copenhagen --write # twice, after terrain-pits: streets that lean sideways benched level across;
                                                   # then terrain-pits.mjs once more (should fill nothing) and road-walls.mjs
+node scripts/lane-ground.mjs copenhagen --write   # after anything that changes terrain.pack, the water polygons or the lanes
+                                                  # (terrain-pits, terrain-lanes, water-fixes, bike-lines) and after any change
+                                                  # to terrain.js raiseDryHollows or levelBanks: what the streets get back
+                                                  # after the game has shaped the ground at load (lane-ground.json, review
+                                                  # round 3 below). A test fails while the list is not the script's own
 node scripts/road-walls.mjs copenhagen            # after kk-collision and collision-trim: the model's walls standing on
                                                   # the roads as solid strips (road-walls.json); traffic routes round them
 node scripts/surface-dissolve.mjs copenhagen      # street surfaces layered by road class, trimmed at the water; cycle
@@ -457,6 +462,34 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Review round 3 (2026-12-24): the bumps were the game's own.** terrain.pack is smooth along the traffic lanes: 4
+kinks of 5 degrees and more between two 2.5 m steps on 710 km of lane (gtc-tools/pitchscan.mjs). The ground the car
+drives on had 182, in 149 places (the same scan on `openCityDrive.terrain()` in Daniel's browser, and the same
+number from the load steps run in node, gtc-tools/shape.mjs: 4 from the file, 39 after `raiseDryHollows`, 179 after
+`levelBanks`, 182 with the bridge decks). Both steps move the ground sample by sample. A low street came out of the
+first as a row of steps (a sample under 1.2 m over the water is lifted, its neighbour at 1.25 m is not). The second
+raises dry ground within 12 m of water to the land behind it, and a street that passes through that band climbs a
+step where it enters it: at Langebro's Amager end the bank stood at -3.9 across a street at -4.6 (the car pitched 4
+degrees up, then 8.5 down: the "bump at the bridge" of round 2), and a causeway on Refshaleøen (2079,-650) had both
+ends raised 1.4 m and its middle not, a pit 24 degrees steep. The steps also tilted streets: 4 degrees and more
+across the car's track on 0.5 km in 94 places as loaded, 0.2 km in 26 in the file.
+- **scripts/lane-ground.mjs** (see its header) runs the same steps, walks every lane at its own offset and, where the
+  shaped ground bends, lays a smoothing spline through the lane's heights (ramps stay, a step becomes a ramp of
+  about 30 m, a short pit a shallow dip) and sets the street level on that line. Three passes: 202 lanes, then 17,
+  then 23. It writes **lane-ground.json**: 10,104 grid samples with what to add in cm (8,707 of land, 7.8 ha: mean
+  7.7, capped at 150, 30 held to 25 cm beside a house; and 1,397 water samples that carry the quay's height,
+  `levelBanks`' shelf, following the land beside them), 52 kB, 13 kB zipped, and the checksum of the height file it
+  was made for. main.js adds it right after `levelBanks`, before the ground mesh is built (terrain.js `smoothLaneGround`), and
+  leaves it out if the checksum is another file's (`groundChecksum`, taken before any shaping).
+- Kinks of 5 degrees and more as loaded: **182 to 8**. Slope of 6 degrees and more: 0.94 to 0.65 km. Lean of 4 degrees
+  and more: 0.5 km in 94 places to 0.1 km in 13. The crease sweep's count under streets and pavements went from 3,436
+  to 3,330 samples (it applies the list too now). Left: three kinks the file has itself (303,1096; 1512,-1776;
+  -1000,1785) and three at Knippelsbro's Christianshavn end, where two lanes meet on a ramp (each lane is smoothed
+  on its own). The causeway is a dip of 0.65 m over 40 m now, not level: filling it would be a change to
+  `levelBanks` (a strip with no land "behind" it in reach gets no target), which also runs on the 1760 map.
+- Not done for 1760 (its lanes were not scanned). Not tried: a slope limit along lanes (round 2 tried one in
+  terrain-lanes.mjs on a scratch copy: two lanes meeting on a ramp at Dybbølsbro got a 15 degree step between them).
 
 **Review round 2 (2026-12-24): streets that lean.** A drive on the live site in Daniel's browser (an autopilot on the
 traffic lanes, logging the car's roll and pitch) had the car leaning 5 to 10.7 degrees along the foot of
