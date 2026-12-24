@@ -466,6 +466,16 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
 
+**Review round 10 (2026-12-24): a wreck is turned back into its lane.**
+- Round 9 let cars go round a wreck that cannot pull back into its lane; on a one-lane street there is no way round,
+  and pulling in as it lies meant a jump (`rejoinLane` took a car up to 63 degrees off the lane's heading and set it
+  straight in one step). A wreck in the way is now driven back by hand (mobility.js `straighten`): after
+  `WRECK_IN_THE_WAY` 20 s it turns towards the lane's heading at `STRAIGHTEN_TURN` 0.7 rad/s and, when it lies over
+  3 m off, edges towards the lane at `STRAIGHTEN_CREEP` 0.9 m/s, until it is within `STRAIGHT_ENOUGH` 0.06 rad and
+  pulls in. It never turns into the player, a car or a police unit: it waits for them, and meanwhile the cars behind
+  go round where there is room (round 9). Not for one over 12 m off its lane, nor for 1760's coaches (they pull in
+  as before). A wreck in nobody's way still stays where it lies.
+
 **Review round 9 (2026-12-24): wrecks nobody went round, one sign listed twice, a campus in one brick.**
 - **Cars held behind a wreck go round it** (mobility.js `behindWait`, `AROUND_WRECK`). Round 6 let a wreck with traffic
   behind it drive on after 20 s, where it lies near enough its lane to pull back in (`rejoinLane`: within 4 m and

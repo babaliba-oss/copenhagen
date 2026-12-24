@@ -123,6 +123,7 @@ export function threatens(person,player,roads){
 }
 // Recycle a car that has made no real progress this long when it is away from the player (last resort).
 const STALLED_AFTER=40;
+export const STRAIGHTEN_TURN=.7,STRAIGHTEN_CREEP=.9,STRAIGHT_ENOUGH=.06; // rad/s and m/s a wreck in the way is turned and edged back towards its lane; rad off the lane's heading at which it pulls in (straighten)
 export const WRECK_IN_THE_WAY=20; // s a car the player knocked lies at rest with traffic held behind it before it drives on (stepKnocked)
 const AROUND=[-2,-2.4,-2.8,-3.4,1.3,2,2.4],AROUND_WRECK=[-2,-2.4,-2.8,-3.4,-4,-4.6,1.3,2,2.4,3]; // m to the side a car goes round what stands in its lane (left first); a wreck can lie across the lane, 5.4 m of it
 const PLAYER_WAIT=6,BACK_HOLD=6,UNIT_WAIT=2,BEHIND_WAIT=25; // s a car stands held by the player (in its way, head-on or across its lane) before it goes round or backs off; s it then keeps off; s held by a police unit standing in its lane (not in a queue) before it goes round that
@@ -224,12 +225,33 @@ export class Mobility {
  }
  // Back onto the lane from where a knock left the car: the nearest point of its own edge, if it is close and the car still
  // faces roughly that way; the lateral offset then eases back to the lane (position()) instead of jumping.
- rejoinLane(a){
-  const e=a.edge;if(!e?.points?.length)return false;let best=Infinity,bs=0,acc=0;
+ // Where on its own edge a car knocked off it is nearest: {best: metres to the edge's line, bs: metres along it, c: the
+ // point there, turn: how far the car is turned from the lane's heading}. Null with no edge.
+ laneSpot(a){
+  const e=a.edge;if(!e?.points?.length)return null;let best=Infinity,bs=0,acc=0;
   for(let i=1;i<e.points.length;i++){const [ax,az]=e.points[i-1],[bx,bz]=e.points[i],dx=bx-ax,dz=bz-az,l=hypot(dx,dz);if(!l)continue;const t=Math.max(0,Math.min(1,((a.x-ax)*dx+(a.z-az)*dz)/(l*l))),d=hypot(a.x-ax-dx*t,a.z-az-dz*t);if(d<best){best=d;bs=acc+t*l;}acc+=l;}
   const c=routePoint(e,Math.min(e.length,bs),0),turn=Math.abs(Math.atan2(Math.sin(a.heading-c.heading),Math.cos(a.heading-c.heading)));
+  return {best,bs,c,turn};
+ }
+ rejoinLane(a){
+  const sp=this.laneSpot(a);if(!sp)return false;const {best,bs,c,turn}=sp,e=a.edge;
   if(best>4||turn>1.1)return false;
   a.s=Math.min(e.length-.01,bs);a.offset=(a.x-c.x)*Math.cos(c.heading)-(a.z-c.z)*Math.sin(c.heading);a.speed=0;a.waiting=0;a.stuck=0;return true;
+ }
+ // A wreck in the way that cannot pull back into its lane as it lies (across it, facing back, or over 4 m off) is driven
+ // back by hand, as its driver would: it turns towards the lane's heading (STRAIGHTEN_TURN rad/s) and edges towards the
+ // lane (STRAIGHTEN_CREEP m/s) until it can pull in, never into the player, a car or a police unit (it waits for them).
+ // No jump: a wreck across a one-lane street held every car behind it for as long as the player was near, and going
+ // round it needs a second lane. 'moved', 'waiting' (something is in its way) or null (nothing to do, or too far: 12 m).
+ straighten(a,sp,player,dt){
+  if(sp.best>12||sp.turn<=STRAIGHT_ENOUGH&&sp.best<=3)return null;
+  const dh=Math.atan2(Math.sin(sp.c.heading-a.heading),Math.cos(sp.c.heading-a.heading)),heading=a.heading+Math.max(-STRAIGHTEN_TURN*dt,Math.min(STRAIGHTEN_TURN*dt,dh));
+  let x=a.x,z=a.z;if(sp.best>3){const dx=sp.c.x-a.x,dz=sp.c.z-a.z,l=hypot(dx,dz)||1,st=Math.min(STRAIGHTEN_CREEP*dt,sp.best-3);x+=dx/l*st;z+=dz/l*st;}
+  const box=carBox({x,z,heading,halfLength:a.halfLength,halfWidth:a.halfWidth},.1),near=b=>b&&b!==a&&Math.abs(b.x-x)<9&&Math.abs(b.z-z)<9&&boxesOverlap(box,carBox(b));
+  if(near(player))return 'waiting';
+  for(const b of this.cars)if(b.edge&&!b.walking&&near(b))return 'waiting';
+  for(const b of this.externalVehicles)if(near(b))return 'waiting';
+  a.x=x;a.z=z;a.heading=heading;return 'moved';
  }
  // A walker's place across the path: its own side distance to the right of the way it walks, halved where the
  // path is too narrow for it, and eased (round corners, onto a reversed edge) rather than jumped. Everybody used
@@ -727,7 +749,11 @@ export class Mobility {
   // looking, and so did every car behind it: nothing goes round a wreck (2026-12-24: six cars behind two wrecks on
   // Prinsessegade for a quarter of an hour). A wreck in nobody's way stays where it is.
   const after=this.recoverKnocked||(this.time-(a.knocked.blocks??-9)<1?WRECK_IN_THE_WAY:0);
-  if(after&&a.knocked.rest!=null&&this.time-a.knocked.rest>after&&this.rejoinLane(a)){a.knocked=undefined;return;}
+  if(after&&a.knocked.rest!=null&&this.time-a.knocked.rest>after){
+   const sp=this.recoverKnocked?null:this.laneSpot(a),did=sp&&this.straighten(a,sp,player,dt); // a coach (1760) pulls in as it stands, as before
+   if(did==='moved')return;
+   if(this.rejoinLane(a)){a.knocked=undefined;return;}
+  }
   if(!stepKnocked(a,dt,this.world,this.time,{cars:this.cars,obstacles:this.externalObstacles,knock:(b,pose,impulse)=>{if(this.cars[b.id]===b&&b.edge){knockCar(b,impulse,this.time);this.collisions++;}}})&&(this.time-a.knocked.rest>REST_RECYCLE_AFTER&&hypot(a.x-player.x,a.z-player.z)>80&&!this.visibilityTest?.(a)||/* not while in view: wrecks vanished in front of the player */this.canRecycle(a,player)&&hypot(a.x-player.x,a.z-player.z)>160)){a.knocked=undefined;a.damage=undefined;a.edge=null;this.spawn(a,player);}
  }
  // Station and corridor cars (Helsinki) live only near their area: true when the step is done for this one.
