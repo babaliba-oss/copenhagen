@@ -73,6 +73,10 @@ chemist (the model has no single wall there), the bicycles outside the bicycle s
 at the Linnésgade corner, the café with the black awning toward Gothersgade, the supermarket's own front on Nørre
 Voldgade. Where a shop stands along its front is set by eye from one street view.
 
+**An idea for later** (Daniel, 25 Dec: "Still cannot go inside (maybe later we expand this with trains), you can note
+that idea down"): going down the stairs to platforms, with trains to board. Today the stairs are looked into only: at
+their foot a hall runs off to the left and right, with poster boards on the wall faced.
+
 ## The rest of the area, looked up on 25 Dec 2026 (Daniel: "we need the whole area mapped"); not built yet
 
 Street views of Oct 2018, Aug, Sep and Oct 2024, Apr 2025, Apr and May 2026; GeoDanmark's orthophoto for places.

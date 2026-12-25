@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import zlib from 'node:zlib';
 import {stationStructures,paveUnder,plazaOf,paintPlaza,rectOf,wellRing,isRound,roundness,inset,hull,ringArea,inside,bedRacks,shelterRacks,SHELTER,KIND,SMALL,TOWER,ROOF,WELL,PLAZA,PLACES,GREEN,BED,PAVILION} from '../scripts/station-structures.mjs';
 import {groundReader} from '../scripts/ground-paint.mjs';import {unpackRow} from '../src/kerb-join.js';
-import {createStationStructures,LOOK} from '../src/station.js';
+import {createStationStructures,LOOK,ADVERTS} from '../src/station.js';
 import {markStations} from '../src/main-parts.js';
 import {expandCity} from '../src/city-pack.js';
 
@@ -50,9 +50,16 @@ test('station footprints become towers, ways down and pavilions; station buildin
  // the game's side
  const tiles=[{file:'t.pack',parts:t.parts.map(p=>({...p}))}],bs=buildings.map(b=>({...b})),n=markStations(tiles,r,bs);
  assert.equal(n,r.hide.length);assert.ok(tiles[0].parts[0].duplicate&&!tiles[0].parts[1].duplicate);assert.ok(bs.find(b=>b.id==='stair').station&&!bs.find(b=>b.id==='stair').gone,'a way down is drawn by station.js and its footprint stays solid');assert.ok(bs.find(b=>b.id==='model-kk-block-0').gone,'the block\'s outline is gone');assert.ok(!bs.find(b=>b.id==='house').station);
- const s=createStationStructures(r,bs,()=>2);const names=s.group.children.map(m=>m.name);for(const k of ['concrete','soffit','sedum','steel','glass','tower','tread','riser','wellWall','passage','passFloor','lampWarm'])assert.ok(names.includes('Station '+k),k); // a way down has steps with darker risers, lit walls with lamps and lamps, and a way on with a floor running into the dim, not a dark slab (after Daniel's photograph of the stair: "this goes down lower btw")
+ const s=createStationStructures(r,bs,()=>2);const names=s.group.children.map(m=>m.name);for(const k of ['concrete','soffit','sedum','steel','glass','tower','tread','riser','wellWall','passage','passFloor','lampWarm','hallWall','dark'])assert.ok(names.includes('Station '+k),k); // a way down has steps with darker risers, lit walls with lamps and lamps, and a way on with a floor running into the dim, not a dark slab (after Daniel's photograph of the stair: "this goes down lower btw")
  assert.ok(WELL.deep>=4.8&&WELL.deep<=5.6,'some five metres down');{const deep=r.wells.map(w=>w.steps*WELL.rise);assert.ok(Math.max(...deep)<=WELL.deep+.01);}
- {const src=fs.readFileSync('src/station.js','utf8');assert.match(src,/wayOn\.push\(\{text:w\.sign\|\|\(w\.roof\?'TOG':'METRO'\)/,'a sign on the passage\'s far wall');assert.ok(!/P\.quad\('dark',at\(a-\.02/.test(src),'no dark slab at the foot of the stair');}
+ {const src=fs.readFileSync('src/station.js','utf8');assert.match(src,/const q=at\(end-\.03,0,lintel\+\.3\);wayOn\.push\(\{text:w\.sign\?/,'the board that points both ways hangs on the wall over the way on');assert.ok(!/const T=L\.passage/.test(src),'no passage straight on to a wall ("I dont want to see that wall at the end")');
+  // at the foot a hall across, open left and right; on the wall faced, poster boards low enough to be seen from the street
+  assert.ok(s.posters.length>=r.wells.length&&s.posters.length<=r.wells.length*4,s.posters.length+' poster boards at '+r.wells.length+' stairs');for(const q of s.posters){assert.ok(q.y-q.h/2>q.floor+.1&&q.y+q.h/2<q.floor+1.55,'a board within the metre and a half of wall that is seen from above');assert.ok(q.k>=0&&q.k<ADVERTS.length);}
+  assert.ok(ADVERTS.length>=5&&new Set(ADVERTS.map(a=>a[2])).size===ADVERTS.length,'made-up adverts, each its own');
+  // over the way on a wall from the ground down to the opening, at every stair (one comment too many once took it away: the sea showed over the board)
+  for(const w of r.wells){const [cx,cz]=w.at,ux=Math.cos(w.yaw),uz=Math.sin(w.yaw),b=w.half[1];let low=Infinity,high=-Infinity;for(const m of s.group.children.filter(c=>c.name==='Station concrete')){const p=m.geometry.attributes.position;for(let i=0;i<p.count;i+=3){const v=[0,1,2].map(k=>[(p.getX(i+k)-cx)*ux+(p.getZ(i+k)-cz)*uz,-(p.getX(i+k)-cx)*uz+(p.getZ(i+k)-cz)*ux,p.getY(i+k)]);
+     if(v.every(q=>Math.abs(q[1])<=b+.01&&Math.abs(q[0]-v[0][0])<.01&&q[0]>0)&&Math.max(...v.map(q=>q[1]))-Math.min(...v.map(q=>q[1]))>b){low=Math.min(low,...v.map(q=>q[2]));high=Math.max(high,...v.map(q=>q[2]));}}}
+   if(w.steps*WELL.rise>3)assert.ok(high>=2-.01&&low<2-1.5,'the wall over the way on at '+w.at+': from '+high.toFixed(2)+' down to '+low.toFixed(2));}assert.ok(LOOK.cross>=5&&LOOK.landing>=2.4&&LOOK.landing<=3.4);assert.ok(!/P\.quad\('dark',at\(a-\.02/.test(src),'no dark slab at the foot of the stair');}
  assert.equal(s.obstacles.filter(o=>o.part==='pavilion').length,r.pavilions.length,'a pavilion is closed to feet: walkers went through the glass ("people go through the building there")');
  assert.equal(s.obstacles.length,r.roofs[0].posts.length+r.towers.filter(o=>!o.id).length+r.wells.length+r.pavilions.length,'columns, the cylinders with no footprint of their own, the wells and the pavilions are solid');
  assert.equal(s.wells.length,2,'the wells go to the ground\'s materials');assert.equal(s.obstacles.filter(o=>o.part==='column').length,r.roofs[0].posts.length);

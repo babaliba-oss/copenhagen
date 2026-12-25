@@ -3,7 +3,7 @@
 import {pointInPolygon} from './geo.js';
 import {stallLocal} from './market-shop.js';
 import {beginDialogue,nextDialogue,characterFor} from './conversation-dialogue.js';
-import {createConversationVoice} from './conversation-voice.js';
+import {createConversationVoice,voiceFor} from './conversation-voice.js';
 
 export const TALK_DISTANCE=2.8;
 export const CONVERSATION_DISTANCE=4;
@@ -57,7 +57,7 @@ export function nearestTalker(player,people,world,radius=TALK_DISTANCE){
 }
 
 export class PeopleInteraction {
- constructor(world,{context={},voiceEnabled=false,voice=null}={}){
+ constructor(world,{context={},voiceEnabled=false,voice=null,figureOf=null}={}){this.figureOf=figureOf; // figureOf(person): 1 a woman, 0 a man, for those whose look is kept elsewhere (the street's walkers, street-life.js)
   this.world=world;this.context=context;this.voice=voice||createConversationVoice({enabled:voiceEnabled});
   this.session=null;this.nearby=null;this.enabled=false;this.memories=new Map();this.turn=0;
  }
@@ -73,7 +73,7 @@ export class PeopleInteraction {
   const token=++this.turn;session.lineAge=0;session.lineDone=false;session.audioStarted=false;
   session.captionDuration=Math.max(2.5,Math.min(16,session.response.length/16));
   session.person.speaking=true;session.person.expression=session.expression||'friendly';delete session.person.mouthOpen;
-  this.voice.speak(session.response,{seed:session.character.voiceSeed,
+  this.voice.speak(session.response,{seed:session.character.voiceSeed,voice:voiceFor({script:session.person.script,figure:session.person.figure??this.figureOf?.(session.person)},session.character.voiceSeed), // a recorded voice that fits who speaks (conversation-voice.js)
    onStart:()=>{if(this.session===session&&this.turn===token){session.audioStarted=true;session.lineAge=0;session.person.speaking=true;}},
    onEnd:reason=>{if(this.session===session&&this.turn===token){session.audioStarted=false;if(reason==='error'||reason==='unavailable'){session.lineAge=0;}else{session.lineDone=true;session.person.speaking=false;}}},
   });

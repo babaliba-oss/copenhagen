@@ -598,6 +598,26 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
 - **A covered walk is walked** only if every copy of the outline is notched: the house is in the list as its
   mapped outline and as pieces of the model, and collision-trim.json replaces outlines after the houses are
   prepared (main.js notches again there). The walk has a pale ceiling of its own (the cut's is the roof's colour).
+- **Recorded voices** (25 Dec; "the voice is mega creepy robotic, can we find some voice packs?", then of four Piper
+  voices "they are all too robotic", then of Kokoro "heart sounds the nicest, and michael maybe"). What people say is
+  a short fixed list, so every sentence is spoken ahead of time and kept as a small mp3 under `public/voice/<voice>/`
+  (mono, 24 kHz, 40 kbit/s; some 500 files, under 6 MB). conversation-voice.js: a line is cut into its sentences
+  (`speechParts`), a sentence's file is named by its key (`speechKey`), and `createRecordedVoice` plays the line
+  sentence by sentence with 180 ms between; `voiceFor` gives a woman a woman's voice and a man a man's (the figure
+  of a street walker comes from street-life.js `figureOf`, of anyone else from their own look) and a named character
+  their own (`VOICE_OF`). A line with a sentence that has no file (another city's market seller) is spoken by the
+  browser as before. scripts/voice-lines.mjs lists the sentences by trying every answer of every talk (four kinds
+  of passer-by, today and 1760, the twelve named characters, every name, every place on the map); the place line
+  is said in whole sentences for it ("How about Rosenborg? It's northeast of us. About 400 metres in a straight
+  line."). scripts/voice-record.py speaks them with Kokoro-82M (Apache 2.0; the engine and its 326 MB of weights
+  are not in the repo), `--index` writes `public/voice/index.json` from the files that exist. After a change to
+  what people say: list, record (only the new sentences are spoken), index; tests/conversation-voice.test.mjs fails
+  until every sentence has its file. Not done: a second voice of each kind; the voices of Helsinki's sellers.
+- **The foot of a stair** (25 Dec, "I dont want to see that wall at the end. Make them seem like they go left and
+  right, and add some billboards on the walls under in front"): station.js lays a hall across the foot, open to the
+  left and right (floor, guide strip and lamps running on into the dim), poster boards with made-up adverts
+  (`ADVERTS`, one picture, one mesh) on the pale wall faced, within the metre and a half of it that is seen from
+  the street, and the board that points both ways on the wall over the way on. Under the metro's hall too.
 - **A jam near the player does not stay for good** (25 Dec, "this is stuck horribly again": the robot wedged in the
   box of a junction at Stormgade, a car in contact with it, the lead of each way in giving way at every green; the
   first had stood 9,454 s). Stalled cars were recycled only 60 m and more from the player, and the gridlock rule

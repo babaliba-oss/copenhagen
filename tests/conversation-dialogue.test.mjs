@@ -43,8 +43,8 @@ test('a multi-turn conversation branches, remembers the encounter, and clears me
 
 test('local directions use only supplied names, current coordinates and honest straight-line bearings',()=>{
  const p=walker(),npc=person(),chat=new PeopleInteraction(world(),{context:()=>({cityName:'Testville',landmarks:[{name:'North Gate',x:0,z:-502},{name:'East Quay',x:800,z:-2},{name:'Bad Place',x:NaN,z:1}]})});
- open(chat,p,npc);choose(chat,'explore');assert.match(chat.snapshot().response,/North Gate.*500 metres north.*straight line/);
- choose(chat,'another');assert.match(chat.snapshot().response,/East Quay.*800 metres east/);assert.doesNotMatch(chat.snapshot().response,/Bad Place|Helsinki|Tampere/);
+ open(chat,p,npc);choose(chat,'explore');assert.match(chat.snapshot().response,/How about North Gate\? It’s north of us\. About 500 metres in a straight line\./);
+ choose(chat,'another');assert.match(chat.snapshot().response,/How about East Quay\? It’s east of us\. About 800 metres in a straight line\./);assert.doesNotMatch(chat.snapshot().response,/Bad Place|Helsinki|Tampere/);
  choose(chat,'walk');assert.match(chat.snapshot().previousChoice,/walk/);chat.close();
  chat.context={landmarks:[]};open(chat,p,npc);choose(chat,'explore');assert.match(chat.snapshot().response,/marked place on the map/);assert.equal(chat.snapshot().choices.some(c=>c.id==='another'),false);chat.dispose();
 });

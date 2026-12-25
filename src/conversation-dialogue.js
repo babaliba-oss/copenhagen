@@ -4,9 +4,9 @@ import {STALL_KINDS,formatEuro} from './market-shop.js';
 import {isAuthored,authoredCharacter,authoredBegin,authoredNext} from './copenhagen/characters.js';
 
 const hash=value=>{let n=2166136261;for(const c of String(value??''))n=Math.imul(n^c.charCodeAt(0),16777619)>>>0;return n;};
-const NAMES=['Robin','Ari','Alex','Sam','Kai','Mika','Noor','Jules','Sasha','Charlie','Elli','Lee'];
+export const NAMES=['Robin','Ari','Alex','Sam','Kai','Mika','Noor','Jules','Sasha','Charlie','Elli','Lee'];
 // Copenhagen 1760 (context.era): period Danish names instead of today's.
-const NAMES_1760=['Mette','Karen','Anne','Maren','Johanne','Kirsten','Jens','Hans','Niels','Peder','Søren','Christen','Rasmus','Anders'];
+export const NAMES_1760=['Mette','Karen','Anne','Maren','Johanne','Kirsten','Jens','Hans','Niels','Peder','Søren','Christen','Rasmus','Anders'];
 const PROFILES=[
  {id:'observer',description:'Notices the little things',about:'I like drawing buildings. I go out meaning to sketch one doorway, then come back with a page full of windows.',notice:'Start with the upper floors. Everyone looks at the shop windows, but the rooflines give a street its own rhythm.',favourite:'A corner that looks different when you turn around. I sometimes sketch the same spot from both sides; it never feels like the same drawing.'},
  {id:'wanderer',description:'Always trying another route',about:'I collect walks, if that makes sense. No scores or record times — just a different way home whenever I can.',notice:'Look down a side street before you pass it. I like finding a little stretch I have not walked before.',favourite:'The moment I recognise a street from the other end. Suddenly two little pieces of the city join up in my head.'},
@@ -33,13 +33,17 @@ function placesNear(person,context){
   seen.add(l.name);return true;
  }).map(l=>({...l,distance:Math.hypot(l.x-person.x,l.z-person.z)})).sort((a,b)=>a.distance-b.distance);
 }
+export const DIRECTIONS=['north','northeast','east','southeast','south','southwest','west','northwest'];
+// "About 400 metres", "About 1.5 kilometres": hundreds of metres under a kilometre, half kilometres over it.
+export function distanceWords(metres){if(metres<950)return `About ${Math.max(100,Math.round(metres/100)*100)} metres`;const km=Math.round(metres/500)/2;return `About ${km} kilometre${km===1?'':'s'}`;}
 function describePlace(place,person){
  if(!place)return 'I would pick a marked place on the map, then explore the streets around it. Which way do you like getting around?';
  if(place.distance<65)return `You’re already close to ${place.name}. We could make that the starting point, then choose somewhere else on the map. Do you prefer walking or riding?`;
- const angle=Math.atan2(place.x-person.x,-(place.z-person.z)),directions=['north','northeast','east','southeast','south','southwest','west','northwest'];
- const bearing=directions[(Math.round(angle/(Math.PI/4))+8)%8];
- const d=place.distance<1000?`about ${Math.max(50,Math.round(place.distance/50)*50)} metres`:`about ${(place.distance/1000).toFixed(1)} kilometres`;
- return `${place.name} is ${d} ${bearing} of us in a straight line. You can find it on the map; the streets may take you a longer way. How would you like to get there?`;
+ // Said in whole sentences, each one of a short list (the place, one of eight ways, a round distance): the lines are spoken by
+ // recorded voices, a sentence a file (conversation-voice.js, scripts/voice-lines.mjs), and "Rosenborg is about 450 metres
+ // northeast of us" would have been a sentence of its own for every place, way and distance.
+ const angle=Math.atan2(place.x-person.x,-(place.z-person.z)),bearing=DIRECTIONS[(Math.round(angle/(Math.PI/4))+8)%8];
+ return `How about ${place.name}? It’s ${bearing} of us. ${distanceWords(place.distance)} in a straight line. You can find it on the map; the streets may take you a longer way. How would you like to get there?`;
 }
 const transportChoices=()=>[choice('walk','I’d like to walk'),choice('bike','I’ll take a bike'),choice('another','Somewhere else?'),BYE];
 const vendorChoices=person=>person?.vendor?.kind==='icecream'?[choice('pehmis','What is pehmis?'),choice('flavours','Which flavours do you have?'),choice('gulls','Are the gulls after ice cream?'),choice('shop','Let me see your menu'),BYE]:[choice('recommend','What would you recommend?'),choice('budget','Something small or inexpensive?'),choice('seller-day','How’s the stall going?'),choice('shop','Let me see your menu'),BYE];
