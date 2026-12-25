@@ -473,6 +473,30 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
 
+**Review round 17 (2026-12-25): windows round a curved front.**
+- **A curved wall gets its windows** (facade-renderer.js `curvedWalls`, `CURVE`, and the pass at the end of
+  `createFacade`). A wall under 2.5 m wide is not laid out at all, and a curved front comes as a chain of such
+  facets, most of them narrower than one window: the rounded ends and corners of blocks stood blank (the corner block
+  at -1673,-610, the round end at -1176,-218). Facets that share an end (8 cm) and turn 0.03 to 0.5 rad from one to
+  the next are one wall. From four facets and 6 m on, bays are laid along the chain at the front's window pitch, each
+  on the facet its middle falls on and as wide as that facet lets it be, on every storey above the ground and on the
+  ground floor of a front that has windows there (not across shop fronts); a glazed band (`ribbon`) runs over
+  every facet. `upperStorey` takes the bay
+  centres it is given (`only`) and keeps 4 cm of wall either side of the pane there, not 20.
+  - Not a curve: pilasters and fins (they meet the wall square on), a rounded street corner under 6 m, and a **drum**:
+    a chain that turns more than 200 degrees stays plain (a tank, a ramp, a silo, the Planetarium; the round end at
+    -204,1128 that the coverage drive's frame 122 showed is one, and nothing in the data says what it is).
+  - Only fronts the game makes up (`estimated`); a measured front is laid out as it is described.
+  - Of 14,799 fronts the game makes up, 309 have such a wall (211 inside the map): 6,738 facets, 5,346 m, 1,914
+    bays, 5,081 windows more (193,028 triangles of glass and relief over them all; a front is built when the car is
+    near). Fisketorvet's 227 m, Christiansborg's wings, Axel Towers, Cirkusbygningen among them.
+  - tests/facades.test.mjs: a quarter round of twenty 0.8 m facets between two straight walls (a bay every pitch, on
+    each floor; over shop fronts on the upper floors only), a rounded corner of 4 m, pilasters, a measured front.
+- Looked into and left: bollards within 0.95 m of a lane's line (134 inside the map, on 72 lanes) are kerbside
+  bollards in narrow streets, not rows across the street (views of eight places); the repo's robot driver finds no
+  lane the traffic drives shut (11,293 lanes, 386.7 km); Marmorbroen is wide enough for its two lanes (the coverage
+  car wedged itself against its railing turning round).
+
 **Review round 16 (2026-12-25): the dark band behind the kerb stones, and no cars down Blågårdsgade.**
 - **Carriageway that runs on past a kerb row is parted along the row** (scripts/kerb-pads.mjs `partAlong` and the
   parting pass). Round 14 turned whole triangles only and left 2,035 pieces (1,295 m2): the carriageway's own large

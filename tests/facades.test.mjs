@@ -179,3 +179,29 @@ test('a one-storey front of 4 m and more gets one street door for the whole part
  const door=new THREE.Color(p.facade.door),col=r.relief.attributes.color;let leaves=0;for(let i=0;i<col.count;i++)if(Math.abs(col.getX(i)-door.r)<1e-4&&Math.abs(col.getY(i)-door.g)<1e-4&&Math.abs(col.getZ(i)-door.b)<1e-4)leaves++;
  assert.ok(leaves>0,'a door leaf in the door\'s colour');
 });
+
+test('a curved wall of narrow facets gets windows laid along the curve; a short rounded corner and pilasters do not',async()=>{
+ const {estimatedFacade}=await import('../src/facade-data.js'),{curvedWalls,CURVE}=await import('../src/facade-renderer.js');
+ // walls only, 11 m high (three storeys), along a line in x/z
+ const H=11,facesOf=line=>{const v=[];for(let i=1;i<line.length;i++){const [x0,z0]=line[i-1],[x1,z1]=line[i];v.push(x0,0,z0,0,0, x1,0,z1,1,0, x1,H,z1,1,1, x0,0,z0,0,0, x1,H,z1,1,1, x0,H,z0,0,1);}
+  const xs=line.map(q=>q[0]),zs=line.map(q=>q[1]),p={id:'kk-curve',bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height:H,start:0,count:(line.length-1)*6,texture:null,color:[.8,.78,.7],roofColor:[.5,.2,.15]};
+  p.facade=estimatedFacade(p);return {faces:analyseBuilding(new Float32Array(v),p,null).faces,spec:p.facade};};
+ // a straight wall of 12 m, a quarter round of 20 facets of 0.8 m (16 m: the round end of the block at -204,1128 stood blank, 2026-12-25), a straight wall of 12 m
+ const R=16/(Math.PI/2),line=[[R,-12]];for(let i=0;i<=20;i++){const a=i*Math.PI/40;line.push([R*Math.cos(a),R*Math.sin(a)]);}line.push([-12,R]);
+ const {faces,spec}=facesOf(line),narrow=faces.filter(f=>f.s1-f.s0<CURVE.facet);assert.equal(spec.storeys,3);assert.equal(faces.length,22);assert.equal(narrow.length,20);
+ const bent=curvedWalls(faces,spec.windows.pitch,spec.windows.width),bays=[...bent.values()].filter(b=>b.bay);
+ assert.equal(bent.size,20,'every facet of the curve is in the chain');assert.equal(bays.length,Math.round(16/spec.windows.pitch),'a bay every window pitch along it');
+ for(const b of bays)assert.ok(b.width<=.8-.12+1e-6&&b.width>=.5,`as wide as its facet lets it be (${b.width})`);
+ const straight=createFacade(faces.filter(f=>f.s1-f.s0>=CURVE.facet),spec).windows,all=createFacade(faces,spec).windows;
+ const floors=spec.storeys-(spec.ground.type==='solid'?0:1); // the ground floor too where the front has windows there, not across shop fronts
+ assert.equal(all,straight+bays.length*floors,`${all} windows with the curve, ${straight} on the two straight walls: one a bay on each of ${floors} floors`);
+ assert.equal(createFacade(faces,{...spec,ground:{type:'shops',band:'#2e3134'}}).windows-createFacade(faces.filter(f=>f.s1-f.s0>=CURVE.facet),{...spec,ground:{type:'shops',band:'#2e3134'}}).windows,bays.length*2,'two upper floors over shop fronts');
+ // five facets, 4 m in all: a rounded street corner stays plain
+ const corner=[];for(let i=0;i<=5;i++){const a=i*Math.PI/10,r=4/(Math.PI/2);corner.push([r*Math.cos(a),r*Math.sin(a)]);}
+ assert.equal(curvedWalls(facesOf(corner).faces,2.6,1.1).size,0,'under 6 m');
+ // pilasters: narrow faces square on to the wall between them are no curve
+ const pil=[[0,0]];for(let i=0;i<8;i++){const x=i*1.2;pil.push([x+.6,0],[x+.6,.4],[x+1.2,.4],[x+1.2,0]);}
+ assert.equal(curvedWalls(facesOf(pil).faces,2.6,1.1).size,0,'faces that meet at a right angle');
+ // a measured front is laid out as it is described: no bays of the game's own on its curve
+ const measured=createFacade(faces,{...spec,estimated:false}).windows;assert.equal(measured,createFacade(faces.filter(f=>f.s1-f.s0>=CURVE.facet),{...spec,estimated:false}).windows);
+});

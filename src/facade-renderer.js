@@ -73,20 +73,20 @@ export function bays(a,b,pitch,margin=.6){
  return Array.from({length:n},(_,i)=>(a+b)/2+(i-(n-1)/2)*pitch);
 }
 
-function upperStorey(F,G,B,band,st,c,avoid=null){
+function upperStorey(F,G,B,band,st,c,avoid=null,only=null){ // only: the bay centres to use (a facet of a curved wall, curvedWalls below) in place of the wall's own
  const span=[F.s0,F.s1],h=band.y1-band.y0;if(st.shape==='none'||h<1.6)return 0;
  const wh=Math.min(st.height,h-.7),ww=st.width,y=band.y0+Math.max(.55,(h-wh)/2-.1)+wh/2;let n=0;
  if(st.shape==='ribbon'){
   // A continuous glazed band with mullions at the bay pitch (penthouses, curtain walls).
-  for(const [a,b] of runs(F,y,span)){const w=b-a-.3;if(w<1)continue;pane(F,G,(a+b)/2,y,w,wh,c.glass);
+  for(const [a,b] of runs(F,y,span)){const w=b-a-(only?.06:.3);if(w<(only?.3:1))continue;pane(F,G,(a+b)/2,y,w,wh,c.glass);
    for(const s of bays(a,b,st.pitch,.15))slab(F,B,s+st.pitch/2,y,.03,.08,wh,.06,c.frame);
    slab(F,B,(a+b)/2,y-wh/2-.06,.02,w,.12,.12,c.frame);n+=Math.max(1,Math.round(w/st.pitch));}
   return n;
  }
  const deep=st.surround!==false&&st.shape!=='square';
- for(const s of bays(...span,st.pitch)){
-  const arch=st.shape==='arch',w=st.shape==='square'?Math.min(ww,wh):ww,hh=st.shape==='square'?w:wh;
-  if(!F.rect(s-w/2-.2,s+w/2+.2,y-hh/2-.25,y+hh/2+.2))continue;
+ for(const s of only||bays(...span,st.pitch)){
+  const arch=st.shape==='arch',w=st.shape==='square'?Math.min(ww,wh):ww,hh=st.shape==='square'?w:wh,m=only?.04:.2;
+  if(!F.rect(s-w/2-m,s+w/2+m,y-hh/2-.25,y+hh/2+.2))continue;
   if(avoid&&Math.abs(s-avoid)<w/2+.21+1.0)continue; // the street door takes this bay (its sill would cross the door)
   pane(F,G,s,y,w,hh,c.glass,arch);
   const sideH=hh-(arch?w/2:0),sideY=y-(arch?w/4:0);
@@ -162,6 +162,35 @@ function smallFront(F,G,B,spec,c,door,tall){
  return n;
 }
 
+// A curved wall comes as a chain of narrow facets, each under the 2.5 m a wall needs to be laid out and most under one
+// window's width: the round end of the block at -204,1128 stood as 70 m of blank wall, the Opera's front the same (164
+// parts inside today's map with 6 m and more of it, 2.7 km, 2026-12-25). Facets that share an end (8 cm) and turn 0.03 to
+// 0.5 rad from one to the next are one wall; from CURVE.least facets and CURVE.run m on, bays are laid along it at the
+// window pitch, each on the facet its middle falls on, as wide as that facet lets it be. Returns Map(face -> {s, width,
+// bay}) for every facet of such a chain: bay says whether a window stands on it (a glazed band runs over them all).
+// A pilaster or a fin meets its wall square on and is no part of a curve. A chain that turns more than CURVE.round rad is
+// a drum and stays as it is: the round end at -204,1128 is one, and nothing says what it is.
+export const CURVE={facet:2.5,least:4,run:6,narrowest:.5,end:.08,turn:[.03,.5],round:3.5};
+export function curvedWalls(faces,pitch,width){
+ const walls=[];for(const face of faces){if(Math.abs(face.normal.y)>.12)continue;const w=face.s1-face.s0;if(!(w<CURVE.facet)||w<.2||face.y1-face.y0<2.4)continue;
+  const nx=face.normal.x,nz=face.normal.z,P=q=>[nx*face.d+nz*q,nz*face.d-nx*q];walls.push({face,w,a:Math.atan2(nz,nx),ends:[P(face.s0),P(face.s1)],next:[]});}
+ const out=new Map();if(walls.length<CURVE.least)return out;
+ const grid=new Map(),cell=p=>Math.round(p[0]*4)+','+Math.round(p[1]*4);walls.forEach((u,i)=>u.ends.forEach(p=>{const k=cell(p);let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(i);}));
+ walls.forEach((u,i)=>u.ends.forEach(p=>{const cx=Math.round(p[0]*4),cz=Math.round(p[1]*4);for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const j of grid.get((cx+dx)+','+(cz+dz))||[]){if(j<=i)continue;const v=walls[j];
+  if(!v.ends.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<CURVE.end))continue;const t=Math.abs(Math.atan2(Math.sin(u.a-v.a),Math.cos(u.a-v.a)));if(t<CURVE.turn[0]||t>CURVE.turn[1])continue;if(!u.next.includes(j)){u.next.push(j);v.next.push(i);}}}));
+ const seen=new Uint8Array(walls.length);
+ for(let i0=0;i0<walls.length;i0++){if(seen[i0]||!walls[i0].next.length)continue;
+  // the chain this facet is in, walked from one of its ends (a ring: from this facet)
+  const members=[i0];seen[i0]=1;for(let h=0;h<members.length;h++)for(const j of walls[members[h]].next)if(!seen[j]){seen[j]=1;members.push(j);}
+  const start=members.find(i=>walls[i].next.length===1)??i0,order=[start],placed=new Set([start]);for(let cur=start;;){const nx=walls[cur].next.find(j=>!placed.has(j));if(nx===undefined)break;placed.add(nx);order.push(nx);cur=nx;}
+  const run=order.reduce((q,i)=>q+walls[i].w,0);if(order.length<CURVE.least||run<CURVE.run)continue;
+  let round=0;for(let q=1;q<order.length;q++)round+=Math.abs(Math.atan2(Math.sin(walls[order[q]].a-walls[order[q-1]].a),Math.cos(walls[order[q]].a-walls[order[q-1]].a)));if(round>CURVE.round)continue; // a drum (a tank, a ramp, a silo, the Planetarium): over 200 degrees round it stays plain
+  const n=Math.max(1,Math.round(run/pitch)),gap=run/n;let at=0,k=0;
+  for(const i of order){const u=walls[i],mid=at+u.w/2,here={s:(u.face.s0+u.face.s1)/2,width:Math.min(width,u.w-.12),bay:false};at+=u.w;out.set(u.face,here);
+   if(mid<(k+.5)*gap-u.w/2||u.w<CURVE.narrowest)continue;k=Math.floor(mid/gap)+1;here.bay=true;}} // the facet under this bay's middle, or the first one after it that is wide enough
+ return out;
+}
+
 // Meshes for every wall face of one described building part. Returns {glass,relief,windows,triangles}.
 export function createFacade(faces,spec){
  const c={glass:linear(spec.windows.glass),frame:linear(spec.windows.frame),trim:linear(spec.trim||spec.windows.frame),
@@ -229,6 +258,12 @@ export function createFacade(faces,spec){
   // bottom of every shop front flickered as a dark jagged bar.
   if(spec.material!=='glass'&&height>4){const ph=spec.ground?.type==='glass'?0:spec.ground&&spec.ground.type!=='solid'?.44:.7;if(ph)for(const [a0,b0] of runs(F,F.y0+.4,[F.s0,F.s1]))for(const [a,b] of doorAt===null?[[a0,b0]]:[[a0,Math.min(b0,doorAt-.9)],[Math.max(a0,doorAt+.9),b0]])if(b-a>.3)ledge(F,B,(a+b)/2,F.y0+ph/2,0,b-a,ph,.08,c.plinth);}
  }
+ // Curved walls: windows along each chain of narrow facets (curvedWalls above), on the storeys above the ground and on
+ // the ground floor of a front that has windows there; a glazed band runs over every facet of the chain.
+ if(spec.estimated&&spec.windows.shape!=='none'){const ribbon=spec.windows.shape==='ribbon',bent=curvedWalls(faces,spec.windows.pitch,spec.windows.width);
+  for(const [face,bay] of bent){if(!bay.bay&&!ribbon)continue;const F=new FaceFrame(face),height=F.y1-F.y0;
+   for(const band of storeyBands(spec,height)){const ground=band.index===0&&spec.storeys>1;if(ground&&spec.ground?.type!=='solid')continue;const st=storeyStyle(spec,ground?1:band.index,spec.storeys); // on the ground floor where the front has windows there (a solid ground storey), not across shop fronts
+    windows+=upperStorey(F,G,B,{...band,y0:band.y0+F.y0,y1:band.y1+F.y0},{...st,width:Math.min(st.width,bay.width),hood:false},c,null,[bay.s]);}}}
  const signs=c.signs.length?mergeGeometries(c.signs.map(g=>g.index?g.toNonIndexed():g)):null;c.signs.forEach(g=>g.dispose());if(signs){signs.computeVertexNormals();signs.computeBoundingSphere();}
  return {triangles:G.triangles+B.triangles,glass:G.finish(),relief:B.finish(),signs,windows};
 }
