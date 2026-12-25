@@ -15,7 +15,7 @@ pages, GeoDanmark's spring orthophoto of 2026.
 | Roof (game id) | In reality | In the game |
 |---|---|---|
 | 1, 250 m2 (osm-way-225625921) | Bicycle racks under it on small setts. A walled well of concrete beside it to the south-west. | Racks, no way down. The walled well is not built. |
-| 2, 256 m2 (osm-way-225625922) | Not seen close: the street view there is of 2011, before the rebuild. A rail under it shows from afar. | A stair with a rail of steel bars, where the rule sets it. Unchecked. |
+| 2, 256 m2 (osm-way-225625922) | A stair with a low wall of concrete round it, the trains' sign on a post beside it, bins (street view of Oct 2024, seen from the north-east). | The stair with a low concrete wall, where the rule sets it under the roof. Its exact place is not checked. |
 | 3, 1,003 m2, the big one with the name (osm-way-288367148) | A long stair with a rail of steel bars along its north-west half. A lift in a dark box at its west corner. Round toilets. A big round kiosk of glass with posters low on the glass (a 7-Eleven with ticket sales). | The stair (20 m by 4.4 m, read off the city model's block), the lift, the toilets, the kiosk fitted out with staff and customers. |
 | 4, 584 m2 (osm-relation-8904639) | A round kiosk at its south-west end (posters all round). Three ventilation ducts through the roof. A stair with a rail of steel bars in its north-east half. | All three. |
 | 5, 282 m2 (osm-way-486296251) | Seen from the road past a van: low, bicycles round it. | Nothing under it. Unchecked beyond that. |
@@ -37,7 +37,7 @@ round skylights. The name stands in red letters on the big roof's edge.
 - Small trees with benches and bins on the south-east side; round flower tubs at the north-east end; posters round
   the towers' feet; an advertising screen on the south-east side. None of these in the game yet.
 - Signals: at a corner one post with the cars' head and a small bicycle head (seen at Gothersgade). In the game:
-  still the heads found in street photographs, two to four to a spot. To be set by rule next.
+  one post for each way into a junction, both heads on it (scripts/signal-posts.mjs).
 
 ## Shops (real name, what it is, the game's name)
 
@@ -52,6 +52,6 @@ round skylights. The name stands in red letters on the big roof's edge.
 
 ## Not done, or not checked
 
-- Roofs 2 and 5 from close by. The walled well beside roof 1.
+- Roof 5 from close by, and where exactly roof 2's stair lies. The walled well beside roof 1.
 - Which end each stair starts at (set at the north-east end under roofs 3 and 4).
 - The solar panels, skylights and hoods on the roofs; the trees in tubs; the oval benches; the ninth bed.

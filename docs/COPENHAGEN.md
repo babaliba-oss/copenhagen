@@ -124,6 +124,7 @@ node scripts/unmodelled-buildings.mjs copenhagen --write # after the building st
 node scripts/lawn-holes.mjs copenhagen --write         # landcover.json: lawns the surface map leaves out
 node scripts/kerb-join.mjs copenhagen                 # OFF (review round 20): would write the pieces that make the kerb rows one line (kerb-joins.json); not with --write until each kind is looked at
 node scripts/station-structures.mjs copenhagen --write # station roofs, pavilions, stair heads and towers (stations.json); the lawns mapped for Nørreport's planted roofs become paving
+node scripts/signal-posts.mjs copenhagen --write     # after the ground steps and traffic-rules.py: one signal post for each way into a signalled junction (signal-posts.json)
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
 node scripts/road-walls.mjs copenhagen
@@ -543,6 +544,19 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
     - Before any of it goes out again: a sheet of pictures for each kind (pair in line, pair round a corner, ring, an
       end run on to a row), and the two places above looked up as they are in the street.
     - scripts/stone-strips.mjs after the ground went back: 120 strip triangles in 36 tiles recoloured, then 0.
+- **Signal posts by rule** (25 Dec; Daniel at Nørreport's metro island, four posts within three metres: "review
+  traffic lights there and in general... they are too many and dont make sense. we should have one for bikes one for
+  cars"). The heads found in street photographs (2,821 traffic lights and 1,525 walk signals in furniture.json) are
+  left out in Copenhagen (main-furniture.js, where signal-posts.json is there): one real post seen in several photos
+  stood as two to four, and none belonged to a lane. `scripts/signal-posts.mjs` sets one post for each way into a
+  signalled junction (ways in whose headings fall in one 1.6 rad bucket share it): beside the stop, on the first
+  paving past the carriageway and the cycle track on the right, else on the left (a median), read off the ground
+  tiles; where the tiles and the road polygons tell nothing, past the cycle track or the carriageway's edge as
+  mobility.json has them (`bikeLine`, `bikeKerb`). 1,386 posts for 1,435 ways into 457 junctions (the game's own
+  footway-polygon rule, road-safety.js `signalAnchor`, finds 631: the pack's footways do not follow every street; a
+  first version built on it left 195 junctions with no light and was not shipped). street-life.js builds them
+  (`signalPosts`): the cars' head and, lower on the same post, a small head for the cycle track over a blue plate
+  (`bikeSignals`, `BIKE_HEAD`), both showing the approach's own phase. No separate walk signals.
 - **Nørreport a third time, roof by roof** (25 Dec, after Daniel walked the second version: "people go through the
   building there.. metro entrance shouldb e there, you did not make it true to reality.... pls check real life closely").
   What stands under each roof had been set by rule from map footprints and checked against one photograph. It is now
@@ -564,6 +578,8 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   classes differently, and a pale patch lay round the big stair. The orphan patch at Tornebuskegade likewise.
   A steel post with a pale cap stands between the bicycles (three to a rack, station.js `stand`), as in Daniel's own
   photograph of a bed.
+  The second roof's stair has a low wall of concrete round it (`walled`; street view of Oct 2024), the metro's lift
+  stays glass.
 - **Nørreport again, from a survey** (scripts/station-structures.mjs `survey`, `plazaOf`, `paintPlaza`; src/station.js;
   src/ground-pits.js, new; stations.json, 14.9 KB; 4 ground tiles). Daniel walked the first version the same morning:
   "that barrier should not be there, why didnt you do in depth research on google images? to see from every angle",

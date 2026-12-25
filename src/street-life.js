@@ -14,7 +14,8 @@ import {drapeGeometry,settleObject} from './terrain-mesh.js';
 import {flagInstances} from './instance-upload.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
-export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSignalNear=null,registerMarkings=null,kerbRange=undefined}={}){ // paintedMarkings:false for 1760 (no zebra stripes or centre lines)
+export const BIKE_HEAD={y:2.08,step:.15,lamp:.55}; // the cyclists' signal head on a signal post: its middle above the ground, its lamps apart, their size beside the cars' lamps
+export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSignalNear=null,registerMarkings=null,kerbRange=undefined,bikeSignals=false,signalPosts:setPosts=null}={}){ // signalPosts: [[x,z,heading,signal]] from signal-posts.json (scripts/signal-posts.mjs): where each way into a signalled junction has its post, read off the ground tiles; without it the footway-polygon rule below places them // bikeSignals: a small head for the cycle track under the cars' head on each signal post (Copenhagen) // paintedMarkings:false for 1760 (no zebra stripes or centre lines)
  const painted=registerCoverage(registerMarkings); // Copenhagen: where the city's own paint is drawn in the surface chunks (scripts/kk-markings.py), no generated dashes or stripes
  const group=new THREE.Group();scene.add(group);
  const traffic=createTrafficRenderer(mobility.cars);group.add(traffic.group);
@@ -30,7 +31,8 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
  const poleGeometry=new THREE.CylinderGeometry(.065,.085,3.4,6),poleMaterial=new THREE.MeshStandardMaterial({color:'#566166',metalness:.6,roughness:.5}),housingGeometry=new THREE.BoxGeometry(.27,.8,.23),housingMaterial=new THREE.MeshStandardMaterial({color:'#18232a'});
  // Signal heads in three batches for the whole street set, not five draws per post: poles and housings are merged
  // into the breakable-post meshes (they fold with the post), the lamps are one instanced batch coloured per phase.
- const lampGeometry=new THREE.SphereGeometry(.083,8,6),lampMaterial=new THREE.MeshBasicMaterial({color:'#ffffff'}),lampLocal=[0,1,2].map(i=>new THREE.Matrix4().makeTranslation(0,3.35-i*.25,.18));
+ const lampGeometry=new THREE.SphereGeometry(.083,8,6),lampMaterial=new THREE.MeshBasicMaterial({color:'#ffffff'}),lampLocal=[0,1,2].map(i=>new THREE.Matrix4().makeTranslation(0,3.35-i*.25,.18)),bikeLocal=[0,1,2].map(i=>new THREE.Matrix4().makeTranslation(0,BIKE_HEAD.y+BIKE_HEAD.step-i*BIKE_HEAD.step,.15).multiply(new THREE.Matrix4().makeScale(BIKE_HEAD.lamp,BIKE_HEAD.lamp,BIKE_HEAD.lamp)));
+ const bikeHousing=new THREE.BoxGeometry(.19,.5,.17),bikePlate=new THREE.BoxGeometry(.2,.2,.025),plateMaterial=new THREE.MeshStandardMaterial({color:'#1f5fae',roughness:.6});
  const LAMP={redOn:new THREE.Color('#ff392b'),redOff:new THREE.Color('#382927'),amberOff:new THREE.Color('#263633'),greenOn:new THREE.Color('#47ec9b'),greenOff:new THREE.Color('#233a32')};
  const lamps=new THREE.InstancedMesh(lampGeometry,lampMaterial,3);lamps.name='Traffic signal lamps';lamps.frustumCulled=false;lamps.count=0;lamps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  lamps.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(9),3).setUsage(THREE.DynamicDrawUsage);group.add(lamps);
@@ -93,17 +95,25 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
  const longKerbs=keepLongKerbs(kerbs,5),kerbGroup=longKerbs.length&&paintedMarkings?(rows?createGraniteKerbs(longKerbs,{chunk:150,range:kerbRange,lazy:true,settle:settleObject}):settleObject(createGraniteKerbs(longKerbs,{range:kerbRange}))):null;if(kerbGroup){group.add(kerbGroup);kerbGroups.push(kerbGroup);} // stray stubs (bricks in the road) left out; the add was swallowed by this comment, so no kerbs were drawn
  const signalPosts=createBreakableSigns('Traffic signal posts');
  // One post per approach that stops at the signal (lane-model.js), showing that approach's own phase.
- for(const e of mobility.roads.edges){if(e.signal<0||e.length<4)continue;const key=`${e.signal}:${Math.round(routePoint(e,e.length-3).heading/1.6)}`;if(used.has(key))continue;
+ const ways=[];
+ if(setPosts?.length){if(initial){const by=new Map();for(const e of mobility.roads.edges)if(e.signal>=0&&e.length>=4)(by.get(e.signal)||by.set(e.signal,[]).get(e.signal)).push(e);
+   for(const [x,z,heading,signal] of setPosts){let best=null,bd=Infinity; // the way in this post belongs to: the edge of its signal that comes in most nearly its way, and nearest
+    for(const e of by.get(signal)||[]){const end=e.points.at(-1),h=routePoint(e,e.length-3).heading,d=Math.abs(Math.atan2(Math.sin(h-heading),Math.cos(h-heading)))*20+hypot(end[0]-x,end[1]-z);if(d<bd){bd=d;best=e;}}
+    if(best)ways.push([best,{x,z,heading}]);}}}
+ else for(const e of mobility.roads.edges){if(e.signal<0||e.length<4)continue;const key=`${e.signal}:${Math.round(routePoint(e,e.length-3).heading/1.6)}`;if(used.has(key))continue;
   const p=signalAnchor(e,mobility.world);if(!p)continue;used.add(key);
   if(mappedSignalNear?.(p.x,p.z))continue; // a surveyed signal head (photo-mapped) already stands here: no second post
+  ways.push([e,p]);}
+ for(const [e,p] of ways){
   const root=new THREE.Group(),y=groundAt(p.x,p.z);root.position.set(p.x,y,p.z);root.rotation.y=p.heading;root.updateMatrix();
   // Signal posts are sturdier than plain signs (strength 1.8): they fold over and only snap off in a fast hit.
   const post=signalPosts.post({id:`signal-${e.signal}-${signalObjects.length}`,x:p.x,z:p.z,y,yaw:p.heading,height:3.45,radius:.085,strength:1.8});
   signalPosts.add(poleGeometry.clone().applyMatrix4(m4.multiplyMatrices(root.matrix,place.makeTranslation(0,1.7,0))),poleMaterial,post);
   signalPosts.add(housingGeometry.clone().applyMatrix4(m4.multiplyMatrices(root.matrix,place.makeTranslation(0,3.1,.05))),housingMaterial,post);
+  if(bikeSignals){signalPosts.add(bikeHousing.clone().applyMatrix4(m4.multiplyMatrices(root.matrix,place.makeTranslation(0,BIKE_HEAD.y,.05))),housingMaterial,post);signalPosts.add(bikePlate.clone().applyMatrix4(m4.multiplyMatrices(root.matrix,place.makeTranslation(0,BIKE_HEAD.y-.42,.08))),plateMaterial,post);} // the cyclists' head, lower on the same post, a blue plate under it
   group.add(root);signalPosts.attach(root,post);signalObjects.push({root,edge:e}); // the (empty) root carries the post's fold for the lamps
  }
- group.add(signalPosts.finish());growLamps(signalObjects.length*3);
+ group.add(signalPosts.finish());growLamps(signalObjects.length*(bikeSignals?6:3));
  initial=false;
  }
  append();
@@ -123,7 +133,8 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
   people.end();
   let lit=0;
   for(const s of signalObjects){if(s.edge.signal<0||hypot(s.root.position.x-player.x,s.root.position.z-player.z)>=350)continue;const green=signalGreen(s.edge,mobility.time);
-   for(let q=0;q<3;q++){lamps.setMatrixAt(lit,m4.multiplyMatrices(s.root.matrix,lampLocal[q]));lamps.setColorAt(lit++,q===0?(green?LAMP.redOff:LAMP.redOn):q===2?(green?LAMP.greenOn:LAMP.greenOff):LAMP.amberOff);}}
+   for(let q=0;q<3;q++){lamps.setMatrixAt(lit,m4.multiplyMatrices(s.root.matrix,lampLocal[q]));lamps.setColorAt(lit++,q===0?(green?LAMP.redOff:LAMP.redOn):q===2?(green?LAMP.greenOn:LAMP.greenOff):LAMP.amberOff);}
+   if(bikeSignals)for(let q=0;q<3;q++){lamps.setMatrixAt(lit,m4.multiplyMatrices(s.root.matrix,bikeLocal[q]));lamps.setColorAt(lit++,q===0?(green?LAMP.redOff:LAMP.redOn):q===2?(green?LAMP.greenOn:LAMP.greenOff):LAMP.amberOff);}}
   lamps.count=lit;flagInstances(lamps,lit); // with none lit the whole pool was sent every frame
  }};
 }

@@ -139,7 +139,9 @@ export function createStationStructures(file,buildings,groundAt){
   const lintel=Math.max(g-D,g-D+L.portal>g-.25?g-.25:g-D+L.portal);P.quad('granite',at(a,-b,g),at(a,b,g),at(a,b,lintel),at(a,-b,lintel));P.quad('dark',at(a-.02,-b,lintel),at(a-.02,b,lintel),at(a-.02,b,g-D),at(a-.02,-b,g-D)); // the end wall, and the way on under it
   // the rail round three sides, on a kerb
   const sides=[[[-a,-b],[a,-b]],[[a,-b],[a,b]],[[a,b],[-a,b]]],k=L.kerb,glass=w.rail!=='steel';
-  for(const [[l0,t0],[l1,t1]] of sides){const len=Math.hypot(l1-l0,t1-t0),m=Math.max(1,Math.round(len/L.railPost));P.bar('concrete',at(l0,t0,g+k/2),at(l1,t1,g+k/2),k);P.bar('steel',at(l0,t0,g+L.rail),at(l1,t1,g+L.rail),.05);
+  if(w.rail==='wall'){for(const [[l0,t0],[l1,t1]] of sides){const len=Math.hypot(l1-l0,t1-t0)||1,ox=(t1-t0)/len*L.wall/2,ot=-(l1-l0)/len*L.wall/2,y0=g,y1=g+L.parapet; /* a low wall of concrete round the well */
+    for(const sgn of [-1,1])P.quad('concrete',at(l0+ox*sgn,t0+ot*sgn,y0),at(l1+ox*sgn,t1+ot*sgn,y0),at(l1+ox*sgn,t1+ot*sgn,y1),at(l0+ox*sgn,t0+ot*sgn,y1));P.quad('concrete',at(l0-ox,t0-ot,y1),at(l1-ox,t1-ot,y1),at(l1+ox,t1+ot,y1),at(l0+ox,t0+ot,y1));}}
+  else for(const [[l0,t0],[l1,t1]] of sides){const len=Math.hypot(l1-l0,t1-t0),m=Math.max(1,Math.round(len/L.railPost));P.bar('concrete',at(l0,t0,g+k/2),at(l1,t1,g+k/2),k);P.bar('steel',at(l0,t0,g+L.rail),at(l1,t1,g+L.rail),.05);
    for(let i=0;i<=m;i++){const l=l0+(l1-l0)*i/m,t=t0+(t1-t0)*i/m;P.bar('steel',at(l,t,g+k),at(l,t,g+L.rail),.045);}
    if(glass)P.quad('glass',at(l0,t0,g+k),at(l1,t1,g+k),at(l1,t1,g+L.rail-.04),at(l0,t0,g+L.rail-.04));else for(const h of [.3,.55,.8])P.bar('steel',at(l0,t0,g+h),at(l1,t1,g+h),.03);}
   P.bar('steel',at(-a,0,g+.9),at(foot,0,g-D+.9),.05);for(let i=0;i<=steps;i+=4)P.bar('steel',at(-a+i*L.going,0,g-i*L.rise),at(-a+i*L.going,0,g-i*L.rise+.9),.04); // the rail down the middle

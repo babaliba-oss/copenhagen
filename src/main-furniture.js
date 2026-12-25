@@ -25,6 +25,11 @@ export function tidyFurniture(mapped,city,data,sea){
       const ns=near(it.x,it.z);if(ns.length>=3||ns.some(q=>Math.hypot(q.x-it.x,q.z-it.z)<5&&q.faces.some(f=>faces.includes(f)))){dropped++;return false;}
       it.faces=faces;const k=key(it.x,it.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(it);return true;});
      console.info(`Street furniture: ${dropped} duplicate or blank signs dropped`);}
+    // Copenhagen's signal posts are set by rule (scripts/signal-posts.mjs, signal-posts.json; street-life.js builds them: one post for each way into a
+    // signalled junction, a head for cars and a small one for bicycles on it). The heads found in street photographs stood two to four to a spot (one
+    // real post seen in several photos, a walk signal beside it) and belonged to no lane: Daniel, 25 Dec 2026, "they are too many and dont make sense.
+    // we should have one for bikes one for cars". They are left out where the rule's file is there.
+    if(data.signalPosts?.length){const n=mapped.items.length;mapped.items=mapped.items.filter(it=>it.k!=='traffic-light'&&it.k!=='crossing-light');console.info(`Street furniture: ${n-mapped.items.length} signal heads from photographs left out (the posts are set by rule)`);}
     // Signal heads: one head seen from several photos lands as several posts a few metres apart. Keep one per
     // kind and facing (35 degrees) within 5 m.
     {const kept=new Map(),cell=(x,z)=>Math.floor(x/5)+','+Math.floor(z/5);let dropped=0;

@@ -122,6 +122,7 @@ test('Copenhagen: Nørreport\'s six roofs, and the file the game loads is the on
  assert.deepEqual(r.wells.filter(w=>w.roof).map(w=>w.roof).sort(),['osm-relation-8904639','osm-way-225625922','osm-way-288367148','osm-way-501114636'],'a way down under the big roof, the fourth roof, the north roof and (by rule, unchecked) the second; none under the two that cover bicycles');
  {const big=r.wells.find(w=>w.roof==='osm-way-288367148'),roof=r.roofs.find(o=>o.id===big.roof);assert.ok(big.half[0]>=8&&big.rail==='steel','a long stair with a rail of steel bars');for(const q of wellRing(big))assert.ok(inside(roof.ring,q[0],q[1]),'under the roof');
   const ax=Math.atan2(-517+280,-127+347);assert.ok(Math.abs(Math.abs(big.yaw-ax)-Math.PI)<.01,'it starts at its north-east end');}
+ assert.equal(r.wells.find(w=>w.roof==='osm-way-225625922').rail,'wall','the second roof\'s stair has a low wall of concrete round it (street view of Oct 2024)');
  assert.ok(!r.pavilions.some(p=>p.ring),'the city model\'s block at the head of that stair is no pavilion ("metro entrance should be there")');assert.ok(file.off.includes('kk--278--360'));
  assert.equal(r.pavilions.find(p=>p.id==='osm-way-642561049').kind,'kiosk');assert.equal(r.pavilions.find(p=>p.id==='osm-way-642561015').kind,'kiosk');assert.equal(r.pavilions.find(p=>p.id==='osm-way-642561053').kind,'toilets');
  {const lift=r.pavilions.find(p=>p.id==='osm-way-642818720');assert.ok(lift.lift&&lift.h===PAVILION.car&&!lift.under,'the lift under the big roof is a box of its own');}

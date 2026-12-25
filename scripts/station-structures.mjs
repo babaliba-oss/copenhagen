@@ -71,7 +71,8 @@ export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,kiosk
   // Where a stair lies under a roof is read off the city model's block there (kk-osm-way-642561053 and kk--226--422), not off a photograph.
   under:{wells:[{roof:'osm-way-288367148',at:[-286.8,-351.1],half:[10,2.2],head:'ne'},{roof:'osm-relation-8904639',at:[-218.7,-427.9],half:[7.5,2.2],head:'ne'}],
    bare:['osm-way-225625921','osm-way-486296251'],kiosks:['osm-way-642561049','osm-way-642561015'],toilets:['osm-way-642561053'],lifts:['osm-way-642818720'],
-   notThere:['kk--278--360'],ducts:['kk--220--412','kk--219--413','kk--218--415']},
+   notThere:['kk--278--360'],ducts:['kk--220--412','kk--219--413','kk--218--415'],
+   walled:['osm-way-225625922']}, // the second roof's stair has a low wall of concrete round it, not bars (street view of Oct 2024)
   // The old telephone kiosk at the Fiolstræde corner: eight-sided, dark green, a copper roof with a lantern, a red awning; a coffee bar today
   // (photo sphere of Feb 2017, street view of Sep 2024). The city model has it as a white box with a pointed roof. Daniel, 25 Dec: "turn that
   // tower into a shop, like a mini bar that serves drinks". The name is made up.
@@ -176,7 +177,7 @@ export function stationStructures({buildings,parks,roads,index,tile,furniture=[]
    const spots=[];for(const ds of [0,2,-2,4,-4,6,-6,8,-8])for(const dt of [0,1.5,-1.5,3,-3,4.5,-4.5])spots.push([ds,dt]);spots.sort((p,q)=>Math.hypot(...p)-Math.hypot(...q)); // the middle first, then round it
    search:for(let a=WELL.half[0];a>=WELL.least/2;a-=.6)for(const [ds,dt] of spots){const t={at:[+(c[0]+ds*ux-dt*uz).toFixed(2),+(c[1]+ds*uz+dt*ux).toFixed(2)],yaw:+yaw.toFixed(4),half:[+a.toFixed(2),WELL.half[1]]},clear=wellRing(t,WELL.clear);
     if(wellRing(t).every(q=>inside(room,q[0],q[1]))&&!near.some(f=>inside(clear,f[0],f[1]))){w=t;break search;}}
-   if(w)wells.push({...w,rail:'steel',roof:r.id});}} // a roof whose ground is all bicycle stands covers a bed and no way down
+   if(w)wells.push({...w,rail:un.walled?.includes(r.id)?'wall':'steel',roof:r.id});}} // a roof whose ground is all bicycle stands covers a bed and no way down
  for(const w of wells)w.steps=wellSteps(w);
  // 4. the columns: along the outline moved in, not in the carriageway, a pavilion, a stair or a hole
  const solid=[...pavilions,...stairs].map(o=>buildings.find(b=>b.id===o.id)).filter(Boolean);
