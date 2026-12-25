@@ -56,4 +56,5 @@ test('Copenhagen: Blågårdsgade\'s lanes are in the list, the street that cross
  assert.match(src,/const pedestrianLaneData=city\.id==='copenhagen'\?json\(dataUrl\('pedestrian-streets\.json'\)\)\.catch\(\(\)=>null\):null;/);
  assert.match(src,/world\.pedestrianLanes=\(pedestrianLaneData&&\(await pedestrianLaneData\)\?\.spots\)\|\|null;/);
  assert.match(mob,/if\(world\?\.pedestrianLanes\?\.length\)this\.pedestrianLanes=markShutLanes\(this\.roads\.edges,world\.pedestrianLanes\);/);
+ assert.match(src,/'lane-ground\.json','pedestrian-streets\.json','parked\.json'/,'fetched ahead with the other era\'s files');
 });
