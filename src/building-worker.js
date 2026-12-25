@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {createModelledBuilding} from './building-detail.js';
 import {compactArray} from './compact-attributes.js';
+import {cutArcades} from './arcade-cut.js';
 
 // Facade interpretation and mesh construction used to block keyboard/camera
 // updates as each new tile arrived. Do that work off the browser's main thread.
@@ -20,7 +21,8 @@ async function handle({id,array,parts,pixels,shellOver=0}){
   const buildings=[],transfer=new Set(),heroes=new Set();
   for(const part of parts){
    const texture=part.texture?new THREE.Texture():null;
-   const detail=createModelledBuilding(array,part,images[part.texture],texture,!heroes.has(part.ratu));heroes.add(part.ratu);
+   const cut=part.arcades?.length?cutArcades(array,part,part.arcades):null; // a covered walk under the front: the ground storey cut out of this part's wall (arcade-cut.js)
+   const detail=createModelledBuilding(cut?.cuts?cut.array:array,cut?.cuts?{...part,start:cut.start,count:cut.count}:part,images[part.texture],texture,!heroes.has(part.ratu));heroes.add(part.ratu);
    // Phones (main.js): a detailed building is shown whole or not at all, and a big one is hundreds of thousands of
    // triangles whenever any wall of it is near (Christiansborg 225k, Rigshospitalet 230k, Panum 280k: a third of a
    // phone's frame). Over the limit it is not handed over: the tile's merged shell keeps drawing it, windows painted on.

@@ -88,7 +88,7 @@ export function createStationStructures(file,buildings,groundAt){
    if(kiosk){wall(i%3===1?'posterB':'poster',a,b,y0,g+L.poster);wall('glass',a,b,g+L.poster,y1-L.fascia);wall('poster',a,b,y1-L.fascia,y1);continue;} // posters low on the glass and the shop's band at the top, as on the real kiosks (the name and colours are made up)
    wall('glass',a,b,y0,y1);}
   for(const q of o)P.post('frame',q[0],q[1],.07,g+L.plinth,glassTop-L.band);
-  if(!p.under){const out=inset(o,-L.overhang);P.band('concrete',out,top,out,glassTop);P.cap('concrete',out,top);P.cap('concrete',out,glassTop);}
+  if(!p.under){const out=inset(o,-(p.lift?.04:L.overhang)); /* a lift is a glass tower with a thin top, not a kiosk under a canopy */P.band('concrete',out,top,out,glassTop);P.cap('concrete',out,top);P.cap('concrete',out,glassTop);}
   if(p.lift){const car=inset(open(ring),.35);if(area(car)>1){P.band('steel',car,g,car,top-.5);P.cap('steel',car,top-.5);}solidRing(`station-pavilion-${n}`,o,p.h,'pavilion');continue;} // the lift's car behind the glass
   if(!kiosk||door<0){if(area(o)>45&&!p.kind){const k=inset(open(ring),Math.min(2.6,Math.sqrt(area(o))/3.2));if(area(k)>4){P.band('core',k,g,k,g+L.counter);P.cap('core',k,g+L.counter);}}solidRing(`station-pavilion-${n}`,o,p.h,'pavilion');continue;} // closed to feet: walkers went through the glass ("people go through the building there")
   // A kiosk, fitted out: the way in, an aisle to the counter with the staff behind it, shelves either side, the fridges at the back.

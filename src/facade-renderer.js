@@ -73,12 +73,12 @@ export function bays(a,b,pitch,margin=.6){
  return Array.from({length:n},(_,i)=>(a+b)/2+(i-(n-1)/2)*pitch);
 }
 
-function upperStorey(F,G,B,band,st,c,avoid=null,only=null){ // only: the bay centres to use (a facet of a curved wall, curvedWalls below) in place of the wall's own
+function upperStorey(F,G,B,band,st,c,avoid=null,only=null,skip=null){ // only: the bay centres to use (a facet of a curved wall, curvedWalls below) in place of the wall's own; skip: stretches of the wall that get no window (shop fronts, shopSpans)
  const span=[F.s0,F.s1],h=band.y1-band.y0;if(st.shape==='none'||h<1.6)return 0;
  const wh=Math.min(st.height,h-.7),ww=st.width,y=band.y0+Math.max(.55,(h-wh)/2-.1)+wh/2;let n=0;
  if(st.shape==='ribbon'){
   // A continuous glazed band with mullions at the bay pitch (penthouses, curtain walls).
-  for(const [a,b] of runs(F,y,span)){const w=b-a-(only?.06:.3);if(w<(only?.3:1))continue;pane(F,G,(a+b)/2,y,w,wh,c.glass);
+  for(const [a,b] of skip?.length?cutRuns(runs(F,y,span),skip):runs(F,y,span)){const w=b-a-(only?.06:.3);if(w<(only?.3:1))continue;pane(F,G,(a+b)/2,y,w,wh,c.glass);
    for(const s of bays(a,b,st.pitch,.15))slab(F,B,s+st.pitch/2,y,.03,.08,wh,.06,c.frame);
    slab(F,B,(a+b)/2,y-wh/2-.06,.02,w,.12,.12,c.frame);n+=Math.max(1,Math.round(w/st.pitch));}
   return n;
@@ -88,6 +88,7 @@ function upperStorey(F,G,B,band,st,c,avoid=null,only=null){ // only: the bay cen
   const arch=st.shape==='arch',w=st.shape==='square'?Math.min(ww,wh):ww,hh=st.shape==='square'?w:wh,m=only?.04:.2;
   if(!F.rect(s-w/2-m,s+w/2+m,y-hh/2-.25,y+hh/2+.2))continue;
   if(avoid&&Math.abs(s-avoid)<w/2+.21+1.0)continue; // the street door takes this bay (its sill would cross the door)
+  if(skip&&skip.some(([p,q])=>s+w/2+.2>p&&s-w/2-.2<q))continue; // a shop front takes this bay: a house with windows on its ground floor kept them, stone frames and all, in front of the shop's glass (Frederiksborggade's north-east side, 25 Dec 2026)
   pane(F,G,s,y,w,hh,c.glass,arch);
   const sideH=hh-(arch?w/2:0),sideY=y-(arch?w/4:0);
   if(deep){
@@ -137,7 +138,9 @@ function groundStorey(F,G,B,band,g,c){
  if(!g)return 0;const top=band.y1;let n=0;
  const fascia=g.type==='glass'?0:Math.min(.8,(top-band.y0)*.18),glassTop=top-fascia-.25,base=band.y0+(g.type==='glass'?.1:.45);
  if(glassTop-base<1.2)return 0;
- for(const [a,b] of cutRuns(runs(F,band.y0+1.2,[F.s0,F.s1]),shopSpans(F))){
+ const taken=shopSpans(F);
+ for(const [a,b] of cutRuns(runs(F,band.y0+1.2,[F.s0,F.s1]),taken)){
+  if(taken.length&&g.type!=='solid'&&!bays(a,b,g.pitch,.4).length)continue; // what a shop leaves of the run holds no bay: no sign band of the house's own over bare wall (a black board between two shops, Nørre Voldgade, 25 Dec 2026)
   if(g.type!=='solid'&&fascia)slab(F,B,(a+b)/2,top-fascia/2-.15,.02,b-a,fascia,.14,c.band);
   // A shop sign on the fascia: one per run, a name from the shared atlas.
   if(g.type==='shops'&&fascia>.35&&b-a>2.6&&c.signs&&!F.signed&&c.signs.length<3&&F.s1-F.s0>8&&hash(F.d,a)<.75){F.signed=true;const k=Math.floor(hash(F.s0+a,F.d)*SHOP_NAMES.length),sw=Math.min(b-a-.5,2.4+hash(a,b)*1.4),sh=Math.min(fascia*.78,sw/4),[u0,v0,u1,v1]=signCell(k);
@@ -242,7 +245,21 @@ export function curvedWalls(faces,pitch,width){
 }
 
 // Meshes for every wall face of one described building part. Returns {glass,relief,windows,triangles}.
-export function createFacade(faces,spec,shops=null){setShopFronts(shops);
+// A house with shops in its front (shops.json; each with `top`, the height its sign band ends at, or the ceiling of
+// the covered walk it stands in): its first floor begins over them. Every shop front is as high as a shop is (3.4 m
+// over the pavement), while the house's ground floor is counted from the foot of the model's wall, which stands up
+// to a metre in the ground: on Nørre Voldgade the first floor's windows began inside the sign bands, and the string
+// course ran through them ("windows over the sign", "the brick wall goes through the sign", Daniel, 25 Dec 2026).
+export const SHOP_CLEAR=.2;
+export const onFace=(F,s)=>{const sp=shopSpans(F,[s])[0];return !!sp&&Math.min(sp[1],F.s1)-Math.max(sp[0],F.s0)>.5;}; // the front lies along this wall, not only in its plane (the next house down the street stands in the same plane)
+export function overShops(faces,spec,shops,walks=null){
+ const fronts=[...(shops||[]),...(walks||[])].filter(s=>Number.isFinite(s.top));if(!fronts.length||!(spec.storeys>1))return spec;
+ // only the fronts that lie on a wall of this house: a part takes every shop near its box, its neighbour's too
+ let top=-Infinity,low;for(const f of faces){if(Math.abs(f.normal.y)>.12)continue;const F=new FaceFrame(f);if(F.s1-F.s0<2.5)continue;if(low===undefined||F.y0<low)low=F.y0;for(const s of fronts)if(s.top>top&&onFace(F,s))top=s.top;}
+ if(top===-Infinity)return spec;const foot=buildingLevels(faces,spec)?.foot??low,need=top+SHOP_CLEAR-foot;
+ return need>spec.groundStorey&&need<LEVELS.most+2?{...spec,groundStorey:need}:spec;
+}
+export function createFacade(faces,spec,shops=null,walks=null){setShopFronts(shops);spec=overShops(faces,spec,shops,walks);
  const c={glass:linear(spec.windows.glass),frame:linear(spec.windows.frame),trim:linear(spec.trim||spec.windows.frame),
   shop:linear('#30363a'),band:linear(spec.ground?.band||'#2e3134'),groundFrame:linear(spec.ground?.frame||'#2b2d2f'),
   awning:linear(spec.ground?.awning||'#2b2d2f'),canopy:linear(spec.ground?.canopy||'#2b2d2f'),door:linear(spec.door||'#3a2a20'),lower:spec.wallLower&&linear(spec.wallLower),cornice:linear(spec.cornice||spec.trim||spec.wall)};
@@ -274,7 +291,7 @@ export function createFacade(faces,spec,shops=null){setShopFronts(shops);
   for(const band of bands){
    if(band.index===0&&(spec.storeys>1||lone?.face===face)&&spec.ground?.type==='solid'&&spec.estimated){
     // Estimated fronts: windows on the ground floor too, and a street door in the widest run.
-    let best=null;for(const [a,b] of runs(F,band.y0+1.2,[F.s0,F.s1]))if(!best||b-a>best[1]-best[0])best=[a,b];
+    const taken=shopSpans(F);let best=null;for(const [a,b] of cutRuns(runs(F,band.y0+1.2,[F.s0,F.s1]),taken))if(!best||b-a>best[1]-best[0])best=[a,b]; // the street door stands clear of the shops
     // Off the middle by up to a fifth of the run, but its surround kept 0.6 m off either end: on a narrow front (a
     // one-bay house by Højbro Plads) the door stood against the corner, its frame on the edge of the wall.
     const half=best?(best[1]-best[0])/2:0;let door=best&&half>1.5?(best[0]+best[1])/2+((F.s0*7.3)%1-.5)*2*Math.min(half*.4,Math.max(0,half-1.55)):null;
@@ -282,7 +299,7 @@ export function createFacade(faces,spec,shops=null){setShopFronts(shops);
     // in the front, and the door stood turned against the wall beside it
     if(door!==null&&!F.rect(door-.95,door+.95,band.y0+.1,band.y0+2.95))door=null;
     if(spec.storeys===1)door=lone.s; // the one door of a one-storey front, found above
-    windows+=upperStorey(F,G,B,band,storeyStyle(spec,spec.storeys>1?1:0,spec.storeys),c,door);
+    windows+=upperStorey(F,G,B,band,storeyStyle(spec,spec.storeys>1?1:0,spec.storeys),c,door,null,taken);
     if(door!==null){const s=door,y0=band.y0;doorAt=s;
      // Street door: stone surround, two panelled leaves set back in it, a glazed fanlight and a step.
      for(const dx of [-.74,.74])slab(F,B,s+dx,y0+1.4,0,.18,2.8,.14,c.surround);slab(F,B,s,y0+2.86,0,1.66,.16,.18,c.cornice);
@@ -307,7 +324,7 @@ export function createFacade(faces,spec,shops=null){setShopFronts(shops);
   // Plinth: a darker stone base along the street.
   // The plinth stops under the shop windows' sills (0.45 m): at 0.7 m its front, 8 cm out, lay in the panes' own plane and the
   // bottom of every shop front flickered as a dark jagged bar.
-  if(spec.material!=='glass'&&height>4){const ph=spec.ground?.type==='glass'?0:spec.ground&&spec.ground.type!=='solid'?.44:.7;if(ph)for(const [a0,b0] of runs(F,F.y0+.4,[F.s0,F.s1]))for(const [a,b] of doorAt===null?[[a0,b0]]:[[a0,Math.min(b0,doorAt-.9)],[Math.max(a0,doorAt+.9),b0]])if(b-a>.3)ledge(F,B,(a+b)/2,F.y0+ph/2,0,b-a,ph,.08,c.plinth);}
+  if(spec.material!=='glass'&&height>4){const ph=spec.ground?.type==='glass'?0:spec.ground&&spec.ground.type!=='solid'?.44:.7;if(ph)for(const [a0,b0] of cutRuns(runs(F,F.y0+.4,[F.s0,F.s1]),shopSpans(F)) /* the house's plinth stops at a shop front: 8 cm proud, it ran across the shop's own plinth and the foot of its door */)for(const [a,b] of doorAt===null?[[a0,b0]]:[[a0,Math.min(b0,doorAt-.9)],[Math.max(a0,doorAt+.9),b0]])if(b-a>.3)ledge(F,B,(a+b)/2,F.y0+ph/2,0,b-a,ph,.08,c.plinth);}
  }
  // Curved walls: windows along each chain of narrow facets (curvedWalls above), on the storeys above the ground and on
  // the ground floor of a front that has windows there; a glazed band runs over every facet of the chain.

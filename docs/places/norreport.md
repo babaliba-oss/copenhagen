@@ -65,6 +65,14 @@ Walkers turn in at these doors now and then, are gone inside for a few seconds a
 shop bays, band, awnings and sign are left off the wall where one of these shops has its front (the two stood in each
 other at first). The fronts lie on the 3D model's wall, which stands 10 to 20 cm off the mapped outline.
 
+**Built on 25 Dec from the notes below** (made-up names): the covered walk of Frederiksborggade 15 with KVIKKØB, BØNNE
+(coffee, tables in the walk) and KURVEN; the metro's middle of the street (box, lift, stair's mouth, hall, lift); on the
+north-west side of Nørre Voldgade KANDEN (the coffee bar), SMÅT & GODT, HJØRNEKØB, PORTENS CYKLER, PORTBAGEREN, HUD &
+HELSE, VEKSEL; on Frederiksborggade's north-east side STUEN, STRIBEN, KLARSYN. Not built: the clothes shop beside the
+chemist (the model has no single wall there), the bicycles outside the bicycle shop, the cash machine, the clothes shop
+at the Linnésgade corner, the café with the black awning toward Gothersgade, the supermarket's own front on Nørre
+Voldgade. Where a shop stands along its front is set by eye from one street view.
+
 ## The rest of the area, looked up on 25 Dec 2026 (Daniel: "we need the whole area mapped"); not built yet
 
 Street views of Oct 2018, Aug, Sep and Oct 2024, Apr 2025, Apr and May 2026; GeoDanmark's orthophoto for places.

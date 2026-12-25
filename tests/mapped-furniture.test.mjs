@@ -83,6 +83,18 @@ test('racks on one spot are one rack, and nothing stands in a tree\'s trunk',asy
  assert.equal(pole.x,70);assert.ok(o.items.includes(lamp)&&lamp.z===10.1&&o.items.includes(bench)&&bench.z===10.2,'hung lamps and benches are left to their own rules');
 });
 
+test('a lamp wire ends on a wall that is there and as high as the wire, not over a station roof',async()=>{
+ const {wireLines,wireWall,wireEnds}=await import('../src/mapped-furniture.js');const {SpatialIndex}=await import('../src/geo.js');
+ const sq=(id,x0,x1,more={})=>({id,rings:[[[x0,-20],[x1,-20],[x1,20],[x0,20],[x0,-20]]],...more});
+ const house=sq('house',8,20,{height:16}),roof=sq('roof',-20,-8,{height:4.2}),kiosk=sq('kiosk',-20,-8,{height:12,station:true,gone:true}),unknown=sq('old',-20,-8);
+ const wall=list=>wireWall(new SpatialIndex(list));
+ assert.equal(wall([house])(10,0),true);assert.equal(wall([roof])(-10,0),false,'a roof 4 m high carries no wire 9 m up');assert.equal(wall([kiosk])(-10,0),false,'a station part that is not drawn carries none');assert.equal(wall([unknown])(-10,0),true,'a house of unknown height is a house');assert.equal(wall([house])(0,0),false);
+ let out=[],poles=[];assert.equal(wireLines({x:0,z:0,yaw:Math.PI/2,a:9,b:9},out,poles,wireEnds(new SpatialIndex([house,roof]))),2);assert.equal(poles.length,1,'the end over the low roof stands on a pole');
+ assert.ok(poles[0][0]<0&&poles[0][0]>-8&&poles[0][0]<=-7,'on open ground in front of the roof, not under it: '+poles[0][0]);
+ const ends=wireEnds(new SpatialIndex([house,roof]),(x,z)=>z<5);assert.equal(ends.poleAllowed(-10,0),false,'no pole inside a footprint');assert.equal(ends.poleAllowed(0,0),true);assert.equal(ends.poleAllowed(0,6),false,'nor where the street rule forbids one');
+ const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/\.\.\.wireEnds\(new SpatialIndex\(data\.buildings\|\|\[\]\),mapped\.poleAllowed\)/,'the game asks the rule, not "any footprint"');
+});
+
 test('a wire lamp hangs from two wires or not at all, and wires share the poles they end at',async()=>{
  const {wireLines}=await import('../src/mapped-furniture.js');
  const wall=(x,z)=>Math.abs(x)>=8; // facades 8 m either side of the lamp

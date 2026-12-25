@@ -203,7 +203,14 @@ function postParts(kind){
 // side, plus pole positions where no wall was in reach. The shade itself is instanced. A lamp hangs from two wires
 // or not at all: with one anchor missing it hung from a single wire to one facade, in the air over the street.
 // crowded(it): new poles are not wanted here (the caller's forest rule); then the lamp is left out. → wires drawn (0 or 2)
-const WIRE_LOW=7.1,WALL_REACH=3;
+const WIRE_LOW=7.1,WALL_REACH=3,WIRE_TOP=8.9;
+// A wall a lamp's wire can end on: a house that is drawn and stands as high as the wire's end. The mapped footprint of a
+// station's roof or kiosk (4 m high, or not drawn at all) took the end of a wire, which then stopped in the air over it
+// ("one of the wires ends in mid air", Daniel at Nørreport, 25 Dec 2026); so did any shed or garage under 9 m.
+export const wireWall=index=>(x,z)=>{const b=index.at(x,z);return !!b&&!b.gone&&!b.station&&!(b.height<WIRE_TOP);};
+// ...and where it ends on no wall, its pole stands on open ground: not in a kiosk or through a station's roof (the
+// search in wireLines brings it back toward the lamp).
+export const wireEnds=(index,poleAllowed=()=>true)=>({wallAt:wireWall(index),poleAllowed:(x,z)=>poleAllowed(x,z)&&![[0,0],[.4,0],[-.4,0],[0,.4],[0,-.4]].some(([i,j])=>index.at(x+i,z+j))}); // 0.4 m clear of any footprint
 export function wireLines(it,out,poles,{poleAllowed=()=>true,wallAt=null,crowded=()=>false}={}){
  const yaw=it.yaw||0,gy=groundAt(it.x,it.z),c=Math.cos(yaw),s=Math.sin(yaw),g=poles.grid??=new Map(),ends=[];
  const standing=(ex,ez)=>{const gx=Math.floor(ex/3),gz=Math.floor(ez/3);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const p=(g.get((gx+i)+','+(gz+j))||[]).find(p=>hypot(p[0]-ex,p[1]-ez)<3);if(p)return p;}return null;};
@@ -221,7 +228,7 @@ export function wireLines(it,out,poles,{poleAllowed=()=>true,wallAt=null,crowded
  if(ends.some(e=>e[3])&&crowded(it))return 0;
  for(const [ex,ez,pole,fresh] of ends){
   if(fresh&&!standing(ex,ez)){const p=[ex,ez],k=Math.floor(ex/3)+','+Math.floor(ez/3);poles.push(p);if(!g.has(k))g.set(k,[]);g.get(k).push(p);}
-  const top=pole?8.2:8.9,steps=4;let px=it.x,pz=it.z,py=gy+WIRE_LOW+.55;
+  const top=pole?8.2:WIRE_TOP,steps=4;let px=it.x,pz=it.z,py=gy+WIRE_LOW+.55;
   for(let k=1;k<=steps;k++){const t=k/steps,x=it.x+(ex-it.x)*t,z=it.z+(ez-it.z)*t,y=gy+WIRE_LOW+.55+(top-WIRE_LOW-.55)*Math.pow(t,1.6);out.push(px,py,pz,x,y,z);px=x;py=y;pz=z;}
  }
  return ends.length;

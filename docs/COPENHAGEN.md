@@ -558,6 +558,50 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   first version built on it left 195 junctions with no light and was not shipped). street-life.js builds them
   (`signalPosts`): the cars' head and, lower on the same post, a small head for the cycle track over a blue plate
   (`bikeSignals`, `BIKE_HEAD`), both showing the approach's own phase. No separate walk signals.
+- **A covered walk under a building's front** (25 Dec; Daniel in Frederiksborggade: "On the right, there's a
+  passageway at the edge of a building and a store there"). The city's 3D model has every wall standing to the
+  ground. `src/arcade-cut.js` `cutArcades` cuts the ground storey out of a part's wall along a front and puts in a
+  ceiling, a wall set back and two ends, wound as the wall was; it is done where the houses are built
+  (building-worker.js), on the walk the part carries (`part.arcades`, main-parts.js `shopParts`). `notchArcades`
+  notches the walk out of the house's mapped outline, so feet and walkers pass under the building. shops.json
+  `arcades` (scripts/shops.mjs `ARCADES`: two points on the named house's outline, depth, height; `top` is the
+  ceiling over the highest ground along the walk, read from terrain.pack: the model's wall stands 1.1 m into the
+  ground at Frederiksborggade 15, and a ceiling measured from its foot left 2.8 m of headroom and the columns
+  through it). copenhagen/shops.js lays a pale floor, square stone-clad columns at the building line (solid) and
+  round lamps in the ceiling. The walk's shops are given by their stretch along it and stand on the wall set back:
+  KVIKKØB, BØNNE (the coffee shop, tables in the walk), KURVEN. The far-away shell of the tile still has the wall
+  whole.
+- **The stores across the street** (25 Dec; "also build the stores from accross the street... we need the whole
+  area mapped"): ten more fronts from the survey in docs/places/norreport.md, on the north-west side of Nørre
+  Voldgade and Frederiksborggade's north-east side (KANDEN, SMÅT & GODT, HJØRNEKØB, PORTENS CYKLER, PORTBAGEREN,
+  HUD & HELSE, VEKSEL, STUEN, STRIBEN, KLARSYN). A shop may carry its own colours (`band`, `ink`). A lift is a
+  glass tower with a thin top (no canopy).
+- **A shop front and the house it stands in** (25 Dec; Daniel on the check pictures: "the brick wall goes through
+  the sign", "windows over the sign... dont you quality check after you build smth?"). Four things were wrong, each
+  now a rule: (1) a front is as high as a shop is (band to 3.4 m over the pavement), while the house's ground floor
+  was counted from the foot of the model's wall, up to a metre in the ground: the first floor's windows began
+  inside the sign bands. shops.json gives each front its `top` (the height its band ends at; in a covered walk the
+  ceiling) and facade-renderer.js `overShops` starts the house's first floor `SHOP_CLEAR` 0.2 m over the highest
+  front on its own walls (`onFace`: along the wall, not only in its plane). (2) A house with windows on its ground
+  floor kept them in front of the shop's glass: `upperStorey` skips the bays a front takes, and the street door
+  stands clear of the shops. (3) What a shop leaves of a guessed shop run, if it holds no bay, gets no sign band
+  of the house's own (a black board over bare wall). (4) The wall along a front is not always one plane: scripts/
+  shops.mjs lays the front on the outermost of the planes taken as one and stops it where the ground storey's
+  wall stands 3 cm and more further out (`WALL.step`; 3.3 m of VOLDENS KAFFE lay inside a brick pier), or where a
+  wall at any angle stands in front of it (`behindWall`, a ray from the band and the glass: PORTBAGEREN's sign read
+  "PORTBA" where the model's corner leaves the mapped outline). (5) A front stands level on sloping ground: its
+  base (`y` in shops.json, `baseOf`) is the highest ground along it and its plinth and doorway reach down to the
+  lowest; with one height taken in front of the middle an end stood 37 cm in the ground, another 29 cm over it.
+  Crates, tables and chairs stand on the ground where they are. (6) The plinth stops at the doorway (it ran
+  across it: the door began half a metre up). Every front is looked at in a picture of its own before a ship
+  (gtc-out views `f-*`), and gtc-tools/shopground.mjs prints the ground along each.
+- **A covered walk is walked** only if every copy of the outline is notched: the house is in the list as its
+  mapped outline and as pieces of the model, and collision-trim.json replaces outlines after the houses are
+  prepared (main.js notches again there). The walk has a pale ceiling of its own (the cut's is the roof's colour).
+- **A lamp's wire ends on something** (25 Dec, "one of the wires ends in mid air"): any mapped footprint counted as
+  a wall, so a wire ended 9 m up over a station roof or a kiosk. mapped-furniture.js `wireWall`: a house that is
+  drawn (not a station's part) and as high as the wire's end; `wireEnds`: where there is none, the pole stands
+  0.4 m clear of every footprint (not in a kiosk, not through a roof).
 - **What Daniel found on foot at Nørreport** (25 Dec, nine pictures):
     - "you extended the checkered patters on the street": at Frederiksborggade's mouth the kerb between plaza and
       cycle track stops, the city's ground has the track there as paving level with the plaza, and the plaza's dark

@@ -2,6 +2,7 @@
 // (Copenhagen: duplicates, skyways, recolours, houseboats, default heights; 1760: newer buildings out, period heights).
 // Scripts read GONE from this file.
 import {dataUrl} from './cities.js';
+import {notchRing} from './arcade-cut.js';
 
 import {SpatialIndex,inWaterPolygons} from './geo.js';
 // A campus numbers its buildings ("Bygning 25", "Bygning 33"), and the model's wall colours are drawn per building: the 16
@@ -34,10 +35,12 @@ export function markUnmodelled(parts,file){
 // out of the unmodelled houses but stay solid; the model's own outlines of a roof's block are no walls any more.
 // A shop with a front of its own (shops.json) is written onto the parts of the 3D model whose wall it is on: the houses
 // are built in a worker, and the part is what reaches it. A part takes a front that lies within its box (grown a little).
-export function shopParts(tiles,shops,{grow=2}={}){let n=0;
- for(const t of tiles)for(const p of t.parts){const b=p.bbox;if(!b)continue;const own=(shops||[]).filter(s=>[s.a,s.b].every(q=>q[0]>=b[0]-grow&&q[0]<=b[2]+grow&&q[1]>=b[1]-grow&&q[1]<=b[3]+grow)).map(s=>({a:s.a,b:s.b,out:s.out}));
-  if(own.length){p.shops=own;n++;}else delete p.shops;}
+export function shopParts(tiles,shops,{grow=2,arcades=null}={}){let n=0;const within=(b,s)=>[s.a,s.b].every(q=>q[0]>=b[0]-grow&&q[0]<=b[2]+grow&&q[1]>=b[1]-grow&&q[1]<=b[3]+grow);
+ for(const t of tiles)for(const p of t.parts){const b=p.bbox;if(!b)continue;const own=(shops||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,top:s.top})),walks=(arcades||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,depth:s.depth,h:s.h,top:s.top}));
+  if(own.length){p.shops=own;n++;}else delete p.shops;if(walks.length)p.arcades=walks;else delete p.arcades;}
  return n;}
+// A covered walk is open to feet: the house's mapped outline gets the walk notched out of it (before the outlines become walls).
+export function notchArcades(buildings,arcades){let n=0;for(const a of arcades||[])for(const b of buildings){const r=b.rings?.[0],bb=b.bbox;if(!r||bb&&(a.a[0]<bb[0]-2||a.a[0]>bb[2]+2||a.a[1]<bb[1]-2||a.a[1]>bb[3]+2))continue;const cut=notchRing(r,a);if(cut){b.rings=[cut,...b.rings.slice(1)];n++;}}return n;} // every footprint with this front, not the first: a house is in the list more than once (its mapped outline, the model's own pieces), and with one of them notched the walk was still inside the other (feet stopped at the columns)
 export function markStations(tiles,file,buildings){
  if(!file)return 0;const hide=new Set(file.hide),off=new Set(file.off),skip=new Set(file.skip),gone=new Set(file.gone||[]),open=new Set((file.pavilions||[]).filter(p=>p.kind==='kiosk').map(p=>p.id));let n=0; // gone: a mapped part of a station that lies under the ground (neither drawn nor solid)
  for(const t of tiles)for(const p of t.parts)if(hide.has(t.file+':'+p.start)){p.duplicate=true;p.replaced='station';n++;}
@@ -61,7 +64,7 @@ export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWA
   // had colours picked by its own id: the Black Diamond's middle a cream slab against its black walls, Rigshospitalet's
   // tower in another stone than its base (pieces.json, scripts/building-pieces.mjs). Before the annexes: a lean-to follows.
   if(city.id==='copenhagen'){const st=await json(dataUrl('stations.json')).catch(()=>null),n=markStations(roofIndex.tiles,st,data.buildings);data.stations=st;if(st?.roofs?.length&&data.parks){const roofs=new Set(st.roofs.map(r=>r.id));data.parks=data.parks.filter(p=>!roofs.has(p.id));} /* a station roof is mapped as a lawn (its top is planted): it is no lawn on the ground (it was drawn under the paving and showed in the stair wells; steps under the roof sounded of grass) */if(n)console.info('Station roofs, pavilions, stair heads and towers drawn as such: parts of the 3D model left out',n);}
-  data.shops=city.id==='copenhagen'?(await json(dataUrl('shops.json')).catch(()=>null))?.shops||null:null;if(data.shops){const n=shopParts(roofIndex.tiles,data.shops);console.info('Shops in house fronts',data.shops.length,'on',n,'parts of the 3D model');} // copenhagen/shops.js draws them; the house's guessed shop bays give way (facade-renderer.js)
+  const shopFile=city.id==='copenhagen'?await json(dataUrl('shops.json')).catch(()=>null):null;data.shops=shopFile?.shops||null;data.arcades=city.id==='copenhagen'?shopFile?.arcades||null:null;if(data.shops){const n=shopParts(roofIndex.tiles,data.shops,{arcades:data.arcades});console.info('Shops in house fronts',data.shops.length,'on',n,'parts of the 3D model; covered walks',notchArcades(data.buildings,data.arcades));} // copenhagen/shops.js draws them; the house's guessed shop bays give way (facade-renderer.js)
   if(city.id==='copenhagen'){const n=paintPieces(roofIndex.tiles,await json(dataUrl('pieces.json')).catch(()=>null));if(n)console.info('Pieces of a named building the model holds apart, in its colours',n);}
   // A small piece built onto a house (a shed, a stair tower, a lean-to) is drawn in the house's colours, not as a box of
   // another brick glued to it (annexes.json, scripts/building-annexes.py; the low boxes nothing can bump into are in duplicates.json).
