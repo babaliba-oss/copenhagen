@@ -28,6 +28,12 @@ export function markUnmodelled(parts,file){
   if(h>0&&p.height===10&&p.sourceHeight===undefined){p.sourceHeight=10;p.height=p.measuredHeight=h;tall++;}}
  return [n,tall];
 }
+// pieces.json: "<tile file>:<start>" of a model-only part -> of the named part it is a piece of. -> parts repainted
+export function paintPieces(tiles,file){
+ if(!file?.paint)return 0;const at=new Map();for(const t of tiles)for(const p of t.parts)at.set(t.file+':'+p.start,p);let n=0;
+ for(const [k,o] of Object.entries(file.paint)){const p=at.get(k),q=at.get(o);if(!p||!q?.color||p.duplicate)continue;p.color=[...q.color];if(q.roofColor)p.roofColor=[...q.roofColor];n++;}
+ return n;
+}
 export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWAY_CLEAR,json){
    if(city.id.startsWith('copenhagen')){const dup=new Set(await json(dataUrl('duplicates.json')).catch(()=>[]));const ins=new Set(await json(dataUrl('insets.json')).catch(()=>[]));const late=new Set((eraData&&(await eraData)?.anachronisms)||[]);let n=0;for(const t of roofIndex.tiles)for(const p of t.parts){const k=t.file+':'+p.start;if(dup.has(k)||late.has(p.id)){p.duplicate=true;n++;if(late.has(p.id))placeHidden.add(p.id);}else if(ins.has(k))p.inset=true;} /* anachronisms (era.json): models from today left in 1760, Knippelsbro's 1937 tower */
   {const kk=new Map();for(const t of roofIndex.tiles)for(const p of t.parts)if(p.id.startsWith('kk-osm-'))kk.set(p.id.slice(3),p.bbox);let n=0; // the OpenStreetMap box of a building the municipal model also has (kk-<same id>) stood inside it, two houses built into each other (10 m box through a 16 m model): the box goes when the model covers most of it
@@ -35,6 +41,10 @@ export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWA
    for(const t of roofIndex.tiles)for(const p of t.parts){const b=kk.get(p.id),a=p.bbox;if(!b||p.duplicate)continue;const share=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]))/Math.max(1e-6,(a[2]-a[0])*(a[3]-a[1]));if(share>=.5){p.duplicate=true;n++;}}
    if(n)console.info('OpenStreetMap boxes standing inside the model\'s own building, dropped',n);}
   if(city.id==='copenhagen'){const n=campusPalette(roofIndex.tiles.flatMap(t=>t.parts));if(n)console.info('Numbered buildings of one campus, in its main building\'s wall colour',n);} // before the annexes: a piece built onto one of them follows it
+  // A piece of a named building that the model holds as a part of its own (a wing, a tower, the block over the street)
+  // had colours picked by its own id: the Black Diamond's middle a cream slab against its black walls, Rigshospitalet's
+  // tower in another stone than its base (pieces.json, scripts/building-pieces.mjs). Before the annexes: a lean-to follows.
+  if(city.id==='copenhagen'){const n=paintPieces(roofIndex.tiles,await json(dataUrl('pieces.json')).catch(()=>null));if(n)console.info('Pieces of a named building the model holds apart, in its colours',n);}
   // A small piece built onto a house (a shed, a stair tower, a lean-to) is drawn in the house's colours, not as a box of
   // another brick glued to it (annexes.json, scripts/building-annexes.py; the low boxes nothing can bump into are in duplicates.json).
   if(city.id==='copenhagen'){const ax=await json(dataUrl('annexes.json')).catch(()=>null);if(ax?.paint){const at=new Map();for(const t of roofIndex.tiles)for(const p of t.parts)at.set(t.file+':'+p.start,p);let n=0;

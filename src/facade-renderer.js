@@ -170,6 +170,46 @@ function smallFront(F,G,B,spec,c,door,tall){
 // bay}) for every facet of such a chain: bay says whether a window stands on it (a glazed band runs over them all).
 // A pilaster or a fin meets its wall square on and is no part of a curve. A chain that turns more than CURVE.round rad is
 // a drum and stays as it is: the round end at -204,1128 is one, and nothing says what it is.
+// One set of floor levels for the whole building, on fronts the game makes up. Each wall used to divide its own height
+// into the front's storeys (storeyBands on the wall's height, from the wall's foot): a wall half a metre lower than the
+// one next to it had lower storeys, a gable end taller ones, and the rows of windows stepped at the corner; a wall
+// standing on a lower roof (a penthouse, a stair tower, the upper part of a tower) began with a ground floor of its
+// own, shop fronts and a street door up on the roof. Now the building has its floors (LEVELS): from the level most
+// of its walls stand on (`foot`, the middle of the walls' feet weighed by their width) to where most of the walls
+// standing there end (`top`: not the strips above a set-back, which end at the roof), divided as before. Every wall
+// takes those floors as far as it reaches:
+//   - a wall on the ground: its ground floor from its own foot up to the building's first floor, then the floors that
+//     reach it (a floor may end above the wall's top as long as its windows sit under the edge: `over` 0.45 m at
+//     least, more where the storeys are tall; upperStorey leaves out what does not fit); above the building's last
+//     floor a taller wall (a gable, a tower) has further floors of the same height where a whole one fits, and
+//     an attic floor in what is left under its cornice where that is `attic` 1.9 m and more;
+//   - a wall that begins `roof` 2 m and more above the foot stands on a roof or over a passage (a penthouse, the
+//     set-back top floor of a block, which the model holds as a strip of wall of its own): the building's upper
+//     floors from the first that begins at its foot, no ground floor; where none fits, an attic floor of its own;
+//   - a wall on higher or lower ground than the rest, where the building's first floor would leave its ground floor
+//     under `least` 2.6 m or over `most` 6 m, keeps floors of its own, as before.
+export const LEVELS={over:.45,roof:2,least:2.6,most:6,uneven:.6,attic:1.9};
+export function buildingLevels(faces,spec){
+ if(!spec.estimated||spec.storeys<2)return null;
+ const walls=[];let total=0;for(const f of faces){if(Math.abs(f.normal.y)>.12)continue;const F=new FaceFrame(f),w=F.s1-F.s0;if(w<2.5||F.y1-F.y0<2.4)continue;walls.push([F.y0,F.y1,w]);total+=w;}
+ if(walls.length<2)return null; // one wall: its own height is the building's
+ const middle=(k,of=walls)=>{const v=of.slice().sort((a,b)=>a[k]-b[k]);let sum=0,acc=0;for(const x of v)sum+=x[2];for(const x of v){acc+=x[2];if(acc>=sum/2)return x[k];}return v.at(-1)[k];};
+ const foot=middle(0),top=middle(1,walls.filter(w=>w[0]<foot+LEVELS.roof));if(!(top-foot>=2.4))return null;
+ const bands=storeyBands(spec,top-foot);return bands.length<2?null:{foot,top,bands,step:bands[1].y1-bands[1].y0};
+}
+export function faceBands(levels,spec,F){
+ const own=()=>storeyBands(spec,F.y1-F.y0).map(b=>({...b,y0:b.y0+F.y0,y1:b.y1+F.y0}));if(!levels)return own();
+ const {foot,bands,step}=levels,d=F.y0-foot,first=foot+bands[0].y1,n=bands.length,out=[];
+ const level=i=>i<n?{index:i,y0:foot+bands[i].y0,y1:foot+bands[i].y1}:{index:i,y0:foot+bands[n-1].y1+(i-n)*step,y1:foot+bands[n-1].y1+(i-n+1)*step};
+ const over=Math.max(LEVELS.over,(step-(spec.windows?.height??1.5))/2-.15),roofEdge=Math.max(.5,Math.min(1,(F.y1-F.y0)*.04)); // the window stands in the middle of its floor; the cornice takes the wall's top
+ const upper=from=>{let i=from,last=null;for(;i<n+40;i++){const b=level(i);if(b.y1>F.y1+(i<n?over:-.3))break;if(b.y0<F.y0-.3)continue;out.push(last=b);}
+  const y0=last?Math.min(last.y1,F.y1):Math.max(F.y0,out.length?out.at(-1).y1:F.y0),y1=F.y1-roofEdge; // what is left under the wall's top: an attic floor
+  if(y1-y0>=LEVELS.attic&&(last||from===1&&d>=LEVELS.roof||out.length))out.push({index:Math.max(i,n-1),y0,y1});return out;};
+ if(d>=LEVELS.roof)return upper(1);
+ if(Math.abs(d)>LEVELS.uneven&&(first-F.y0<LEVELS.least||first-F.y0>LEVELS.most))return own();
+ const parapet=Math.min(1,(F.y1-F.y0)*.04);if(first>F.y1-parapet+.01){out.push({index:0,y0:F.y0,y1:F.y1-parapet});return out;} // a wall lower than the ground floor
+ out.push({index:0,y0:F.y0,y1:first});return upper(1);
+}
 export const CURVE={facet:2.5,least:4,run:6,narrowest:.5,end:.08,turn:[.03,.5],round:3.5};
 export function curvedWalls(faces,pitch,width){
  const walls=[];for(const face of faces){if(Math.abs(face.normal.y)>.12)continue;const w=face.s1-face.s0;if(!(w<CURVE.facet)||w<.2||face.y1-face.y0<2.4)continue;
@@ -213,13 +253,14 @@ export function createFacade(faces,spec){
  // its widest run of wall that takes the doorway whole. It had a window a wall and no way in (439,-611, 2026-12-25).
  let lone=null;if(spec.storeys===1&&spec.estimated&&spec.ground?.type==='solid')for(const face of faces){if(Math.abs(face.normal.y)>.12)continue;const F=new FaceFrame(face);if(F.s1-F.s0<2.5||F.y1-F.y0<3.2)continue;
   for(const [a,b] of runs(F,F.y0+1.2,[F.s0,F.s1])){if(b-a<3.1||lone&&b-a<=lone.w)continue;const s=(a+b)/2;if(F.rect(s-.95,s+.95,F.y0+.1,F.y0+2.95))lone={face,s,w:b-a};}}
+ const levels=buildingLevels(faces,spec); // the building's floors, the same on every wall (LEVELS above)
  for(const face of faces){
   const F=new FaceFrame(face),width=F.s1-F.s0,height=F.y1-F.y0;
   if(width<2.5||height<2.4||Math.abs(face.normal.y)>.12)continue;
-  const bands=storeyBands(spec,height).map(b=>({...b,y0:b.y0+F.y0,y1:b.y1+F.y0}));
+  const bands=faceBands(levels,spec,F);
   let doorAt=null; // this face's street door: the plinth stops either side of it (it ran across the door, 1 cm in front of the leaves)
   // A differently clad base (granite, brick) over the lower storeys.
-  if(c.lower){const top=bands[Math.min(bands.length-1,spec.lowerStoreys-1)].y1;for(const [a,b] of runs(F,F.y0+1,[F.s0,F.s1]))slab(F,B,(a+b)/2,(F.y0+top)/2,.0,b-a,top-F.y0,.02,c.lower);}
+  if(c.lower&&bands.length&&bands[0].index===0){const top=bands[Math.min(bands.length-1,spec.lowerStoreys-1)].y1;for(const [a,b] of runs(F,F.y0+1,[F.s0,F.s1]))slab(F,B,(a+b)/2,(F.y0+top)/2,.0,b-a,top-F.y0,.02,c.lower);}
   for(const band of bands){
    if(band.index===0&&(spec.storeys>1||lone?.face===face)&&spec.ground?.type==='solid'&&spec.estimated){
     // Estimated fronts: windows on the ground floor too, and a street door in the widest run.
@@ -262,8 +303,8 @@ export function createFacade(faces,spec){
  // the ground floor of a front that has windows there; a glazed band runs over every facet of the chain.
  if(spec.estimated&&spec.windows.shape!=='none'){const ribbon=spec.windows.shape==='ribbon',bent=curvedWalls(faces,spec.windows.pitch,spec.windows.width);
   for(const [face,bay] of bent){if(!bay.bay&&!ribbon)continue;const F=new FaceFrame(face),height=F.y1-F.y0;
-   for(const band of storeyBands(spec,height)){const ground=band.index===0&&spec.storeys>1;if(ground&&spec.ground?.type!=='solid')continue;const st=storeyStyle(spec,ground?1:band.index,spec.storeys); // on the ground floor where the front has windows there (a solid ground storey), not across shop fronts
-    windows+=upperStorey(F,G,B,{...band,y0:band.y0+F.y0,y1:band.y1+F.y0},{...st,width:Math.min(st.width,bay.width),hood:false},c,null,[bay.s]);}}}
+   for(const band of faceBands(levels,spec,F)){const ground=band.index===0&&spec.storeys>1;if(ground&&spec.ground?.type!=='solid')continue;const st=storeyStyle(spec,ground?1:band.index,spec.storeys); // on the ground floor where the front has windows there (a solid ground storey), not across shop fronts
+    windows+=upperStorey(F,G,B,band,{...st,width:Math.min(st.width,bay.width),hood:false},c,null,[bay.s]);}}}
  const signs=c.signs.length?mergeGeometries(c.signs.map(g=>g.index?g.toNonIndexed():g)):null;c.signs.forEach(g=>g.dispose());if(signs){signs.computeVertexNormals();signs.computeBoundingSphere();}
  return {triangles:G.triangles+B.triangles,glass:G.finish(),relief:B.finish(),signs,windows};
 }

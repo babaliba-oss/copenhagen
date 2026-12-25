@@ -126,7 +126,7 @@ const STALLED_AFTER=40;
 export const STRAIGHTEN_TURN=.7,STRAIGHTEN_CREEP=.9,STRAIGHT_ENOUGH=.06; // rad/s and m/s a wreck in the way is turned and edged back towards its lane; rad off the lane's heading at which it pulls in (straighten)
 export const WRECK_IN_THE_WAY=20; // s a car the player knocked lies at rest with traffic held behind it before it drives on (stepKnocked)
 const AROUND=[-2,-2.4,-2.8,-3.4,1.3,2,2.4],AROUND_WRECK=[-2,-2.4,-2.8,-3.4,-4,-4.6,1.3,2,2.4,3]; // m to the side a car goes round what stands in its lane (left first); a wreck can lie across the lane, 5.4 m of it
-const PLAYER_WAIT=6,BACK_HOLD=6,UNIT_WAIT=2,BEHIND_WAIT=25; // s a car stands held by the player (in its way, head-on or across its lane) before it goes round or backs off; s it then keeps off; s held by a police unit standing in its lane (not in a queue) before it goes round that
+const PLAYER_WAIT=6,BACK_HOLD=6,UNIT_WAIT=2,BEHIND_WAIT=25,ACROSS=.7; // s a car stands held by the player (in its way, head-on or across its lane) before it goes round or backs off; s it then keeps off; s held by a police unit standing in its lane (not in a queue) before it goes round that
 // How far ahead a car plans its route, and so how far it looks for junctions and tram tracks.
 const LOOKAHEAD=45;
 // Spawning: no walker placed with WALK_CROWD.max others already within WALK_CROWD.r metres. The per-edge limit (one per 8 m) let
@@ -828,7 +828,12 @@ export class Mobility {
   else if(this.time<(a.backUntil||0)){const by=a.backBy||player;if(holdBy!==by&&!(a.hold==='contact'&&a.holdBy===by)&&!(a.backQueued&&holdBy&&this.time<(holdBy.backUntil||0))&&!(a.hold==='back'&&a.backBy===by&&by.stuck>0))a.backUntil=0;else{ /* while the player or a stuck unit (or the car it backs for) is still in its way; a unit stuck beside it (not ahead: not what holds it) until that unit moves on, where this used to end the next step and the two stood there */desired=Math.min(desired,0);hold='back';holdBy=by;
    if(this.time<a.backUntil-BACK_HOLD){const hl=a.halfLength??CAR_HALF_LENGTH,b=this.edgeCars.get(a.edge)?.find(b=>b!==a&&b.s<a.s&&a.s-b.s<hl+(b.halfLength??CAR_HALF_LENGTH)+2.5);if(a.backQueued||hypot(by.x-a.x,by.z-a.z)<=hl+(by.halfLength??CAR_HALF_LENGTH)+4.5){if(a.s>(a.backBy?hl+1:2*hl+2)&&!b)desired=-1.2;else if(b&&!(this.time<b.backUntil)){b.backUntil=a.backUntil;b.backQueued=true;b.backBy=a.backBy;}}}}} /* 4.5 m clear of the player is room enough; the car behind backs for the one ahead */
   a.playerWait=(holdBy===player&&Math.cos((player.heading||0)-a.heading)<.5||a.hold==='contact'&&a.holdBy===player)&&a.speed<.5?(a.playerWait||0)+dt:0; // not behind the player waiting its turn the same way (at a red light): only one it faces or that stands across it, or backs into it
-  if(a.playerWait>PLAYER_WAIT){a.playerWait=0;const k=this.roomAround(a,plan,player);if(k!==null)a.around={k,until:this.time+12,by:player,also:null};else{a.backUntil=this.time+3+BACK_HOLD;a.backQueued=false;a.backBy=null;}}
+  // Across its lane the player's car is 4.6 m of obstacle, not 2: no shift of AROUND clears it, the car backed off and stood
+  // for as long as the player did, and so did everything behind it, on a carriageway 20 m wide too. Across (ACROSS: over
+  // 45 degrees off the car's own heading) it takes the wider shifts a wreck lying across the lane gets, where the
+  // carriageway has the room. (Not the whole of "everyone just stands still": with the player's car in the middle of the
+  // signalled junction at 247,-1788, 28 cars stand after 90 s with this as without it; gtc notes of 2026-12-25.)
+  if(a.playerWait>PLAYER_WAIT){a.playerWait=0;const across=Math.abs(Math.cos((player.heading||0)-a.heading))<ACROSS,k=this.roomAround(a,plan,player,2,.35,null,across?AROUND_WRECK:AROUND);if(k!==null)a.around={k,until:this.time+12,by:player,also:null};else{a.backUntil=this.time+3+BACK_HOLD;a.backQueued=false;a.backBy=null;}}
   // Behind the player the same way a car waited its turn for good, as behind one at a red light, and so did every car behind
   // it: a player who stops in a lane to look about had thirty cars standing behind them after a few minutes (2026-12-24).
   // A red light lasts 19 s: after BEHIND_WAIT s behind a player who stands, the car goes round where the street leaves

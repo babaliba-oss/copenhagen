@@ -105,6 +105,18 @@ test('a car held behind a police unit standing in its lane (its officer out on f
  const free=run(false);assert.ok(free.a.z<-52,'past the unit: '+free.a.z.toFixed(1));assert.ok(free.held<4,'held '+free.held.toFixed(1)+' s');assert.equal(free.overlap,0,'never inside it');
  const queue=run(true);assert.ok(queue.a.z>-40,'still behind the unit at the back of a queue: '+queue.a.z.toFixed(1));
 });
+test('a car held by the player\'s car standing across its lane goes round it where the carriageway is wide enough, and backs off where it is not',()=>{
+ // Across a lane the player's car is 4.6 m of obstacle and no shift of 3.4 m cleared it: the first car backed off and
+ // stayed for as long as the player stood there, on a carriageway 20 m wide too, and the rest queued behind it (2026-12-25).
+ const graph={nodes:[[0,0],[0,-200]],edges:[{from:0,to:1,points:[[0,0],[0,-200]],lane:0,signal:-1}]};
+ const run=(heading,width)=>{const sim=new Mobility({roads:structuredClone(graph),walks:{nodes:[],edges:[]},signals:[]},{roads:{at:x=>Math.abs(x)<=width/2},buildings:{at:()=>false}},{cars:2,people:0,random:seeded()});
+  const [a,b]=sim.cars;Object.assign(a,{edge:sim.roads.edges[0],s:20,x:0,z:-20,heading:0,speed:8});b.edge=null;
+  const player={x:0,z:-45,heading,speed:0};let past=null,overlap=0,back=0;
+  for(let i=0;i<30*30;i++){b.edge=null;sim.step(1/30,player);if(past===null&&a.z<-52)past=i/30;if(past===null&&a.hold==='back')back++;if(trafficFootprintsOverlap(a,{...player,halfLength:2.3,halfWidth:.95}))overlap++;}return {past,overlap,back:back/30};};
+ const wide=run(Math.PI/2,20);assert.ok(wide.past!==null&&wide.past<20,'past the car across a 20 m carriageway after '+wide.past+' s');assert.equal(wide.overlap,0,'never inside it');assert.equal(wide.back,0);
+ const narrow=run(Math.PI/2,5);assert.equal(narrow.past,null,'no room on a 5 m street');assert.ok(narrow.back>10,'it backs off and keeps off: '+narrow.back.toFixed(1)+' s');
+ const facing=run(Math.PI,20);assert.ok(facing.past!==null&&facing.past<20,'head-on, as before: '+facing.past+' s');
+});
 test('a car held behind a police unit at the back of a queue that does not move (a car behind the player\'s car left in the lane) goes round the lot',()=>{
  // The unit stood behind a car stopped for good behind the player's car, out of sight of the player so it sent no officer: the cars behind it waited 45 s.
  const graph={nodes:[[0,0],[0,-200]],edges:[{from:0,to:1,points:[[0,0],[0,-200]],lane:0,signal:-1}]};

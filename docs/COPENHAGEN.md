@@ -119,6 +119,7 @@ python3 scripts/kerb-fit.py <kk data dir>/wfs copenhagen     # the carriageways 
 node scripts/stone-strips.mjs copenhagen --write      # after kerb-fit and anything that rewrites the 6.8 cm strips: asphalt-coloured
                                                     # strips that show in a street of setts take the stone's colour (review round 12 below)
 node scripts/pedestrian-streets.mjs copenhagen --write # after the surface steps and kk-signs.py: car lanes in a pedestrian street (paved, a sign post E49/E50 at it), traffic keeps off
+node scripts/building-pieces.mjs copenhagen --write # after save-years.py and landmark-colours.py: model-only parts that are a piece of a named building take its colours
 node scripts/unmodelled-buildings.mjs copenhagen --write # after the building steps: the parts outside the city's 3D model (Frederiksberg) and a height for those OpenStreetMap gives none
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
@@ -473,6 +474,51 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Review round 19 (2026-12-25): one set of floors a building, the Black Diamond, cars round a car standing across.**
+- **A made-up front has one set of floor levels** (facade-renderer.js `buildingLevels`, `faceBands`, `LEVELS`;
+  tests/facade-levels.test.mjs). Each wall divided its own height into the front's storeys, from its own foot. A wall
+  half a metre lower than the one beside it had lower storeys, a gable end taller ones, and the rows of windows
+  stepped where two walls meet (the brick front at -341,1011: three rows either side of a wall with five). Over every
+  eighth such front, two in three had walls making up 15% and more of their length with other storey heights or
+  another foot than the widest wall (gtc-tools/bandstat.mjs). And a wall standing on a lower roof (a penthouse, a stair
+  tower) began with a ground floor of its own: shop fronts and a street door up on the roof.
+  - The building's floors run from the level most of its walls stand on (the middle of the walls' feet, weighed by
+    width) to where most of the walls standing there end, divided as before. The strips of wall above a set-back
+    do not count for the top: the brick block at -341,1011 has walls to 14.1 m and its set-back top floor as strips
+    from 14.1 to 16.7 m, and counted in, the floors came out 3.6 m high with nothing fitting the 2.3 m left on the
+    lower walls. A wall on the ground has its ground floor from its own foot up to the building's first floor, then
+    the building's floors as far as it reaches (a floor may end over the wall's top as long as its windows sit under
+    the edge); a gable or a tower has further floors of the same height above, and an attic floor in what is left
+    under its cornice from 1.9 m. A wall that begins 2 m and more above the foot has the upper floors only, or an
+    attic floor of its own where none fits. A wall on higher or lower ground, where the building's first floor would
+    squeeze or stretch its ground floor (under 2.6 m, over 6 m), keeps floors of its own.
+  - Only fronts the game makes up with two storeys and more; a measured front and a one-wall part are laid out as
+    they were. Over every tenth front: 152,299 windows before, 156,412 after, 6.99 to 7.07 million triangles of glass
+    and relief; 349 fronts gain windows, 232 lose some (a wing of 12 m had five storeys of 2 m: now three).
+- **A black building of our own time is stone and glass** (facade-data.js `estimatedFacade`, `BLACK`). Den Sorte
+  Diamant, the one part with walls this dark, stood with pale window surrounds, brown shop shutters and balconies on
+  its black walls. Walls darker than 0.25 in every channel on a building from 1950 on: bands of glazing in dark
+  frames, a glazed ground floor, no cornice, plinth or balconies.
+- **A piece of a named building takes its colours** (scripts/building-pieces.mjs, new;
+  public/cities/copenhagen/pieces.json; main-parts.js `paintPieces`; tests/building-pieces.test.mjs). The model is cut
+  by OpenStreetMap's footprints: the part under a named footprint has the name and, for the landmarks, the
+  building's own colours; what the footprint does not cover (a wing, a tower, the block over the street) is a
+  model-only part with colours picked by its id. The Black Diamond's middle stood as a cream slab against its black
+  walls. A model-only part with the same construction year in the register (5 years either way) that stands against
+  a named part (4 cells of contact on a 1 m raster seen from above) takes its wall and roof colours: 97 parts of 96
+  buildings, among them Rigshospitalet's tower, the Glyptotek, Børsen, Rosenborg, Marmorkirken, the central station.
+- **A car held by the player's car standing across its lane goes round it** (mobility.js `ACROSS`, in the
+  PLAYER_WAIT rule; tests/mobility.test.mjs). Across a lane the player's car is 4.6 m of obstacle: no sideways shift
+  of the list cleared it (3.4 m at most), the car backed off and stood for as long as the player did, on a
+  carriageway 20 m wide too, and everything queued behind it. More than 45 degrees off the car's own heading, the
+  player's car is gone round with the wider shifts a wreck across the lane gets (4.6 m), where the carriageway has
+  the room (past it after 12 s in the test); on a street without it the car backs off as before.
+  - **Not solved: the junction.** With the player's car standing in the middle of the signalled junction at
+    247,-1788, 25 cars stand within 40 s and 28 to 33 after 90 s, none moving, with this rule as without it (the
+    game in the sandbox, and scripts/traffic-harness.mjs headless in 13 s). Of the four cars the player holds there,
+    one has no shift that stays on the carriageway beside it (an island), the others would need 4 to 4.6 m, and the
+    queues behind them stand on `follow` and `keep clear`. Daniel's "everyone just stands still" of 24 Dec is this.
 
 **Review round 18 (2026-12-25): Frederiksberg's houses.**
 - **The buildings outside the 3D model are not newer buildings** (scripts/unmodelled-buildings.mjs, new;

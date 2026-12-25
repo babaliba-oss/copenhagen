@@ -122,11 +122,18 @@ function periodWindows(p,r,storeys){
  if(y)return r(9)<.65?{shape:'ribbon',pitch:1.5,width:1.5,height:2.1,frame:'#2f3438',glass:'#24333d'}:{shape:'rect',pitch:2.4,width:1.6,height:2.0,frame:'#2f3438',glass:'#24333d'};
  return p.modern&&r(9)<.45?{shape:'ribbon',pitch:1.6,width:1.6,height:1.9,frame:'#4a4f52',glass:'#2a3b46'}:{shape:r(2)<.12&&storeys<6?'arch':'rect',pitch:[2.4,2.6,2.8,3.1][Math.floor(r(3)*4)],width:1.0+r(4)*.35,height:1.45+r(5)*.45,frame:r(6)<.8?'#ece8de':'#3b3f3c',glass:'#2c3a42'};
 }
+export const BLACK=.25; // walls darker than this in every channel: a black building (estimatedFacade)
 export function estimatedFacade(p,{era=null}={}){
  let seed=0;for(const ch of String(p.id))seed=(seed*31+ch.charCodeAt(0))>>>0;
  const r=k=>{const x=Math.sin(seed*.0001+k*12.9898)*43758.5453;return x-Math.floor(x);};
  const wallH=p.height*(p.height>14?.8:.86),storeys=Math.max(1,Math.min(p.height>60?28:18,Math.round((wallH-.4)/3.15)));
  const brick=p.color[0]>.5&&p.color[1]<.42&&p.color[2]<.36,lighter=p.color.map(v=>v+(1-v)*.45);
+ // A black building of our own time is polished stone and glass with nothing set on it. Den Sorte Diamant (1999, the one
+ // part with walls this dark) stood with pale window surrounds, brown shop shutters and balconies on its black walls (the
+ // coverage drive's frames of 25 Dec at 446,695). Bands of glazing in the wall's own darkness, a glazed ground floor, no
+ // cornice, plinth or balconies.
+ if(Math.max(...p.color)<BLACK&&era!==1760&&((p.year||0)>=1950||p.modern))return normaliseFacade({wall:hexOf(p.color),roof:hexOf(p.roofColor||[.3,.32,.34]),material:'glass',storeys,estimated:true,
+  groundStorey:storeys>1?4:undefined,modern:true,balconies:false,windows:{shape:'ribbon',pitch:1.5,width:1.5,height:1.9,frame:'#15181b',glass:'#1e2c36'},ground:{type:'glass',band:'#15181b',frame:'#15181b'}},p.height);
  return normaliseFacade({
   wall:hexOf(p.color),roof:hexOf(p.roofColor||[.3,.32,.34]),material:brick?'brick':'render',storeys,estimated:true,door:['#3a2a20','#1f3a2c','#2d3550','#5a2a22','#2b2b2b'][Math.floor(r(13)*5)],
   groundStorey:storeys>1?3.3+r(1)*.7:undefined,cornice:hexOf(lighter),surround:brick?['#d8ccb4','#e6dfd0','#cbbfa6'][Math.floor(r(14)*3)]:hexOf(p.color.map(v=>v+(1-v)*.6)),plinth:['#5d5a55','#6b6660','#4f4d4a','#7a7068'][Math.floor(r(15)*4)],modern:!!p.modern,balconies:era!==1760&&p.height<=60&&(!!p.modern||(p.year||0)>=1950)&&storeys>=4&&r(16)<.6,balconyGlass:r(17)<.4,
