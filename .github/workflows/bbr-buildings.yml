@@ -1,0 +1,30 @@
+# The building register's rows for one municipality (storeys, year, use, place), handed back as a file.
+# Started by hand only. The key is a repository secret; the script never prints it.
+name: BBR buildings
+on:
+  workflow_dispatch:
+    inputs:
+      kommune:
+        description: Municipality code (0147 Frederiksberg, 0101 København)
+        default: '0147'
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the register's buildings
+        env:
+          DATAFORDELER_API_KEY: ${{ secrets.DATAFORDELER_API_KEY }}
+          KOMMUNE: ${{ inputs.kommune }}
+        run: node scripts/bbr-buildings.mjs "$KOMMUNE" bbr-buildings.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bbr-buildings
+          path: bbr-buildings.json
+          retention-days: 7

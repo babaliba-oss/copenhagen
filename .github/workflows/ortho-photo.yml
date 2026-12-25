@@ -1,0 +1,46 @@
+# An aerial photograph of one place (GeoDanmark's orthophoto), handed back as a file, to look the place up.
+# Started by hand only. The key is a repository secret; the script never prints it.
+name: Orthophoto of a place
+on:
+  workflow_dispatch:
+    inputs:
+      x:
+        description: East of the city's origin, metres (the game's x)
+        default: '-250'
+      z:
+        description: South of the city's origin, metres (the game's z)
+        default: '-390'
+      half:
+        description: Half the side of the square, metres (10 to 400)
+        default: '170'
+      scale:
+        description: Pixels a metre (1 to 10)
+        default: '8'
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fetch the photograph
+        env:
+          DATAFORDELER_API_KEY: ${{ secrets.DATAFORDELER_API_KEY }}
+          PX: ${{ inputs.x }}
+          PZ: ${{ inputs.z }}
+          HALF: ${{ inputs.half }}
+          SCALE: ${{ inputs.scale }}
+        run: node scripts/ortho-photo.mjs copenhagen "$PX" "$PZ" "$HALF" ortho.jpg "$SCALE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ortho-photo
+          path: |
+            ortho.jpg
+            ortho.jpg.json
+          retention-days: 7
