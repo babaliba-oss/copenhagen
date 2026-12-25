@@ -78,8 +78,10 @@ export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,kiosk
   // tower into a shop, like a mini bar that serves drinks". The name is made up.
   bars:[{id:'osm-way-819116079',name:'TÅRNBAREN'}],
   // A low box of concrete beside the south-west roof, along the kerb of Nørre Voldgade (a shaft's cover: street view of Apr 2026 from the junction).
-  // Its place and size are read off GeoDanmark's spring orthophoto of 2026: 10.8 m by 3 m, its shadow that of something about a metre high.
-  boxes:[{at:[-358.6,-275.7],along:[.4,-.92],half:[5.4,1.5],h:1.1}],
+  // Its place and size are read off GeoDanmark's spring orthophoto of 2026: 10.1 m by 2.7 m, its shadow that of something about a metre high.
+  // Read again on 25 Dec with the kerb rows drawn over the photograph: it lies along the street, a metre behind the kerb (it stood turned 9 degrees
+  // from the street and its end a metre out over the kerb, with kerbstones showing from under it).
+  boxes:[{at:[-357.9,-274.6],along:[.541,-.841],half:[5.05,1.35],h:1.1}],
   // Frederiksborggade's middle is the metro's (street views of Oct 2018, Aug and Sep 2024, Apr 2025; Daniel, 25 Dec: "there are 2 buildings
   // from the metro. One elevator and the stairs"). From Nørre Voldgade: a low square box of concrete (the city model's block, which the game
   // drew as a stair), a glass lift, the stair's mouth open to the sky between concrete walls, the same walls carrying a glass roof for 43 m,

@@ -1,0 +1,100 @@
+// Streets set right from GeoDanmark's orthophoto, where the city's ground or its kerb rows do not agree with what
+// lies there (docs/places/norreport.md, "The bus layover": "on the left there's a bike lane, the pedestrian way is too
+// wide", Daniel, 25 Dec 2026). A street is surveyed in its own frame: s metres along it from `at`, t metres to its right.
+//   track   a cycle track where the ground has carriageway: [s, t of its left edge, t of its right edge] across it at
+//           each s. Only carriageway is turned (never an island, a pavement, a lawn); between the two s of `mouth`,
+//           slab paving too.
+//   road    paving that is carriageway: the paving's true edge [s, t] in rising s, the wrongly paved ground on its left
+//           (the -t side), `reach` metres out. Only slab paving is turned.
+//   noKerb  kerb points that are not laid: [s, t] of each, the row's own point nearest it (within SNAP, or the run fails)
+//   kerbs   rows laid instead. A point within SNAP of a row's own point is that point, to the centimetre: rows are one
+//           run by shared ends (street-furniture.js keepLongKerbs). Dropped points go first, so a new row may use one.
+//   marks   bicycles painted on the track: [s, t] of each, read by those riding toward +s along the track
+//
+//   node scripts/street-survey.mjs [copenhagen] [--write]
+//
+// --write repaints the ground tiles (public/cities/<city>/surfaces) and writes street-survey.json {noKerb, kerbs, marks},
+// which main.js lays over the city's kerb rows and cycle-marks.json. A second run paints nothing. Run scripts/bike-lines.py
+// afterwards: the riders take the drawn track.
+import fs from 'node:fs';import zlib from 'node:zlib';import {fileURLToPath} from 'node:url';
+import {paintConvex,groundReader,TILE} from './ground-paint.mjs';
+
+export const SNAP=.35;
+export const TRACK=[.05195,.578,.479,.376],ROAD=[.0701,.283,.337,.314],SLABS=[.044,.051]; // a class of ground is a height and a colour (kk-surfaces.py; station-structures.mjs PLAZA.track, PAVED)
+export const STREETS=[{
+ name:'Nørre Voldgade by the bus layover',at:[-381,-246],along:[.541,-.841],
+ // the cycle track in front of the bays, pale with white bicycles on the photograph, between the track that ends behind
+ // the pavement to the south-west and the kerbed track before Frederiksborggade's crossing
+ // (its street side read off the photograph every few metres, 2.7 m wide; where it comes out from behind the pavement
+ // the whole pale wedge is track, from the pavement's kerb line to the layover's corner)
+ track:[[-14.76,2.37,4.62],[-14.27,2.08,4.42],[-13.6,1.68,4.9],[-13.38,1.55,4.75],[-13.26,.07,4.62],[-12,-.3,3.6],[-10,-1.1,2.5],[-8,-1.6,1.7],[-6,-1.85,1.2],[-4,-2.2,.9],[-1.5,-2.25,.45],[9,-2.35,.35],[16,-2.3,.4],[22.3,-2.05,.65],[29,-1.8,.9],[33,-1.6,1.05],[35,-1.3,1.3],[38,-1,1.55],[41,-.8,1.6],[42.6,-.8,1.6]],
+ mouth:[-14.76,-12], // the track's way out from behind the pavement: the register has paving across it there, and a kerb
+ marks:[[-4,-.1],[3,-.9],[9,-1],[16,-.95],[22.3,-.75],[29,-.45]], // the six on the photograph, 6.5 m apart
+ // the island between the roadway and the bus lane: 2.2 m wide on the photograph, a left-turn lane with arrows beside it.
+ // The register's kerb row ran through that lane and the ground was paved out to it (4.3 m at the island's nose)
+ road:{edge:[[-42.6,-7.3],[-41.6,-7.35],[-39.9,-7.2],[-25.4,-6.5],[-18,-6.15],[-16,-6.35],[-14,-6.75],[-11.86,-7.16],[-8.64,-8.13],[-4.36,-8.7]],reach:3.4},
+ noKerb:[[-41.4,-7.6],[-41,-9.2],[-40.7,-9.5],[-40.2,-9.5],[-13.1,-7.7], // the row through the turn lane
+  [-13.3,.1], // the corner whose row went on across the track's mouth
+  [42.3,-.8],[64.3,2.1]], // the kerbed track's two ends: no stones across a track
+ kerbs:[
+  [[-11.86,-7.16],[-14,-6.75],[-16,-6.35],[-18,-6.15],[-25.4,-6.5],[-39.9,-7.2],[-41.6,-7.35],[-42.2,-7],[-42.5,-6.3],[-42.5,-5.7],[-42.16,-5.16]], // the island's true side and its nose
+  [[-13.47,-.33],[-13.26,.07],[-13.38,1.55],[-14.76,2.37]], // the pavement's end beside the track
+  [[-14.27,4.42],[-13.6,4.9],[-13.86,11.22]], // the layover's west kerb, from the track's other side
+  [[42.3,-.8],[64.9,.9]]], // the kerbed track's street side
+}];
+
+const frame=st=>{const l=Math.hypot(...st.along),ux=st.along[0]/l,uz=st.along[1]/l;return {ux,uz,nx:-uz,nz:ux};};
+export const toXZ=(st,s,t)=>{const f=frame(st);return [st.at[0]+f.ux*s+f.nx*t,st.at[1]+f.uz*s+f.nz*t];};
+const area2=p=>{let a=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];a+=p[i][0]*q[1]-q[0]*p[i][1];}return a;};
+const convex=p=>{let sign=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],c=p[(i+2)%p.length],x=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);if(Math.abs(x)<1e-9)continue;if(sign&&Math.sign(x)!==sign)return false;sign=Math.sign(x);}return true;};
+// the right-hand normal at each point of a line (the mean of its two pieces' at a bend)
+const normals=pts=>pts.map((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l];});
+// The track as quads that share their ends (a trapezoid between two cuts across it): [[x,z] x 4, ...]
+export function trackQuads(st){
+ const out=[];for(let i=0;i+1<st.track.length;i++){const [s0,a0,b0]=st.track[i],[s1,a1,b1]=st.track[i+1];if(!(s1>s0&&b0>a0&&b1>a1))throw new Error(`${st.name}: the track's cut ${i} is out of order`);out.push([toXZ(st,s0,a0),toXZ(st,s1,a1),toXZ(st,s1,b1),toXZ(st,s0,b0)]);}
+ return out;
+}
+// The wrongly paved ground beside the paving's true edge, as quads that share their ends
+export function roadQuads(st){
+ if(!st.road)return [];const pts=st.road.edge.map(([s,t])=>toXZ(st,s,t)),n=normals(pts),far=pts.map((p,i)=>[p[0]-n[i][0]*st.road.reach,p[1]-n[i][1]*st.road.reach]),out=[];
+ for(let i=0;i+1<pts.length;i++){const q=[pts[i],pts[i+1],far[i+1],far[i]];if(!convex(q))throw new Error(`${st.name}: the road's piece ${i} is not convex`);out.push(q);}
+ return out;
+}
+// a bicycle painted at [s, t]: [x, z, yaw of a rider toward +s along the track's middle there]; it has to lie on the track
+export function onTrack(st,s,t){
+ const l=st.track;for(let i=0;i+1<l.length;i++){if(s<l[i][0]||s>l[i+1][0])continue;const k=(s-l[i][0])/(l[i+1][0]-l[i][0]),lo=l[i][1]+(l[i+1][1]-l[i][1])*k,hi=l[i][2]+(l[i+1][2]-l[i][2])*k;if(t<lo+.6||t>hi-.6)break;
+  const a=toXZ(st,l[i][0],(l[i][1]+l[i][2])/2),b=toXZ(st,l[i+1][0],(l[i+1][1]+l[i+1][2])/2),[x,z]=toXZ(st,s,t);return [x,z,Math.atan2(-(b[0]-a[0]),-(b[1]-a[1]))];}
+ throw new Error(`${st.name}: no track under the bicycle at s ${s}, t ${t}`);
+}
+// The street's ground painted onto the tiles. get/set: key => tile (Float32Array). -> {track, road} m2 turned
+export function paintStreet(st,get,set,keys){
+ const done={track:0,road:0},isRoad=(y,r)=>y>=.0675&&y<=.0755&&!(y>.0705&&y<.0712)&&r<.35,isSlab=y=>y>=SLABS[0]&&y<=SLABS[1];
+ for(const k of keys){let a=get(k);if(!a)continue;let changed=false;
+  const run=(shape,pick,what)=>{const r=paintConvex(a,shape,pick);if(r.painted){a=r.array;changed=true;done[what]+=r.m2;}};
+  for(const q of roadQuads(st))run(q,(t,i)=>isSlab(t[i+1])?ROAD:null,'road'); // first: what the track crosses is carriageway by then
+  trackQuads(st).forEach((q,j)=>{const mouth=st.mouth&&st.track[j][0]>=st.mouth[0]-1e-9&&st.track[j+1][0]<=st.mouth[1]+1e-9;run(q,(t,i)=>isRoad(t[i+1],t[i+3])||mouth&&isSlab(t[i+1])?TRACK:null,'track');});
+  if(changed)set(k,a);}
+ return done;
+}
+const round2=v=>Math.round(v*100)/100;
+// What the game lays over the kerb rows and the painted bicycles. rows: the city's kerb rows as lists of [x,z].
+export function streetFile(streets,rows){
+ const out={note:'Streets set right from the orthophoto (scripts/street-survey.mjs): kerb points not laid, rows laid instead (packed like the city pack\'s), bicycles painted on the track [x, z, yaw]',source:'Read off the photograph: contains data from Klimadatastyrelsen, GeoDanmark Ortofoto (forår), December 2026 (datafordeler.dk)',noKerb:[],kerbs:[],marks:[]};
+ const nearest=(x,z)=>{let best=null,bd=SNAP;for(const row of rows)for(const p of row){const d=Math.hypot(p[0]-x,p[1]-z);if(d<bd){bd=d;best=p;}}return best;};
+ for(const st of streets){
+  for(const [s,t] of st.noKerb||[]){const [x,z]=toXZ(st,s,t),p=nearest(x,z);if(!p)throw new Error(`${st.name}: no kerb point within ${SNAP} m of s ${s}, t ${t}`);out.noKerb.push([round2(p[0]),round2(p[1])]);}
+  for(const row of st.kerbs||[]){const pts=row.map(([s,t])=>{const [x,z]=toXZ(st,s,t),p=nearest(x,z);return p?[round2(p[0]),round2(p[1])]:[round2(x),round2(z)];});const packed=[];let px=0,pz=0;for(const p of pts){const cx=Math.round(p[0]*100),cz=Math.round(p[1]*100);packed.push(cx-px,cz-pz);px=cx;pz=cz;}out.kerbs.push(packed);}
+  for(const [s,t] of st.marks||[]){const [x,z,yaw]=onTrack(st,s,t);out.marks.push([round2(x),round2(z),round2(yaw)]);}}
+ return out;
+}
+
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+ const args=process.argv.slice(2).filter(a=>!a.startsWith('--')),city=args[0]||'copenhagen',WRITE=process.argv.includes('--write'),root=`public/cities/${city}`,dir=`${root}/surfaces`;
+ const gz=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return b;};
+ const {expandCity}=await import('../src/city-pack.js'),{unpackRow}=await import('../src/kerb-join.js'),data=expandCity(JSON.parse(gz(`${root}/city.pack`))),rows=(data.kerbs||[]).map(unpackRow);
+ const cache=new Map(),dirty=new Set(),load=k=>{if(!cache.has(k)){const f=`${dir}/${k}.bin.pack`;let a=null;if(fs.existsSync(f)){const b=gz(f);a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));}cache.set(k,a);}return cache.get(k);},store=(k,a)=>{cache.set(k,a);dirty.add(k);};
+ for(const st of STREETS){const pts=[...trackQuads(st),...roadQuads(st)].flat(),keys=new Set();for(const [x,z] of pts)for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)keys.add((Math.floor(x/TILE)+dx)+'_'+(Math.floor(z/TILE)+dz)); // a tile's triangles reach out of it
+  const r=paintStreet(st,load,store,[...keys].sort());console.log(`${st.name}: ${r.track.toFixed(1)} m2 of carriageway ${WRITE?'turned':'to turn'} to cycle track, ${r.road.toFixed(1)} m2 of paving to carriageway`);}
+ const file=streetFile(STREETS,rows);console.log(`${file.noKerb.length} kerb points not laid, ${file.kerbs.length} rows laid (${file.kerbs.reduce((s,r)=>s+r.length/2,0)} points), ${file.marks.length} bicycles painted`);
+ if(WRITE){fs.writeFileSync(`${root}/street-survey.json`,JSON.stringify(file));for(const k of dirty){const a=cache.get(k);fs.writeFileSync(`${dir}/${k}.bin.pack`,zlib.gzipSync(Buffer.from(a.buffer,a.byteOffset,a.byteLength),{level:9}));}console.log('written',`${root}/street-survey.json`,fs.statSync(`${root}/street-survey.json`).size,'bytes;',dirty.size,'ground tiles:',[...dirty].join(' '));}
+}

@@ -69,6 +69,8 @@ function letters(text){
 }
 
 // file: stations.json; buildings: the city pack's (the footprints named in it); groundAt(x,z). -> {group, obstacles, wells (for the ground: setPits)}
+// Is the point in one of a station's boxes (stations.json boxes: at, yaw, half), `grow` metres out from its walls?
+export const inStationBox=(boxes,x,z,grow=0)=>(boxes||[]).some(b=>{const c=Math.cos(b.yaw),sn=Math.sin(b.yaw),dx=x-b.at[0],dz=z-b.at[1];return Math.abs(dx*c+dz*sn)<b.half[0]+grow&&Math.abs(-dx*sn+dz*c)<b.half[1]+grow;});
 export function createStationStructures(file,buildings,groundAt){
  const group=new THREE.Group();group.name='Station roofs, pavilions, stair heads and towers';const obstacles=[],P=pile(),L=LOOK,byId=new Map(buildings.map(b=>[b.id,b]));
  const solid=(id,x,z,r,height,part)=>{const ring=[];for(let i=0;i<8;i++){const a=i/8*Math.PI*2;ring.push([x+Math.cos(a)*r,z+Math.sin(a)*r]);}obstacles.push({id,kind:'station',part,rings:[ring],bbox:[x-r,z-r,x+r,z+r],height});};

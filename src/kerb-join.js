@@ -101,6 +101,11 @@ export function dropKerbPoints(packed,points){
   let run=[];x=0;z=0;for(let i=0;i+1<row.length;i+=2){x+=row[i];z+=row[i+1];if(gone.has(x+','+z)){if(run.length>1)out.push(packRow(run));run=[];}else run.push([x/100,z/100]);}if(run.length>1)out.push(packRow(run));}
  return out;
 }
+// A surveyed street's kerbs over the city's (street-survey.json, scripts/street-survey.mjs): the points the photograph
+// has no kerb at are dropped first, then the rows laid instead are added, so a new row may start on a dropped point.
+export function applyStreetSurvey(packed,file){
+ if(!packed||!file)return packed;return dropKerbPoints(packed,file.noKerb).concat(file.kerbs||[]);
+}
 // Rows whose ends lie on the same point (to the centimetre), two at a point, strung into one row; a row that comes back
 // to its beginning is a ring. For what needs whole rows from the short way's pieces (scripts/kerb-pads.mjs: a closed row
 // holds an island). rows: lists of [x,z]. -> lists of [x,z]

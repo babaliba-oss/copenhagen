@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';import zlib from 'node:zlib';
+import {STREETS,TRACK,ROAD,SLABS,SNAP,toXZ,trackQuads,roadQuads,onTrack,paintStreet,streetFile} from '../scripts/street-survey.mjs';
+import {groundReader,TILE} from '../scripts/ground-paint.mjs';
+import {PLAZA,PAVED} from '../scripts/station-structures.mjs';
+import {unpackRow,packRow,dropKerbPoints,applyKerbJoins,applyStreetSurvey} from '../src/kerb-join.js';
+import {expandCity} from '../src/city-pack.js';
+
+const root='public/cities/copenhagen',gz=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return b;};
+const st=STREETS[0],file=JSON.parse(fs.readFileSync(`${root}/street-survey.json`,'utf8'));
+const cache=new Map(),load=k=>{if(!cache.has(k)){const f=`${root}/surfaces/${k}.bin.pack`;let a=null;if(fs.existsSync(f)){const b=gz(f);a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));}cache.set(k,a);}return cache.get(k);};
+const cross=(a,b,c,d)=>{const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0;};
+
+test('a surveyed street: its track is cut across in rising order, its bicycles lie on it, the classes of ground are the game\'s own',()=>{
+ assert.deepEqual(TRACK,PLAZA.track,'a cycle track is one height and colour everywhere');assert.deepEqual(SLABS,PAVED);assert.ok(ROAD[0]>TRACK[0]&&ROAD[0]>SLABS[1],'carriageway is drawn over what lies under it');
+ for(const s of STREETS){
+  assert.ok(Math.abs(Math.hypot(...s.along)-1)<.01,'the street\'s direction is a unit');
+  const q=trackQuads(s);assert.equal(q.length,s.track.length-1);
+  for(let i=0;i+1<q.length;i++){assert.deepEqual(q[i][1],q[i+1][0],'pieces share their ends: no gap, no overlap');assert.deepEqual(q[i][2],q[i+1][3]);}
+  for(const [at,a,b] of s.track)assert.ok(b-a>=1.9&&b-a<=5,`the track is ${(b-a).toFixed(2)} m wide at s ${at}`);
+  for(const [at,t] of s.marks){const [x,z,yaw]=onTrack(s,at,t),ride=[-Math.sin(yaw),-Math.cos(yaw)],l=Math.hypot(...s.along);assert.ok((ride[0]*s.along[0]+ride[1]*s.along[1])/l>.95,'read by those riding along the street, on its right side');assert.deepEqual([x,z],toXZ(s,at,t));}
+  assert.throws(()=>onTrack(s,s.marks[0][0],s.marks[0][1]+4),/no track under/);
+  assert.ok(roadQuads(s).length===s.road.edge.length-1);}
+ assert.throws(()=>trackQuads({name:'x',at:[0,0],along:[1,0],track:[[0,0,2],[0,0,2]]}),/out of order/);
+});
+
+test('Nørre Voldgade by the bus layover: the cycle track runs in front of the bays, the island is no wider than on the photograph',()=>{
+ const at=groundReader(load).at,kind=(s,t)=>{const g=at(...toXZ(st,s,t));return g?g[0]:null;};
+ // the track, from behind the pavement to the kerbed piece before the crossing ("on the left there's a bike lane")
+ for(const [s,t] of [[-14.5,3.4],[-13.5,3],[-13,1.2],[-10,.5],[-4,-.5],[3,-.9],[10,-1],[16,-.95],[25,-.6],[31,-.5],[38,.3],[42,.4],[50,.5]])assert.equal(kind(s,t),'track',`s ${s}, t ${t}`);
+ for(const [s,t] of st.marks)assert.equal(kind(s,t),'track','a bicycle is painted on the track');
+ const g=at(...toXZ(st,10,-1));assert.ok(Math.abs(g[1]-TRACK[0])<1e-4&&Math.abs(g[2]-TRACK[1])<.002&&Math.abs(g[4]-TRACK[3])<.002);
+ // beside it the bus lane and the bays' apron stay carriageway, an island's tip stays an island
+ for(const [s,t] of [[10,-4],[25,-4],[-4,-4],[10,3.5],[-10,-3]])assert.equal(kind(s,t),'road',`s ${s}, t ${t}`);
+ {const g2=at(...toXZ(st,0,2.5));assert.ok(g2&&g2[0]===null&&g2[1]>.0705&&g2[1]<.0712,'the finger island between two bays');}
+ // the island between roadway and bus lane: 2.2 m, the turn lane with its arrows beside it ("the pedestrian way is too wide")
+ for(const [s,t] of [[-40,-8.5],[-35,-8.2],[-30,-8],[-25,-7.6],[-18,-7.2],[-14,-7.4],[-11,-7.9]])assert.equal(kind(s,t),'road',`the turn lane at s ${s}, t ${t}`);
+ for(const [s,t] of [[-40,-6.2],[-30,-5.6],[-18,-5.2],[-10,-6.5],[10,-7.5]])assert.equal(kind(s,t),'paving',`the island at s ${s}, t ${t}`);
+ for(const s of [-38,-30,-22]){let w=0;for(let t=-11;t<=-3;t+=.05)if(kind(s,t)==='paving')w+=.05;assert.ok(w>1.8&&w<2.7,`the island is ${w.toFixed(2)} m wide at s ${s}`);}
+ // the pavements keep their paving: only carriageway turned to track outside the mouth
+ assert.equal(kind(-20,1),'paving');assert.equal(kind(-13.6,.8),'paving','the pavement\'s end beside the track\'s mouth');
+ // a second run paints nothing
+ const keys=new Set();for(const [x,z] of [...trackQuads(st),...roadQuads(st)].flat())for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)keys.add((Math.floor(x/TILE)+dx)+'_'+(Math.floor(z/TILE)+dz));
+ const again=paintStreet(st,load,()=>assert.fail('a tile was painted again'),[...keys]);assert.ok(again.track<.01&&again.road<.01);
+});
+
+test('its kerbs: no row through the turn lane or across the track, the island has its true side and its nose, and the file is the survey',()=>{
+ const data=expandCity(JSON.parse(gz(`${root}/city.pack`))),rows=data.kerbs.map(unpackRow),fresh=streetFile(STREETS,rows);
+ assert.deepEqual(file,fresh,'street-survey.json is what scripts/street-survey.mjs --write makes');
+ const own=new Set(rows.flatMap(r=>r.map(p=>Math.round(p[0]*100)+','+Math.round(p[1]*100))));
+ assert.equal(file.noKerb.length,st.noKerb.length);for(const p of file.noKerb)assert.ok(own.has(Math.round(p[0]*100)+','+Math.round(p[1]*100)),'a dropped point is a row\'s own, to the centimetre');
+ const stations=JSON.parse(fs.readFileSync(`${root}/stations.json`,'utf8')),joins=JSON.parse(fs.readFileSync(`${root}/kerb-joins.json`,'utf8'));
+ const before=dropKerbPoints(applyKerbJoins(data.kerbs,joins),stations.noKerb),laid=applyStreetSurvey(before,file).map(unpackRow);
+ assert.equal(applyStreetSurvey(before,null),before);assert.equal(applyStreetSurvey(null,file),null);
+ // the island's new row runs from one end of the register's row round the island to its other end: one run
+ const island=unpackRow(file.kerbs[0]),k=p=>Math.round(p[0]*100)+','+Math.round(p[1]*100);assert.ok(own.has(k(island[0]))&&own.has(k(island.at(-1))),'both ends on the register\'s row');
+ const [nx,nz]=toXZ(st,-42.5,-6.3);assert.ok(island.some(p=>Math.hypot(p[0]-nx,p[1]-nz)<.05),'round the nose');
+ // nothing is laid along the old line through the turn lane
+ const lane=[[-38,-9.3],[-30,-8.8],[-22,-8.3],[-16,-7.9]].map(([s,t])=>toXZ(st,s,t));
+ for(const row of laid)for(const p of row)for(const q of lane)assert.ok(Math.hypot(p[0]-q[0],p[1]-q[1])>.6);
+ for(const row of laid)for(let i=0;i+1<row.length;i++)for(const [s,t] of [[-30,-8.8],[-20,-8.2]]){const a=toXZ(st,s,t-.5),b=toXZ(st,s,t+.5);assert.ok(!cross(row[i],row[i+1],a,b),'no kerb across the turn lane');}
+ // and no row crosses the track's middle, from its mouth to the crossing
+ const mid=[...st.track.map(([s,a,b])=>toXZ(st,s,(a+b)/2)),toXZ(st,64.4,1.5)];let crossedBefore=0;
+ for(const row of laid)for(let i=0;i+1<row.length;i++)for(let j=0;j+1<mid.length;j++)assert.ok(!cross(row[i],row[i+1],mid[j],mid[j+1]),`a kerb across the track near ${row[i].map(v=>v.toFixed(1))}`);
+ for(const row of before.map(unpackRow))for(let i=0;i+1<row.length;i++)for(let j=0;j+1<mid.length;j++)if(cross(row[i],row[i+1],mid[j],mid[j+1]))crossedBefore++;
+ assert.ok(crossedBefore>=2,'the register had kerb across its mouth and its end');
+ // the pavement's end and the layover's corner keep their kerb beside the mouth
+ for(const [s,t] of [[-13.38,1.55],[-13.6,4.9]]){const [x,z]=toXZ(st,s,t);assert.ok(laid.some(r=>r.some(p=>Math.hypot(p[0]-x,p[1]-z)<.02)));}
+ assert.ok(SNAP<.5);
+});
+
+test('the game lays the survey over the city: kerbs after the stations\' own, bicycles with the others, the file fetched, the photograph credited',()=>{
+ const main=fs.readFileSync('src/main.js','utf8');
+ assert.match(main,/applyStreetSurvey\(dropKerbPoints\(applyKerbJoins\(data\.kerbs,kerbJoinData&&await kerbJoinData\),data\.stations\?\.noKerb\),streetSurveyData&&await streetSurveyData\)/);
+ assert.match(main,/createCycleMarks\(\[\.\.\.cm\.marks,\.\.\.surveyed\]\.filter/);assert.match(main,/'shops\.json','street-survey\.json'\]\)\];/,'new files go at the end of the list');
+ assert.match(main,/streetSurveyData=city\.id==='copenhagen'\?json\(dataUrl\('street-survey\.json'\)\)\.catch\(\(\)=>null\):null;/,'only today\'s Copenhagen has one');
+ assert.equal(file.marks.length,6);for(const m of file.marks)assert.equal(m.length,3);
+ const index=fs.readFileSync('public/cities/index.json','utf8');assert.match(index,/the cycle track before the bays and the island beside it \(where they lie, read off the photograph\): contains data from Klimadatastyrelsen, GeoDanmark Ortofoto/);
+ assert.match(file.source,/GeoDanmark Ortofoto/);
+});
+
+test('the riders along the bus lane take the track (mobility.json bikeLine, scripts/bike-lines.py run after the repaint)',()=>{
+ const mob=JSON.parse(fs.readFileSync(`${root}/mobility.json`,'utf8')),at=groundReader(load).at,l=Math.hypot(...st.along),ux=st.along[0]/l,uz=st.along[1]/l;
+ const frame=p=>[(p[0]-st.at[0])*ux+(p[1]-st.at[1])*uz,-(p[0]-st.at[0])*uz+(p[1]-st.at[1])*ux];let n=0;
+ mob.roads.edges.forEach((e,i)=>{const p=e.points||[mob.roads.nodes[e.from],mob.roads.nodes[e.to]],a=frame(p[0]),b=frame(p.at(-1));
+  if(!(a[0]>=-8&&b[0]<=43&&b[0]>a[0]&&Math.abs(a[1]+4)<2.5&&Math.abs(b[1]+4)<2.5))return; // the bus lane's pieces before the bays, toward the station
+  const line=mob.bikeLine[i];assert.ok(line!=null,`piece ${i} is ridden on the track, not along a kerb`);assert.equal(mob.bikeKerb[i],null);
+  const v=Array.isArray(line)?line:[line],d=Math.hypot(p.at(-1)[0]-p[0][0],p.at(-1)[1]-p[0][1]),dx=(p.at(-1)[0]-p[0][0])/d,dz=(p.at(-1)[1]-p[0][1])/d;
+  for(const k of [0,1]){const off=v[k?v.length-1:0]/10,q=p[k?p.length-1:0],g=at(q[0]-dz*off,q[1]+dx*off);assert.equal(g&&g[0],'track',`piece ${i}, ${off} m right of its ${k?'end':'start'}`);}n++;});
+ assert.ok(n>=6,`${n} pieces`);
+});
+
+test('the low concrete box beside the south-west roof lies along the street behind the kerb, with no rack of bicycles in its walls',async()=>{
+ const {inStationBox}=await import('../src/station.js'),stations=JSON.parse(fs.readFileSync(`${root}/stations.json`,'utf8')),box=stations.boxes.find(b=>b.h>1),l=Math.hypot(...st.along);
+ assert.ok(Math.abs(Math.cos(box.yaw)*st.along[0]/l+Math.sin(box.yaw)*st.along[1]/l)>.999,'along Nørre Voldgade (it stood turned 9 degrees from it)');
+ const data=expandCity(JSON.parse(gz(`${root}/city.pack`))),rows=applyStreetSurvey(dropKerbPoints(data.kerbs,stations.noKerb),file).map(unpackRow);let near=9;
+ for(const row of rows)for(let i=0;i+1<row.length;i++)for(let k=0;k<=8;k++){const x=row[i][0]+(row[i+1][0]-row[i][0])*k/8,z=row[i][1]+(row[i+1][1]-row[i][1])*k/8;if(Math.hypot(x-box.at[0],z-box.at[1])>9)continue;assert.ok(!inStationBox([box],x,z,.05),'no kerb under the box');for(let g=.1;g<3;g+=.1)if(inStationBox([box],x,z,g)){near=Math.min(near,g);break;}}
+ assert.ok(near>=.1&&near<1.6,`the kerb passes ${near.toFixed(1)} m from it at the nearest (round its corner)`);
+ const racks=JSON.parse(fs.readFileSync(`${root}/furniture.json`,'utf8')).items.filter(it=>it.k==='bike-rack'&&inStationBox(stations.boxes,it.x,it.z,.95));assert.equal(racks.length,2,'the register\'s two racks in and against it');
+ assert.ok(inStationBox([{at:[0,0],yaw:Math.PI/2,half:[5,1]}],.5,4.5)&&!inStationBox([{at:[0,0],yaw:Math.PI/2,half:[5,1]}],1.5,0)&&inStationBox([{at:[0,0],yaw:Math.PI/2,half:[5,1]}],1.5,0,.6)&&!inStationBox(null,0,0));
+ assert.match(fs.readFileSync('src/main.js','utf8'),/it\.k==='bike-rack'&&\(beds\.some\(b=>pointInPolygon\(it\.x,it\.z,b\)\)\|\|inStationBox\(data\.stations\.boxes,it\.x,it\.z,\.95\)\)/);
+});

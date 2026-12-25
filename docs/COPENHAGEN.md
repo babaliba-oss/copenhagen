@@ -126,6 +126,7 @@ node scripts/kerb-join.mjs copenhagen                 # OFF (review round 20): w
 node scripts/station-structures.mjs copenhagen --write # station roofs, pavilions, stair heads and towers (stations.json); the lawns mapped for Nørreport's planted roofs become paving
 node scripts/shops.mjs copenhagen --write            # shops looked up in the street, under made-up names, set on the 3D model's wall (shops.json)
 node scripts/signal-posts.mjs copenhagen --write     # after the ground steps and traffic-rules.py: one signal post for each way into a signalled junction (signal-posts.json)
+node scripts/street-survey.mjs copenhagen --write     # streets set right from the orthophoto (street-survey.json, ground tiles): a cycle track painted, paving that is carriageway, kerb points not laid and rows laid instead, bicycles painted. Then bike-lines.py for the edges beside it
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
 node scripts/road-walls.mjs copenhagen
@@ -1927,6 +1928,28 @@ Notes:
 - Vite caches the list of public files at start-up: restart the dev server after a rebuild.
 - File names must not contain commas (Cloudflare's asset server redirect-loops on them).
 - Data requests carry `?v=<build id>` (src/cache-bust.js), so a deploy never mixes with cached city files.
+
+### Streets read off the orthophoto (scripts/street-survey.mjs)
+
+Where the city's ground or kerb rows do not agree with what lies in the street, the street is surveyed in its own frame
+(s metres along it, t to its right) on GeoDanmark's orthophoto with the game's ground and kerb rows drawn over it
+(docs/places/norreport.md has the first one, Nørre Voldgade by the bus layover). `STREETS` holds what was read: the
+track's two edges at each cut across it, the true edge of paving that was drawn too wide, the kerb points that are not
+laid and the rows laid instead, and the painted bicycles. `--write` repaints the ground tiles (carriageway to track,
+slab paving to carriageway; nothing else is turned, and a second run paints nothing) and writes `street-survey.json`.
+The game lays its kerbs over the city's after the stations' own (`applyStreetSurvey`, src/kerb-join.js: dropped points
+first, so a new row may start on one) and adds its bicycles to cycle-marks.json's. scripts/kerb-pads.mjs reads the
+same rows, or it would pave the turn lane behind the register's kerb again. After a repaint, bike-lines.py is run and
+the lines of the edges beside the street are taken from it (the whole city's lines move by decimetres on a rerun since
+the ground changed after 23 Dec: 420 edges, 101 of them by a metre or more; not taken yet, they want looking at).
+Tests: tests/street-survey.test.mjs.
+
+### Riders and the player's standing car (src/copenhagen/city-cyclists.js)
+
+A rider waits behind the player's car while it moves. Once the car has stood three seconds (`PASS.wait`) the riders go
+round it: 0.6 m clear of its side, the shorter way, at 0.6 of their speed, and back onto their line behind it. A car
+they would have to leave their line by more than 3.5 m for is waited for as before. (The test car stood on a pavement
+beside a track for 47 minutes on 25 Dec with riders standing at its nose.) Tests: tests/city-cyclists.test.mjs.
 
 ## Engine entry (src/main.js and src/main-*.js)
 

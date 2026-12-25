@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareGraph} from '../src/mobility.js';
-import {CityCyclists} from '../src/copenhagen/city-cyclists.js';
+import {CityCyclists,PASS} from '../src/copenhagen/city-cyclists.js';
 
 // A square block of two-way streets, 100 m a side: every route runs out at a junction sooner or later.
 const nodes=[[0,0],[100,0],[100,100],[0,100]],edges=[];
@@ -80,12 +80,37 @@ test('a rider waits for a car across its way, for a while, and rides by a car be
 
 test('riders held up behind the player queue a bicycle\'s length apart, they do not stop on one spot; they ride on when the way is clear',()=>{
  const g=prepareGraph({nodes:[[0,0],[0,-300]],edges:[{from:0,to:1,points:[[0,0],[0,-300]],lane:1.7,bikeKerb:40}]});
- const sim=new CityCyclists(g,world,4,()=>.5),player={x:4,z:-80,heading:0};sim.visibilityTest=()=>true; // the player's car stands on the riders' line
+ const sim=new CityCyclists(g,world,4,()=>.5),player={x:4,z:-80,heading:0,speed:2};sim.visibilityTest=()=>true; // the player's car on the riders' line, creeping (held where it is here)
  sim.riders.forEach((r,i)=>Object.assign(r,{route:[g.edges[0]],leg:0,s:10+i*9,speed:r.cruise,link:null,wait:0,x:4,z:-(10+i*9)})); // four riders coming up the street, 9 m apart
  for(let i=0;i<30*40;i++)sim.step(1/30,player);
  const at=sim.riders.map(r=>r.s).sort((a,b)=>a-b),gaps=at.slice(1).map((s,i)=>s-at[i]);
  assert.ok(sim.riders.every(r=>r.speed<.05),'all four stand');assert.ok(at[3]<80,`short of the car (${at[3].toFixed(1)})`);
  assert.ok(gaps.every(d=>d>1.6&&d<2.6),`in a row, ${gaps.map(d=>d.toFixed(2))} m apart`); // 0, 0, 0 before: one spot
+ assert.ok(sim.riders.every(r=>!r.side),'on their line: a car that moves is waited for, not passed');
  player.x=60;for(let i=0;i<30*12;i++)sim.step(1/30,player);
  assert.ok(sim.riders.every(r=>r.speed>2),'the car gone, all four ride on');
+});
+test('riders go round the player\'s car once it has stood three seconds: clear of its side, slower, and back onto their line',()=>{
+ // 25 Dec 2026: the test car stood on a pavement beside a cycle track for 47 minutes and the riders stood at its nose for as long
+ const g=prepareGraph({nodes:[[0,0],[0,-300]],edges:[{from:0,to:1,points:[[0,0],[0,-300]],lane:1.7,bikeKerb:40}]});
+ const run=(player,seconds,sim=new CityCyclists(g,world,4,()=>.5))=>{sim.visibilityTest=()=>true;
+  sim.riders.forEach((r,i)=>Object.assign(r,{route:[g.edges[0]],leg:0,s:10+i*9,speed:r.cruise,link:null,wait:0,side:0,x:4,z:-(10+i*9)}));
+  let nearest=9,widest=0,slow=9,way=0;const inBox=r=>{const dx=r.x-player.x,dz=r.z-player.z,c=Math.cos(player.heading),sn=Math.sin(player.heading),f=-dx*sn-dz*c,l=dx*c-dz*sn;return Math.max(Math.abs(f)-2.3,Math.abs(l)-1);}; // metres outside the car's box (negative: in it)
+  for(let i=0;i<30*seconds;i++){sim.step(1/30,player);for(const r of sim.riders){nearest=Math.min(nearest,inBox(r));if(Math.abs(r.side||0)>widest){widest=Math.abs(r.side);way=Math.sign(r.side);}if(Math.abs(r.side||0)>.5)slow=Math.min(slow,r.cruise>0?r.speed/r.cruise:1);}}
+  return {sim,nearest,widest,slow,way};};
+ // standing along the riders' line
+ {const {sim,nearest,widest,slow}=run({x:4,z:-80,heading:0,speed:0},45);assert.ok(slow<=PASS.pace+.01,'slower beside the car');
+  assert.ok(sim.riders.every(r=>r.s>95),`all four past it (${sim.riders.map(r=>r.s.toFixed(0))})`);assert.ok(nearest>.3,`never in the car, ${nearest.toFixed(2)} m from its side at the nearest`);
+  assert.ok(widest>1.4&&widest<=PASS.most,`${widest.toFixed(2)} m off their line at the most`);assert.ok(sim.riders.every(r=>Math.abs(r.side)<.01&&r.speed>2&&Math.abs(r.x-4)<.01),'back on their line, riding');}
+ // standing across it (a car half out of a gateway): round its nearer end
+ {const {sim,nearest,widest,way}=run({x:5,z:-80,heading:Math.PI/2,speed:0},45);
+  assert.ok(sim.riders.every(r=>r.s>95),'past the car across the track');assert.ok(nearest>.3,`${nearest.toFixed(2)} m clear`);assert.ok(widest>1.5&&widest<=PASS.most);assert.equal(way,-1,'on the left, the shorter way: the car\'s middle is a metre to the right of their line');}
+ // a car with no speed given stands (the game's car always has one); one that has only just stopped is waited for
+ {const {sim}=run({x:4,z:-80,heading:0},45);assert.ok(sim.riders.every(r=>r.s>95));}
+ {const sim=new CityCyclists(g,world,1,()=>.5),player={x:4,z:-30,heading:0,speed:0};sim.visibilityTest=()=>true;Object.assign(sim.riders[0],{route:[g.edges[0]],leg:0,s:20,speed:4,link:null,wait:0,side:0,x:4,z:-20});
+  for(let i=0;i<30*2;i++)sim.step(1/30,player);assert.ok(sim.riders[0].speed<.5&&!sim.riders[0].side,'two seconds: it waits behind the car');
+  for(let i=0;i<30*10;i++)sim.step(1/30,player);assert.ok(sim.riders[0].s>40,'then round it');}
+ // too far across to pass (a lorry's length over the whole track and more): they wait, as before
+ {const {sim,widest}=run({x:4,z:-80,heading:Math.PI/2,speed:0,halfLength:6},30);assert.ok(sim.riders.every(r=>r.s<80&&r.speed<.05),'they stand');assert.equal(widest,0);}
+ assert.ok(PASS.wait>=2&&PASS.wait<=5&&PASS.clear>=.5&&PASS.pace<1);
 });

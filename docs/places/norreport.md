@@ -115,8 +115,27 @@ it): six saw-tooth bays between seven finger islands (kk-helle-263, 276, 287/288
 and 4 m wide, running north-west to south-east. On the photograph two yellow buses stand in the bays between 263/276
 and 276/287 and a white one south-west of 263; a yellow articulated bus stands on the lane along the street. Between
 the main roadway and the bays, from the roadway out: a bus lane, then a cycle track some 3 m wide painted pale blue
-with white bicycles, then the bays. Built: four resting buses in bays. Not built: the cycle track (the game has
-carriageway with a dashed line there and a pale strip nearly 4 m wide between it and the roadway).
+with white bicycles, then the bays. Built: four resting buses in bays.
+
+**The street beside the layover, read again on 25 Dec** (the same photograph turned into the street's own frame, the
+game's ground, kerb rows and mapped outlines drawn over it; scripts/street-survey.mjs holds what was read):
+
+- The cycle track. The register's track ends behind the pavement south-west of the bays; the next piece is the kerbed
+  track 23 m before Frederiksborggade's crossing. Between them, 57 m in front of the bays, the game had carriageway.
+  On the photograph the track comes out from behind the pavement's end, swings to the street side of the islands'
+  tips and runs there 2.7 m wide, pale like the layover's floor, with six white bicycles 6.5 m apart. Built: that
+  band as cycle track (159 m2), the six bicycles where they are painted, the riders' line on it. The register's two
+  dashed lines along it were there already.
+- The island between the roadway and the bus lane. On the photograph it is 2.2 m wide with lamp posts on it and a
+  left-turn lane with arrows beside it. The register's kerb row ran through that lane, up to 2.3 m out, and the
+  ground was paved out to it (4.3 m wide at the island's nose). Built: the paving back to the island's true side
+  (67 m2 carriageway again), that row not laid, a row along the true side and round the nose.
+- Kerb across the track: the register has kerb across the track's mouth and both ends of the kerbed piece. Not laid.
+- The low concrete box beside the south-west roof stood turned 9 degrees from the street with its end a metre out over
+  the kerb. On the photograph it lies along the street a metre behind the kerb, 10.1 m by 2.7 m. Moved. The register
+  has two bicycle racks where it stands; they are not drawn (their bicycles stood half in its walls).
+- Not changed: on the photograph the layover's floor and the track are paler than the roadway (concrete, by the look
+  of it); in the game both are asphalt, the track a shade lighter as every track is.
 
 **Nørre Voldgade south-west of the station** (street view of Apr 2026): yellow city buses stand resting in the middle
 of the street, two or three in a row; on the south-east side a narrow pavement, then a cycle track painted green at

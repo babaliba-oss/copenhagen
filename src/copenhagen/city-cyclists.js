@@ -23,11 +23,17 @@ const ROOM=1.4;
 const LINK=6;
 const bez=(k,u,out)=>{const v=1-u,a=v*v*v,b=3*v*v*u,c=3*v*u*u,d=u*u*u;out.x=a*k.x0+b*k.xa+c*k.xb+d*k.x1;out.z=a*k.z0+b*k.za+c*k.zb+d*k.z1;
  const dx=3*v*v*(k.xa-k.x0)+6*v*u*(k.xb-k.xa)+3*u*u*(k.x1-k.xb),dz=3*v*v*(k.za-k.z0)+6*v*u*(k.zb-k.za)+3*u*u*(k.z1-k.zb);out.heading=Math.atan2(-dx,-dz);return out;};
-const P4={x:0,z:0,heading:0}; // scratch point
+const P4={x:0,z:0,heading:0},P_NEAR={f:0}; // scratch point; how far ahead the player's car begins (sidestep)
 // A rider waits for a car across its way: the car's box, CAR_GROW wider and longer, holding the point 2 m or 4 m ahead on the
 // rider's line. They rode through the cars at every junction. After WAIT_MAX seconds it goes on regardless (a car left
 // standing on its line, a queue that does not move), and a rider beside a queue (ROOM) is not held: its line is clear.
 const CAR_GROW=.3,WAIT_MAX=5,LEFT_TURN=.7,GAP=1.9; // GAP: a standing rider holds the next one this far behind it (a bicycle is 1.8 m)
+// The player's car standing on the riders' line: they waited behind it for as long as it stood (the test car stood on a pavement
+// beside a track for 47 minutes with riders standing at its nose, 25 Dec 2026; "cant they just resume quicker?", Daniel, 24 Dec).
+// Once it has stood PASS.wait seconds they go round it: PASS.clear m from its side, the nearer way, at PASS.pace of their
+// speed, stepping aside from PASS.ahead m before it and back onto their line PASS.behind m past it. A car that moves is waited for
+// as before, and one they would have to leave their line by more than PASS.most for is not passed.
+export const PASS={wait:3,clear:.6,ahead:7,behind:1.5,most:3.5,rate:1.5,pace:.6,near:2.5};
 export function lineOffset(l,e,s){if(typeof l==='number')return l/10;const n=l.length-1,i=Math.max(0,Math.min(n-1,Math.floor(s/10))),a=i*10,b=i===n-1?e.length:a+10,t=Math.max(0,Math.min(1,(s-a)/((b-a)||1)));return (l[i]+(l[i+1]-l[i])*t)/10;}
 export const trackOffset=(e,s)=>lineOffset(e.bikeLine,e,s);
 const least=l=>typeof l==='number'?l:Math.min(...l);
@@ -113,7 +119,7 @@ export class CityCyclists{
    if(this.visibilityTest&&d<260&&tries<30&&this.visibilityTest({x:m[0],z:m[1]}))continue; // nor anywhere else the camera looks
    const route=[e];let total=e.length,cur=e;
    while(total<700){const next=this.onward(cur,this.keepRight(cur,(this.roads.outgoing[cur.to]||[]).map(i=>typeof i==='number'?E[i]:i).filter(n=>n.to!==cur.from&&n.length>4&&!n.crossing&&this.offset(n)!==null)));if(!next.length)break;cur=this.pick(next);route.push(cur);total+=cur.length;}
-   r.route=route;r.leg=0;r.s=s0;r.speed=r.cruise*.8;r.link=null;r.wait=0;return true;
+   r.route=route;r.leg=0;r.s=s0;r.speed=r.cruise*.8;r.link=null;r.wait=0;r.side=0;r._step=null;return true;
   }
   r.route=null;return false;
  }
@@ -150,31 +156,48 @@ export class CityCyclists{
   for(const o of st){if(o===r)continue;const dx=o.x-r.x,dz=o.z-r.z,f=dx*fx+dz*fz;if(f<=.05||f>reach||Math.abs(dx*fz-dz*fx)>.6||Math.cos(o.heading-r.heading)<.5||(o.deckY!=null)!==(r.deckY!=null))continue;return true;}
   return false;
  }
+ // How far beside its line (to the right; left is negative) a rider should be at p, heading p.heading, to go round the player's
+ // standing car: 0 where the line is clear of it. null: the car has not stood long enough, or is too far across to pass.
+ sidestep(p,player){
+  if(!(this._stood>=PASS.wait))return null;
+  const fx=-Math.sin(p.heading),fz=-Math.cos(p.heading),rx=Math.cos(p.heading),rz=-Math.sin(p.heading),ph=player.heading||0,Fx=-Math.sin(ph),Fz=-Math.cos(ph),hl=player.halfLength??2.3,hw=player.halfWidth??1;
+  let f0=1e9,f1=-1e9,l0=1e9,l1=-1e9;for(const a of [-1,1])for(const b of [-1,1]){const dx=player.x+Fx*hl*a+Fz*-hw*b-p.x,dz=player.z+Fz*hl*a+Fx*hw*b-p.z,f=dx*fx+dz*fz,l=dx*rx+dz*rz;if(f<f0)f0=f;if(f>f1)f1=f;if(l<l0)l0=l;if(l>l1)l1=l;}
+  if(f1<-PASS.behind||f0>PASS.ahead||l0-PASS.clear>=0||l1+PASS.clear<=0)return 0; // behind the rider, far ahead, or beside its line with room
+  const left=l0-PASS.clear,right=l1+PASS.clear,to=-left<right?left:right;P_NEAR.f=f0;return Math.abs(to)>PASS.most?null:to;
+ }
  // The speed a rider aims for: none while the player is right ahead, or (for WAIT_MAX seconds at most) a car is across its way.
  aim(r,dt,playerAhead,carAhead){
   if(carAhead&&r.wait<WAIT_MAX)r.wait+=dt;else if(!carAhead)r.wait=0;
   return playerAhead||carAhead&&r.wait<WAIT_MAX?0:r.cruise;
  }
+ // Going round the player's standing car: slower, and not forward into it before the rider is beside it.
+ pace(r,step,aim){if(!step)return aim;return Math.abs((r.side||0)-step)>.3&&P_NEAR.f<PASS.near?0:Math.min(aim,r.cruise*PASS.pace);}
+ // The rider on its line at p, or beside it by its side step (eased at PASS.rate m/s, back to 0 with nothing to go round).
+ place(r,p,step,dt){
+  const to=step||0,side=r.side||0;r.side=Math.abs(to-side)<=PASS.rate*dt?to:side+Math.sign(to-side)*PASS.rate*dt;
+  r.x=p.x+Math.cos(p.heading)*r.side;r.z=p.z-Math.sin(p.heading)*r.side;r.heading=p.heading;
+ }
  snapshot(){return this.riders.filter(r=>!r.playerTaken&&r.route).map(({id,x,z,heading,speed,deckY})=>({id,x,z,heading,speed,deckY}));}
  step(dt,player){
   if(!player)return;
-  this._cars=this.cars?this.cars():null;
+  this._cars=this.cars?this.cars():null;this._stood=Math.abs(player.speed||0)<.5?(this._stood||0)+dt:0; // how long the player's car has stood
   {const st=this._still??=[];st.length=0;for(const r of this.riders)if(r.route&&r.speed<.5&&!r.knockdown&&!r.playerTaken&&!r.link)st.push(r);} // the riders standing on their line now (held below)
   for(const r of this.riders){
    if(r.knockdown||r.playerTaken){r.speed=0;continue;}
    if(!r.route||hypot(r.x-player.x,r.z-player.z)>RANGE){if(!this.spawn(r,player)){r.x=r.z=1e6;r.deckY=null;continue;}}
    const e=r.route[r.leg];
    if(r.link){ // on the curve to the next street's line (r.leg is that street already)
-    const k=r.link,ahead=bez(k,Math.min(1,k.u+4/k.len),P4),blocked=hypot(ahead.x-player.x,ahead.z-player.z)<3&&player.deckY==null;
-    r.speed+=Math.max(-5*dt,Math.min(1.5*dt,this.aim(r,dt,blocked,false)-r.speed));k.u+=r.speed*dt/k.len; // no waiting for cars here: a rider standing in the junction is in everybody's way
-    if(k.u<1){const p=bez(k,k.u,P4);r.x=p.x;r.z=p.z;r.heading=p.heading;r.phase+=r.speed*dt*2.2;r.deckY=null;continue;}
+    const k=r.link,ahead=bez(k,Math.min(1,k.u+4/k.len),P4),close=hypot(ahead.x-player.x,ahead.z-player.z)<3,here=bez(k,k.u,P4) /* the same scratch point: `ahead` is read before it */,step=player.deckY==null?this.sidestep(here,player):null,blocked=step==null&&close&&player.deckY==null;r._step=step;
+    r.speed+=Math.max(-5*dt,Math.min(1.5*dt,this.pace(r,step,this.aim(r,dt,blocked,false))-r.speed));k.u+=r.speed*dt/k.len; // no waiting for cars here: a rider standing in the junction is in everybody's way
+    if(k.u<1){const p=bez(k,k.u,P4);this.place(r,p,step,dt);r.phase+=r.speed*dt*2.2;r.deckY=null;continue;}
     r.s=k.s1+(k.u-1)*k.len;r.link=null;
    }else{
     const s4=Math.min(e.length,r.s+4);
-    const ahead=routePoint(e,s4,this.across(e,s4),undefined,undefined,P4),blocked=hypot(ahead.x-player.x,ahead.z-player.z)<3&&(player.deckY!=null)===(r.deckY!=null); // the player under the deck (or on it, the rider below) is no one in the way
+    const level=(player.deckY!=null)===(r.deckY!=null),here=routePoint(e,r.s,this.across(e,r.s),undefined,undefined,P4),step=level?this.sidestep(here,player):null;r._step=step;
+    const ahead=routePoint(e,s4,this.across(e,s4),undefined,undefined,P4),blocked=step==null&&hypot(ahead.x-player.x,ahead.z-player.z)<3&&level; // the player under the deck (or on it, the rider below) is no one in the way
     let car=r.deckY==null&&this.carAt(ahead.x,ahead.z);
     if(!car&&r.deckY==null){const s2=Math.min(e.length,r.s+2),near=routePoint(e,s2,this.across(e,s2),undefined,undefined,P4);car=this.carAt(near.x,near.z);}
-    r.speed+=Math.max(-5*dt,Math.min(1.5*dt,this.aim(r,dt,blocked||this.held(r),car)-r.speed));
+    r.speed+=Math.max(-5*dt,Math.min(1.5*dt,this.pace(r,step,this.aim(r,dt,blocked||this.held(r),car))-r.speed));
     r.s+=r.speed*dt;
     // Near the street's end: onto the curve to the next street's line (the route is extended first when it ends here in sight).
     const b=Math.min(LINK,e.length/2);
@@ -190,7 +213,7 @@ export class CityCyclists{
     // nobody vanishes in the middle of a junction. A dead end in sight: wait there until the camera has turned away.
     if(r.s>=e.length){if(r.leg+1>=r.route.length&&(this.visible(r,player)?!this.extend(r):true)){if(this.visible(r,player)){r.s=e.length;r.speed=0;}else{r.route=null;continue;}}else{r.s-=e.length;r.leg++;if(r.leg>8){r.route.splice(0,r.leg);r.leg=0;}}}
    }
-   const cur=r.route[r.leg],p=routePoint(cur,r.s,this.across(cur,r.s),undefined,undefined,P4);r.x=p.x;r.z=p.z;r.heading=p.heading;r.phase+=r.speed*dt*2.2;
+   const cur=r.route[r.leg],p=routePoint(cur,r.s,this.across(cur,r.s),undefined,undefined,P4);this.place(r,p,r._step,dt);r.phase+=r.speed*dt*2.2;
    r.deckY=cur.heights?deckY(cur,r.s):null; // up on a raised deck: its height (drawn there by cyclists.js)
   }
  }
