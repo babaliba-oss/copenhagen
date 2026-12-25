@@ -110,6 +110,14 @@ Street views of Oct 2018, Aug, Sep and Oct 2024, Apr 2025, Apr and May 2026; Geo
 | Frederiksborggade to about 60 m on | The grey hotel house: the chemist, a clothes shop with racks outside. Then a red-brick house, its two lower floors white: a money exchange with orange signs, a doorway under a grey awning, two small shops. |
 | Further toward Gothersgade | A cream house with arched windows: a café with a black awning and dark tables outside. A grey house with large shop windows in dark frames. |
 
+**The bus layover** (GeoDanmark's orthophoto, spring 2026, 20 px to the metre, the city's finger islands drawn over
+it): six saw-tooth bays between seven finger islands (kk-helle-263, 276, 287/288, 283, 294, 274), each some 13 m long
+and 4 m wide, running north-west to south-east. On the photograph two yellow buses stand in the bays between 263/276
+and 276/287 and a white one south-west of 263; a yellow articulated bus stands on the lane along the street. Between
+the main roadway and the bays, from the roadway out: a bus lane, then a cycle track some 3 m wide painted pale blue
+with white bicycles, then the bays. Built: four resting buses in bays. Not built: the cycle track (the game has
+carriageway with a dashed line there and a pale strip nearly 4 m wide between it and the roadway).
+
 **Nørre Voldgade south-west of the station** (street view of Apr 2026): yellow city buses stand resting in the middle
 of the street, two or three in a row; on the south-east side a narrow pavement, then a cycle track painted green at
 the junction; a convenience kiosk in the corner house and a tall red-brick house beside it.

@@ -89,3 +89,17 @@ test('a footway through a shelter is taken round it, behind where there is room,
  w=make();r=moveWalksOffShelters(w,[s],(x,z)=>z>-1.6&&z<.01);assert.equal(r.moved,1);assert.ok(r.left[0].clear<1.15&&r.left[0].clear>=.3);assert.equal(shelterCrossings(w,[s],.3).length,0);
  w=make();r=moveWalksOffShelters(w,[s],(x,z,c,own,bare)=>!!bare);assert.equal(r.moved,0);assert.equal(r.left.length,1);assert.deepEqual(w.edges[0].points,[[-20,0],[20,0]]);
 });
+
+test('buses rest in the layover\'s bays south-west of Nørreport station, between the islands, noses to the street',async()=>{
+ // Daniel, 25 Dec 2026, of Nørre Voldgade there: "in reality there's a bus stop there, I mean make a few busses that are resting".
+ // Where they stand is read off GeoDanmark's orthophoto (spring 2026): in the saw-tooth bays between the city's mapped islands.
+ const {expandCity}=await import('../src/city-pack.js');const {SpatialIndex}=await import('../src/geo.js');const {busFitsRoad,BusSimulation,BUS_DIMENSIONS}=await import('../src/bus-simulation.js');
+ const bus=read('bus-corridors.json'),bays=bus.stationBays;assert.equal(bays.length,4);const full=expandCity(structuredClone(city)),isle=r=>r.kind==='traffic_island'||/Koroke/.test(r.kind||'');
+ const w={roads:new SpatialIndex(full.roads.filter(r=>!isle(r))),buildings:new SpatialIndex(full.buildings),trafficForbidden:new SpatialIndex(full.roads.filter(isle))};
+ for(const b of bays){assert.equal(b.kind,'city');assert.equal(b.destination,'IKKE I DRIFT','not in service');assert.match(b.stopId,/^norreport-hvil-\d$/);assert.ok(b.radius>=3000,'there whatever street the game is started in');
+  assert.ok(Math.hypot(b.x+371,b.z+241)<16,'in the layover');assert.ok(busFitsRoad(b,w),'bay '+b.platform+' stands on the road, on no island');
+  const fx=-Math.sin(b.heading),fz=-Math.cos(b.heading);assert.ok(fx*-.8+fz*-.6>.93,'its nose to the north-west, the way the bays are left');}
+ for(const a of bays)for(const b of bays)if(a!==b)assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>BUS_DIMENSIONS.city.width+2.5,'a finger island between two buses');
+ // from Nyhavn too: all four are standing when the game begins
+ const sim=new BusSimulation(bus,w);sim.reset({x:900,z:40,heading:0,speed:0});const resting=sim.buses.filter(b=>b.parked);assert.equal(resting.length,4);assert.ok(resting.every(b=>b.speed===0&&b.path.destination==='IKKE I DRIFT'));
+});

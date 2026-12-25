@@ -598,6 +598,14 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
 - **A covered walk is walked** only if every copy of the outline is notched: the house is in the list as its
   mapped outline and as pieces of the model, and collision-trim.json replaces outlines after the houses are
   prepared (main.js notches again there). The walk has a pale ceiling of its own (the cut's is the roof's colour).
+- **Buses at rest** (25 Dec, Nørre Voldgade south-west of the station: "in reality there's a bus stop there, I mean
+  make a few busses that are resting"). bus-corridors.json `stationBays` (empty for Copenhagen until now): four
+  city buses, "IKKE I DRIFT" on their screens, in the layover's saw-tooth bays, where buses stood on GeoDanmark's
+  orthophoto and between the city's mapped finger islands (gtc-tools/bayfit.mjs finds the nearest pose that stands
+  on the road and on no island), noses to the north-west as the bays are left. `radius` 6000 so they stand whatever
+  street the game starts in. No bus route runs through the bays. Not done there: the cycle track between the
+  roadway and the bays (the game has carriageway and a wide pale strip instead; "on the left there's a bike lane,
+  the pedestrian way is too wide").
 - **Recorded voices** (25 Dec; "the voice is mega creepy robotic, can we find some voice packs?", then of four Piper
   voices "they are all too robotic", then of Kokoro "heart sounds the nicest, and michael maybe"). What people say is
   a short fixed list, so every sentence is spoken ahead of time and kept as a small mp3 under `public/voice/<voice>/`
