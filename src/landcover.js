@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {cutLowerYard} from './port-yard.js';
+import {cutLowerYard} from './port-yard.js';import {cutPits} from './ground-pits.js';
 // data.chunk (metres): one mesh per grid cell instead of one city-wide mesh, so the camera frustum culls them.
 export function createLandcover(data){
  const g=new THREE.Group(),geometries=[],cells=[];
@@ -14,7 +14,7 @@ export function createLandcover(data){
  diffuseColor.rgb*=0.93+0.055*sin(vPlanting.x*0.37)+0.035*cos(vPlanting.z*0.53);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.3)*vec3(1.,1.,1.3); // the scan is a vivid yellow-green: tone it to a Danish lawn
  `);};
- cutLowerYard(mat);
+ cutLowerYard(mat);cutPits(mat); // a stair well in a lawn is left out of it too (src/ground-pits.js)
  const byCell=new Map();geometries.forEach((p,i)=>{if(!byCell.has(cells[i]))byCell.set(cells[i],[]);byCell.get(cells[i]).push(p);});
  for(const list of byCell.values()){const m=new THREE.Mesh(mergeGeometries(list),mat);m.receiveShadow=true;g.add(m);}
  geometries.forEach(p=>p.dispose());

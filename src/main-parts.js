@@ -32,9 +32,9 @@ export function markUnmodelled(parts,file){
 // roof on columns, a glass pavilion, a stair head, a tower) are not drawn as houses; the footprints it draws are left
 // out of the unmodelled houses but stay solid; the model's own outlines of a roof's block are no walls any more.
 export function markStations(tiles,file,buildings){
- if(!file)return 0;const hide=new Set(file.hide),off=new Set(file.off),skip=new Set(file.skip);let n=0;
+ if(!file)return 0;const hide=new Set(file.hide),off=new Set(file.off),skip=new Set(file.skip),gone=new Set(file.gone||[]);let n=0; // gone: a mapped part of a station that lies under the ground (neither drawn nor solid)
  for(const t of tiles)for(const p of t.parts)if(hide.has(t.file+':'+p.start)){p.duplicate=true;p.replaced='station';n++;}
- for(const b of buildings){if(skip.has(b.id))b.station=true;else if(b.kind==='model'){const m=/^model-(.+)-\d+$/.exec(b.id);if(m&&off.has(m[1]))b.station=b.gone=true;}}
+ for(const b of buildings){if(gone.has(b.id))b.station=b.gone=true;else if(skip.has(b.id))b.station=true;else if(b.kind==='model'){const m=/^model-(.+)-\d+$/.exec(b.id);if(m&&off.has(m[1]))b.station=b.gone=true;}}
  return n;
 }
 // pieces.json: "<tile file>:<start>" of a model-only part -> of the named part it is a piece of. -> parts repainted
@@ -53,7 +53,7 @@ export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWA
   // A piece of a named building that the model holds as a part of its own (a wing, a tower, the block over the street)
   // had colours picked by its own id: the Black Diamond's middle a cream slab against its black walls, Rigshospitalet's
   // tower in another stone than its base (pieces.json, scripts/building-pieces.mjs). Before the annexes: a lean-to follows.
-  if(city.id==='copenhagen'){const st=await json(dataUrl('stations.json')).catch(()=>null),n=markStations(roofIndex.tiles,st,data.buildings);data.stations=st;if(n)console.info('Station roofs, pavilions, stair heads and towers drawn as such: parts of the 3D model left out',n);}
+  if(city.id==='copenhagen'){const st=await json(dataUrl('stations.json')).catch(()=>null),n=markStations(roofIndex.tiles,st,data.buildings);data.stations=st;if(st?.roofs?.length&&data.parks){const roofs=new Set(st.roofs.map(r=>r.id));data.parks=data.parks.filter(p=>!roofs.has(p.id));} /* a station roof is mapped as a lawn (its top is planted): it is no lawn on the ground (it was drawn under the paving and showed in the stair wells; steps under the roof sounded of grass) */if(n)console.info('Station roofs, pavilions, stair heads and towers drawn as such: parts of the 3D model left out',n);}
   if(city.id==='copenhagen'){const n=paintPieces(roofIndex.tiles,await json(dataUrl('pieces.json')).catch(()=>null));if(n)console.info('Pieces of a named building the model holds apart, in its colours',n);}
   // A small piece built onto a house (a shed, a stair tower, a lean-to) is drawn in the house's colours, not as a box of
   // another brick glued to it (annexes.json, scripts/building-annexes.py; the low boxes nothing can bump into are in duplicates.json).

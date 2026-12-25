@@ -121,6 +121,7 @@ node scripts/stone-strips.mjs copenhagen --write      # after kerb-fit and anyth
 node scripts/pedestrian-streets.mjs copenhagen --write # after the surface steps and kk-signs.py: car lanes in a pedestrian street (paved, a sign post E49/E50 at it), traffic keeps off
 node scripts/building-pieces.mjs copenhagen --write # after save-years.py and landmark-colours.py: model-only parts that are a piece of a named building take its colours
 node scripts/unmodelled-buildings.mjs copenhagen --write # after the building steps: the parts outside the city's 3D model (Frederiksberg) and a height for those OpenStreetMap gives none
+node scripts/lawn-holes.mjs copenhagen --write         # landcover.json: lawns the surface map leaves out
 node scripts/kerb-join.mjs copenhagen                 # OFF (review round 20): would write the pieces that make the kerb rows one line (kerb-joins.json); not with --write until each kind is looked at
 node scripts/station-structures.mjs copenhagen --write # station roofs, pavilions, stair heads and towers (stations.json); the lawns mapped for Nørreport's planted roofs become paving
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
@@ -537,11 +538,55 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
       line (a paved way across, a mouth): 1,689 of the pieces fell to that.
     - scripts/ground-paint.mjs (`paintConvex`, `groundReader`) and scripts/kerb-sides.mjs (road up to a laid piece,
       paving behind it), with tests/ground-paint.test.mjs and tests/kerb-sides.test.mjs.
-    - Known wrong in them: `groundReader` looks a point up in its own tile only, and 99,193 of the city's 1,961,298
-      ground triangles reach out of their tile (by up to 161 m), so near those it answers "nothing here".
+    - `groundReader` looked a point up in its own tile only (99,193 of the city's 1,961,298 ground triangles reach
+      out of their tile, by up to 161 m); mended with the station's plaza, below.
     - Before any of it goes out again: a sheet of pictures for each kind (pair in line, pair round a corner, ring, an
       end run on to a row), and the two places above looked up as they are in the street.
     - scripts/stone-strips.mjs after the ground went back: 120 strip triangles in 36 tiles recoloured, then 0.
+- **Nørreport again, from a survey** (scripts/station-structures.mjs `survey`, `plazaOf`, `paintPlaza`; src/station.js;
+  src/ground-pits.js, new; stations.json, 14.9 KB; 4 ground tiles). Daniel walked the first version the same morning:
+  "that barrier should not be there, why didnt you do in depth research on google images? to see from every angle",
+  "people can pass through that wall which in reality is not there, you get the entry to metro and train there",
+  "that house is on the bike path", "pls do it well and inspect google images".
+  - What was wrong, found by laying the game's data over GeoDanmark's spring orthophoto (the new workflow
+    .github/workflows/ortho-photo.yml hands it back, 10 cm a pixel; gtc-tools/ortholay.py draws the overlay):
+    OpenStreetMap's small station footprints are the station's rooms under the ground, not things on the street. The
+    "stair head" Daniel called a barrier (osm-way-642816853) lies in the bus lane, another in the carriageway at
+    Frederiksborggade, the two "towers" on open paving. None of the eleven real ventilation towers is in the map or in
+    the city's 3D model (which is of 2013, mid-rebuild): two of its blocks (kk--168--476, the "house on the bike path",
+    and kk--161--483, 5.4 m squares 5.6 and 6.3 m high: site huts by their size) stand on what is open paving now.
+  - Looked up first (aerial views, Street View and photographs in Daniel's browser; nothing copied, no position taken
+    from them): the towers are frosted glass cylinders on round timber benches; a way down is an open well with granite
+    steps and a rail (glass at the metro, steel bars under the north roof); the pavilions are glass with shops behind;
+    the plaza is dark paving with a grid of pale lines; the bicycle stands are in sunken beds of pale concrete, some of
+    them under the roofs.
+  - What is built now, where surveyed: the eleven towers (centres from the orthophoto; heights 9.6 to 12 m from their
+    shadows, 10.0 to 11.3 m long where a roof's rim throws 4.15 m); the five mapped rooms make nothing and are not
+    solid (`gone`); the two blocks are hidden; ways down are wells (the ground's two materials leave their rectangles
+    out, `cutPits`; steps, landing, a dark way on, a rail round three sides): the metro's stair on its island (the 3D
+    model's 1.5 m block kk--273--404) with its lift as a glass box, and one under each of three roofs with no pavilion
+    where no bicycle stand or other street furniture stands (seen under the north roof only; the fourth such roof is all
+    stands); a well is closed to feet and wheels (the ground keeps its height) and walkers' paths through wells, towers
+    and the lift are dropped; a pavilion has a counter inside, not a wall to the roof.
+  - The plaza: 11,991 m2 of paving joined to the roofs within the survey's corridor is dark with 233 pale lines
+    (5.1 km; one family along the station every 3.4 m, one turned 66 degrees every 4.4 m; the real grid bends along
+    the plaza, this one does not); eight of the nine bicycle beds are pale (outlines read off the orthophoto to about a
+    metre; the register of stands has only a line or two a bed). The 16 m2 half-disc of asphalt at Tornebuskegade's end
+    that no lane reaches is paving, and 13 kerb points with the plaza on both sides are not laid (`noKerb`,
+    `dropKerbPoints`): "stop adding random curbs... like what is that?".
+  - Not there: the small trees in tubs along the road, the oval benches, the beds' 40 cm drop (the stands would float),
+    the hoods and solar panels on the roofs, walking down a stair, the ninth bed. Rådhuspladsen's two mapped stairs and
+    one at Frederiksberg are wells by the footprint's own rectangle, not looked up yet.
+  - Views: gtc-out/r31/before and after; overlays r31/lay-*.jpg; the plaza as painted beside the photograph
+    r31/plaza-ne2.jpg.
+- **The drill ground by Rosenborg is a lawn** (scripts/lawn-holes.mjs, new; landcover.json, 9,387 m2;
+  tests/lawn-holes.test.mjs). Daniel: "for kings castle nearby, in reality there are military barracks there and it's a
+  park not concrete". The city's surface map has nothing inside the barracks' service road and the game lays paving
+  where nothing is mapped. The outline is the hole in the mapped ground round a seed point, traced, straightened and
+  grown 1.2 m under the paving. The 2026 orthophoto shows a building site there; the game draws the lawn it is otherwise.
+  The barracks' yards between the long building and the road are still paving.
+- **The ground reader looks in the neighbouring tiles** (scripts/ground-paint.mjs `groundReader`): 99,193 of the city's
+  1,961,298 ground triangles reach out of their tile, by up to 161 m.
 - **The radio moves to the next station by itself** after two songs (src/copenhagen/radio.js `AUTO`; tests/radio.test.mjs).
   The coverage drive played one station for a day (Daniel: "I see nyhavn jazz ever since we started"; it should be the
   default "so we have more genres"). A station tuned by hand (L, Shift+L, the card) stays for the visit; "Radio off"

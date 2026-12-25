@@ -91,6 +91,16 @@ export function applyKerbJoins(packed,file){
  for(const [i,first,n] of file.cut||[]){const r=rows[i];if(!r||r.length/2-n<2)continue;if(!first){rows[i]=r.slice(0,r.length-2*n);continue;}let x=0,z=0;for(let k=0;k<=n;k++){x+=r[2*k];z+=r[2*k+1];}rows[i]=[x,z,...r.slice(2*n+2)];}
  return rows.concat(file.add||[]);
 }
+// The rows without the given points: kerb that is not laid where a plaza is level over what the register still has
+// as a kerb (stations.json `noKerb`, scripts/station-structures.mjs). packed rows in and out; points [[x,z],...] in
+// metres, the rows' own to the centimetre. A row is parted where a point goes.
+export function dropKerbPoints(packed,points){
+ if(!packed||!points?.length)return packed;
+ const gone=new Set(points.map(p=>Math.round(p[0]*100)+','+Math.round(p[1]*100))),out=[];
+ for(const row of packed){let x=0,z=0,hit=false;for(let i=0;i+1<row.length;i+=2){x+=row[i];z+=row[i+1];if(gone.has(x+','+z)){hit=true;break;}}if(!hit){out.push(row);continue;}
+  let run=[];x=0;z=0;for(let i=0;i+1<row.length;i+=2){x+=row[i];z+=row[i+1];if(gone.has(x+','+z)){if(run.length>1)out.push(packRow(run));run=[];}else run.push([x/100,z/100]);}if(run.length>1)out.push(packRow(run));}
+ return out;
+}
 // Rows whose ends lie on the same point (to the centimetre), two at a point, strung into one row; a row that comes back
 // to its beginning is a ring. For what needs whole rows from the short way's pieces (scripts/kerb-pads.mjs: a closed row
 // holds an island). rows: lists of [x,z]. -> lists of [x,z]

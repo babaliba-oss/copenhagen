@@ -40,12 +40,17 @@ export const TILE=300,STONE=.35; // a carriageway redder than STONE is setts or 
 // by height (kk-surfaces.py) and colour: 'road' (asphalt carriageway), 'stone' (setts, flags), 'track', 'paving', or null (lawn, island, gravel, paint)
 export const kind=(y,r)=>y>=.0675&&y<=.0755&&!(y>.0705&&y<.0712)?(r<STONE&&y<.0715?'road':'stone'):y>=.0515&&y<=.0525?'track':y>=.044&&y<=.051||y>=.084&&y<=.086?'paving':null;
 export function groundReader(get){
- const G=4,N=Math.ceil(TILE/G)+2,grids=new Map(),key=(x,z)=>Math.floor(x/TILE)+'_'+Math.floor(z/TILE);
- const grid=k=>{if(grids.has(k))return grids.get(k);const a=get(k);let g=null;if(a){const [kx,kz]=k.split('_').map(Number),x0=kx*TILE-G,z0=kz*TILE-G,cells=new Map();
-   for(let i=0;i+17<a.length;i+=18){if(a[i+1]>.09)continue;const c0=Math.max(0,Math.floor((Math.min(a[i],a[i+6],a[i+12])-x0)/G)),c1=Math.min(N-1,Math.floor((Math.max(a[i],a[i+6],a[i+12])-x0)/G)),r0=Math.max(0,Math.floor((Math.min(a[i+2],a[i+8],a[i+14])-z0)/G)),r1=Math.min(N-1,Math.floor((Math.max(a[i+2],a[i+8],a[i+14])-z0)/G));
-    for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const q=r*N+c;let l=cells.get(q);if(!l)cells.set(q,l=[]);l.push(i);}}g={a,x0,z0,cells};}grids.set(k,g);return g;};
+ // A tile's triangles reach out of it (99,193 of Copenhagen's 1,961,298 do, by up to 161 m: large pavements and squares
+ // are few, long triangles), so a tile's grid holds every triangle of the tile and its eight neighbours that reaches into it.
+ const G=4,N=Math.ceil(TILE/G)+2,SHIFT=67108864,grids=new Map(),key=(x,z)=>Math.floor(x/TILE)+'_'+Math.floor(z/TILE);
+ const grid=k=>{if(grids.has(k))return grids.get(k);const [kx,kz]=k.split('_').map(Number),x0=kx*TILE-G,z0=kz*TILE-G,x1=x0+N*G,z1=z0+N*G,cells=new Map(),arrs=[];let any=false;
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const a=get((kx+dx)+'_'+(kz+dz));if(!a)continue;const t=arrs.push(a)-1;
+   for(let i=0;i+17<a.length;i+=18){if(a[i+1]>.09)continue;const ax=Math.min(a[i],a[i+6],a[i+12]),bx=Math.max(a[i],a[i+6],a[i+12]),az=Math.min(a[i+2],a[i+8],a[i+14]),bz=Math.max(a[i+2],a[i+8],a[i+14]);if(bx<x0||ax>x1||bz<z0||az>z1)continue;any=true;
+    const c0=Math.max(0,Math.floor((ax-x0)/G)),c1=Math.min(N-1,Math.floor((bx-x0)/G)),r0=Math.max(0,Math.floor((az-z0)/G)),r1=Math.min(N-1,Math.floor((bz-z0)/G));
+    for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const q=r*N+c;let l=cells.get(q);if(!l)cells.set(q,l=[]);l.push(t*SHIFT+i);}}}
+  const g=any?{arrs,x0,z0,cells}:null;grids.set(k,g);return g;};
  // -> [kind, y, r, g, b] or null
- const at=(x,z)=>{const g=grid(key(x,z));if(!g)return null;const a=g.a,l=g.cells.get(Math.floor((z-g.z0)/G)*N+Math.floor((x-g.x0)/G));if(!l)return null;let best=null,by=-1;for(const i of l){const y=a[i+1];if(y<=by)continue;const ax=a[i],az=a[i+2],bx=a[i+6],bz=a[i+8],cx=a[i+12],cz=a[i+14];
+ const at=(x,z)=>{const g=grid(key(x,z));if(!g)return null;const l=g.cells.get(Math.floor((z-g.z0)/G)*N+Math.floor((x-g.x0)/G));if(!l)return null;let best=null,by=-1;for(const code of l){const a=g.arrs[Math.floor(code/SHIFT)],i=code%SHIFT,y=a[i+1];if(y<=by)continue;const ax=a[i],az=a[i+2],bx=a[i+6],bz=a[i+8],cx=a[i+12],cz=a[i+14];
    const d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)<1e-12)continue;const u=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d,v=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d;if(u<0||v<0||u+v>1)continue;by=y;best=[kind(y,a[i+3]),y,a[i+3],a[i+4],a[i+5]];}return best;};
  return {at,key};
 }

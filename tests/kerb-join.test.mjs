@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import zlib from 'node:zlib';
-import {joinKerbPoints,joinKerbRows,applyKerbJoins,packRow,unpackRow,JOIN} from '../src/kerb-join.js';
+import {joinKerbPoints,joinKerbRows,applyKerbJoins,packRow,unpackRow,JOIN,dropKerbPoints} from '../src/kerb-join.js';
 import {keepLongKerbs} from '../src/street-furniture.js';
 import {expandCity} from '../src/city-pack.js';
 
@@ -82,7 +82,19 @@ test('the joins are off in the game until each kind of join has been looked at',
  const rows=[line(0,0,3,0,2),line(4.2,0,7,0,2)].map(packRow);assert.deepEqual(applyKerbJoins(rows,file),rows,'an empty file changes no row');
 });
 
+test('kerb points named as not laid go, and a row is parted there',()=>{
+ const through=line(0,0,30,0,30),beside=line(0,8,30,8,6),within=line(12,1,18,1,3),far=line(900,900,930,900,3),points=[[10,0],[11,0],[12,0],[12,1],[14,1],[16,1],[18,1]];
+ const out=dropKerbPoints([through,beside,within,far].map(packRow),points).map(unpackRow);
+ assert.equal(out.length,4,'the row through them is two rows, the row that is all of them is gone');assert.ok(out.some(r=>r[0][0]===0&&r[r.length-1][0]===9)&&out.some(r=>r[0][0]===13&&r[r.length-1][0]===30));
+ assert.ok(out.some(r=>r[0][1]===8&&r.length===7)&&out.some(r=>r[0][0]===900));
+ const rows=[through].map(packRow);assert.equal(dropKerbPoints(rows,[]),rows);assert.equal(dropKerbPoints(rows,undefined),rows);assert.equal(dropKerbPoints(null,points),null);
+ // Copenhagen: the arc and chord of kerb round the half-disc of asphalt at Tornebuskegade's end ("stop adding random curbs... like what is that?")
+ const root='public/cities/copenhagen';let b=fs.readFileSync(root+'/city.pack');if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);const kerbs=expandCity(JSON.parse(b)).kerbs,noKerb=JSON.parse(fs.readFileSync(root+'/stations.json','utf8')).noKerb;
+ const near=rows2=>rows2.map(unpackRow).flat().filter(q=>Math.hypot(q[0]+156,q[1]+457.5)<3.2).length,laid=dropKerbPoints(kerbs,noKerb);
+ assert.ok(near(kerbs)>=4,'the register has kerb points round the patch ('+near(kerbs)+')');assert.equal(near(laid),0,'none of them is laid');assert.ok(noKerb.length<60&&Math.abs(kerbs.length-laid.length)<=8,'and little else changes: '+noKerb.length+' points, '+kerbs.length+' rows are '+laid.length);
+});
+
 test('the game lays the joined rows',()=>{
- const main=fs.readFileSync('src/main.js','utf8');assert.match(main,/kerbs:data\.kerbs\?applyKerbJoins\(data\.kerbs,/);assert.match(main,/json\(dataUrl\('kerb-joins\.json'\)\)\.catch\(\(\)=>null\)/);
+ const main=fs.readFileSync('src/main.js','utf8');assert.match(main,/kerbs:data\.kerbs\?dropKerbPoints\(applyKerbJoins\(data\.kerbs,/);assert.match(main,/json\(dataUrl\('kerb-joins\.json'\)\)\.catch\(\(\)=>null\)/);
  const pads=fs.readFileSync('scripts/kerb-pads.mjs','utf8');assert.match(pads,/chainRows\(applyKerbJoins\(/,'what a closed row holds is paved from the rows as the game lays them');
 });
