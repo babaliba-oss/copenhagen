@@ -59,6 +59,43 @@ Walkers turn in at these doors now and then, are gone inside for a few seconds a
 shop bays, band, awnings and sign are left off the wall where one of these shops has its front (the two stood in each
 other at first). The fronts lie on the 3D model's wall, which stands 10 to 20 cm off the mapped outline.
 
+## The rest of the area, looked up on 25 Dec 2026 (Daniel: "we need the whole area mapped"); not built yet
+
+Street views of Oct 2018, Aug, Sep and Oct 2024, Apr 2025, Apr and May 2026; GeoDanmark's orthophoto for places.
+
+**Frederiksborggade, north-west of Nørre Voldgade** (the street to Torvehallerne; its middle is the metro's):
+
+- The middle, from Nørre Voldgade: a planted tip; a low square box of concrete, 4 m, about a metre high (the game drew
+  a stair there); a glass lift with a dark frame (-277.9,-407.6); the stair's mouth, open to the sky between concrete
+  walls with lamps in them, a steel handrail in the middle, going down toward the north-west (about -284.5,-411.5 to
+  -292,-417.5); then the same walls carrying a glass roof for 43 m (to about -326.6,-442.4); a gap; a second glass
+  lift (-330.9,-444.6) by the zebra crossings at Linnésgade. The middle is 4.6 m wide; the street is 24.7 m between
+  the fronts, its direction (0.823, 0.570).
+- South-west side, no. 15: a modern office building of pale stone with bands of windows, six storeys. Its ground
+  floor stands back behind square stone-clad columns: a covered walk along the whole front (round lamps in the
+  ceiling), with a coffee chain's shop (glass from floor to ceiling, guests at tables, a round green sign hanging in
+  the walk), a convenience shop and, in 2018, a discount supermarket. Café tables between the columns. At the corner
+  with Nørre Voldgade a bakery café with a pale awning.
+- North-east side: older houses, the ground floors rendered white with arched shop windows: a café with green striped
+  awnings and tables (2018), a cash machine, an interior shop, an optician; a clothes shop at the Linnésgade corner.
+- North corner with Nørre Voldgade: a pale grey house, a hotel's name on the wall, a chemist's chain at the corner
+  with striped awnings.
+
+**Nørre Voldgade, north-west side, from south-west to north-east:**
+
+| Stretch | In reality |
+|---|---|
+| South-west of Vendersgade | A red-brick house on a grey rusticated ground floor (arched windows, no shop seen). Next to it a red and cream house: a small shop with blue banners, and at the corner a coffee bar (round-arched door, gold letters on dark). |
+| Vendersgade to no. 15 | A red-brick corner house, its ground floor white with arched windows: shops with green signs, a bicycle shop with its bicycles in a row on the pavement. |
+| No. 15 | Behind scaffolding and a poster hoarding (Oct 2024); a discount supermarket by the map. |
+| No. 15 to Frederiksborggade | The office building's end: glass shop fronts, the bakery café at the corner. |
+| Frederiksborggade to about 60 m on | The grey hotel house: the chemist, a clothes shop with racks outside. Then a red-brick house, its two lower floors white: a money exchange with orange signs, a doorway under a grey awning, two small shops. |
+| Further toward Gothersgade | A cream house with arched windows: a café with a black awning and dark tables outside. A grey house with large shop windows in dark frames. |
+
+**Nørre Voldgade south-west of the station** (street view of Apr 2026): yellow city buses stand resting in the middle
+of the street, two or three in a row; on the south-east side a narrow pavement, then a cycle track painted green at
+the junction; a convenience kiosk in the corner house and a tall red-brick house beside it.
+
 ## Not done, or not checked
 
 - Where exactly roof 2's stair lies.
