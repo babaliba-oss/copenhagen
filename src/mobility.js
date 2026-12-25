@@ -8,7 +8,7 @@ const hypot=(x,z)=>Math.sqrt(x*x+z*z); // not Math.hypot: in optimised code it a
 // Every car and walker is made with all the fields step() and spawn() give it, in one order: they were added as each
 // first came up, in different orders, so the agents had dozens of shapes and step() was thrown back out of its
 // optimised code ('wrong map') every few seconds, running at half speed and twice the garbage until optimised again.
-const newAgent=(id,walking,cruise,side,stationOnly,corridorOnly)=>settleShape({id,stationOnly,corridorOnly,walking,edge:null,s:0,speed:0,cruise,side,dodge:0,yieldSide:undefined,yieldHeld:0,unpocket:false,x:0,z:0,heading:0,playerTaken:undefined,conversation:undefined,knocked:undefined,damage:undefined,plan:[],prevDir:undefined,ox:undefined,oz:undefined,gapBy:null,gapHeld:0,offset:undefined,waiting:0,passing:null,unjam:null,unjamUntil:0,gridlock:0,hold:null,holdBy:null,atSignal:false,deadlocked:false,hiddenFor:0,panicUntil:0,turnAfter:0,turnedAt:undefined,holdUntil:0,retryAt:0,running:false,stuck:0,progressPoint:null,waitFrom:null,kerbUntil:0,playerHeld:0,playerWait:0,unitWait:0,behindWait:0,around:null,backUntil:0,backQueued:false,backBy:null,spawnTrials:0,halfLength:undefined,halfWidth:undefined,knockdown:undefined,impactCooldown:undefined,pose:undefined,reaction:undefined}); // the last six: the 1760 coach's size (main.js), knock-downs (impacts.js), poses (crowd-reaction.js, people-interaction.js)
+const newAgent=(id,walking,cruise,side,stationOnly,corridorOnly)=>settleShape({id,stationOnly,corridorOnly,walking,edge:null,s:0,speed:0,cruise,side,dodge:0,yieldSide:undefined,yieldHeld:0,unpocket:false,x:0,z:0,heading:0,playerTaken:undefined,conversation:undefined,knocked:undefined,damage:undefined,plan:[],prevDir:undefined,ox:undefined,oz:undefined,gapBy:null,gapHeld:0,offset:undefined,waiting:0,passing:null,unjam:null,unjamUntil:0,squeezeUntil:0,gridlock:0,hold:null,holdBy:null,atSignal:false,deadlocked:false,hiddenFor:0,panicUntil:0,turnAfter:0,turnedAt:undefined,holdUntil:0,retryAt:0,running:false,stuck:0,progressPoint:null,waitFrom:null,kerbUntil:0,playerHeld:0,playerWait:0,unitWait:0,behindWait:0,around:null,backUntil:0,backQueued:false,backBy:null,spawnTrials:0,halfLength:undefined,halfWidth:undefined,knockdown:undefined,impactCooldown:undefined,pose:undefined,reaction:undefined}); // the last six: the 1760 coach's size (main.js), knock-downs (impacts.js), poses (crowd-reaction.js, people-interaction.js)
 // Each field is given, once, every kind of value it will ever hold, then set back: its first fraction where it started at 0, its first
 // number where it started null or undefined (or the reverse), or its first object of another shape each changed every agent's shape
 // mid-game (field representations: V8 deprecates the map), and all the optimised code that had seen agents was thrown out at once
@@ -123,6 +123,16 @@ export function threatens(person,player,roads){
 }
 // Recycle a car that has made no real progress this long when it is away from the player (last resort).
 const STALLED_AFTER=40;
+// Near the player nothing was recycled, and a jam that was no closed loop of cars stayed for good: at Stormgade on
+// 25 Dec 2026 one car stood in the junction box in contact with the player's (the robot's, which could go neither on nor
+// back), the lead of each way in gave way to it at every green, and the first of them had stood there 9,454 s ("this is
+// stuck horribly again", Daniel). Two rules for cars within 60 m of the player:
+//   - STARVED s without 2 m of progress, held by a give-way or a refused step (not in a queue, not at red, not by the
+//     player): for SQUEEZE s it goes through the cars in its way, one such car every SQUEEZE/2 s (squeezing);
+//   - WEDGED s without progress and not queued behind another car or the player, or WEDGED_BY_PLAYER s with its every
+//     step refused by the player's standing car: it is taken off the street as a stalled car is elsewhere, in sight or
+//     not (wedged). A car waiting its turn behind the player waits as before.
+export const STARVED=45,SQUEEZE=6,WEDGED=120,WEDGED_BY_PLAYER=30,NEAR_PLAYER=60;
 export const STRAIGHTEN_TURN=.7,STRAIGHTEN_CREEP=.9,STRAIGHT_ENOUGH=.06; // rad/s and m/s a wreck in the way is turned and edged back towards its lane; rad off the lane's heading at which it pulls in (straighten)
 export const WRECK_IN_THE_WAY=20; // s a car the player knocked lies at rest with traffic held behind it before it drives on (stepKnocked)
 const AROUND=[-2,-2.4,-2.8,-3.4,1.3,2,2.4],AROUND_WRECK=[-2,-2.4,-2.8,-3.4,-4,-4.6,1.3,2,2.4,3]; // m to the side a car goes round what stands in its lane (left first); a wreck can lie across the lane, 5.4 m of it
@@ -424,7 +434,7 @@ export class Mobility {
    if(distance<12||(this.visibilityTest?.(p)&&(a.walking?this.time>3&&!this.resetting&&distance<70:!(a.corridorOnly&&distance>300))))continue; // walkers too: people appeared on the pavement ahead
    if(!a.walking){const dx=p.x-player.x,dz=p.z-player.z,along=-dx*Math.sin(player.heading||0)-dz*Math.cos(player.heading||0),side=Math.abs(dx*Math.cos(player.heading||0)-dz*Math.sin(player.heading||0));if(along>-24&&along<(this.time<3?95:45)&&side<4.5)continue;} // a clear first 95 m when the drive starts
    if(!a.walking&&(this.cars.some(b=>b!==a&&b.edge&&hypot(p.x-b.x,p.z-b.z)<8)||this.externalObstacles.some(o=>o.edge!==null&&hypot(p.x-o.x,p.z-o.z)<8)))continue; // nor on a police unit, bus or tram (they blocked each other until one retired)
-   a.x=p.x;a.z=p.z;a.heading=p.heading;a.offset=undefined;a.prevDir=undefined;a.speed=edgeCruise(a.edge,a.cruise);a.waiting=0;a.passing=null;a.unjam=null;a.gridlock=0;a.hold=null;a.holdBy=null;a.around=null;a.backUntil=0;a.backQueued=false;a.backBy=null;a.playerWait=0;a.unitWait=0;a.deadlocked=false;a.hiddenFor=0;a.panicUntil=0;a.running=false;a.stuck=0;a.progressPoint={x:p.x,z:p.z};a.spawnTrials=0;return;
+   a.x=p.x;a.z=p.z;a.heading=p.heading;a.offset=undefined;a.prevDir=undefined;a.speed=edgeCruise(a.edge,a.cruise);a.waiting=0;a.passing=null;a.unjam=null;a.squeezeUntil=0;a.gridlock=0;a.hold=null;a.holdBy=null;a.around=null;a.backUntil=0;a.backQueued=false;a.backBy=null;a.playerWait=0;a.unitWait=0;a.deadlocked=false;a.hiddenFor=0;a.panicUntil=0;a.running=false;a.stuck=0;a.progressPoint={x:p.x,z:p.z};a.spawnTrials=0;return;
   }
   a.edge=null;a.speed=0;a.spawnTrials=0;
  }
@@ -547,7 +557,13 @@ export class Mobility {
   for(let n=0;n<4;n++){out.push(b);if(this.cars[b.id]!==b)return out; /* the player, their car, a unit: stands until it is gone round */
    const h=b.holdBy;if(!(b.waiting>UNIT_WAIT)||b.hold!=='follow'&&b.hold!=='contact'||!h||h.edge===null||Math.abs(h.speed||0)>=.5||(h.halfLength??CAR_HALF_LENGTH)>3||out.includes(h))return null;b=h;}
   return null;}
- passes(a,b){return !!a.unjam&&(b===a.unjam||b.ref===a.unjam)||this.cars[b.id]===b&&a.passing===b.id;}
+ passes(a,b){return this.squeezing(a)||!!a.unjam&&(b===a.unjam||b.ref===a.unjam)||this.cars[b.id]===b&&a.passing===b.id;}
+ squeezing(a){return (a.squeezeUntil||0)>this.time;}
+ wedged(a,player){const w=a.waiting||0;if(w<=WEDGED_BY_PLAYER||hypot(a.x-player.x,a.z-player.z)>NEAR_PLAYER)return false;
+  if(a.hold==='follow'&&(a.holdBy===player||this.cars[a.holdBy?.id]===a.holdBy))return false; // waiting its turn behind the player (as at a red light, or on a street with no room to pass), or queued behind another car: that one is dealt with first
+  if(a.holdBy===player)return Math.abs(player.speed||0)<.5; // its every step refused by the player's standing car, with no way round or back (and the player may be as stuck as it is)
+  return w>WEDGED;
+ }
  // A stopped car whose chain of "waiting for" links (through cars, trams and buses) leads back to itself:
  // a junction standoff, or a queue that has wrapped round a block. The loop is broken by the lowest-id car
  // in it that waits for another car (a car cannot squeeze past a tram).
@@ -639,7 +655,7 @@ export class Mobility {
  // (sweptContact: moving out of one already overlapping, or along it, is allowed). Not the bodies' oncoming allowance: a
  // unit overtaking in the oncoming lane, or standing across a junction, was driven into by crossing and oncoming cars
  // (each then held by the other for good, the car's next step into it and the unit's out through it both refused).
- vehicleBlocking(a,p){const list=this.externalVehicles;for(let i=0;i<list.length;i++){const v=list[i];if(v.edge===null||v===a.unjam||Math.abs(v.x-p.x)>9||Math.abs(v.z-p.z)>9)continue;if(trafficFootprintsOverlap(p,v)&&sweptContact(a,p,v))return v;}return null;}
+ vehicleBlocking(a,p){if(this.squeezing(a))return null;const list=this.externalVehicles;for(let i=0;i<list.length;i++){const v=list[i];if(v.edge===null||v===a.unjam||Math.abs(v.x-p.x)>9||Math.abs(v.z-p.z)>9)continue;if(trafficFootprintsOverlap(p,v)&&sweptContact(a,p,v))return v;}return null;}
  crossingClear(edge,player){
   if(!signalGreen(edge,this.time))return false;
   const middle=routePoint(edge,edge.length/2,0);
@@ -703,7 +719,8 @@ export class Mobility {
   if(!a.edge||(hypot(a.x-player.x,a.z-player.z)>(a.walking?this.walkRecycle:500)&&(a.walking||this.canRecycle(a,player)))){if(this._spawns++<this.spawnBudget||!a.edge&&this.time<3)this.spawn(a,player);return;} // a few respawns per frame: after a turn dozens went at once (a hitch)
   // A car that has made no progress for a long time is holding up a queue: recycle it unless it is close by.
   // Away from the player a deadlocked car is recycled rather than squeezing through another one.
-  if(!a.walking&&((a.waiting||0)>STALLED_AFTER||a.deadlocked)&&hypot(a.x-player.x,a.z-player.z)>60){a.deadlocked=false;this.spawn(a,player);return;}
+  if(!a.walking&&((a.waiting||0)>STALLED_AFTER||a.deadlocked)&&hypot(a.x-player.x,a.z-player.z)>NEAR_PLAYER){a.deadlocked=false;this.spawn(a,player);return;}
+  if(!a.walking&&this.wedged(a,player)){a.deadlocked=false;a.squeezeUntil=0;this.spawn(a,player);return;}
   const running=a.walking&&this.flee(a,player);
   let desired=running?4.2+a.id%4*.2:a.cruise;const remaining=a.edge.length-a.s,dx=-Math.sin(a.heading),dz=-Math.cos(a.heading);
   if(a.walking){desired=this.walkerDesired(a,player,running,desired,dx,dz,coachCells);if(desired<0)return;}
@@ -813,8 +830,9 @@ export class Mobility {
   if(a.unjam&&(this.time>a.unjamUntil||a.unjam.edge===null))a.unjam=null;
   a.gridlock=this.inGridlock(a)?(a.gridlock||0)+dt:0;
   if(a.gridlock>1.5){a.gridlock=0;if(hypot(a.x-player.x,a.z-player.z)>60)a.deadlocked=true;else{a.unjam=a.holdBy;a.unjamUntil=this.time+5;}}
+  if(!this.squeezing(a)&&(a.waiting||0)>STARVED&&(a.hold==='give way'||a.hold==='contact')&&a.holdBy!==player&&!(this.time<(this._squeezeNext||0))&&hypot(a.x-player.x,a.z-player.z)<=NEAR_PLAYER){a.squeezeUntil=this.time+SQUEEZE;this._squeezeNext=this.time+SQUEEZE/2;}
   const zone=this.zoneLimit(a,plan,tramList);
-  if(zone<desired){desired=zone;hold=this.zoneWhy;holdBy=this.zoneBy;}
+  if(zone<desired&&!(this.squeezing(a)&&this.zoneWhy==='give way')){desired=zone;hold=this.zoneWhy;holdBy=this.zoneBy;} // squeezing: not held by the box's occupants (still by a red light, a tram, a full exit)
   if(a.passing!=null&&!(this.cars[a.passing]?.edge&&trafficFootprintsOverlap(a,this.cars[a.passing])))a.passing=null;
   {const head=this._trafficHead,chain=this._trafficNext,gx=Math.floor(a.x/20),gz=Math.floor(a.z/20);for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=1;iz++)for(let ti=head[trafficCell(gx+ix,gz+iz)];ti>=0;ti=chain[ti]){const b=traffic[ti];if(b===a||b.edge===null)continue;const x=b.x-a.x,z=b.z-a.z;if(x>20||x<-20||z>20||z<-20)continue;
    if(a.around&&(b===a.around.by||a.around.also?.includes(b.ref||b))){const f=x*dx+z*dz;if(f>0&&f<20&&Math.abs(x*dz-z*dx)<(a.halfWidth??1)+(b.halfWidth??1)+.3){desired=0;hold='round';}continue;} // going round the player (or a standing police unit): sideways first, on once clear of it

@@ -598,6 +598,19 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
 - **A covered walk is walked** only if every copy of the outline is notched: the house is in the list as its
   mapped outline and as pieces of the model, and collision-trim.json replaces outlines after the houses are
   prepared (main.js notches again there). The walk has a pale ceiling of its own (the cut's is the roof's colour).
+- **A jam near the player does not stay for good** (25 Dec, "this is stuck horribly again": the robot wedged in the
+  box of a junction at Stormgade, a car in contact with it, the lead of each way in giving way at every green; the
+  first had stood 9,454 s). Stalled cars were recycled only 60 m and more from the player, and the gridlock rule
+  knows only closed loops of cars. mobility.js, within `NEAR_PLAYER` 60 m: a car `STARVED` 45 s without 2 m of
+  progress, held by a give-way or a refused step (not queued, not at red, not by the player), goes through the
+  cars in its way for `SQUEEZE` 6 s, one such car every 3 s (`squeezing`); a car `WEDGED` 120 s without progress and
+  not queued, or `WEDGED_BY_PLAYER` 30 s with its every step refused by the player's standing car, is taken off
+  the street in sight or not (`wedged`). A car waiting its turn behind the player waits as before.
+- **Setts are a shimmer, not a tremble** (25 Dec, "the car is trembling on this type of road", the cobbled strip at
+  Nørreport at 18 km/h): the rumble is a third of what it was (road-surface.js RUMBLE: 3 mm at 20 km/h, 6.6 mm at
+  most, a twentieth of a degree of tilt, a twentieth to the camera).
+- **Bicycles in racks cast no shadow** (25 Dec, "bikes shadows are glitching"): knockables.js `shadow:false` for the
+  parked bicycles; hundreds of tubes thinner than a texel of the shadow map crawled as the view moved.
 - **A lamp's wire ends on something** (25 Dec, "one of the wires ends in mid air"): any mapped footprint counted as
   a wall, so a wire ended 9 m up over a station roof or a kiosk. mapped-furniture.js `wireWall`: a house that is
   drawn (not a station's part) and as high as the wire's end; `wireEnds`: where there is none, the pole stands

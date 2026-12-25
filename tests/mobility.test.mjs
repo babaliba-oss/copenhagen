@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {Mobility,prepareGraph,routePoint,signalGreen,SPAWN_WORK,FIT_WARM,WRECK_IN_THE_WAY,STRAIGHTEN_TURN,STRAIGHTEN_CREEP} from '../src/mobility.js';
+import {Mobility,prepareGraph,routePoint,signalGreen,SPAWN_WORK,FIT_WARM,WRECK_IN_THE_WAY,STRAIGHTEN_TURN,STRAIGHTEN_CREEP,STARVED,SQUEEZE,WEDGED,WEDGED_BY_PLAYER,NEAR_PLAYER} from '../src/mobility.js';
 import {SpatialIndex} from '../src/geo.js';
 import {trafficFootprintsOverlap} from '../src/road-safety.js';
 const network=JSON.parse(readFileSync('public/data/mobility.json'));
@@ -267,4 +267,30 @@ test('coaches held by the player standing in their way go round it where the str
   assert.ok(player.z-a.z<-(3.4+3.4+3),`a gap of ${(a.z-player.z-6.8).toFixed(1)} m in front of the player`);assert.ok(b.z-a.z>6.8&&!touched,'the one behind backed off first');}
  {const {a,player}=run(6,0,20); // the player stopped the same way (at a red light, say): the coach behind waits its turn (for 25 s: the test above)
   assert.ok(a.z>player.z+6&&!a.around&&a.hold==='follow','still queued behind the player');}
+});
+
+test('a jam near the player does not stay for good: a starved car squeezes through, a wedged one is taken off the street',()=>{
+ const sim=new Mobility(structuredClone(network),world,{random:seeded(),cars:120,people:0}),player={...city.landmarks[0],speed:0,heading:0};
+ sim.reset(player);for(let i=0;i<300;i++)sim.step(1/30,player);
+ // the three cars nearest one another, and the player standing 25 m from them
+ const on=sim.cars.filter(c=>c.edge);let best=null;for(const p of on){const d=on.filter(q=>q!==p).map(q=>[Math.hypot(q.x-p.x,q.z-p.z),q]).sort((u,v)=>u[0]-v[0]);if(!best||d[1][0]<best[0])best=[d[1][0],p,d[0][1],d[1][1]];}
+ assert.ok(best[0]<30,'three cars within '+best[0].toFixed(0)+' m of each other');const [,a,b,c]=best;Object.assign(player,{x:a.x+18,z:a.z+18});
+ // wedged: the predicate
+ const set=(car,o)=>Object.assign(car,{waiting:0,hold:null,holdBy:null,squeezeUntil:0},o);
+ assert.equal(sim.wedged(set(a,{waiting:WEDGED+1,hold:'contact',holdBy:b}),player),true,'two minutes in the box in contact with another car');
+ assert.equal(sim.wedged(set(a,{waiting:WEDGED+1,hold:'follow',holdBy:b}),player),false,'queued behind another car: that one first');
+ assert.equal(sim.wedged(set(a,{waiting:WEDGED-1,hold:'give way',holdBy:b}),player),false);
+ assert.equal(sim.wedged(set(a,{waiting:WEDGED_BY_PLAYER+1,hold:'contact',holdBy:player}),player),true,'held by the player\'s standing car for half a minute');
+ assert.equal(sim.wedged(set(a,{waiting:WEDGED_BY_PLAYER+1,hold:'contact',holdBy:player}),{...player,speed:5}),false,'the player is driving');
+ assert.equal(sim.wedged(set(a,{waiting:WEDGED+100,hold:'follow',holdBy:player}),player),false,'waiting its turn behind the player: as before');
+ assert.equal(sim.wedged(set(a,{waiting:WEDGED+1,hold:'contact',holdBy:b}),{...player,x:player.x+500}),false,'far from the player the stalled rule applies');
+ // ...and what happens: a wedged car is somewhere else after the next step, with its count at nought
+ {const was=[a.x,a.z];set(a,{waiting:WEDGED+1,hold:'contact',holdBy:b});sim.step(1/30,player);assert.ok(a.waiting<1&&(!a.edge||Math.hypot(a.x-was[0],a.z-was[1])>1),'taken off the street where it stood');}
+ // starved: after STARVED s held by a give-way it goes through what is in its way, for SQUEEZE s, one car at a time
+ set(b,{waiting:STARVED+1,hold:'give way',holdBy:c});set(c,{waiting:STARVED+1,hold:'contact',holdBy:b});sim._squeezeNext=0;assert.equal(sim.squeezing(b),false);assert.equal(sim.passes(b,c),false);
+ const t0=sim.time;sim.step(1/30,player);const first=[b,c].filter(x=>sim.squeezing(x));assert.equal(first.length,1,'one of the two starved cars squeezes, the other waits its turn');const [q]=first,other=q===b?c:b;
+ assert.equal(sim.passes(q,other),true,'it is not stopped by the other car');assert.ok(q.squeezeUntil>t0+SQUEEZE-.1&&q.squeezeUntil<=t0+SQUEEZE+.1);
+ q.squeezeUntil=sim.time-.01;assert.equal(sim.squeezing(q),false,'and after SQUEEZE s it is a car like any other');
+ const src=readFileSync('src/mobility.js','utf8');assert.match(src,/this\.squeezing\(a\)&&this\.zoneWhy==='give way'/,'squeezing ignores the box\'s occupants, not a red light, a tram or a full exit');
+ assert.match(src,/a\.hold==='give way'\|\|a\.hold==='contact'\)&&a\.holdBy!==player/,'never through the player');
 });

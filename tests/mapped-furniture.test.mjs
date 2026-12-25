@@ -127,3 +127,11 @@ test('of two pieces standing in each other the looser one goes, and posts share 
  const again=dropClashing(r.items);assert.equal(again.dropped,0,'nothing more the second time');assert.equal(again.shared,0);assert.equal(again.plates,0);assert.equal(again.merged,0);
  assert.match((await import('node:fs')).readFileSync(new URL('../src/main-furniture.js',import.meta.url),'utf8'),/duplicate poles dropped`\);\}\n\s+\{const c=dropClashing\(mapped\.items,\.35,face=>mapped\.faces\?\.find\(f=>f\.face===face\)\?\.code\)/,'the last of the tidy-ups');
 });
+
+test('bicycles in racks cast no shadow of their own (hundreds of thin tubes crawled in the shadow map)',async()=>{
+ const {createKnockables}=await import('../src/knockables.js');const THREE=await import('three');const part=[{geometry:new THREE.BoxGeometry(.1,1,.1),material:new THREE.MeshBasicMaterial()}];
+ const meshOf=k=>{let m=null;k.group.traverse(o=>{if(o.isInstancedMesh)m=o;});return m;};
+ assert.equal(meshOf(createKnockables([{id:'a',x:0,z:0,yaw:0}],part,{})).castShadow,true,'a bin, a bench: as before');
+ const bike=meshOf(createKnockables([{id:'b',x:0,z:0,yaw:0}],part,{shadow:false}));assert.equal(bike.castShadow,false);assert.equal(bike.receiveShadow,true,'they still stand in the roofs\' shadow');
+ const src=(await import('node:fs')).readFileSync(new URL('../src/mapped-furniture.js',import.meta.url),'utf8');assert.match(src,/footprint:\[\.2,\.85\],shadow:false/,'the parked bicycles are made that way');
+});

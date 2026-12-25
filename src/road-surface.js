@@ -68,7 +68,7 @@ export function surfaceAt(world,x,z){return surfaceDetailAt(world,x,z).surface;}
 //    standard deviation ~5-7 mm at 30 km/h (about a third of the body's).
 // Intensity eases in/out over ~0.1 s at surface boundaries so entering or
 // leaving setts never pops; everything is exactly zero on asphalt.
-export const RUMBLE={maxAmplitude:.02,minHz:8,maxHz:12,tilt:.15*Math.PI/180,easeRate:9,bodyLowpassHz:24,cameraLowpassHz:5,camera:.15,cameraTilt:.1}; // halved body, a third of the camera: on setts the whole view trembled (Daniel)
+export const RUMBLE={maxAmplitude:.0066,minHz:8,maxHz:12,tilt:.05*Math.PI/180,easeRate:9,bodyLowpassHz:24,cameraLowpassHz:5,camera:.05,cameraTilt:.1}; // halved body, a third of the camera: on setts the whole view trembled (Daniel). 25 Dec 2026, on the cobbled strip at Nørreport at 18 km/h: "the car is trembling on this type of road": a third of that again (6 mm at most, a twentieth of a degree), so setts are felt as a shimmer and not seen as a fault
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 const hash=(k,seed)=>{const s=Math.sin(k*12.9898+seed*78.233)*43758.5453;return s-Math.floor(s);};
 const smooth=t=>t*t*(3-2*t);
@@ -78,7 +78,7 @@ function envelope(phase,seed,lo=.6){const k=Math.floor(phase/Math.PI),t=smooth(p
 // Raw (pre-filter) body bump amplitude in metres: 3 cm at 20 km/h, ~4.1 cm at 30, ~6.4 cm at 50, capped 6.6 cm.
 export function rumbleAmplitude(speed){
  const kmh=Math.abs(speed)*3.6;
- return Math.min(RUMBLE.maxAmplitude,kmh<20?.009*(kmh/20):.009+(kmh-20)*(.01/30)); // gentler: the full rumble read as the car shaking
+ return Math.min(RUMBLE.maxAmplitude,kmh<20?.003*(kmh/20):.003+(kmh-20)*(.0033/30)); // gentler: the full rumble read as the car shaking, and a third of it still as trembling (3 mm at 20 km/h, 6 mm at 50)
 }
 export function rumbleFrequency(speed){return RUMBLE.minHz+(RUMBLE.maxHz-RUMBLE.minHz)*clamp(Math.abs(speed)*3.6/50,0,1);}
 export function createRumbleState(seed=1){return {seed,intensity:0,phase:0,bob:0,roll:0,pitch:0,cameraBob:0,cameraRoll:0,bobVel:0,rollVel:0,pitchVel:0,cameraBobVel:0,cameraRollVel:0,surface:'off'};}
@@ -105,7 +105,7 @@ export function rumbleFor(surface,speed,dt,state,roughness=1){
  // Body: main bump train plus a slower lurch (0.37 f) so the bob never reads as a pure sine.
  const lurch=envelope(p*.37,seed+1)*Math.sin(p*.37+1.3),sway=envelope(p*.21,seed+4)*Math.sin(p*.21+.4);
  const rawBob=I*(.8*envelope(p,seed)*Math.sin(p)+.25*lurch);
- const tilt=state.intensity*RUMBLE.tilt*clamp(amplitude/.04,0,1);
+ const tilt=state.intensity*RUMBLE.tilt*clamp(amplitude/(RUMBLE.maxAmplitude*2),0,1);
  const rawRoll=tilt*envelope(p*.53,seed+2,.4)*Math.sin(p*.53+.7),rawPitch=tilt*envelope(p*.71,seed+3,.4)*Math.sin(p*.71+2.1);
  const bob=lowpass(state,'bob',rawBob,dt,RUMBLE.bodyLowpassHz),roll=lowpass(state,'roll',rawRoll,dt,RUMBLE.bodyLowpassHz),pitch=lowpass(state,'pitch',rawPitch,dt,RUMBLE.bodyLowpassHz);
  // Camera: lurch and sway only (1.7-4.4 Hz), then a 5 Hz low-pass. Never the bump train.

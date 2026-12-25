@@ -441,7 +441,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
   // A rack left without bikes has a cargo bike beside it one time in three (Daniel's Babboe scan, CC BY alban).
   racks.forEach((it,i)=>{if((i*7919)%10<1){if(models['cargo-bike']&&i%3===0)cargo.push([it.x,it.z,(it.yaw||0)+(i%2?Math.PI:0),it.drop]);return;}const c=Math.cos(it.yaw||0),sn=Math.sin(it.yaw||0);const slots=[-.9,-.3,.3,.9].filter((_,j)=>((i*13+j*7)%9)>2||j===1);for(const off of slots){const k=(i*31+n++)%bikes.length;lists[k].push([it.x+c*off,it.z-sn*off,(it.yaw||0)+(off>0?Math.PI:0)+((i%3)-1)*.06,it.drop]);}});
   // Knockable too: with the racks knocked flying, bikes left standing in the air looked broken. Drawn to 230 m (small, many).
-  const bikeSet=(l,g,name)=>{const k=createKnockables(l.map(([x,z,yaw,drop],i)=>({id:`${name}-${i}`,x,z,yaw,drop})),[{geometry:g,material:painted}],{radius:.35,height:1,range:230*rangeScale,footprint:[.2,.85]});k.group.name=name;group.add(k.group);knock.push(k);};
+  const bikeSet=(l,g,name)=>{const k=createKnockables(l.map(([x,z,yaw,drop],i)=>({id:`${name}-${i}`,x,z,yaw,drop})),[{geometry:g,material:painted}],{radius:.35,height:1,range:230*rangeScale,footprint:[.2,.85],shadow:false /* hundreds of bicycles in a bed, every tube thinner than a texel of the shadow map: their shadows crawled and flashed as the view moved ("bikes shadows are glitching", Daniel at Nørreport, 25 Dec 2026). They stand in the racks' and the roofs' shadow as before */});k.group.name=name;group.add(k.group);knock.push(k);};
   lists.forEach((l,k)=>{if(l.length)bikeSet(l,bikes[k],`Parked bicycles ${k}`);});
   if(cargo.length)bikeSet(cargo,models['cargo-bike'],'Parked cargo bikes');
  }}

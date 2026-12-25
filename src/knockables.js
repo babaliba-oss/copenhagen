@@ -20,10 +20,10 @@ export function carContact(car,x,z,radius){
 // footprint [halfWidth, halfLength]: the upright item's box for walkers and riders (near()); range: drawn out to this.
 // scale: every packed set's draw range times this (main.js: the quality governor's last step on a phone draws bins, racks, benches and parked bicycles nearer still).
 export const KNOCKABLE_RANGE={scale:1};
-export function createKnockables(items,parts,{radius=.3,height=1.1,range=Infinity,footprint=null}={}){
+export function createKnockables(items,parts,{radius=.3,height=1.1,range=Infinity,footprint=null,shadow=true}={}){ // shadow: false for sets of thin things standing close together (bicycles in racks)
   const clear=Number.isFinite(range)?range+20:RESPAWN_CLEAR,long=footprint&&footprint[1]>radius*1.5?footprint[1]-radius*.5:0; // back home only out of sight: the set is drawn out to `range`
   const group=new THREE.Group();group.name='Knockable street furniture';
-  const meshes=parts.map(({geometry,material})=>{const m=new THREE.InstancedMesh(geometry,material,items.length);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;group.add(m);return m;});
+  const meshes=parts.map(({geometry,material})=>{const m=new THREE.InstancedMesh(geometry,material,items.length);m.castShadow=shadow;m.receiveShadow=true;m.frustumCulled=false;group.add(m);return m;});
   const bodies=items.map((p,i)=>({id:p.id??i,home:{x:p.x,z:p.z,yaw:p.yaw,drop:p.drop||0},x:p.x,y:0,z:p.z,yaw:p.yaw,vx:0,vy:0,vz:0,spin:0,
     tilt:0,tiltRate:0,axis:new THREE.Vector3(1,0,0),knocked:false,resting:true,restTime:0,rand:randomFor(i+1)}));
   const qYaw=new THREE.Quaternion(),qTilt=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),matrix=new THREE.Matrix4(),pos=new THREE.Vector3(),one=new THREE.Vector3(1,1,1);
