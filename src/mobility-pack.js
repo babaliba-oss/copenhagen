@@ -58,6 +58,16 @@ export function expandMobility(m){
 // recycled. Drops (in place) every non-crossing edge whose line runs at least `run` metres inside one of `houses`
 // ({rings}: the drawn footprints) or within `clearance` metres of one (on the `res` raster the footprints are filled
 // into), the first and last `ends` metres aside (paths meet at doors and corners). Returns the number dropped.
+// A way into a shop for the walkers (station.js doors: {out, in}, a point outside the door and one at the counter): from the walk graph's node
+// nearest the door on its outer side a spur to the door and in, and the same way out. mobility.js takes an edge marked shop:'in' now and then
+// (SHOP_TURN) and lets the walker stand at its end for a while (SHOP_STAY). -> the number of shops reached
+export function shopSpurs(walks,doors,{reach=16}={}){let n=0;if(!walks?.nodes||!walks.edges)return 0;
+ for(const d of doors||[]){let best=-1,bd=reach;const fx=d.out[0]-d.in[0],fz=d.out[1]-d.in[1];
+  for(let i=0;i<walks.nodes.length;i++){const q=walks.nodes[i],dx=q[0]-d.out[0],dz=q[1]-d.out[1],dist=Math.hypot(dx,dz);if(dist<bd&&dist>1.5&&dx*fx+dz*fz>0){bd=dist;best=i;}}
+  if(best<0)continue;const a=walks.nodes[best],k=walks.nodes.length;walks.nodes.push([d.in[0],d.in[1]]);
+  const pts=[[a[0],a[1]],[d.out[0],d.out[1]],[d.in[0],d.in[1]]],length=+(Math.hypot(pts[1][0]-pts[0][0],pts[1][1]-pts[0][1])+Math.hypot(pts[2][0]-pts[1][0],pts[2][1]-pts[1][1])).toFixed(2);
+  walks.edges.push({from:best,to:k,points:pts,length,lane:0,crossing:false,signal:-1,shop:'in'},{from:k,to:best,points:pts.map(q=>[q[0],q[1]]).reverse(),length,lane:0,crossing:false,signal:-1,shop:'out'});n++;}
+ return n;}
 export function dropWalksThroughBuildings(walks,houses,{clearance=.5,run=1,ends=.75,res=.5}={}){
  const polys=(houses||[]).filter(h=>h?.rings?.[0]?.length>2);if(!walks?.edges?.length||!polys.length)return 0;
  let X0=Infinity,Z0=Infinity,X1=-Infinity,Z1=-Infinity;for(const h of polys)for(const [x,z] of h.rings[0]){if(x<X0)X0=x;if(x>X1)X1=x;if(z<Z0)Z0=z;if(z>Z1)Z1=z;}

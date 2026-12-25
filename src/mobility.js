@@ -126,6 +126,7 @@ const STALLED_AFTER=40;
 export const STRAIGHTEN_TURN=.7,STRAIGHTEN_CREEP=.9,STRAIGHT_ENOUGH=.06; // rad/s and m/s a wreck in the way is turned and edged back towards its lane; rad off the lane's heading at which it pulls in (straighten)
 export const WRECK_IN_THE_WAY=20; // s a car the player knocked lies at rest with traffic held behind it before it drives on (stepKnocked)
 const AROUND=[-2,-2.4,-2.8,-3.4,1.3,2,2.4],AROUND_WRECK=[-2,-2.4,-2.8,-3.4,-4,-4.6,1.3,2,2.4,3]; // m to the side a car goes round what stands in its lane (left first); a wreck can lie across the lane, 5.4 m of it
+const SHOP_TURN=.14,SHOP_STAY=[5,9]; // how often a walker passing a shop's door goes in, and how long they stand at the counter (seconds, and as many more at most)
 const PLAYER_WAIT=6,BACK_HOLD=6,UNIT_WAIT=2,BEHIND_WAIT=25,ACROSS=.7; // s a car stands held by the player (in its way, head-on or across its lane) before it goes round or backs off; s it then keeps off; s held by a police unit standing in its lane (not in a queue) before it goes round that
 // How far ahead a car plans its route, and so how far it looks for junctions and tram tracks.
 const LOOKAHEAD=45;
@@ -490,6 +491,8 @@ export class Mobility {
   if(!options.length)options=graph.outgoing[a.edge.to];
   {options=options.filter(e=>{const p=routePoint(e,Math.min(.4,e.length),0);return this.walkable(p.x,p.z,e);});if(a.running&&options.some(e=>!e.crossing))options=options.filter(e=>!e.crossing);}
   if(!options.length)return null;
+  // A way into a shop (edge.shop: a spur to the counter and back, main.js shopSpurs) is taken now and then, not as one way in three.
+  if(options.length>1&&options.some(e=>e.shop==='in')){const into=this.random()<SHOP_TURN;options=options.filter(e=>(e.shop==='in')===into);}
   return options[Math.floor(this.random()*options.length)];
  }
  // Crowd reactions (crowd-reaction.js): run from a point for a while, turning back
@@ -708,6 +711,8 @@ export class Mobility {
   a.speed+=Math.max(-7*dt,Math.min((running?8:a.walking?2:2.2)*dt,desired-a.speed));
   if(!a.walking)a.speed=Math.min(edgeTopSpeed(a.edge,TRAFFIC_MAX_SPEED),a.speed);
   const oldS=a.s,oldEdge=a.edge,oldPrev=a.prevDir;a.s+=a.speed*dt;
+  if(a.shopped&&!a.edge.shop)a.shopped=null;
+  if(a.walking&&a.edge.shop==='in'&&a.s>=a.edge.length&&a.shopped!==a.edge){a.shopped=a.edge;a.s=a.edge.length-.01;a.speed=0;a.holdUntil=this.time+SHOP_STAY[0]+this.random()*SHOP_STAY[1];return;} // at the counter: a while there, then out again
   if(a.s>=a.edge.length){const next=a.walking?this.nextEdge(a):a.plan.length?a.plan.shift():this.pickNext(a.edge);if(!a.walking)a.prevDir=edgeEndDirection(a.edge);if(!next){a.s=oldS;this.retire(a,player,!a.walking&&hypot(a.x-player.x,a.z-player.z)>40);return;}if(a.walking&&next.crossing&&!this.world.roads.at(a.x,a.z)&&!this.crossingClear(next,player)){a.s=oldS;a.speed=0;return;}a.s-=a.edge.length;a.edge=next;}
   const p=this.position(a);
   // A step that cannot be taken is undone (undoStep); a car keeps its planned route.

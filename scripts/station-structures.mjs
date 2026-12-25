@@ -51,18 +51,31 @@ import {planCells} from './building-pieces.mjs';import {paintConvex,groundReader
 
 export const KIND=/^(train_station|station|elevator|stairway)$/;
 export const SMALL={area:150,height:7,before:1950};
-export const TOWER={side:5.5,round:.4,corners:5,height:4.2,through:1.5,pipe:12,pipeSide:3.5};
+export const TOWER={side:5.5,round:.4,corners:5,height:4.2,through:1.5,pipe:12,pipeSide:3.5,duct:1.5}; // duct: how far a ventilation duct stands out of the roof it goes through
 export const STAIR={area:60};
-export const PAVILION={height:3.2,most:4.2,lift:3.6};
+export const PAVILION={height:3.2,most:4.2,lift:3.6,car:2.8}; // car: a lift's box under a roof
 export const ROOF={area:[100,1500],points:14,clear:4.6,deep:.75,under:.5,low:7,block:90,inset:2.2,apart:9,sign:8};
 export const WELL={going:.3,rise:.165,landing:1.2,deep:3.6,half:[4.2,1.5],fit:1.2,least:4.8,clear:.9}; // a stair down: the steps, the landing at their foot, how deep it is drawn, the well under a roof (its shortest), its room to the roof's edge and to what stands there
-export const PLAZA={cell:1,along:30,side:[-22,36],dark:[.262,.268,.275],bed:[.63,.62,.59],lineA:3.4,lineB:4.4,turnB:66,width:.24,least:1.5,orphan:250,flat:1.6,kerbSide:.7,pavement:.084};
-export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,sign:'NØRREPORT STATION',signRoof:'osm-way-288367148',signFaces:[.9,-.4],
+export const PLAZA={cell:1,along:30,side:[-22,36],dark:[.262,.268,.275],bed:[.63,.62,.59],lineA:3.4,lineB:4.4,turnB:66,width:.24,least:1.5,orphan:250,flat:1.6,kerbSide:.7,pavement:.084,gap:900,gapShare:.6,under:.0442}; // gap: the largest patch with no ground that is paved, and how much of its rim must be plaza; under: the height its paving is laid at (slab paving, just under the slabs beside it)
+export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,kiosk:'DØGNEREN', /* the kiosks' name: Danish for a shop open day and night, not the real shop's name */sign:'NØRREPORT STATION',signRoof:'osm-way-288367148',signFaces:[.9,-.4],
  // Read off GeoDanmark's spring orthophoto (Datafordeleren, layer orto_foraar; scripts/ortho-photo.mjs copenhagen -240 -400 200 ortho.jpg 10, fetched 25 Dec 2026)
  // and looked up in photographs of the station, of which nothing is copied. Towers: [x, z, height]; a tower's shadow is 10.0 to 11.3 m long where a roof's rim, 4.4 m up, throws 4.15 m.
  survey:{source:'GeoDanmark Ortofoto (forår), Datafordeleren; fetched 25 Dec 2026',axis:[[-347,-280],[-127,-517]],towerRadius:1.4,
   towers:[[-151.3,-487.2,10.7],[-163,-478.5,10.2],[-169.7,-465.7,12],[-183.7,-453.5,10.7],[-193.3,-437.7,10.5],[-207.7,-426.3,10.7],[-224,-402,10.5],[-237.3,-392.5,10.5],[-255,-373,9.6],[-268,-374,10.7],[-264,-357,10.5]],
   stale:['kk--168--476','kk--161--483'], // blocks of the 3D model on what the photograph shows as open paving (5.4 m squares, 5.6 and 6.3 m high)
+  // Under the roofs, looked up roof by roof from the street (Street View of Jul 2022 to May 2026, and photo spheres; nothing copied): the first version set a
+  // glass box where the big roof's stair goes down. Seen: under the big roof a long stair with a rail of steel bars along its north-west half, the lift at its
+  // west corner, the round toilets and the big round kiosk; under the next roof north-east a round kiosk at its south-west end, three ventilation ducts through
+  // the roof and a stair in its north-east half; under the north roof a stair in a rail of steel bars; under the south-west roof and the fifth one only bicycles.
+  // The second roof from the south-west was not seen close (its pictures are of 2011): its stair stays where the rule sets it.
+  // Where a stair lies under a roof is read off the city model's block there (kk-osm-way-642561053 and kk--226--422), not off a photograph.
+  under:{wells:[{roof:'osm-way-288367148',at:[-286.8,-351.1],half:[10,2.2],head:'ne'},{roof:'osm-relation-8904639',at:[-218.7,-427.9],half:[7.5,2.2],head:'ne'}],
+   bare:['osm-way-225625921','osm-way-486296251'],kiosks:['osm-way-642561049','osm-way-642561015'],toilets:['osm-way-642561053'],lifts:['osm-way-642818720'],
+   notThere:['kk--278--360'],ducts:['kk--220--412','kk--219--413','kk--218--415']},
+  // The old telephone kiosk at the Fiolstræde corner: eight-sided, dark green, a copper roof with a lantern, a red awning; a coffee bar today
+  // (photo sphere of Feb 2017, street view of Sep 2024). The city model has it as a white box with a pointed roof. Daniel, 25 Dec: "turn that
+  // tower into a shop, like a mini bar that serves drinks". The name is made up.
+  bars:[{id:'osm-way-819116079',name:'TÅRNBAREN'}],
   wells:[{part:'kk--273--404',rail:'glass'}],
   // the sunken bicycle beds of pale concrete, outlines to about a metre (eight of the nine: the photograph's long shadows hide the rest)
   beds:[[[-165,-470.9],[-160,-476.3],[-155,-478.4],[-147.5,-478.9],[-145,-476.3],[-145,-472.5],[-147.5,-467.5],[-151.3,-462.5],[-154.4,-460],[-157.5,-461.3],[-161.3,-465],[-165,-468.8]],
@@ -73,6 +86,15 @@ export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,sign:
    [[-311,-328],[-307,-330.7],[-299,-331.3],[-289.7,-329.3],[-283.7,-326],[-283,-320.7],[-285.7,-315.3],[-291,-312],[-299,-311.3],[-307,-313.3],[-311,-318],[-312,-323.3]],
    [[-310,-309],[-304.7,-309.3],[-300,-305],[-299.3,-301],[-302,-297.7],[-307.3,-295.7],[-312.7,-297.7],[-314,-300.3],[-313.3,-305]],
    [[-312,-284.3],[-308.7,-288.3],[-302,-290.7],[-294,-291],[-288.7,-289.7],[-286.7,-287],[-290,-283],[-296.7,-279.7],[-304.7,-277],[-310,-277.7],[-312.3,-280.3]]]}}]; // the metro's stair on the island at Frederiksborggade: the 3D model has its well as a 1.5 m block // the name stands on the largest roof's end that looks north-east down the plaza (Daniel's aerial and night photographs, 25 Dec), read with the street on the right
+// Bicycle racks to fill a bed: rows along its long side, the racks end to end in a row (the bicycles then stand across the rows, as in the
+// real beds, which are full from edge to edge). The city's rack register has 185 racks in the eight beds, in single lines and as rungs:
+// Daniel, 25 Dec: "all bikes are in 1 straight line. They should cover all that gray area, evenly". -> [[x, z, yaw]]
+export const BED={row:2.4,gap:2.5,inside:.7,half:1.1,depth:.4,slope:3}; // rows apart, racks apart in a row, room to the bed's edge, half a rack; how deep a bed lies and over what width it sinks
+export function bedRacks(ring){const o=open(ring),rc=rectOf(o);if(!rc)return [];const ux=Math.cos(rc.yaw),uz=Math.sin(rc.yaw),vx=-uz,vz=ux,out=[];
+ const edge=(x,z)=>{let d=Infinity;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t));}return d;};
+ for(let t=-rc.half[1]+BED.row/2;t<rc.half[1];t+=BED.row)for(let l=-rc.half[0]+BED.gap/2;l<rc.half[0];l+=BED.gap){const x=rc.at[0]+ux*l+vx*t,z=rc.at[1]+uz*l+vz*t;
+  if(inside(o,x,z)&&edge(x,z)>=BED.inside&&[-BED.half,BED.half].every(e=>inside(o,x+ux*e,z+uz*e)))out.push([+x.toFixed(2),+z.toFixed(2),+Math.atan2(-uz,ux).toFixed(3)]);}
+ return out;}
 export const GREEN=.04,PAVED=[.044,.051]; // ground tiles: a lawn lies under 4 cm, slab paving at 4.5 and 5 cm (kk-surfaces.py)
 const TILE=300;
 
@@ -117,7 +139,7 @@ export function stationStructures({buildings,parks,roads,index,tile,furniture=[]
   const cells=planCells(tile(t.file),p,1);let n=0;for(const k of cells){const [x,z]=k.split(',').map(Number);if(rf.some(r=>inside(r.ring,x+.5,z+.5)))n++;}if(!cells.size||n/cells.size<ROOF.under)continue;
   hide.add(t.file+':'+p.start);under.push({id:p.id,plan:cells.size,block:cells.size>=ROOF.block,bbox:p.bbox,t,p});if(cells.size>=ROOF.block)off.add(p.id);}
  // 3. the station footprints, and every mapped footprint under a roof
- const towers=[],pavilions=[],stairs=[],wells=[],skip=new Set(),gone=new Set();
+ const towers=[],pavilions=[],stairs=[],wells=[],bars=[],skip=new Set(),gone=new Set();
  for(const b of buildings){const r=b.rings?.[0];if(!r||b.kind==='model')continue;const c=centre(r),a=ringArea(r),roof=roofOver(c[0],c[1]),station=KIND.test(b.kind||'');
   if(!station&&!roof||a>SMALL.area||b.name)continue;const own=byId.get(b.id)||[];
   if(!roof&&own.some(({p})=>p.year<SMALL.before||p.name||p.height>SMALL.height&&(/^kk-/.test(p.id)||![10,12].includes(p.height))))continue; // a station building (an OpenStreetMap box at the default 10 or 12 m says nothing of its height)
@@ -131,16 +153,25 @@ export function stationStructures({buildings,parks,roads,index,tile,furniture=[]
  // what the model holds under a roof with no mapped footprint: its own outline is the pavilion (a hole in the roof: the cylinder through it)
  for(const u of under){if(u.block||skip.has(u.id.replace(/^kk-/,'')))continue;if(u.plan<=TOWER.pipe&&Math.max(u.bbox[2]-u.bbox[0],u.bbox[3]-u.bbox[1])<=TOWER.pipeSide){const c=[(u.bbox[0]+u.bbox[2])/2,(u.bbox[1]+u.bbox[3])/2],roof=roofOver(c[0],c[1]);if(roof&&placeAt(c)?.survey){off.add(u.id);continue;} /* surveyed: nothing stands through this roof (the model's pipes are small hoods on top of it, if anything) */if(roof){towers.push({at:c.map(v=>+v.toFixed(2)),r:+((u.bbox[2]-u.bbox[0]+u.bbox[3]-u.bbox[1])/4).toFixed(2),h:Math.max(+(roof.clear+ROOF.deep+TOWER.through).toFixed(2),placeAt(c)?.tower||0),pipe:true});off.add(u.id);continue;}} // a pipe through the roof
   let own=0;for(const b of buildings){if(b.kind!=='model'||!b.id.startsWith('model-'+u.id+'-')||!b.rings?.[0])continue;const c=centre(b.rings[0]);if(holeAt(c[0],c[1])){off.add(u.id);continue;}const roof=roofOver(c[0],c[1]);if(roof){pavilions.push({id:b.id,h:roof.clear,under:true});skip.add(b.id);own++;}}
-  if(!own){const a=tile(u.t.file),pts=[];for(let i=u.p.start;i<u.p.start+u.p.count;i++)pts.push([a[i*5],a[i*5+2]]);const ring=hull(pts).map(q=>[+q[0].toFixed(2),+q[1].toFixed(2)]),c=centre(ring),roof=roofOver(c[0],c[1]);if(roof&&ring.length>2){pavilions.push({ring,h:roof.clear,under:true});off.add(u.id);}}} // the model's own outline where no footprint is mapped
+  if(!own){const a=tile(u.t.file),pts=[];for(let i=u.p.start;i<u.p.start+u.p.count;i++)pts.push([a[i*5],a[i*5+2]]);const ring=hull(pts).map(q=>[+q[0].toFixed(2),+q[1].toFixed(2)]),c=centre(ring),roof=roofOver(c[0],c[1]);if(roof&&ring.length>2){pavilions.push({ring,h:roof.clear,under:true,from:u.id});off.add(u.id);}}} // the model's own outline where no footprint is mapped
  for(const [k,list] of byId)for(const o of list)if(hide.has(o.key)&&/^kk-/.test(o.p.id)&&!pavilions.some(q=>q.id?.startsWith('model-'+o.p.id+'-')))off.add(o.p.id); // a part that is not drawn leaves no wall of its own (the mapped footprint stays solid)
  for(const r of roofs)for(const h of r.holes)if(isRound(h)&&!placeAt(centre(h))?.survey){const c=centre(h);towers.push({at:[+c[0].toFixed(2),+c[1].toFixed(2)],r:+roundness(h).radius.toFixed(2),h:+(r.clear+ROOF.deep+TOWER.through).toFixed(2)});}
  // 3b. the surveyed places
  for(const pl of places){const sv=pl.survey;if(!sv)continue;
   for(const [x,z,h] of sv.towers||[])towers.push({at:[x,z],r:sv.towerRadius,h,bench:true});
   for(const id of sv.stale||[]){const k=id.replace(/^kk-/,'');for(const o of byId.get(k)||[])hide.add(o.key);off.add(id);}
+  const un=sv.under||{};
+  for(const q of sv.bars||[]){const b=buildings.find(o=>o.id===q.id),ring=b?.rings?.[0];if(!ring)continue;const c=centre(ring),[A0,B0]=sv.axis,ax=B0[0]-A0[0],az=B0[1]-A0[1],tt=((c[0]-A0[0])*ax+(c[1]-A0[1])*az)/(ax*ax+az*az),d=[A0[0]+ax*tt-c[0],A0[1]+az*tt-c[1]],l=Math.hypot(...d)||1,rc=rectOf(ring); /* it looks straight out on the plaza: toward the station's axis */
+   for(const o of byId.get(q.id)||[]){hide.add(o.key);off.add(o.p.id);}skip.add(q.id);gone.delete(q.id);bars.push({id:q.id,name:q.name,at:c.map(v=>+v.toFixed(2)),r:+Math.max(1.3,Math.min(1.6,rc?(rc.half[0]+rc.half[1])/2:1.4)).toFixed(2),front:[+(d[0]/l).toFixed(3),+(d[1]/l).toFixed(3)]});}
+  for(const id of un.notThere||[]){for(let i=pavilions.length-1;i>=0;i--)if(pavilions[i].from===id)pavilions.splice(i,1);for(const o of byId.get(id.replace(/^kk-/,''))||[])hide.add(o.key);off.add(id);}
+  for(const q of pavilions){if(un.kiosks?.includes(q.id))q.kind='kiosk';else if(un.toilets?.includes(q.id))q.kind='toilets';else if(un.lifts?.includes(q.id)){q.lift=true;q.dark=true;q.h=PAVILION.car;delete q.under;}delete q.from;}
+  for(const id of un.ducts||[]){const own=byId.get(id.replace(/^kk-/,''))||[];if(!own.length||!own[0].p.bbox)continue;const b=own[0].p.bbox,c=[(b[0]+b[2])/2,(b[1]+b[3])/2],roof=roofOver(c[0],c[1]);
+   towers.push({at:c.map(v=>+v.toFixed(2)),r:+Math.min(1.2,Math.max(.8,(b[2]-b[0]+b[3]-b[1])/4)).toFixed(2),h:+((roof?roof.clear+ROOF.deep:PAVILION.most)+TOWER.duct).toFixed(2),duct:true});for(const o of own)hide.add(o.key);off.add(id);}
   for(const w of sv.wells||[]){const own=byId.get(w.part.replace(/^kk-/,''))||[];if(!own.length)continue;const a=tile(own[0].t.file),pts=[];for(const {p} of own)for(let i=p.start;i<p.start+p.count;i++)pts.push([a[i*5],a[i*5+2]]);const q=rectOf(inset(hull(pts),.35));if(!q)continue;for(const o of own)hide.add(o.key);off.add(w.part);wells.push({...q,rail:w.rail||'glass',part:w.part});}
   const [A,B]=sv.axis,yaw=Math.atan2(B[1]-A[1],B[0]-A[0]);
-  for(const r of roofs){if(r.place!==pl.name)continue;if(pavilions.some(p=>{const ring=p.ring||buildings.find(b=>b.id===p.id)?.rings?.[0];return ring&&inside(r.ring,...centre(ring));}))continue;
+  for(const r of roofs){if(r.place!==pl.name)continue;if(un.bare?.includes(r.id))continue;
+   const set=(un.wells||[]).filter(w=>w.roof===r.id);if(set.length){for(const w of set)wells.push({at:w.at,yaw:+(w.head==='ne'?(yaw>0?yaw-Math.PI:yaw+Math.PI):yaw).toFixed(4),half:w.half,rail:'steel',roof:r.id});continue;}
+   if(pavilions.some(p=>{const ring=p.ring||buildings.find(b=>b.id===p.id)?.rings?.[0];return ring&&inside(r.ring,...centre(ring));}))continue;
    const c=centre(r.ring),room=inset(r.ring,WELL.fit),ux=Math.cos(yaw),uz=Math.sin(yaw),near=furniture.filter(f=>Math.hypot(f[0]-c[0],f[1]-c[1])<40);let w=null;
    const spots=[];for(const ds of [0,2,-2,4,-4,6,-6,8,-8])for(const dt of [0,1.5,-1.5,3,-3,4.5,-4.5])spots.push([ds,dt]);spots.sort((p,q)=>Math.hypot(...p)-Math.hypot(...q)); // the middle first, then round it
    search:for(let a=WELL.half[0];a>=WELL.least/2;a-=.6)for(const [ds,dt] of spots){const t={at:[+(c[0]+ds*ux-dt*uz).toFixed(2),+(c[1]+ds*uz+dt*ux).toFixed(2)],yaw:+yaw.toFixed(4),half:[+a.toFixed(2),WELL.half[1]]},clear=wellRing(t,WELL.clear);
@@ -153,7 +184,8 @@ export function stationStructures({buildings,parks,roads,index,tile,furniture=[]
   const pl=places.find(p=>p.signRoof===r.id);if(pl){let best=null;const o=r.ring,n=o.length;let s=0;for(let i=0;i<n;i++)s+=o[i][0]*o[(i+1)%n][1]-o[(i+1)%n][0]*o[i][1];const sg=s>0?1:-1;
    for(let i=0;i<n;i++){const a=o[i],b=o[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<ROOF.sign)continue;const nx=(b[1]-a[1])/l*sg,nz=-(b[0]-a[0])/l*sg,mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if([3,7,11].some(d=>onRoad(mx+nx*d,mz+nz*d)))continue;const f=pl.signFaces,score=f?(nx*f[0]+nz*f[1])/Math.hypot(f[0],f[1]):l/1000;if(f&&score<.5)continue;if(!best||score>best.score)best={score,l,a,b,n:[+nx.toFixed(3),+nz.toFixed(3)]};} // the edge that faces the way the place says, else the longest one not over the carriageway
    if(best)r.sign={text:pl.sign,a:best.a,b:best.b,out:best.n};}}
- return {roofs,towers,pavilions,stairs,wells,hide:[...hide].sort(),off:[...off].sort(),skip:[...skip].filter(id=>!gone.has(id)).sort(),gone:[...gone].sort(),under:under.map(({t,p,...u})=>u)};
+ for(const q of pavilions)delete q.from;
+ return {roofs,towers,pavilions,stairs,wells,bars,hide:[...hide].sort(),off:[...off].sort(),skip:[...skip].filter(id=>!gone.has(id)).sort(),gone:[...gone].sort(),under:under.map(({t,p,...u})=>u)};
 }
 
 // The lawn triangles of the ground tiles under the roofs take the slab paving nearest to them. load: key => Float32Array|null. -> {tiles:Map(key,array), triangles, m2}
@@ -175,7 +207,7 @@ export function plazaOf(pl,{at,roofs=[],houses=[],wells=[],kerbs=[]}){ // kerbs:
  const s0=-PLAZA.along,s1=L+PLAZA.along,[t0,t1]=PLAZA.side,corridor=[xz(s0,t0),xz(s1,t0),xz(s1,t1),xz(s0,t1)],W=Math.ceil((s1-s0)/C),H=Math.ceil((t1-t0)/C);
  // the ground in cells of the corridor's own grid: 1 pavement, 2 carriageway or cycle track, 0 anything else
  const cb=box(corridor),hs=houses.map(r=>({r,b:box(r)})).filter(h=>h.b[2]>=cb[0]&&h.b[0]<=cb[2]&&h.b[3]>=cb[1]&&h.b[1]<=cb[3]),house=(x,z)=>hs.some(h=>x>=h.b[0]&&x<=h.b[2]&&z>=h.b[1]&&z<=h.b[3]&&inside(h.r,x,z));
- const cls=new Uint8Array(W*H);for(let j=0;j<H;j++)for(let i=0;i<W;i++){const [x,z]=xz(s0+(i+.5)*C,t0+(j+.5)*C),g=at(x,z);cls[j*W+i]=!g||house(x,z)?0:g[0]==='paving'?1:g[0]==='road'||g[0]==='track'||g[0]==='stone'?2:0;} // the plaza is laid in large slabs (4.5 and 5 cm in the tiles) with pavement (8.5 cm) along the houses and under the roofs
+ const cls=new Uint8Array(W*H),bare=new Uint8Array(W*H);for(let j=0;j<H;j++)for(let i=0;i<W;i++){const [x,z]=xz(s0+(i+.5)*C,t0+(j+.5)*C),g=at(x,z);if(!g&&!house(x,z))bare[j*W+i]=1;cls[j*W+i]=!g||house(x,z)?0:g[0]==='paving'?1:g[0]==='road'||g[0]==='track'||g[0]==='stone'?2:0;} // the plaza is laid in large slabs (4.5 and 5 cm in the tiles) with pavement (8.5 cm) along the houses and under the roofs
  const cell=(x,z)=>{const [sv2,tv]=st(x,z),i=Math.floor((sv2-s0)/C),j=Math.floor((tv-t0)/C);return i<0||j<0||i>=W||j>=H?-1:j*W+i;};
  const flood=(seeds,ok)=>{const seen=new Uint8Array(W*H),q=[];for(const k of seeds)if(k>=0&&ok(k)&&!seen[k]){seen[k]=1;q.push(k);}while(q.length){const k=q.pop(),i=k%W,j=(k-i)/W;for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a<0||b<0||a>=W||b>=H)continue;const m=b*W+a;if(!seen[m]&&ok(m)){seen[m]=1;q.push(m);}}}return seen;};
  const seeds=[];for(const r of roofs)if(r.place===pl.name){for(const p of r.ring)seeds.push(cell(p[0],p[1]));const c=centre(r.ring);seeds.push(cell(c[0],c[1]));}for(const [x,z] of sv.towers||[])for(const d of [[2.2,0],[-2.2,0],[0,2.2],[0,-2.2]])seeds.push(cell(x+d[0],z+d[1]));
@@ -183,6 +215,12 @@ export function plazaOf(pl,{at,roofs=[],houses=[],wells=[],kerbs=[]}){ // kerbs:
  // carriageway no lane reaches: a patch of it that touches neither the corridor's edge nor any other carriageway, small, with the plaza round it
  const orphans=[],done=new Uint8Array(W*H);for(let k=0;k<W*H;k++){if(cls[k]!==2||done[k])continue;const comp=flood([k],m=>cls[m]===2&&!done[m]);const cells=[];let edge=false,plaza=0;for(let m=0;m<W*H;m++)if(comp[m]){done[m]=1;cells.push(m);const i=m%W,j=(m-i)/W;if(i===0||j===0||i===W-1||j===H-1)edge=true;for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a>=0&&b>=0&&a<W&&b<H&&mask[b*W+a])plaza++;}}
   if(edge||cells.length*C*C>PLAZA.orphan||!plaza)continue;const pts=cells.flatMap(m=>{const i=m%W,j=(m-i)/W;return [xz(s0+i*C,t0+j*C),xz(s0+(i+1)*C,t0+j*C),xz(s0+(i+1)*C,t0+(j+1)*C),xz(s0+i*C,t0+(j+1)*C)];});orphans.push({cells,m2:cells.length*C*C,ring:inset(hull(pts),-PLAZA.flat).map(q=>[+q[0].toFixed(2),+q[1].toFixed(2)])});for(const m of cells)mask[m]=1;}
+ // ground the map leaves out inside the plaza (under the city model's blocks at the stairs, which are not drawn): cells with no ground at all, in
+ // patches the plaza's paving surrounds. They are paved (paintPlaza), with a rim one cell wide under the paving beside them.
+ const gaps=[],gapCell=new Uint8Array(W*H);{const doneG=new Uint8Array(W*H);for(let k=0;k<W*H;k++){if(!bare[k]||doneG[k])continue;const comp=flood([k],m=>bare[m]===1&&!doneG[m]);const cells=[];let edge=false,round=0,plaza=0;
+   for(let m=0;m<W*H;m++)if(comp[m]){doneG[m]=1;cells.push(m);const i=m%W,j=(m-i)/W;if(i===0||j===0||i===W-1||j===H-1)edge=true;for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a<0||b<0||a>=W||b>=H||bare[b*W+a])continue;round++;if(mask[b*W+a])plaza++;}}
+   if(edge||cells.length*C*C>PLAZA.gap||!round||plaza/round<PLAZA.gapShare)continue;for(const m of cells){gapCell[m]=1;const i=m%W,j=(m-i)/W;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const a=i+di,b=j+dj;if(a>=0&&b>=0&&a<W&&b<H&&(bare[b*W+a]||mask[b*W+a]))gapCell[b*W+a]=1;}}for(const m of cells)mask[m]=1;}
+  for(let m=0;m<W*H;m++)if(gapCell[m]){const i=m%W,j=(m-i)/W;gaps.push({bare:!!bare[m],quad:[xz(s0+i*C,t0+j*C),xz(s0+(i+1)*C,t0+j*C),xz(s0+(i+1)*C,t0+(j+1)*C),xz(s0+i*C,t0+(j+1)*C)]});}}
  const isIn=(x,z)=>{const k=cell(x,z);return k>=0&&mask[k]===1;};let m2=0;for(let k=0;k<W*H;k++)if(mask[k])m2+=C*C;
  // a kerb with the plaza on both sides of it is not laid: the plaza is level (the arc and chord of kerb round the half-disc
  // of asphalt at Tornebuskegade's end). A row's point goes when every piece of the row that meets it has the plaza on both sides.
@@ -196,7 +234,7 @@ export function plazaOf(pl,{at,roofs=[],houses=[],wells=[],kerbs=[]}){ // kerbs:
   for(let d=from;d<=to;d+=step){const x=ox+dx*(d+step/2),z=oz+dz*(d+step/2);if(isIn(x,z)&&!inBed(x,z)&&!inWell(x,z)){if(run)run[1]=d+step;else run=[d,d+step];}else flush();}flush();};
  for(let tv=Math.ceil(t0/PLAZA.lineA)*PLAZA.lineA;tv<=t1;tv+=PLAZA.lineA){const o=xz(0,tv+.5);lay(o[0],o[1],ux,uz,s0,s1);}
  {const a=PLAZA.turnB*Math.PI/180,dx=ux*Math.cos(a)-uz*Math.sin(a),dz=ux*Math.sin(a)+uz*Math.cos(a),gap=PLAZA.lineB/Math.sin(a),reach=(t1-t0)/Math.sin(a)+4;for(let sv2=s0-(t1-t0);sv2<=s1+(t1-t0);sv2+=gap){const o=xz(sv2,0);lay(o[0],o[1],dx,dz,-reach,reach);}}
- return {in:isIn,inBed,corridor,beds,lines,orphans,noKerb,m2};
+ return {in:isIn,inBed,inWell,corridor,beds,lines,orphans,noKerb,gaps,m2};
 }
 // The plaza painted onto the ground tiles: its paving dark, the beds pale, the orphan carriageway paving. get/set: key => tile.
 export function paintPlaza(pz,get,set,keys){
@@ -205,11 +243,15 @@ export function paintPlaza(pz,get,set,keys){
  for(const k of keys){let a=get(k);if(!a)continue;let changed=false;
   const run=(shape,pick)=>{const r=paintConvex(a,shape,pick);if(r.painted){a=r.array;changed=true;tris+=r.painted;m2+=r.m2;}};
   const mid=P=>[P.reduce((s2,p)=>s2+p[0],0)/P.length,P.reduce((s2,p)=>s2+p[1],0)/P.length];
-  for(const o of pz.orphans)run(o.ring,(t,i,part)=>{const [x,z]=mid(part);if(!isRoad(t[i+1])||!orphanAt(x,z))return null;turned++;return [.085,...PLAZA.dark];}); // the patch of asphalt is plaza
+  for(const o of pz.orphans)run(o.ring,(t,i,part)=>{const [x,z]=mid(part);if(!isRoad(t[i+1])||!orphanAt(x,z))return null;turned++;return [PAVED[1]-.001,...PLAZA.dark];}); // the patch of asphalt is plaza: slab paving like the rest of it
   for(const b of pz.beds)run(b.ring,(t,i)=>isPave(t[i+1])&&Math.abs(t[i+3]-PLAZA.bed[0])>.004?[t[i+1],...PLAZA.bed]:null);
-  run(pz.corridor,(t,i,part)=>{if(!isPave(t[i+1])||Math.abs(t[i+3]-PLAZA.dark[0])<.004||Math.abs(t[i+3]-PLAZA.bed[0])<.004)return null;const [x,z]=mid(part);return pz.in(x,z)&&!pz.inBed(x,z)?[t[i+1],...PLAZA.dark]:null;});
+  run(pz.corridor,(t,i,part)=>{const kerbside=t[i+1]>=PLAZA.pavement; /* the game draws kerbside pavement (8.5 cm) paler than slab paving of the same colour: the plaza is slabs all over, or a pale patch lies round the stairs */if(!isPave(t[i+1])||Math.abs(t[i+3]-PLAZA.bed[0])<.004||Math.abs(t[i+3]-PLAZA.dark[0])<.004&&!kerbside)return null;const [x,z]=mid(part);return pz.in(x,z)&&!pz.inBed(x,z)?[kerbside?PAVED[1]-.001:t[i+1],...PLAZA.dark]:null;});
   if(changed)set(k,a);}
- return {tris,m2,turned};
+ // the gaps: new paving, two triangles a cell, into the tile its middle lies in
+ let laid=0;const add=new Map();for(const q of pz.gaps||[]){if(!q.bare)continue;const cx=(q.quad[0][0]+q.quad[2][0])/2,cz=(q.quad[0][1]+q.quad[2][1])/2;if(pz.inWell(cx,cz))continue;const k=Math.floor(cx/TILE)+'_'+Math.floor(cz/TILE);(add.get(k)||add.set(k,[]).get(k)).push(q.quad);}
+ for(const [k,quads] of add){const a=get(k);if(!a)continue;const out=new Float32Array(a.length+quads.length*36);out.set(a);let o=a.length;const put=p=>{out[o++]=p[0];out[o++]=PLAZA.under;out[o++]=p[1];out[o++]=PLAZA.dark[0];out[o++]=PLAZA.dark[1];out[o++]=PLAZA.dark[2];};
+  for(const [p0,p1,p2,p3] of quads){const grow=(p,c)=>[c[0]+(p[0]-c[0])*1.9,c[1]+(p[1]-c[1])*1.9],c=[(p0[0]+p2[0])/2,(p0[1]+p2[1])/2],[a0,a1,a2,a3]=[p0,p1,p2,p3].map(p=>grow(p,c));put(a0);put(a2);put(a1);put(a0);put(a3);put(a2);laid+=2;}set(k,out);}
+ return {tris,m2,turned,laid};
 }
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){
@@ -228,7 +270,8 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  const {unpackRow}=await import('../src/kerb-join.js'),kerbRows=(data.kerbs||[]).map(unpackRow),beds=[],lines=[],noKerb=[];
  for(const pl of PLACES){if(!pl.survey)continue;const not=new Set([...r.skip,...r.gone]),offs=new Set(r.off),houses=data.buildings.filter(b=>b.rings?.[0]&&!not.has(b.id)&&!(b.kind==='model'&&offs.has((/^model-(.+)-\d+$/.exec(b.id)||[])[1]))).map(b=>b.rings[0]),pz=plazaOf(pl,{at:groundReader(load).at,roofs:r.roofs,houses,wells:r.wells,kerbs:kerbRows}),near=keys.filter(k=>{const [kx,kz]=k.split('_').map(Number),b=box(pz.corridor);return (kx+2)*TILE>=b[0]&&(kx-1)*TILE<=b[2]&&(kz+2)*TILE>=b[1]&&(kz-1)*TILE<=b[3];}),p=paintPlaza(pz,load,store,near);
   beds.push(...pz.beds.map(b=>b.ring));lines.push(...pz.lines);noKerb.push(...pz.noKerb);
-  console.log(`${pl.name}: a plaza of ${Math.round(pz.m2)} m2 of paving; ${pz.beds.length} bicycle beds; ${pz.lines.length} pale lines, ${Math.round(pz.lines.reduce((s2,l)=>s2+Math.hypot(l[2]-l[0],l[3]-l[1]),0))} m; ${pz.orphans.length} patches of carriageway no lane reaches (${pz.orphans.map(o=>o.m2+' m2').join(', ')||'none'}), ${p.turned} of their triangles ${WRITE?'turned':'to turn'} to paving; ${pz.noKerb.length} kerb points with the plaza on both sides not laid; ${p.tris} ground triangles ${WRITE?'painted':'to paint'} (${Math.round(p.m2)} m2) in ${dirty.size} tiles`);}
- if(WRITE){const out={roofs:r.roofs.map(({area,place,...o})=>o),towers:r.towers,pavilions:r.pavilions,stairs:r.stairs,wells:r.wells,lines,lineWidth:PLAZA.width,noKerb,hide:r.hide,off:r.off,skip:r.skip,gone:r.gone};fs.writeFileSync(`${root}/stations.json`,JSON.stringify(out));
+  console.log(`${pl.name}: a plaza of ${Math.round(pz.m2)} m2 of paving; ${pz.beds.length} bicycle beds; ${pz.lines.length} pale lines, ${Math.round(pz.lines.reduce((s2,l)=>s2+Math.hypot(l[2]-l[0],l[3]-l[1]),0))} m; ${pz.orphans.length} patches of carriageway no lane reaches (${pz.orphans.map(o=>o.m2+' m2').join(', ')||'none'}), ${p.turned} of their triangles ${WRITE?'turned':'to turn'} to paving; ${pz.noKerb.length} kerb points with the plaza on both sides not laid; ${p.tris} ground triangles ${WRITE?'painted':'to paint'} (${Math.round(p.m2)} m2), ${p.laid} laid where the map has no ground, in ${dirty.size} tiles`);}
+ if(WRITE){const racks=beds.flatMap(bedRacks);console.log(`${beds.length} bicycle beds, ${BED.depth} m deep, filled with ${racks.length} racks in rows`);
+  const out={kiosk:PLACES.find(q=>q.kiosk)?.kiosk,beds,bedDepth:BED.depth,bedSlope:BED.slope,racks,roofs:r.roofs.map(({area,place,...o})=>o),towers:r.towers,pavilions:r.pavilions,stairs:r.stairs,wells:r.wells,bars:r.bars,lines,lineWidth:PLAZA.width,noKerb,hide:r.hide,off:r.off,skip:r.skip,gone:r.gone};fs.writeFileSync(`${root}/stations.json`,JSON.stringify(out));
   for(const k of dirty){const a=cache.get(k);fs.writeFileSync(`${dir}/${k}.bin.pack`,zlib.gzipSync(Buffer.from(a.buffer,a.byteOffset,a.byteLength),{level:9}));}console.log('written',`${root}/stations.json`,fs.statSync(`${root}/stations.json`).size,'bytes;',dirty.size,'ground tiles');}
 }

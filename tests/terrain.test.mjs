@@ -469,3 +469,12 @@ test('streets stay smooth through the ground the game shapes at load',async()=>{
  assert.ok(before>.15,`shaped alone, the street steps ${before.toFixed(2)} m in 1.5 m`);assert.ok(after<.1&&after<before/2,`with the list ${after.toFixed(2)} m in 1.5 m`);
  T.setTerrain(null);
 });
+
+test('a sunken bed: the ground inside the outline goes down, easing in from its edge, and nothing outside moves', async ()=>{
+ const {sinkBeds,setTerrain,groundAt}=await import('../src/terrain.js');
+ const size=41,cell=3,extent=60,f={size,cell,extent,ground:new Float32Array(size*size).fill(2),water:null,lake:null};setTerrain(f);
+ const ring=[[-15,-12],[15,-12],[15,12],[-15,12],[-15,-12]],moved=sinkBeds([ring],{depth:.4,slope:3});
+ assert.ok(moved>40,moved+' samples');assert.ok(Math.abs(groundAt(0,0)-1.6)<1e-6,'40 cm down in the middle');assert.ok(Math.abs(groundAt(-18,0)-2)<1e-6&&Math.abs(groundAt(0,15)-2)<1e-6,'the plaza outside is as it was');
+ const rim=groundAt(-13.5,0);assert.ok(rim<2&&rim>1.6,'a slope inside the edge ('+rim.toFixed(2)+')');assert.ok(groundAt(-9,0)<rim,'deeper further in');
+ assert.equal(sinkBeds([],{}),0);assert.equal(sinkBeds([[[0,0],[1,0]]],{}),0,'no outline, nothing moved');setTerrain(null);
+});

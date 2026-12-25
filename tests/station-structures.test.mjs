@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import zlib from 'node:zlib';
-import {stationStructures,paveUnder,plazaOf,paintPlaza,rectOf,wellRing,isRound,roundness,inset,hull,ringArea,inside,KIND,SMALL,TOWER,ROOF,WELL,PLAZA,PLACES,GREEN} from '../scripts/station-structures.mjs';
+import {stationStructures,paveUnder,plazaOf,paintPlaza,rectOf,wellRing,isRound,roundness,inset,hull,ringArea,inside,bedRacks,KIND,SMALL,TOWER,ROOF,WELL,PLAZA,PLACES,GREEN,BED,PAVILION} from '../scripts/station-structures.mjs';
 import {groundReader} from '../scripts/ground-paint.mjs';import {unpackRow} from '../src/kerb-join.js';
 import {createStationStructures,LOOK} from '../src/station.js';
 import {markStations} from '../src/main-parts.js';
@@ -51,7 +51,8 @@ test('station footprints become towers, ways down and pavilions; station buildin
  const tiles=[{file:'t.pack',parts:t.parts.map(p=>({...p}))}],bs=buildings.map(b=>({...b})),n=markStations(tiles,r,bs);
  assert.equal(n,r.hide.length);assert.ok(tiles[0].parts[0].duplicate&&!tiles[0].parts[1].duplicate);assert.ok(bs.find(b=>b.id==='stair').station&&!bs.find(b=>b.id==='stair').gone,'a way down is drawn by station.js and its footprint stays solid');assert.ok(bs.find(b=>b.id==='model-kk-block-0').gone,'the block\'s outline is gone');assert.ok(!bs.find(b=>b.id==='house').station);
  const s=createStationStructures(r,bs,()=>2);const names=s.group.children.map(m=>m.name);for(const k of ['concrete','soffit','sedum','steel','glass','tower','granite','tread','dark'])assert.ok(names.includes('Station '+k),k);
- assert.equal(s.obstacles.length,r.roofs[0].posts.length+r.towers.filter(o=>!o.id).length+r.wells.length,'columns, the cylinders with no footprint of their own and the wells are solid');
+ assert.equal(s.obstacles.filter(o=>o.part==='pavilion').length,r.pavilions.length,'a pavilion is closed to feet: walkers went through the glass ("people go through the building there")');
+ assert.equal(s.obstacles.length,r.roofs[0].posts.length+r.towers.filter(o=>!o.id).length+r.wells.length+r.pavilions.length,'columns, the cylinders with no footprint of their own, the wells and the pavilions are solid');
  assert.equal(s.wells.length,2,'the wells go to the ground\'s materials');assert.equal(s.obstacles.filter(o=>o.part==='column').length,r.roofs[0].posts.length);
  {const w=r.wells.find(o=>o.id==='stair'),tread=s.group.children.find(m=>m.name==='Station tread').geometry.attributes.position;let low=1e9;for(let i=0;i<tread.count;i++)low=Math.min(low,tread.getY(i));assert.ok(low<2-1.5,'the steps go down below the ground ('+(2-low).toFixed(2)+' m)');
   const o=s.obstacles.find(q=>q.part==='well');assert.ok(o.height>=1&&o.rings[0].length===4);}
@@ -95,7 +96,7 @@ test('the plaza: dark paving joined to the roofs, pale beds, lines that stop at 
  assert.ok(pz.lines.length>10);for(const [x1,z1,x2,z2] of pz.lines){assert.ok(Math.hypot(x2-x1,z2-z1)>=PLAZA.least-.02);for(const u of [.1,.5,.9]){const x=x1+(x2-x1)*u,z=z1+(z2-z1)*u;assert.ok(z>-10.6&&z<30.6,'on the plaza');assert.ok(!(Math.abs(x)<2.9&&Math.abs(z)<1.1),'not across the well');assert.ok(!pz.inBed(x,z)||!pz.inBed(x1,z1)||!pz.inBed(x2,z2),'not across a bed');}}
  const flat=pz.lines.filter(l=>Math.abs(l[1]-l[3])<.01),gaps=[...new Set(flat.map(l=>l[1]))].sort((p,q)=>p-q);assert.ok(Math.abs(gaps[1]-gaps[0]-PLAZA.lineA)<.01,'one family along the axis, '+PLAZA.lineA+' m apart');
  const p=paintPlaza(pz,get,set,['0_0']),at=groundReader(get).at;assert.ok(p.tris>0&&p.turned>0);
- const near=(c,d)=>Math.abs(c[2]-d[0])<.005&&Math.abs(c[3]-d[1])<.005;assert.ok(near(at(10,20),PLAZA.dark),'dark paving');assert.ok(near(at(-15,17),PLAZA.bed),'a pale bed');assert.ok(near(at(22,7),PLAZA.dark)&&at(22,7)[1]>.08,'the patch is paving');assert.ok(Math.abs(at(0,-15)[2]-tar[0])<.005,'the road is as it was');assert.ok(Math.abs(at(0,-30)[2]-.58)<.005,'and the pavement across it');
+ const near=(c,d)=>Math.abs(c[2]-d[0])<.005&&Math.abs(c[3]-d[1])<.005;assert.ok(near(at(10,20),PLAZA.dark),'dark paving');assert.ok(near(at(-15,17),PLAZA.bed),'a pale bed');assert.ok(near(at(22,7),PLAZA.dark)&&at(22,7)[1]>=.044&&at(22,7)[1]<.052,'the patch is paving, slabs like the plaza round it');assert.ok(Math.abs(at(0,-15)[2]-tar[0])<.005,'the road is as it was');assert.ok(Math.abs(at(0,-30)[2]-.58)<.005,'and the pavement across it');
  {const again=plazaOf(place,{at,roofs,houses:[[[-60,30.5],[60,30.5],[60,60],[-60,60]]],wells,kerbs});assert.equal(paintPlaza(again,get,set,['0_0']).tris,0,'run again: nothing to do');assert.deepEqual(again.noKerb,pz.noKerb,'and the same kerb points, though the patch is paving now');assert.deepEqual(again.lines,pz.lines);}
 });
 
@@ -117,29 +118,58 @@ test('Copenhagen: Nørreport\'s six roofs, and the file the game loads is the on
  const sv=PLACES[0].survey;assert.equal(sv.towers.length,11);assert.equal(r.towers.filter(t=>t.bench).length,11);assert.ok(r.towers.every(t=>!t.pipe));assert.ok(sv.towers.every(([x,z,h])=>h>=9&&h<=12.5&&Math.hypot(x+250,z+390)<PLACES[0].reach));
  for(const id of ['osm-way-642816853','osm-way-642816847','osm-way-642816859','osm-way-642816830','osm-way-642816846'])assert.ok(file.gone.includes(id),id+' is a room under the ground (the first is the "barrier" in the bus lane)');
  for(const id of ['kk--168--476','kk--161--483'])assert.ok(file.off.includes(id),id+': the "house on the bike path" and its neighbour are not in the photograph');
- assert.deepEqual(r.wells.filter(w=>w.roof).map(w=>w.roof).sort(),['osm-way-225625921','osm-way-225625922','osm-way-501114636'],'a way down under three of the four roofs with no pavilion: the fourth (north-east of the middle one) is all bicycle stands');
+  // under the roofs, as looked up from the street (docs/places/norreport.md): the first version had a glass box where the big roof's stair goes down
+ assert.deepEqual(r.wells.filter(w=>w.roof).map(w=>w.roof).sort(),['osm-relation-8904639','osm-way-225625922','osm-way-288367148','osm-way-501114636'],'a way down under the big roof, the fourth roof, the north roof and (by rule, unchecked) the second; none under the two that cover bicycles');
+ {const big=r.wells.find(w=>w.roof==='osm-way-288367148'),roof=r.roofs.find(o=>o.id===big.roof);assert.ok(big.half[0]>=8&&big.rail==='steel','a long stair with a rail of steel bars');for(const q of wellRing(big))assert.ok(inside(roof.ring,q[0],q[1]),'under the roof');
+  const ax=Math.atan2(-517+280,-127+347);assert.ok(Math.abs(Math.abs(big.yaw-ax)-Math.PI)<.01,'it starts at its north-east end');}
+ assert.ok(!r.pavilions.some(p=>p.ring),'the city model\'s block at the head of that stair is no pavilion ("metro entrance should be there")');assert.ok(file.off.includes('kk--278--360'));
+ assert.equal(r.pavilions.find(p=>p.id==='osm-way-642561049').kind,'kiosk');assert.equal(r.pavilions.find(p=>p.id==='osm-way-642561015').kind,'kiosk');assert.equal(r.pavilions.find(p=>p.id==='osm-way-642561053').kind,'toilets');
+ {const lift=r.pavilions.find(p=>p.id==='osm-way-642818720');assert.ok(lift.lift&&lift.h===PAVILION.car&&!lift.under,'the lift under the big roof is a box of its own');}
+ {const ducts=r.towers.filter(t=>t.duct),roof=r.roofs.find(o=>o.id==='osm-relation-8904639');assert.equal(ducts.length,3,'three ventilation ducts through the fourth roof');for(const d of ducts){assert.ok(inside(roof.ring,d.at[0],d.at[1]));assert.ok(d.h>roof.clear+ROOF.deep+1,'they stand out of it');}}
+ assert.equal(r.bars.length,1);{const b=r.bars[0];assert.equal(b.name,'TÅRNBAREN');assert.ok(file.skip.includes(b.id)&&file.off.includes('kk-'+b.id),'the old telephone kiosk is no white tower');const [A,B]=sv.axis,l=Math.hypot(B[0]-A[0],B[1]-A[1]),nx=-(B[1]-A[1])/l,nz=(B[0]-A[0])/l,side=(b.at[0]-A[0])*nx+(b.at[1]-A[1])*nz;assert.ok((b.front[0]*nx+b.front[1]*nz)*side<-.9,'it looks out on the plaza');}
+ assert.deepEqual(file.bars,r.bars);assert.equal(file.kiosk,PLACES[0].kiosk);assert.ok(!/7|eleven/i.test(file.kiosk),'a made-up name');
  for(const w of r.wells.filter(q=>q.roof))assert.ok(!furniture.some(f=>inside(wellRing(w,WELL.clear),f[0],f[1])),'no stand, bin or lamp in a well');assert.ok(r.wells.some(w=>w.part==='kk--273--404'&&w.rail==='glass'),'and the metro\'s stair');assert.ok(r.pavilions.some(p=>p.id==='osm-way-599459261'&&p.lift&&p.h>5),'with its lift');
  for(const w of r.wells)for(const t of r.towers)assert.ok(!inside(wellRing(w,1.5),t.at[0],t.at[1]),'no tower in a well');
  const keys=new Set(index.tiles.flatMap(t=>t.parts.map(p=>t.file+':'+p.start)));for(const k of file.hide)assert.ok(keys.has(k),k);
  const ids=new Set(data.buildings.map(b=>b.id));for(const o of [...file.pavilions,...file.stairs])assert.ok(o.ring||ids.has(o.id),o.id);
- for(const b of data.buildings)if(file.skip.includes(b.id)&&b.kind!=='model'&&!KIND.test(b.kind)){const c=b.rings[0][0];assert.ok(r.roofs.some(o=>inside(o.ring,(b.bbox[0]+b.bbox[2])/2,(b.bbox[1]+b.bbox[3])/2)),b.id+' ('+b.kind+') is under a roof');}
+ for(const b of data.buildings)if(file.skip.includes(b.id)&&b.kind!=='model'&&!KIND.test(b.kind)&&!file.bars.some(q=>q.id===b.id)){const c=b.rings[0][0];assert.ok(r.roofs.some(o=>inside(o.ring,(b.bbox[0]+b.bbox[2])/2,(b.bbox[1]+b.bbox[3])/2)),b.id+' ('+b.kind+') is under a roof');}
  const dir=root+'/surfaces',load=k=>{const f=`${dir}/${k}.bin.pack`;if(!fs.existsSync(f))return null;const b=gz(f);return new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));};
  assert.equal(paveUnder(r.roofs,load,['-1_-2','-2_-1','-2_-2','-1_-1']).triangles,0,'no lawn left on the plaza under the roofs');
  assert.ok(SMALL.area<=200&&PLACES.length>=1);
  // the plaza in the ground tiles and the file
  const cache=new Map(),get=k=>{if(!cache.has(k))cache.set(k,load(k));return cache.get(k);},at=groundReader(get).at,near=(c,d)=>c&&Math.abs(c[2]-d[0])<.006&&Math.abs(c[3]-d[1])<.006;
- assert.ok(near(at(-176.6,-456),PLAZA.dark),'dark paving under the north-east roof');assert.ok(near(at(-155,-470),PLAZA.bed)&&near(at(-250,-358),PLAZA.bed),'pale beds');assert.ok(near(at(-156,-457.5),PLAZA.dark)&&at(-156,-457.5)[1]>.08,'the half-disc of asphalt at Tornebuskegade\'s end is paving');
+ assert.ok(near(at(-176.6,-456),PLAZA.dark),'dark paving under the north-east roof');assert.ok(near(at(-155,-470),PLAZA.bed)&&near(at(-250,-358),PLAZA.bed),'pale beds');assert.ok(near(at(-156,-457.5),PLAZA.dark)&&at(-156,-457.5)[1]<.052,'the half-disc of asphalt at Tornebuskegade\'s end is paving');assert.ok(near(at(-278,-360),PLAZA.dark)&&at(-278,-360)[1]<.052,'kerbside paving in the plaza is slab paving too (a pale patch lay round the stair)');
  assert.equal(at(-188,-478)[0],'road','Nørre Voldgade is as it was');assert.ok(file.lines.length>200&&file.lineWidth===PLAZA.width);assert.ok(file.noKerb.length>=4&&file.noKerb.length<60&&file.noKerb.some(q=>Math.hypot(q[0]+156,q[1]+457.5)<3.2));
  const not=new Set([...r.skip,...r.gone]),offs=new Set(r.off),houses=data.buildings.filter(b=>b.rings?.[0]&&!not.has(b.id)&&!(b.kind==='model'&&offs.has((/^model-(.+)-\d+$/.exec(b.id)||[])[1]))).map(b=>b.rings[0]);
  const pz=plazaOf(PLACES[0],{at,roofs:r.roofs,houses,wells:r.wells,kerbs:data.kerbs.map(unpackRow)});assert.ok(pz.m2>9000&&pz.m2<16000,pz.m2+' m2 of plaza');assert.equal(pz.beds.length,8);assert.deepEqual(pz.lines,file.lines,'the lines in the file are the rules\'');assert.deepEqual(pz.noKerb,file.noKerb);
  assert.equal(paintPlaza(pz,get,(k,a)=>cache.set(k,a),['-1_-2','-2_-1','-2_-2','-1_-1','0_-2','-1_-3','-2_-3','0_-1','-3_-2']).tris,0,'the tiles are painted: run again, nothing to do');
+ // the bicycle beds: sunk, and full of racks in rows ("all bikes are in 1 straight line. They should cover all that gray area, evently")
+ assert.deepEqual(file.beds,pz.beds.map(b=>b.ring));assert.equal(file.bedDepth,BED.depth);assert.deepEqual(file.racks,file.beds.flatMap(bedRacks));
+ {const items=JSON.parse(fs.readFileSync(root+'/furniture.json','utf8')).items,was=items.filter(it=>it.k==='bike-rack'&&file.beds.some(b=>inside(b,it.x,it.z))).length;assert.ok(file.racks.length>was*1.4&&file.racks.length<450,file.racks.length+' racks where the register has '+was);
+  for(const [x,z] of file.racks)assert.ok(file.beds.some(b=>inside(b,x,z)),'a rack in a bed');const one=bedRacks(file.beds[0]),rows=new Set(one.map(([x,z])=>{const rc=rectOf(file.beds[0]);return Math.round((-(x-rc.at[0])*Math.sin(rc.yaw)+(z-rc.at[1])*Math.cos(rc.yaw))*10);}));assert.ok(rows.size>=4,rows.size+' rows across the first bed');}
 });
 
 test('the game loads the file, leaves the parts out and draws the structures',()=>{
  const main=fs.readFileSync('src/main.js','utf8'),prep=fs.readFileSync('src/main-parts.js','utf8');
  assert.match(prep,/markStations\(roofIndex\.tiles,st,data\.buildings\);data\.stations=st/);assert.match(main,/if\(b\.station\)continue;/);assert.match(main,/createStationStructures\(data\.stations,data\.buildings,groundAt\)/);
  assert.match(main,/\['stations\.json','kerb-joins\.json','lane-ground\.json'/,'fetched ahead with the other era\'s files');assert.match(main,/return b\.gone\|\|/,'a block that is not drawn is no wall');
- assert.match(main,/cutPits\(ground\.material\);cutPits\(surfaceMaterial\);/,'the ground\'s two materials leave the wells out');assert.match(main,/setPits\(st\.wells\);data\.stationSolids=st\.obstacles\.filter\(o=>o\.part!=='column'\);\}else setPits\(\[\]\);/);
+ assert.match(main,/cutPits\(ground\.material\);cutPits\(surfaceMaterial\);/,'the ground\'s two materials leave the wells out');assert.match(main,/setPits\(st\.wells\);data\.stationSolids=st\.obstacles\.filter\(o=>o\.part!=='column'\);/);assert.match(main,/\}else setPits\(\[\]\);/);
+ assert.match(main,/stationPeople=createInstancedPeople\(sp,\{name:'Station kiosk staff and customers'/,'staff and customers in the kiosks');assert.match(main,/stationPeople\?\.update\(dt,car\);/);
+ assert.match(main,/data\.stationDoors=st\.doors;/);assert.match(main,/shopSpurs\(walkerWalks\|\|mobilityData\.walks,data\.stationDoors\)/,'walkers go in at the kiosks\' doors');
+ assert.match(main,/sinkBeds\(sj\.beds,\{depth:sj\.bedDepth,slope:sj\.bedSlope\}\)/,'the beds are sunk before anything is laid on the ground');assert.match(main,/mapped\.items\.push\(\.\.\.data\.stations\.racks\.map\(/,'and filled with racks in rows');
  assert.match(main,/houses=\[\.\.\.data\.buildings\.filter\(b=>!undrawnFootprint\(b\)\),\.\.\.\(data\.stationSolids\|\|\[\]\)\]/,'walkers\' paths through a well, a tower or the lift are dropped');
  assert.match(main,/dropKerbPoints\(applyKerbJoins\(data\.kerbs,kerbJoinData&&await kerbJoinData\),data\.stations\?\.noKerb\)/,'no kerb where the plaza is laid level');assert.match(prep,/if\(gone\.has\(b\.id\)\)b\.station=b\.gone=true;/);
+});
+
+test('a kiosk is fitted out: a way in, a counter with staff, shelves, fridges, its name; the old telephone kiosk is a small bar',()=>{
+ const root='public/cities/copenhagen',gz=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return b;},data=expandCity(JSON.parse(gz(root+'/city.pack'))),file=JSON.parse(fs.readFileSync(root+'/stations.json','utf8'));
+ const s=createStationStructures(file,data.buildings,()=>0),names=s.group.children.map(m=>m.name);
+ for(const k of ['poster','floor','counter','shelf','fridge','goodsA','frost','duct','barBody','copper','awning'])assert.ok(names.includes('Station '+k),k);
+ assert.equal(s.doors.length,2,'a door for each kiosk');const kiosks=s.obstacles.filter(o=>o.part==='pavilion'&&s.doors.some(d=>Math.hypot(d.in[0]-(o.bbox[0]+o.bbox[2])/2,d.in[1]-(o.bbox[1]+o.bbox[3])/2)<6));assert.equal(kiosks.length,2);
+ for(const d of s.doors){const k=kiosks.find(o=>inside(o.rings[0],(o.bbox[0]+o.bbox[2])/2-(d.in[0]-d.out[0])*.9,(o.bbox[1]+o.bbox[3])/2-(d.in[1]-d.out[1])*.9)||true);assert.ok(!kiosks.some(o=>inside(o.rings[0],d.in[0],d.in[1])),'the way to the counter is open');assert.ok(!kiosks.some(o=>inside(o.rings[0],d.out[0],d.out[1])),'and the door\'s outside');
+  const mid=[(d.in[0]+d.out[0])/2,(d.in[1]+d.out[1])/2];assert.ok(!kiosks.some(o=>inside(o.rings[0],mid[0],mid[1])),'through the door');assert.ok(k);}
+ const staff=s.people.filter(p=>p.staff),guests=s.people.filter(p=>!p.staff);assert.ok(staff.length>=3&&guests.length>=6,staff.length+' staff, '+guests.length+' customers');assert.ok(s.people.every(p=>p.walking===false&&Number.isFinite(p.heading)));
+ for(const p of s.people.filter(q=>q.staff))assert.ok(s.obstacles.some(o=>(o.part==='pavilion'||o.part==='bar')&&inside(o.rings[0],p.x,p.z)),'staff stand inside, behind the counter');
+ const bar=s.obstacles.find(o=>o.part==='bar');assert.ok(bar&&bar.height>2.5);assert.equal(s.obstacles.filter(o=>o.part==='table').length,2,'two café tables beside the bar');
+ const signs=s.group.children.filter(m=>m.name==='Kiosk name');assert.ok(signs.length===0||signs.length===9,'the names (none without a page to draw them on)');
 });

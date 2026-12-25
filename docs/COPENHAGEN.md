@@ -543,6 +543,27 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
     - Before any of it goes out again: a sheet of pictures for each kind (pair in line, pair round a corner, ring, an
       end run on to a row), and the two places above looked up as they are in the street.
     - scripts/stone-strips.mjs after the ground went back: 120 strip triangles in 36 tiles recoloured, then 0.
+- **Nørreport a third time, roof by roof** (25 Dec, after Daniel walked the second version: "people go through the
+  building there.. metro entrance shouldb e there, you did not make it true to reality.... pls check real life closely").
+  What stands under each roof had been set by rule from map footprints and checked against one photograph. It is now
+  looked up roof by roof from the street and written down first: `docs/places/norreport.md` (one such file per place
+  from here on). `survey.under` in scripts/station-structures.mjs: the big roof has a 20 m stair in a rail of steel
+  bars along its north-west half (where the city model has its block; the glass box drawn at its head is gone), the
+  lift in a dark box, the round toilets and a round kiosk; the fourth roof a kiosk, three ventilation ducts through it
+  and a stair; the first and the fifth only bicycles. Pavilions are solid now (walkers and the car went through the
+  glass). **A kiosk is fitted out** (src/station.js): posters low on the glass, a band with its name, a door, an aisle
+  to the counter, shelves, fridges at the back, staff behind the counter and customers (`createInstancedPeople`); its
+  solid outline has a slot from the door to the counter, so you can walk in. Walkers do too: `shopSpurs`
+  (mobility-pack.js) adds a spur from the walk graph to the counter, mobility.js takes it now and then (`SHOP_TURN`)
+  and lets them stand there (`SHOP_STAY`). The name DØGNEREN and its colours are made up (the real kiosks are a
+  chain's). The old telephone kiosk at the Fiolstræde corner (the city model's white box with a pointed roof) is an
+  eight-sided bar with hatches, an awning, a copper roof, staff, two guests and two café tables: TÅRNBAREN.
+  **The bicycle beds** are sunk 40 cm (terrain.js `sinkBeds`, before anything is laid on the ground) and full of racks
+  in rows 2.4 m apart (`bedRacks`: 309 racks where the city's register has 185 in single lines; the register's racks
+  inside a bed are left out). Kerbside-class paving inside the plaza is slab paving now: the game draws the two
+  classes differently, and a pale patch lay round the big stair. The orphan patch at Tornebuskegade likewise.
+  A steel post with a pale cap stands between the bicycles (three to a rack, station.js `stand`), as in Daniel's own
+  photograph of a bed.
 - **Nørreport again, from a survey** (scripts/station-structures.mjs `survey`, `plazaOf`, `paintPlaza`; src/station.js;
   src/ground-pits.js, new; stations.json, 14.9 KB; 4 ground tiles). Daniel walked the first version the same morning:
   "that barrier should not be there, why didnt you do in depth research on google images? to see from every angle",

@@ -218,6 +218,19 @@ export function levelBanks(isWet,{reach=12,maxRaise=1.4,shelf=true}={},f=field){
 // at street height, so the causeways and the moat were one surface and the waves showed through the road. A water
 // body whose level is within `clearance` of the dry ground around it is sunk `depth` below that ground, with its bed
 // below the water; the quay walls then stand at its edges. Returns the number of water bodies sunk.
+// Sunken beds (Nørreport's bicycle beds, stations.json): the ground inside each outline goes down by `depth`, easing in over `slope` metres from
+// the edge, so that the paving, the racks, the bicycles and whoever walks there lie in a shallow dish. The field's samples are 3 m apart: only
+// samples inside an outline move, by how far inside they are; the ground between them follows. -> the number of samples moved
+export function sinkBeds(rings,{depth=.4,slope=3}={},f=field){
+ if(!f||!rings?.length)return 0;const n=f.size,g=f.ground,cell=f.cell;let moved=0;
+ for(const ring of rings){const o=ring.length>1&&ring[0][0]===ring[ring.length-1][0]&&ring[0][1]===ring[ring.length-1][1]?ring.slice(0,-1):ring;if(o.length<3)continue;
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of o){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
+  const i0=Math.max(0,Math.ceil((x0+f.extent)/cell)),i1=Math.min(n-1,Math.floor((x1+f.extent)/cell)),j0=Math.max(0,Math.ceil((z0+f.extent)/cell)),j1=Math.min(n-1,Math.floor((z1+f.extent)/cell));
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=-f.extent+i*cell,z=-f.extent+j*cell;let inside=false,d=Infinity;
+   for(let a=0,b=o.length-1;a<o.length;b=a++){const [xa,za]=o[a],[xb,zb]=o[b];if((za>z)!==(zb>z)&&x<(xb-xa)*(z-za)/(zb-za)+xa)inside=!inside;const dx=xb-xa,dz=zb-za,t=Math.max(0,Math.min(1,((x-xa)*dx+(z-za)*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,Math.hypot(x-xa-dx*t,z-za-dz*t));}
+   if(!inside)continue;const u=Math.min(1,d/slope),k=j*n+i;if(Number.isNaN(g[k]))continue;g[k]-=depth*u*u*(3-2*u);moved++;}}
+ return moved;
+}
 export function sinkShallowWater(isWet,{depth=1.8,bed=1.3,clearance=1}={},f=field){
  if(!f?.water)return 0;const n=f.size,w=f.water,g=f.ground,cell=f.cell,label=new Int32Array(n*n).fill(-1),stack=[];let sunk=0;
  const wet=new Uint8Array(n*n);for(let k=0;k<n*n;k++)if(!Number.isNaN(w[k]))wet[k]=isWet(-f.extent+(k%n)*cell,-f.extent+((k/n)|0)*cell)?1:2;

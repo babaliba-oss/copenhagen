@@ -17,7 +17,7 @@ import * as THREE from 'three';
 // three sides (glass at the metro, steel bars under the roofs) and one down the middle; a pavilion is glass with a
 // counter inside, not a wall; the plaza's pale lines lie on its dark paving (the paving itself is in the ground tiles).
 export const LOOK={rim:.7,edge:.22,deep:.75,belly:3,column:.13,parapet:1.05,wall:.22,plinth:.12,band:.28,mullion:1.5,overhang:.3,letters:1.6,
- bench:{out:.55,seat:.46},counter:1.1,rail:1.05,railPost:1.3,kerb:.14,going:.3,rise:.165,portal:2.3,line:.1,lineStep:6};
+ bench:{out:.55,seat:.46},counter:1.1,door:2,doorHigh:2.3,poster:1.15,fascia:.5,frost:2.2,kiosk:{counter:1.05,counterHalf:1.7,fridgeIn:1,fridgeHalf:1.95,shelfOut:1.55,shelfFrom:1.3,shelfLong:2.4},duct:2.25,stand:{r:.05,h:.95,cap:.06},bar:{sill:1,head:2.25,eave:2.7,neck:3.75,top:5.2,awning:1},rail:1.05,railPost:1.3,kerb:.14,going:.3,rise:.165,portal:2.3,line:.1,lineStep:6};
 
 const open=r=>{const o=r.map(p=>[p[0],p[1]]);if(o.length>1&&Math.hypot(o[0][0]-o[o.length-1][0],o[0][1]-o[o.length-1][1])<.01)o.pop();return o;};
 const signed=o=>{let s=0;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];s+=a[0]*b[1]-b[0]*a[1];}return s;};
@@ -27,6 +27,7 @@ export function inset(ring,d){const o=open(ring),n=o.length,sign=signed(o)>0?1:-
   let mx=n1[0]+n2[0],mz=n1[1]+n2[1];const ml=Math.hypot(mx,mz)||1;mx/=ml;mz/=ml;const k=Math.min(2,1/Math.max(.5,mx*n1[0]+mz*n1[1]));out.push([c[0]+mx*d*k,c[1]+mz*d*k]);}
  return out;}
 const area=o=>Math.abs(signed(o))/2;
+const inRing=(o,x,z)=>{let c=false;for(let i=0,j=o.length-1;i<o.length;j=i++){const [xi,zi]=o[i],[xj,zj]=o[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c;}return c;};
 // Corners added along the long edges so that no stretch is longer than step (a pavilion's glazing bars).
 const divided=(ring,step)=>{const o=open(ring),out=[];for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/step));for(let k=0;k<n;k++)out.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}return out;};
 
@@ -46,6 +47,13 @@ function pile(){
    const at=(p,i,j)=>[p[0]+sx*h*i+tx*h*j,p[1]+ty*h*j,p[2]+sz*h*i+tz*h*j],A=[at(a,-1,-1),at(a,1,-1),at(a,1,1),at(a,-1,1)],B=[at(b,-1,-1),at(b,1,-1),at(b,1,1),at(b,-1,1)];for(let i=0;i<4;i++){const j=(i+1)%4;this.quad(k,A[i],A[j],B[j],B[i]);}}};
 }
 
+// The kiosks' made-up name and colours (not those of the real shop there).
+export const KIOSK={band:'#12696b',ink:'#f1c232'};
+const flat=(color,roughness)=>new THREE.MeshStandardMaterial({color,roughness,side:THREE.DoubleSide});
+function board(text,bg=KIOSK.band,fg=KIOSK.ink){
+ if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=512;c.height=64;const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);g.fillStyle=fg;g.textBaseline='middle';g.textAlign='center';g.font='700 46px "Helvetica Neue",Arial,sans-serif';g.fillText(text,c.width/2,c.height/2+2);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
 function letters(text){
  if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=2048;c.height=128;const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.fillStyle='#e3262c';g.textBaseline='middle';g.textAlign='center';g.font='700 108px "Helvetica Neue",Arial,sans-serif';
  const n=text.length,step=c.width/(n+.5);for(let i=0;i<n;i++)g.fillText(text[i],step*(i+.75),c.height/2+4);
@@ -66,13 +74,61 @@ export function createStationStructures(file,buildings,groundAt){
     for(const turn of [0,Math.PI]){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,L.letters),material);m.position.set(mx,yt+.04+L.letters/2,mz);m.rotation.y=Math.atan2(r.sign.out[0],r.sign.out[1])+turn;m.name='Station name on the roof edge';group.add(m);}}}
  }
  const ringOf=o=>o.ring||byId.get(o.id)?.rings?.[0];
- for(const p of file.pavilions||[]){const ring=ringOf(p);if(!ring)continue;const o=divided(ring,L.mullion),g=Math.min(...o.map(q=>groundAt(q[0],q[1])||0)),top=g+p.h,glassTop=top-(p.under?0:L.band);
-  P.band('frame',o,g,o,g+L.plinth);P.band('glass',o,g+L.plinth,o,glassTop-L.band);P.band('concrete',o,glassTop-L.band,o,glassTop);
+ const people=[],signs=[],doors=[],mean=o=>[o.reduce((a,q)=>a+q[0],0)/o.length,o.reduce((a,q)=>a+q[1],0)/o.length],roofAt=(x,z)=>(file.roofs||[]).find(r=>inRing(open(r.ring),x,z));
+ // the edge of ring o that looks most nearly toward point q: a door's place
+ const edgeToward=(o,c,q)=>{let best=0,bd=-Infinity;const dx=q[0]-c[0],dz=q[1]-c[1],dl=Math.hypot(dx,dz)||1;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length],mx=(a[0]+b[0])/2-c[0],mz=(a[1]+b[1])/2-c[1],d=(mx*dx+mz*dz)/dl;if(d>bd){bd=d;best=i;}}return best;};
+ const wall=(k,a,b,y0,y1)=>P.quad(k,[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]);
+ for(const [n,p] of (file.pavilions||[]).entries()){const ring=ringOf(p);if(!ring)continue;const kiosk=p.kind==='kiosk',o=divided(ring,kiosk?L.door:L.mullion),g=Math.min(...o.map(q=>groundAt(q[0],q[1])||0)),top=g+p.h,glassTop=top-(p.under?0:L.band),c=mean(o),roof=roofAt(c[0],c[1]);
+  const door=(kiosk||p.kind==='toilets'||p.lift)&&roof?edgeToward(o,c,mean(open(roof.ring))):-1; // the door looks into the roof's middle, where people pass
+  P.band('frame',o,g,o,g+L.plinth);P.band('concrete',o,glassTop-L.band,o,glassTop);
+  for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length],y0=g+L.plinth,y1=glassTop-L.band;
+   if(i===door&&kiosk){wall('glass',a,b,g+L.doorHigh,y1);P.bar('frame',[a[0],g+L.doorHigh,a[1]],[b[0],g+L.doorHigh,b[1]],.08);continue;} // open: the way in
+   if(p.lift){wall(p.dark&&i!==door?'frame':'glass',a,b,y0,y1);continue;} // a lift: glass (the metro's), or a dark box with a door of glass (under the big roof)
+   if(p.kind==='toilets'){wall(i===door?'frame':'frost',a,b,y0,g+L.frost);wall('glass',a,b,g+L.frost,y1);continue;}
+   if(kiosk){wall(i%3===1?'posterB':'poster',a,b,y0,g+L.poster);wall('glass',a,b,g+L.poster,y1-L.fascia);wall('poster',a,b,y1-L.fascia,y1);continue;} // posters low on the glass and the shop's band at the top, as on the real kiosks (the name and colours are made up)
+   wall('glass',a,b,y0,y1);}
   for(const q of o)P.post('frame',q[0],q[1],.07,g+L.plinth,glassTop-L.band);
   if(!p.under){const out=inset(o,-L.overhang);P.band('concrete',out,top,out,glassTop);P.cap('concrete',out,top);P.cap('concrete',out,glassTop);}
-  if(p.lift){const car=inset(open(ring),.35);if(area(car)>1){P.band('steel',car,g,car,top-.5);P.cap('steel',car,top-.5);}} // the lift's car behind the glass
-  else if(area(o)>45){const c=inset(open(ring),Math.min(2.6,Math.sqrt(area(o))/3.2));if(area(c)>4){P.band('core',c,g,c,g+L.counter);P.cap('core',c,g+L.counter);}} // a shop's counter: the first version had a wall up to the roof here ("that wall which in reality is not there")
+  if(p.lift){const car=inset(open(ring),.35);if(area(car)>1){P.band('steel',car,g,car,top-.5);P.cap('steel',car,top-.5);}solidRing(`station-pavilion-${n}`,o,p.h,'pavilion');continue;} // the lift's car behind the glass
+  if(!kiosk||door<0){if(area(o)>45&&!p.kind){const k=inset(open(ring),Math.min(2.6,Math.sqrt(area(o))/3.2));if(area(k)>4){P.band('core',k,g,k,g+L.counter);P.cap('core',k,g+L.counter);}}solidRing(`station-pavilion-${n}`,o,p.h,'pavilion');continue;} // closed to feet: walkers went through the glass ("people go through the building there")
+  // A kiosk, fitted out: the way in, an aisle to the counter with the staff behind it, shelves either side, the fridges at the back.
+  const a=o[door],b=o[(door+1)%o.length],M=[(a[0]+b[0])/2,(a[1]+b[1])/2],R=Math.hypot(c[0]-M[0],c[1]-M[1]),nx=(c[0]-M[0])/R,nz=(c[1]-M[1])/R,tx=-nz,tz=nx,at=(l,t,y)=>[M[0]+nx*l+tx*t,y,M[1]+nz*l+tz*t],K=L.kiosk;
+  const box=(k,l0,l1,t0,t1,y0,y1)=>{const q=(l,t,y)=>at(l,t,g+y);P.quad(k,q(l0,t0,y1),q(l1,t0,y1),q(l1,t1,y1),q(l0,t1,y1));for(const [[la,ta],[lb,tb]] of [[[l0,t0],[l1,t0]],[[l1,t0],[l1,t1]],[[l1,t1],[l0,t1]],[[l0,t1],[l0,t0]]])P.quad(k,q(la,ta,y0),q(lb,tb,y0),q(lb,tb,y1),q(la,ta,y1));};
+  const facing=(fx,fz)=>Math.atan2(-fx,-fz),person=(l,t,fx,fz,more)=>{const q=at(l,t,0);people.push({x:q[0],z:q[2],heading:facing(fx,fz),walking:false,...more});};
+  P.cap('floor',inset(o,.12),g+.03);
+  const cl=R*K.counter;doors.push({out:[+(M[0]-nx*1.3).toFixed(2),+(M[1]-nz*1.3).toFixed(2)],in:[+(M[0]+nx*(cl-.95)).toFixed(2),+(M[1]+nz*(cl-.95)).toFixed(2)]}); // for the walkers: a way in to the counter (main.js shopSpurs)
+  box('counter',cl,cl+.7,-K.counterHalf,K.counterHalf,0,1.02);box('goodsB',cl+.12,cl+.5,K.counterHalf-.75,K.counterHalf-.25,1.02,1.3); // the counter and the till
+  person(cl+1.25,-.5,-nx,-nz,{pose:'chat',talkable:true,staff:true});if(R>5)person(cl+1.2,1.1,-nx,-nz,{pose:'browse',staff:true});person(cl-.55,.35,nx,nz,{pose:'chat'}); // staff behind it, a customer at it
+  const fl=2*R-K.fridgeIn,fw=Math.min(K.fridgeHalf,Math.sqrt(Math.max(.3,.8*R-.16))-.1),units=Math.max(1,Math.round(2*fw/1.3)); // the fridges stand along the back glass
+  for(let u=0;u<units;u++){const t0=-fw+2*fw*u/units,t1=-fw+2*fw*(u+1)/units;box('frame',fl,fl+.6,t0+.03,t1-.03,0,2.05);P.quad('fridge',at(fl-.01,t0+.1,g+.25),at(fl-.01,t1-.1,g+.25),at(fl-.01,t1-.1,g+1.95),at(fl-.01,t0+.1,g+1.95));
+   for(const [row,k] of [[.45,'goodsA'],[.85,'goodsB'],[1.25,'goodsC'],[1.65,'goodsA']])P.quad(k,at(fl-.02,t0+.16,g+row),at(fl-.02,t1-.16,g+row),at(fl-.02,t1-.16,g+row+.22),at(fl-.02,t0+.16,g+row+.22));}
+  person(fl-.8,fw*.4,nx,nz,{pose:'phone'});
+  for(const side of [-1,1]){const t0=side*K.shelfOut,t1=side*(K.shelfOut+.5),l0=K.shelfFrom,l1=Math.min(cl-.9,l0+K.shelfLong);if(l1-l0<1)continue;box('shelf',l0,l1,Math.min(t0,t1),Math.max(t0,t1),0,1.4); // a shelf unit either side of the aisle, goods on both faces
+   for(const face of [t0-side*.01,t1+side*.01])for(const [row,k] of [[.25,'goodsC'],[.62,'goodsA'],[1,'goodsB']])P.quad(k,at(l0+.08,face,g+row),at(l1-.08,face,g+row),at(l1-.08,face,g+row+.26),at(l0+.08,face,g+row+.26));}
+  person(K.shelfFrom+1,-(K.shelfOut-.75),-tx,-tz,{pose:'browse'});
+  // the shop's name over the door and twice more round the band
+  for(const k of [0,Math.round(o.length/3),-Math.round(o.length/3)]){const i=((door+k)%o.length+o.length)%o.length,p0=o[i],p1=o[(i+1)%o.length],mx=(p0[0]+p1[0])/2,mz=(p0[1]+p1[1])/2,el=Math.hypot(p1[0]-p0[0],p1[1]-p0[1])||1;let ox=(p1[1]-p0[1])/el,oz=-(p1[0]-p0[0])/el;if(ox*(mx-c[0])+oz*(mz-c[1])<0){ox=-ox;oz=-oz;} /* a board on one pane of the band: flat on it, not across the corner */signs.push({text:file.kiosk||'KIOSK',x:mx+ox*.05,z:mz+oz*.05,y:glassTop-L.band-L.fascia/2,out:[ox,oz],w:el*.94,h:L.fascia*.8});}
+  // closed to feet but for the way in: the outline with a slot from the door to the counter
+  const slot=cl-.15,poly=[];for(let i=1;i<=o.length;i++)poly.push(o[(door+i)%o.length]);poly.push([a[0]+nx*slot,a[1]+nz*slot],[b[0]+nx*slot,b[1]+nz*slot]);solidRing(`station-pavilion-${n}`,poly,p.h,'pavilion');
  }
+ // A small bar in an old telephone kiosk (stations.json bars): eight sides, dark green, hatches on the three sides that look out on the plaza
+ // with an awning over the middle one, a copper roof with a lantern and a spire, the name on the band, two café tables beside it.
+ for(const [n,b] of (file.bars||[]).entries()){const [x,z]=b.at,g=groundAt(x,z)||0,B=L.bar,f0=Math.atan2(b.front[1],b.front[0]),oct=(r,turn=0)=>{const o=[];for(let i=0;i<8;i++){const a=f0+turn+(i+.5)/8*Math.PI*2;o.push([x+Math.cos(a)*r,z+Math.sin(a)*r]);}return o;};
+  const body=oct(b.r),ledge=oct(b.r+.14),eave=oct(b.r+.38),neck=oct(.62),lantern=oct(.5),tip=oct(.06);
+  P.band('barBody',body,g,body,g+B.sill);P.band('wood',ledge,g+B.sill,ledge,g+B.sill+.06);P.cap('wood',ledge,g+B.sill+.06);P.band('barBody',body,g+B.head,body,g+B.eave);
+  for(let i=0;i<8;i++){const p=body[i],q=body[(i+1)%8],open=i===7||i===0||i===6; /* the three sides round the front */P.bar('barBody',[p[0],g+B.sill,p[1]],[p[0],g+B.head,p[1]],.12);if(!open)P.quad('glass',[p[0],g+B.sill,p[1]],[q[0],g+B.sill,q[1]],[q[0],g+B.head,q[1]],[p[0],g+B.head,p[1]]);}
+  P.cap('floor',oct(b.r-.05),g+.05);P.cap('dark',oct(b.r-.08),g+B.eave-.02); // dark under the roof inside
+  P.band('copper',eave,g+B.eave,eave,g+B.eave+.1);P.cap('copper',eave,g+B.eave+.1);P.band('copper',eave,g+B.eave+.1,neck,g+B.neck);P.band('barBody',lantern,g+B.neck,lantern,g+B.neck+.6);P.band('copper',oct(.62),g+B.neck+.6,tip,g+B.top);P.bar('copper',[x,g+B.top,z],[x,g+B.top+.6,z],.05);
+  {const fx=b.front[0],fz=b.front[1],sx=-fz,sz=fx,w=b.r*.8,a0=b.r*.92,a1=b.r+B.awning;P.quad('awning',[x+fx*a0-sx*w,g+B.head+.05,z+fz*a0-sz*w],[x+fx*a0+sx*w,g+B.head+.05,z+fz*a0+sz*w],[x+fx*a1+sx*w,g+B.head-.38,z+fz*a1+sz*w],[x+fx*a1-sx*w,g+B.head-.38,z+fz*a1-sz*w]);
+   const face=(dx,dz)=>Math.atan2(-dx,-dz);people.push({x:x-fx*.15,z:z-fz*.15,heading:face(fx,fz),walking:false,pose:'chat',talkable:true,staff:true},{x:x+fx*(b.r+.75)+sx*.25,z:z+fz*(b.r+.75)+sz*.25,heading:face(-fx,-fz),walking:false,pose:'chat'},{x:x+fx*(b.r+1.5)-sx*.9,z:z+fz*(b.r+1.5)-sz*.9,heading:face(-fx+sx*.4,-fz+sz*.4),walking:false,pose:'phone'});
+   for(const [k,side] of [[0,1],[1,-1]]){const tx=x+sx*side*(b.r+1.7)+fx*(.4+k*.5),tz=z+sz*side*(b.r+1.7)+fz*(.4+k*.5);P.cylinder('steel',tx,tz,.035,g,g+.72,6);P.cylinder('wood',tx,tz,.34,g+.72,g+.75,12);solid(`station-bar-table-${n}-${k}`,tx,tz,.36,.75,'table');
+    for(const c of [-1,1]){const cx=tx+sx*c*.62,cz=tz+sz*c*.62,seat=[[cx-.2,cz-.2],[cx+.2,cz-.2],[cx+.2,cz+.2],[cx-.2,cz+.2]];P.band('frame',seat,g+.42,seat,g+.46);P.cap('frame',seat,g+.46);for(const q of seat)P.post('frame',q[0],q[1],.03,g,g+.44);}}
+   for(const turn of [0,Math.PI/4,-Math.PI/4]){const a=f0+turn,ox=Math.cos(a),oz=Math.sin(a),r=b.r*Math.cos(Math.PI/8)+.03;signs.push({text:b.name,x:x+ox*r,z:z+oz*r,y:g+(B.head+B.eave)/2,out:[ox,oz],w:b.r*.72,h:(B.eave-B.head)*.7,bar:true});}}
+  solid(`station-bar-${n}`,x,z,b.r+.1,B.eave,'bar');}
+ // The bicycle beds' stands (stations.json racks: [x, z, yaw]; a rack's bicycles stand .3 and .9 m either side of its middle): a steel post with a
+ // pale cap between the bicycles, as in the real beds (Daniel's photograph of 25 Dec: rows of round steel posts, a wire hook on each).
+ for(const [x,z,yaw] of file.racks||[]){const c=Math.cos(yaw),sn=Math.sin(yaw);for(const off of [-.6,0,.6]){const px=x+c*off,pz=z-sn*off,g=groundAt(px,pz)||0,ring=[];for(let i=0;i<5;i++){const a=i/5*Math.PI*2;ring.push([px+Math.cos(a)*L.stand.r,pz+Math.sin(a)*L.stand.r]);}
+   P.band('steel',ring,g,ring,g+L.stand.h);P.band('cap',ring,g+L.stand.h,ring,g+L.stand.h+L.stand.cap);P.cap('cap',ring,g+L.stand.h+L.stand.cap);}}
  // the ways down
  const wells=[];
  for(const [n,w] of (file.wells||[]).entries()){const [cx,cz]=w.at,a=w.half[0],b=w.half[1],ux=Math.cos(w.yaw),uz=Math.sin(w.yaw),vx=-uz,vz=ux,g=groundAt(cx,cz)||0,at=(l,t,y)=>[cx+l*ux+t*vx,y,cz+l*uz+t*vz];
@@ -96,6 +152,7 @@ export function createStationStructures(file,buildings,groundAt){
  for(const s of file.stairs||[]){const ring=ringOf(s);if(!ring)continue;const o=open(ring),g=Math.max(...o.map(q=>groundAt(q[0],q[1])||0)),inner=inset(o,L.wall),y=g+L.parapet;
   P.band('stone',o,g-.3,o,y);P.band('stone',inner,g-.3,inner,y);P.band('stone',o,y,inner,y);P.cap('dark',inner,g+.04);}
  for(const [i,t] of (file.towers||[]).entries()){const [x,z]=t.at,g=groundAt(x,z)||0;
+  if(t.duct){const split=Math.max(.5,t.h-L.duct);P.cylinder('duct',x,z,t.r,g,g+split,16);P.cylinder('steel',x,z,t.r,g+split,g+t.h,16);solid(`station-tower-${i}`,x,z,t.r,t.h,'tower');continue;} // a ventilation duct through a roof: dark under it, bright steel above
   if(t.bench){P.cylinder('wood',x,z,t.r+L.bench.out,g,g+L.bench.seat,24);P.cylinder('tower',x,z,t.r,g+L.bench.seat,g+t.h,24);P.cylinder('steel',x,z,t.r+.03,g+t.h,g+t.h+.1,24);solid(`station-tower-${i}`,x,z,t.r+L.bench.out,t.h,'tower');continue;} // a surveyed tower: frosted glass on a round timber bench
   P.cylinder('tower',x,z,t.r,g+.45,g+t.h,20);P.cylinder('steel',x,z,t.r+.07,g,g+.45,20);P.cylinder('steel',x,z,t.r+.04,g+t.h,g+t.h+.12,20);if(!t.id)solid(`station-tower-${i}`,x,z,t.r,t.h,'tower');}
  const materials={concrete:new THREE.MeshStandardMaterial({color:'#ecebe6',roughness:.85,side:THREE.DoubleSide}),sedum:new THREE.MeshStandardMaterial({color:'#7c8a4e',roughness:1,side:THREE.DoubleSide}),soffit:new THREE.MeshStandardMaterial({color:'#f1f0ec',roughness:.9,emissive:'#f1f0ec',emissiveIntensity:.2,side:THREE.DoubleSide}), /* the underside is lit from the plaza: without a little light of its own it stood brown in the roof's own shadow */
@@ -103,7 +160,10 @@ export function createStationStructures(file,buildings,groundAt){
   glass:new THREE.MeshStandardMaterial({color:'#a9c3cf',roughness:.12,transparent:true,opacity:.36,depthWrite:false,side:THREE.DoubleSide}),core:new THREE.MeshStandardMaterial({color:'#d9cfb9',roughness:.9,side:THREE.DoubleSide}),
   tower:new THREE.MeshStandardMaterial({color:'#dfe6e8',roughness:.4,emissive:'#9db0ba',emissiveIntensity:.16,transparent:true,opacity:.93,side:THREE.DoubleSide}), /* frosted: the towers read as pale grey columns by day and glow at night */
   stone:new THREE.MeshStandardMaterial({color:'#9c9a95',roughness:.9,side:THREE.DoubleSide}),dark:new THREE.MeshBasicMaterial({color:'#0b0c0d',side:THREE.DoubleSide}),
-  granite:new THREE.MeshStandardMaterial({color:'#6b6965',roughness:.85,emissive:'#6b6965',emissiveIntensity:.12,side:THREE.DoubleSide}),tread:new THREE.MeshStandardMaterial({color:'#a3a19c',roughness:.9,emissive:'#a3a19c',emissiveIntensity:.22,side:THREE.DoubleSide}), /* a well lies in its own shadow: without a little light of their own the steps were one black hole */wood:new THREE.MeshStandardMaterial({color:'#8a6a4a',roughness:.8,side:THREE.DoubleSide})};
+  granite:new THREE.MeshStandardMaterial({color:'#6b6965',roughness:.85,emissive:'#6b6965',emissiveIntensity:.12,side:THREE.DoubleSide}),tread:new THREE.MeshStandardMaterial({color:'#a3a19c',roughness:.9,emissive:'#a3a19c',emissiveIntensity:.22,side:THREE.DoubleSide}), /* a well lies in its own shadow: without a little light of their own the steps were one black hole */wood:new THREE.MeshStandardMaterial({color:'#8a6a4a',roughness:.8,side:THREE.DoubleSide}),
+  duct:flat('#4b4e51',.7),poster:flat(KIOSK.band,.7),posterB:flat(KIOSK.ink,.7),floor:flat('#d6d2c8',.9),counter:flat('#4f3d2c',.7),shelf:flat('#e4e1da',.8),frost:new THREE.MeshStandardMaterial({color:'#d3dcdf',roughness:.5,transparent:true,opacity:.92,side:THREE.DoubleSide}),
+  fridge:new THREE.MeshStandardMaterial({color:'#dff1f7',roughness:.3,emissive:'#bfe6f2',emissiveIntensity:.55,side:THREE.DoubleSide}),goodsA:flat('#c8402f',.8),goodsB:flat('#e9b93a',.8),goodsC:flat('#3f8f58',.8),cap:flat('#e9e8e1',.6),barBody:flat('#1f4a3a',.6),copper:flat('#6fa392',.7),awning:flat('#b3352c',.8)};
  for(const [k,list] of P.lists){if(!list.length)continue;const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(list,3));geometry.computeVertexNormals();const m=new THREE.Mesh(geometry,materials[k]);m.name='Station '+k;m.castShadow=k!=='glass'&&k!=='dark';m.receiveShadow=k!=='glass';if(k==='glass'||k==='tower')m.renderOrder=2;group.add(m);}
- return {group,obstacles,wells};
+ for(const bar of [false,true]){const list=signs.filter(q=>!!q.bar===bar);if(!list.length)continue;const map=bar?board(list[0].text,'#1f4a3a','#e9d9a6'):board(list[0].text);if(map){const material=new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide});for(const q of list){const m=new THREE.Mesh(new THREE.PlaneGeometry(q.w,q.h),material);m.position.set(q.x,q.y,q.z);m.rotation.y=Math.atan2(q.out[0],q.out[1]);m.name='Kiosk name';group.add(m);}}}
+ return {group,obstacles,wells,people,doors};
 }
