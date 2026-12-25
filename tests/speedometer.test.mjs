@@ -16,3 +16,13 @@ test('speed needle is bounded and smoothly approaches its target independently o
  assert.ok(results.every(n=>n>79&&n<80));assert.ok(Math.abs(results[0]-results[2])<1e-9);
  assert.equal(smoothSpeed(20,40,0),20);
 });
+test('on foot the speedometer is not shown; in the car, on a bicycle and on a scooter it is',async()=>{
+ const {createSpeedometer}=await import('../src/speedometer.js');
+ const dial={hidden:false},node=()=>({textContent:'',setAttribute(){},append(){},closest:()=>dial}),els={},doc={getElementById:id=>els[id]??=node(),createElementNS:()=>node(),querySelector:()=>dial};
+ const s=createSpeedometer(doc),car={speed:5};
+ s.update(car,.1,{mode:'car'});assert.equal(dial.hidden,false);const shown=els.speed.textContent;assert.notEqual(shown,'');
+ s.update({speed:1.4},.1,{mode:'walk'});assert.equal(dial.hidden,true,'out of the car: gone');assert.equal(els.speed.textContent,shown,'and not written to while it is hidden');
+ s.update(car,.1,{mode:'bike'});assert.equal(dial.hidden,false);assert.equal(els['drive-gear'].textContent,'B');
+ s.update(car,.1,{mode:'walk'});assert.equal(dial.hidden,true);s.update(car,.1,{mode:'scooter'});assert.equal(dial.hidden,false);s.update(car,.1);assert.equal(dial.hidden,false);
+ const css=(await import('node:fs')).readFileSync('src/speedometer.css','utf8');assert.match(css,/#app \.speedometer\[hidden\]\{display:none\}/,'the card has a display of its own: hidden needs its rule');
+});

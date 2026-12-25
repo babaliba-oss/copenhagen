@@ -187,7 +187,7 @@ test('the game loads the file, leaves the parts out and draws the structures',()
  assert.match(main,/data\.stationDoors=st\.doors;/);assert.match(main,/shopSpurs\(walkerWalks\|\|mobilityData\.walks,data\.stationDoors\)/,'walkers go in at the kiosks\' doors');
  assert.match(main,/sinkBeds\(sj\.beds,\{depth:sj\.bedDepth,slope:sj\.bedSlope\}\)/,'the beds are sunk before anything is laid on the ground');assert.match(main,/mapped\.items\.push\(\.\.\.data\.stations\.racks\.map\(/,'and filled with racks in rows');
  assert.match(main,/houses=\[\.\.\.data\.buildings\.filter\(b=>!undrawnFootprint\(b\)\),\.\.\.\(data\.stationSolids\|\|\[\]\)\]/,'walkers\' paths through a well, a tower or the lift are dropped');
- assert.match(main,/dropKerbPoints\(applyKerbJoins\(data\.kerbs,kerbJoinData&&await kerbJoinData\),data\.stations\?\.noKerb\)/,'no kerb where the plaza is laid level');assert.match(prep,/if\(gone\.has\(b\.id\)\)b\.station=b\.gone=true;/);
+ assert.match(main,/laidKerbs\(data\.kerbs,\{[^}]*noKerb:data\.stations\?\.noKerb/,'no kerb where the plaza is laid level');assert.match(prep,/if\(gone\.has\(b\.id\)\)b\.station=b\.gone=true;/);
 });
 
 test('a kiosk is fitted out: a way in, a counter with staff, shelves, fridges, its name; the old telephone kiosk is a small bar',()=>{

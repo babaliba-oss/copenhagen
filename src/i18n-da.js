@@ -151,7 +151,7 @@ export default {
  // ---- toasts (src/main.js) ----
  'Lose the police first.':'Ryst politiet af først.','No clear lane nearby. Lose the police first.':'Ingen fri vej i nærheden. Ryst politiet af først.',
  'Back on the road.':'Tilbage på vejen.','Back on the road at {}.':'Tilbage på vejen ved {1}.','Back on the road — wanted level cleared.':'Tilbage på vejen. Du er ikke længere eftersøgt.',
- 'Car recovered.':'Bilen er rettet op.','Coach recovered.':'Kareten er rettet op.',
+ 'Car recovered.':'Bilen er rettet op.','Coach recovered.':'Kareten er rettet op.','Your car is here.':'Din bil er her.','Your coach is here.':'Din karet er her.','Your car is right there.':'Din bil står lige der.','Your coach is right there.':'Din karet står lige der.','No clear lane nearby for the car.':'Ingen fri vognbane i nærheden til bilen.',
  'Stuck? Press R to get back on the road.':'Sidder du fast? Tryk R for at komme tilbage på vejen.',
  'Ouch. That was a hard fall.':'Av. Det var et hårdt fald.','Ouch. You hit someone and went flying.':'Av. Du ramte nogen og røg af.',
  'You came off. Tap the ride button to get back on.':'Du faldt af. Tryk på knappen for at stige på igen.','You came off. Press Enter to get back on.':'Du faldt af. Tryk Enter for at stige på igen.',

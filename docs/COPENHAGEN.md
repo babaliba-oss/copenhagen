@@ -128,6 +128,7 @@ node scripts/shops.mjs copenhagen --write            # shops looked up in the st
 node scripts/signal-posts.mjs copenhagen --write     # after the ground steps and traffic-rules.py: one signal post for each way into a signalled junction (signal-posts.json)
 node scripts/street-survey.mjs copenhagen --write     # streets set right from the orthophoto (street-survey.json, ground tiles): a cycle track painted, paving that is carriageway, kerb points not laid and rows laid instead, bicycles painted. Then bike-lines.py for the edges beside it
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
+node scripts/kerb-level.mjs copenhagen --write        # after every ground step, kerb-pads included: kerb rows cut to where the ground changes across them (kerb-level.json)
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
 node scripts/road-walls.mjs copenhagen
 python3 scripts/kk-shelters.py <kk data dir>/wfs copenhagen && python3 scripts/kk-water-toilets.py <kk data dir>/wfs copenhagen
@@ -1929,6 +1930,32 @@ Notes:
 - File names must not contain commas (Cloudflare's asset server redirect-loops on them).
 - Data requests carry `?v=<build id>` (src/cache-bust.js), so a deploy never mixes with cached city files.
 
+### Kerbstones only where the ground changes (scripts/kerb-level.mjs)
+
+"weird curbs are killing me... super out of place" (Daniel, 25 Dec 2026, four times in one walk round Nørreport): a
+stub of stones out into the asphalt at a pavement's corner, a kerbed box in the road, rows lying on a pavement. The
+rows in the city pack were laid on 22 Dec where the ground differed across the register's kerb lines; the ground has
+been redrawn since, and one kind was wrong from the start: the register closes a cycle track's end with kerb, and the
+game draws a track as asphalt a shade lighter, so a track's end read as a kerbed box in the road.
+
+`kerb-level.mjs` reads the ground as drawn now on both sides of every row, every half metre: 0.3 and 0.6 m out. A
+stone lies where carriageway (asphalt or setts) or cycle track meets something else within that reach. Not laid:
+- a row with the same ground on both sides (360 m of stubs in asphalt, 470 m in setts, 2.3 km across or along tracks,
+  2.2 km in paving);
+- a row across a track's end, told by the track running on 3 m square to the row while it is under 5 m across along
+  it (4.1 km: some 1,500 track ends; a wide track's side kerbs stay);
+- what is left of a row in pieces under 2 m.
+A row in paving with carriageway or track 0.9 to 1.5 m out on one side only is that pavement's own kerb, drawn a
+little inside it, and stays, unless another row lies on the edge beside it (two rows a metre apart on one pavement).
+12.0 km of 1,086 km is not laid; 5,099 rows are cut. Sheets of random stretches of each kind were looked at before it
+went live, and the spots in Daniel's pictures in the game.
+
+`kerb-level.json` has, for each row not laid whole, its number in the pack and the stretches laid in centimetres along
+it. `laidKerbs` (src/kerb-join.js) is the one order for the game and the tests: the joins, this file (both count rows
+as the pack does), the stations' points, a surveyed street's rows. kerb-pads.mjs reads the rows before this cut (the
+file says which stones lie on the ground as drawn; it does not redraw the ground). Rows are not moved: where a row
+ran a metre out from a pavement in the asphalt, that edge has no kerb now. Tests: tests/kerb-level.test.mjs.
+
 ### Streets read off the orthophoto (scripts/street-survey.mjs)
 
 Where the city's ground or kerb rows do not agree with what lies in the street, the street is surveyed in its own frame
@@ -1939,7 +1966,7 @@ laid and the rows laid instead, and the painted bicycles. `--write` repaints the
 slab paving to carriageway; nothing else is turned, and a second run paints nothing) and writes `street-survey.json`.
 The game lays its kerbs over the city's after the stations' own (`applyStreetSurvey`, src/kerb-join.js: dropped points
 first, so a new row may start on one) and adds its bicycles to cycle-marks.json's. scripts/kerb-pads.mjs reads the
-same rows, or it would pave the turn lane behind the register's kerb again. After a repaint, bike-lines.py is run and
+surveyed rows too, or it would pave the turn lane behind the register's kerb again. After a repaint, bike-lines.py is run and
 the lines of the edges beside the street are taken from it (the whole city's lines move by decimetres on a rerun since
 the ground changed after 23 Dec: 420 edges, 101 of them by a metre or more; not taken yet, they want looking at).
 Tests: tests/street-survey.test.mjs.
@@ -1966,6 +1993,15 @@ of that state live beside it and are imported by main.js only (none of them impo
 | `main-util.js` | `json`, `unpack`, `geometry`, `pool` |
 
 Tests that read main.js as text read all of these joined: `mainSource` in `tests/helpers/main-source.mjs`.
+
+### R out of the car, and the gauge on foot (src/main.js recoverCar, src/speedometer.js)
+
+In the car R is the recovery it was: the nearest clear lane spot, upright, repaired. On foot or on a ride R used to be
+the reset to the starting point, the player with it ("there is no way to call the car to you", Daniel, 25 Dec). Now it
+brings the car: to the nearest clear lane spot within 45 m of the player, parked; the player stays. Not during a chase,
+and a car that already stands nearer than that spot stays. Taking a stopped car, bicycle or scooter from traffic was
+there already (F beside it). On foot the speedometer card is hidden; a bicycle and a scooter keep it.
+Tests: tests/recover-car.test.mjs, tests/speedometer.test.mjs.
 
 ## Game layer (src/copenhagen)
 

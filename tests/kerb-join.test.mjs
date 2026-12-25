@@ -95,6 +95,6 @@ test('kerb points named as not laid go, and a row is parted there',()=>{
 });
 
 test('the game lays the joined rows',()=>{
- const main=fs.readFileSync('src/main.js','utf8');assert.match(main,/kerbs:data\.kerbs\?applyStreetSurvey\(dropKerbPoints\(applyKerbJoins\(data\.kerbs,/); /* then a surveyed street's rows over them (street-survey.json) */assert.match(main,/json\(dataUrl\('kerb-joins\.json'\)\)\.catch\(\(\)=>null\)/);
- const pads=fs.readFileSync('scripts/kerb-pads.mjs','utf8');assert.match(pads,/chainRows\(applyStreetSurvey\(applyKerbJoins\(/,'what a closed row holds is paved from the rows as the game lays them');
+ const main=fs.readFileSync('src/main.js','utf8');assert.match(main,/kerbs:laidKerbs\(data\.kerbs,\{joins:kerbJoinData&&await kerbJoinData,/); /* laidKerbs: the joins first, then the rows cut to where the ground changes, the stations' and a surveyed street's */assert.match(main,/json\(dataUrl\('kerb-joins\.json'\)\)\.catch\(\(\)=>null\)/);
+ const pads=fs.readFileSync('scripts/kerb-pads.mjs','utf8');assert.match(pads,/chainRows\(laidKerbs\(/,'what a closed row holds is paved from the rows as the game lays them');
 });

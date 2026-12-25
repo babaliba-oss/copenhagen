@@ -101,6 +101,23 @@ export function dropKerbPoints(packed,points){
   let run=[];x=0;z=0;for(let i=0;i+1<row.length;i+=2){x+=row[i];z+=row[i+1];if(gone.has(x+','+z)){if(run.length>1)out.push(packRow(run));run=[];}else run.push([x/100,z/100]);}if(run.length>1)out.push(packRow(run));}
  return out;
 }
+// Rows that are not laid whole (kerb-level.json, scripts/kerb-level.mjs: a stone only where the ground changes across the
+// row). file.rows: [row in the city pack, from, to, from, to, ...], the stretches laid, in centimetres along the row; a
+// row with none is not laid. packed rows in (the pack's own first, in the pack's order) and out.
+export function applyKerbLevel(packed,file){
+ if(!packed||!file?.rows?.length)return packed;const rows=packed.slice(),add=[];
+ for(const [i,...spans] of file.rows){const r=rows[i];if(!r)continue;rows[i]=null;if(!spans.length)continue;
+  const pts=unpackRow(r),at=[0];for(let k=1;k<pts.length;k++)at.push(at[k-1]+Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]));
+  const point=d=>{let k=1;while(k<pts.length-1&&at[k]<d)k++;const l=at[k]-at[k-1]||1,t=Math.max(0,Math.min(1,(d-at[k-1])/l));return [pts[k-1][0]+(pts[k][0]-pts[k-1][0])*t,pts[k-1][1]+(pts[k][1]-pts[k-1][1])*t];};
+  for(let s=0;s+1<spans.length;s+=2){const from=spans[s]/100,to=spans[s+1]/100,p=[point(from)];for(let k=1;k<pts.length-1;k++)if(at[k]>from+.005&&at[k]<to-.005)p.push(pts[k]);p.push(point(to));add.push(packRow(p));}}
+ return rows.filter(Boolean).concat(add);
+}
+// The kerb rows as the game lays them, from the city pack's: the joins (their row numbers are the pack's), the rows cut to
+// where the ground changes (the pack's numbers too), the points a station's plaza has no kerb at, a surveyed street's rows.
+// One order for the game, scripts/kerb-pads.mjs and the tests.
+export function laidKerbs(packed,{joins=null,level=null,noKerb=null,survey=null}={}){
+ return packed?applyStreetSurvey(dropKerbPoints(applyKerbLevel(applyKerbJoins(packed,joins),level),noKerb),survey):packed;
+}
 // A surveyed street's kerbs over the city's (street-survey.json, scripts/street-survey.mjs): the points the photograph
 // has no kerb at are dropped first, then the rows laid instead are added, so a new row may start on a dropped point.
 export function applyStreetSurvey(packed,file){

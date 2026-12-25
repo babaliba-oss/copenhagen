@@ -1,4 +1,5 @@
 /* Compact instrument cluster (no battery: the car never runs out); original SVG geometry, no image assets. */
+#app .speedometer[hidden]{display:none}/* on foot (speedometer.js) */
 #app .speedometer{width:184px;flex:0 0 184px;margin-left:8px;padding:9px 12px 11px;background:#102321ed;color:#f4f3e9;border:1px solid #afc4b83a;border-radius:18px;text-align:center;box-shadow:0 10px 32px #10252124}
 #app .speedometer .speed-dial{display:block;position:relative;width:100%;height:auto;aspect-ratio:240/190}
 .speed-dial svg{width:100%;height:100%;display:block;overflow:visible}

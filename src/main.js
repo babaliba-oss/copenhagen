@@ -154,7 +154,7 @@ import {WATER_MASK,extractPerchedPools,createPoolSheets,buildWaterMask,groundPat
 import {fadeOccluders} from './main-occlusion.js';
 import {prepareParts,notchArcades} from './main-parts.js';
 import {createStationStructures,inStationBox} from './station.js';
-import {applyKerbJoins,dropKerbPoints,applyStreetSurvey} from './kerb-join.js';import {cutPits,setPits} from './ground-pits.js';
+import {laidKerbs} from './kerb-join.js';import {cutPits,setPits} from './ground-pits.js';
 import {tidyFurniture} from './main-furniture.js';
 import {cityDialogs,helpTexts} from './main-page.js';
 const impacts=new ImpactSystem();impacts.onVehicleHit=(from,car,a)=>mobility?.knock(a,from,car)??null;
@@ -986,7 +986,7 @@ async function prefetchOtherEra(){
  const net=navigator.connection;if(net&&(net.saveData||net.type==='cellular'||/2g|3g/.test(net.effectiveType||'')))return; // 15-20 MB for a switch the player may never make: not on Data Saver, mobile data or a slow link (browsers that report it)
  const other=CITIES[city.id==='copenhagen'?'copenhagen-1760':'copenhagen'];if(!other?.dataRoot)return;
  const get=f=>fetch(`${other.dataRoot}/${f}`,{priority:'low'}).then(r=>r.ok?r:null).catch(()=>null);
- const files=['city.pack','mobility.json','surface-index.json','landcover.json','trams.json','terrain.pack','anchors.json','boats.json','furniture.json','bus-corridors.json','duplicates.json','insets.json','recolour.json',...(other.era===1760?['era.json','stalls.json']:['stations.json','kerb-joins.json','lane-ground.json','pedestrian-streets.json','parked.json','unmodelled.json','cafes.json','pieces.json','facades.json','quay-shores.json','rails.json','annexes.json','signal-posts.json','shops.json','street-survey.json'])]; // only what that era has (no 404s)
+ const files=['city.pack','mobility.json','surface-index.json','landcover.json','trams.json','terrain.pack','anchors.json','boats.json','furniture.json','bus-corridors.json','duplicates.json','insets.json','recolour.json',...(other.era===1760?['era.json','stalls.json']:['stations.json','kerb-joins.json','lane-ground.json','pedestrian-streets.json','parked.json','unmodelled.json','cafes.json','pieces.json','facades.json','quay-shores.json','rails.json','annexes.json','signal-posts.json','shops.json','street-survey.json','kerb-level.json'])]; // only what that era has (no 404s)
  for(const f of files)await get(f);
  const idx=await get('buildings3d-index.json').then(r=>r?.json()).catch(()=>null);
  const near=(idx?.tiles||[]).filter(t=>hypot((t.bbox[0]+t.bbox[2])/2-car.x,(t.bbox[1]+t.bbox[3])/2-car.z)<500);
@@ -1188,7 +1188,15 @@ function clearLaneSpot(from=car,edges=mobility.roads.edges,reach=60){ /* from, e
  return p;
 }
 function recoverCar(){
- if(!ready)return;if(travel?.mode!=='car'||!mobility){if(police?.level>0){toast('Lose the police first.');return;}reset();return;} // on foot R went back to the start point and cleared the chase
+ if(!ready)return;
+ // On foot or on a ride, R brings the car: to the nearest clear lane spot beside the player, parked. It was the reset to the
+ // starting point, the player with it ("there is no way to call the car to you ... if you press R you teleport to the beginning", Daniel, 25 Dec 2026).
+ if(travel&&travel.mode!=='car'&&mobility&&travel.car&&travel.car!==travel.actor){
+  if(police?.level>0){toast('Lose the police first.');return;}
+  const p=clearLaneSpot(travel.actor,undefined,45);if(!p){toast('No clear lane nearby for the car.');return;}
+  if(Math.hypot(travel.car.x-travel.actor.x,travel.car.z-travel.actor.z)<Math.hypot(p.x-travel.actor.x,p.z-travel.actor.z)+2){toast(city?.era===1760?'Your coach is right there.':'Your car is right there.');return;} /* it already stands nearer than the nearest lane spot: R sent it 19 m off from 8 m away */
+  Object.assign(travel.car,{x:p.x,z:p.z,heading:p.heading,speed:0,steer:0});settleOnGround(travel.car);playerCars.sync(travel);toast(city?.era===1760?'Your coach is here.':'Your car is here.');return;}
+ if(travel?.mode!=='car'||!mobility){if(police?.level>0){toast('Lose the police first.');return;}reset();return;} // on foot R went back to the start point and cleared the chase
  const p=clearLaneSpot();
  if(!p){if(police?.level>0){toast('No clear lane nearby. Lose the police first.');return;}reset();return;} // the start-point reset also cleared the chase
  cameraTransition={elapsed:0,position:camera.position.clone(),target:camera.position.clone().addScaledVector(camera.getWorldDirection(new THREE.Vector3()),6)}; // a short glide, not a cut
@@ -1609,6 +1617,7 @@ async function boot(){
    const roadMarkingData=city.id==='copenhagen'?json(dataUrl('road-markings.json')).catch(()=>null):null; // where the city's road-marking register is painted in the surface chunks (scripts/kk-markings.py)
    const radioData=city.id==='copenhagen'?json(dataUrl('radio-stations.json')).catch(()=>null):null; // car radio playlists (public domain / CC recordings, streamed)
    const streetSurveyData=city.id==='copenhagen'?json(dataUrl('street-survey.json')).catch(()=>null):null; /* streets set right from the orthophoto: kerb points not laid, rows laid instead, bicycles painted on a track (scripts/street-survey.mjs) */
+   const kerbLevelData=city.id==='copenhagen'?json(dataUrl('kerb-level.json')).catch(()=>null):null; /* kerb rows cut to where the ground changes across them: no stubs in the asphalt, no kerb across a cycle track's end (scripts/kerb-level.mjs) */
    const kerbJoinData=city.id==='copenhagen'?json(dataUrl('kerb-joins.json')).catch(()=>null):null; // the kerb rows' stubs to drop and the pieces to lay between their ends (scripts/kerb-join.mjs)
    const parkedData=city.id==='copenhagen'?json(dataUrl('parked.json')).catch(()=>null):null; // kerbside parked cars (scripts/parked-cars.py)
    const pedestrianLaneData=city.id==='copenhagen'?json(dataUrl('pedestrian-streets.json')).catch(()=>null):null; // car lanes that lie in a pedestrian street (scripts/pedestrian-streets.mjs): traffic keeps off them, the player drives where he likes
@@ -1783,7 +1792,7 @@ async function boot(){
    if(mapped?.items?.length){const bikeParts=blenderLoads?await blenderLoads.rackBike:null,furnitureModels=blenderLoads?await blenderLoads.furniture:{};
     mappedFurniture=createMappedFurniture(mapped,{rangeScale:touchScreen?.55:1,models:furnitureModels,rackBikes:bikeParts&&['#1d1f22','#2d4f7a','#7a2a20','#3f5d45','#c9c4b8','#e8e4da','#5b6d3a'].map(c=>bakeColoured(bikeParts,{frame:c})).filter(Boolean),player:()=>car,mobility:()=>mobility,...wireEnds(new SpatialIndex(data.buildings||[]),mapped.poleAllowed)});cityModel.add(mappedFurniture.group);furnitureSets=mappedFurniture;streetObstacles.push(...mappedFurniture.obstacles);bikeParts?.forEach(p=>p.geometry.dispose());knockables=combineKnockables([knockables,mappedFurniture.knockables]);mappedFurniture.update();} // the start chunk exists for the shader warm-up
    await breathe();
-   world={buildings:new SpatialIndex([...data.buildings.filter(b=>!undrawnFootprint(b)) /* footprints with nothing drawn were invisible walls (canopies, carports, building sites; today's kiosks in 1760) */,...streetObstacles.filter(o=>!o.breakable),...ads.obstacles]),roads:new SpatialIndex(data.roads.filter(r=>!/Koroke/.test(r.kind))),pavement:new SpatialIndex(data.pavement.filter(p=>!isRaisedDeck(p))) /* a raised deck (Cykelslangen) is no paving at ground level: terrain.js rideDeck */,trafficForbidden:new SpatialIndex(helsinki?[...data.pavement.filter(inHarbour),...data.roads.filter(r=>/Koroke/.test(r.kind)),...olympiaTramOnlySurfaces(data)]:data.roads.filter(r=>/Koroke/.test(r.kind))),water:data.water,kerbs:data.kerbs?applyStreetSurvey(dropKerbPoints(applyKerbJoins(data.kerbs,kerbJoinData&&await kerbJoinData),data.stations?.noKerb),streetSurveyData&&await streetSurveyData):null /* street-life.js: the kerbstones' rows, made one line where the data has them stop and start (kerb-join.js) */};
+   world={buildings:new SpatialIndex([...data.buildings.filter(b=>!undrawnFootprint(b)) /* footprints with nothing drawn were invisible walls (canopies, carports, building sites; today's kiosks in 1760) */,...streetObstacles.filter(o=>!o.breakable),...ads.obstacles]),roads:new SpatialIndex(data.roads.filter(r=>!/Koroke/.test(r.kind))),pavement:new SpatialIndex(data.pavement.filter(p=>!isRaisedDeck(p))) /* a raised deck (Cykelslangen) is no paving at ground level: terrain.js rideDeck */,trafficForbidden:new SpatialIndex(helsinki?[...data.pavement.filter(inHarbour),...data.roads.filter(r=>/Koroke/.test(r.kind)),...olympiaTramOnlySurfaces(data)]:data.roads.filter(r=>/Koroke/.test(r.kind))),water:data.water,kerbs:laidKerbs(data.kerbs,{joins:kerbJoinData&&await kerbJoinData,level:kerbLevelData&&await kerbLevelData,noKerb:data.stations?.noKerb,survey:streetSurveyData&&await streetSurveyData})||null /* street-life.js: the kerbstones' rows, made one line where the data has them stop and start (kerb-join.js) */};
    const roadWalls=(w=>city.era===1760?cutRoadWalls1760(w):w.filter(q=>!placeHidden.has(q.id)))((roadWallData&&await roadWallData)||[]);if(roadWalls.length){world.buildings.add(roadWalls);world.laneWalls=roadWalls;}world.shutLanes=(shutLaneData&&await shutLaneData)||null;world.pedestrianLanes=(pedestrianLaneData&&(await pedestrianLaneData)?.spots)||null; /* walls the model draws down to the road where the footprints stop at the kerb: drove through (the car and traffic); solid, and lanes through them routed round (markWalledLanes) */
    if(cph&&mapped?.items?.length)cph.setFurniture?.(mapped.items,{clear:(x,z)=>!world.roads.at(x,z)&&!world.buildings.at(x,z)&&!inWaterPolygons(data.water||[],x,z),geometry:blenderLoads?await blenderLoads.can:null});await breathe(); // pant: cans by the benches, bins and stands
    // Authored characters whose surveyed spot lands inside a house (the coordinates are approximate): step them out

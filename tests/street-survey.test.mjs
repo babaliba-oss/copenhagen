@@ -72,8 +72,8 @@ test('its kerbs: no row through the turn lane or across the track, the island ha
 
 test('the game lays the survey over the city: kerbs after the stations\' own, bicycles with the others, the file fetched, the photograph credited',()=>{
  const main=fs.readFileSync('src/main.js','utf8');
- assert.match(main,/applyStreetSurvey\(dropKerbPoints\(applyKerbJoins\(data\.kerbs,kerbJoinData&&await kerbJoinData\),data\.stations\?\.noKerb\),streetSurveyData&&await streetSurveyData\)/);
- assert.match(main,/createCycleMarks\(\[\.\.\.cm\.marks,\.\.\.surveyed\]\.filter/);assert.match(main,/'shops\.json','street-survey\.json'\]\)\];/,'new files go at the end of the list');
+ assert.match(main,/laidKerbs\(data\.kerbs,\{[^}]*survey:streetSurveyData&&await streetSurveyData\}\)/);
+ assert.match(main,/createCycleMarks\(\[\.\.\.cm\.marks,\.\.\.surveyed\]\.filter/);assert.match(main,/'shops\.json','street-survey\.json','kerb-level\.json'\]\)\];/,'new files go at the end of the list');
  assert.match(main,/streetSurveyData=city\.id==='copenhagen'\?json\(dataUrl\('street-survey\.json'\)\)\.catch\(\(\)=>null\):null;/,'only today\'s Copenhagen has one');
  assert.equal(file.marks.length,6);for(const m of file.marks)assert.equal(m.length,3);
  const index=fs.readFileSync('public/cities/index.json','utf8');assert.match(index,/the cycle track before the bays and the island beside it \(where they lie, read off the photograph\): contains data from Klimadatastyrelsen, GeoDanmark Ortofoto/);
