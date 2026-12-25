@@ -121,7 +121,7 @@ node scripts/stone-strips.mjs copenhagen --write      # after kerb-fit and anyth
 node scripts/pedestrian-streets.mjs copenhagen --write # after the surface steps and kk-signs.py: car lanes in a pedestrian street (paved, a sign post E49/E50 at it), traffic keeps off
 node scripts/building-pieces.mjs copenhagen --write # after save-years.py and landmark-colours.py: model-only parts that are a piece of a named building take its colours
 node scripts/unmodelled-buildings.mjs copenhagen --write # after the building steps: the parts outside the city's 3D model (Frederiksberg) and a height for those OpenStreetMap gives none
-node scripts/kerb-join.mjs copenhagen --write         # after kerb-rows.py: the kerb rows' stubs to drop and the pieces that make them one line (kerb-joins.json)
+node scripts/kerb-join.mjs copenhagen                 # OFF (review round 20): would write the pieces that make the kerb rows one line (kerb-joins.json); not with --write until each kind is looked at
 node scripts/station-structures.mjs copenhagen --write # station roofs, pavilions, stair heads and towers (stations.json); the lawns mapped for Nørreport's planted roofs become paving
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
@@ -524,6 +524,24 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
     scripts/stone-strips.mjs again (170 strip triangles in 40 tiles showed asphalt in streets of setts after the parting:
     the first ship failed on tests/stone-strips.test.mjs). Order: kerb-join, kerb-pads to 0, stone-strips to 0.
   - Views: gtc-out/r30/kb (before), ka (after); ground maps kj-church.jpg, kj-c616.jpg.
+  - **Off again the same day** (kerb-joins.json is `{"cut":[],"add":[]}`; the ground is back to what it was before the
+    joins: 238 tiles; pinned in tests/kerb-join.test.mjs). Daniel on the before/after picture: "this is bad bro btw...
+    wtf" (the piece cut straight across the corner by Marmorkirken, the hook stayed, the ground did not follow), and at a
+    street's end by Nørreport (-156,-457): "stop adding random curbs... like what is that?" (the register has an arc and
+    a chord of kerb round a half-disc of asphalt there; two pieces closed the ring). The rules had gone out without each
+    kind of join being looked at. What is kept for the next try, none of it laid by the game:
+    - src/kerb-join.js: an end is tried with and without its hook (`unhook`, `ways`); the piece between two ends is a
+      cubic that leaves each end the way its row runs (`bridge`); `through` lets the caller say where no piece belongs;
+      `chainRows` strings the laid rows for scripts/kerb-pads.mjs.
+    - scripts/kerb-join.mjs reads the ground (`throughTest`): no piece where paving, or road, lies on both sides of its
+      line (a paved way across, a mouth): 1,689 of the pieces fell to that.
+    - scripts/ground-paint.mjs (`paintConvex`, `groundReader`) and scripts/kerb-sides.mjs (road up to a laid piece,
+      paving behind it), with tests/ground-paint.test.mjs and tests/kerb-sides.test.mjs.
+    - Known wrong in them: `groundReader` looks a point up in its own tile only, and 99,193 of the city's 1,961,298
+      ground triangles reach out of their tile (by up to 161 m), so near those it answers "nothing here".
+    - Before any of it goes out again: a sheet of pictures for each kind (pair in line, pair round a corner, ring, an
+      end run on to a row), and the two places above looked up as they are in the street.
+    - scripts/stone-strips.mjs after the ground went back: 120 strip triangles in 36 tiles recoloured, then 0.
 - **The radio moves to the next station by itself** after two songs (src/copenhagen/radio.js `AUTO`; tests/radio.test.mjs).
   The coverage drive played one station for a day (Daniel: "I see nyhavn jazz ever since we started"; it should be the
   default "so we have more genres"). A station tuned by hand (L, Shift+L, the card) stays for the visit; "Radio off"

@@ -14,8 +14,13 @@
 //   ends meet       two loose ends within JOIN.gap of each other, neither turning more than JOIN.turn to reach the other,
 //                   are one row (the nearest such pair first); a row's own two ends within JOIN.ring close it into a ring
 //   an end reaches  a loose end with no such partner that points at another row's side within JOIN.gap runs on to it
+// An end is tried with and without a hook (a last curl of up to JOIN.back[0] that turns JOIN.hook and more from the way
+// the row came); the piece between two ends is straight where they line up and else a curve that leaves each end the way
+// its row runs, so a corner is rounded and not cut across (Daniel's red line on the first version's picture, 25 Dec).
+// No piece is laid where something passes through its line (`through`: a paved way across, a mouth), which only the
+// ground can say: the search is made by scripts/kerb-join.mjs.
 // A cycle track's mouth stays open: its two kerb ends lie side by side, each a quarter turn from the other.
-export const JOIN={touch:.25,gap:2.6,turn:1.15,stub:2.5,sharp:1,ring:3,least:8,cell:4};
+export const JOIN={touch:.25,gap:2.6,turn:1.15,stub:2.5,sharp:1,ring:3,least:8,cell:4,hook:.6,hooked:1.5,back:[2.5,6],straight:.25,curve:6};
 
 export const unpackRow=row=>{const o=[];let x=0,z=0;for(let i=0;i+1<row.length;i+=2){x+=row[i];z+=row[i+1];o.push([x/100,z/100]);}return o;}; // whole centimetres: the first point, then the step to each next one
 export const packRow=pts=>{const o=[];let x=0,z=0;for(const p of pts){const cx=Math.round(p[0]*100),cz=Math.round(p[1]*100);o.push(cx-x,cz-z);x=cx;z=cz;}return o;};
@@ -23,7 +28,7 @@ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),lengthOf=p=>{let l=0;for(let i
 const turnBetween=(ax,az,bx,bz)=>{const la=Math.hypot(ax,az),lb=Math.hypot(bx,bz);if(!la||!lb)return 0;return Math.acos(Math.max(-1,Math.min(1,(ax*bx+az*bz)/(la*lb))));};
 
 // rows: lists of [x,z] points (metres). -> {rows, joined, closed, reached, trimmed}
-export function joinKerbPoints(rows,J=JOIN){
+export function joinKerbPoints(rows,J=JOIN,{through=null}={}){ // through(piece): true where something passes through the line of a piece (a paved link, a mouth): no stones there (scripts/kerb-join.mjs reads it off the ground)
  const origin=[];rows=rows.filter((r,i)=>r.length>1&&origin.push(i)).map(r=>r.map(p=>[p[0],p[1]]));const cut=[],add=[]; // cut: [row, 1 at its first end / 0 at its last, points dropped]; add: the pieces laid between ends
  const C=J.cell,key=(x,z)=>Math.floor(x/C)+','+Math.floor(z/C),isClosed=r=>dist(r[0],r[r.length-1])<.05;
  // every row's pieces by cell, to tell a loose end from one that meets another row, and to find the side an end points at
@@ -36,7 +41,15 @@ export function joinKerbPoints(rows,J=JOIN){
  // how well two ends meet: the gap, and the turns from each end's own direction onto the line between them
  const meet=(e,f,gap)=>{const v=[f.p[0]-e.p[0],f.p[1]-e.p[1]],g=Math.hypot(v[0],v[1]);if(g>gap)return null;if(g<.3)return g;const t1=turnBetween(e.d[0],e.d[1],v[0],v[1]),t2=turnBetween(f.d[0],f.d[1],-v[0],-v[1]);return t1<=J.turn&&t2<=J.turn?g*(1+t1+t2):null;};
  const collect=()=>{const ends=[],grid=new Map();rows.forEach((r,i)=>{if(r.length<2||isClosed(r))return;for(const first of [true,false])if(loose(i,first)){const e=endOf(i,first);ends.push(e);const k=key(e.p[0],e.p[1]);let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(e);}});return {ends,grid};};
- const partners=(e,grid,gap)=>{const out=[],kx=Math.floor(e.p[0]/C),kz=Math.floor(e.p[1]/C),n=Math.ceil(gap/C);for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)for(const f of grid.get((kx+i)+','+(kz+j))||[]){if(f===e||f.i===e.i)continue;const s=meet(e,f,gap);if(s!==null)out.push([s,f]);}return out;};
+ // An end that curls (a hook: its last piece turned J.hook and more from the way the row came, within J.back[0]) may be
+ // cut back to where the row still ran true: an end is tried both ways, and the pair that meets with the least gap and
+ // turning wins.
+ const along=(r,first,back)=>{let run=0;const n=r.length;for(let s=0;s<n-1;s++){const a=first?r[s]:r[n-1-s],b=first?r[s+1]:r[n-2-s],l=dist(a,b);if(run+l>=back){const t=(back-run)/l;return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];}run+=l;}return first?r[n-1]:r[0];};
+ const unhook=e=>{const r=rows[e.i],n=r.length,len=lengthOf(r);if(n<4||len<J.back[0]+3)return 0;const p1=along(r,e.first,J.back[0]),p2=along(r,e.first,Math.min(J.back[1],len-.5)),tx=p1[0]-p2[0],tz=p1[1]-p2[1];let run=0,cut=0;
+  for(let s=0;s<n-2;s++){const a=e.first?r[s]:r[n-1-s],b=e.first?r[s+1]:r[n-2-s];if(turnBetween(a[0]-b[0],a[1]-b[1],tx,tz)<J.hook)break;run+=dist(a,b);if(run>J.back[0])break;cut=s+1;}return cut;};
+ const ways=e=>{if(e.ways)return e.ways;const n=unhook(e);e.ways=[e];if(n){const r=rows[e.i],kept=e.first?r.slice(n):r.slice(0,r.length-n),p=e.first?kept[0]:kept[kept.length-1],q=e.first?kept[1]:kept[kept.length-2];e.ways.push({i:e.i,first:e.first,p,d:[p[0]-q[0],p[1]-q[1]],drop:n});}return e.ways;};
+ const meeting=(e,f,gap)=>{let best=null;for(const a of ways(e))for(const b of ways(f)){const s=meet(a,b,a.drop||b.drop?gap+J.hooked:gap);if(s!==null&&(!best||s<best[0]))best=[s,a,b];}return best;};
+ const partners=(e,grid,gap)=>{const out=[],kx=Math.floor(e.p[0]/C),kz=Math.floor(e.p[1]/C),n=Math.ceil((gap+J.hooked)/C);for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)for(const f of grid.get((kx+i)+','+(kz+j))||[]){if(f===e||f.i===e.i)continue;const m=meeting(e,f,gap);if(m)out.push([m[0],f,m[1],m[2]]);}return out;};
  // 1. stubs: a short last piece after a sharp turn, its end meeting nothing
  {const {ends,grid}=collect(),cuts=[];for(const e of ends){if(partners(e,grid,J.gap).length)continue;const r=rows[e.i],n=r.length;if(n<3)continue;let run=0,cut=-1;
    for(let s=1;s<n-1;s++){const a=e.first?r[s-1]:r[n-s],b=e.first?r[s]:r[n-1-s],c=e.first?r[s+1]:r[n-2-s];run+=dist(a,b);if(run>J.stub)break;if(turnBetween(a[0]-b[0],a[1]-b[1],b[0]-c[0],b[1]-c[1])>=J.sharp){cut=s;break;}}
@@ -44,22 +57,30 @@ export function joinKerbPoints(rows,J=JOIN){
    cuts.push([e.i,e.first,cut]);}
   for(const [i,first,n] of cuts){const r=rows[i];if(r.length-n<2)continue;rows[i]=first?r.slice(n):r.slice(0,r.length-n);cut.push([origin[i],first?1:0,n]);trimmed++;}if(cuts.length)nearSide=sides(rows);}
  // 2. ends that meet, the best pair first
- const {ends,grid}=collect(),pairs=[];for(const e of ends)for(const [s,f] of partners(e,grid,J.gap))if(e.i<f.i)pairs.push([s,e,f]);pairs.sort((a,b)=>a[0]-b[0]);
+ const {ends,grid}=collect(),pairs=[];for(const e of ends)for(const [s,f,a,b] of partners(e,grid,J.gap))if(e.i<f.i)pairs.push([s,e,f,a,b]);pairs.sort((a,b)=>a[0]-b[0]);
  const used=new Set(),link=new Map(),id=e=>e.i+(e.first?'a':'b');let joined=0;
- for(const [,e,f] of pairs){if(used.has(id(e))||used.has(id(f)))continue;used.add(id(e));used.add(id(f));link.set(id(e),f);link.set(id(f),e);add.push([e.p,f.p]);joined++;}
+ // Between the ends: a straight piece where they nearly line up, else a curve that leaves each end the way its row
+ // runs, so a corner is rounded and not cut across. (Aimed at the point where the two rows' lines cross it fell back
+ // to a straight piece wherever they cross behind an end: a 48 degree corner in the test's bend.)
+ const bridge=(e,f)=>{const g=dist(e.p,f.p),v=[f.p[0]-e.p[0],f.p[1]-e.p[1]],t1=turnBetween(e.d[0],e.d[1],v[0],v[1]),t2=turnBetween(f.d[0],f.d[1],-v[0],-v[1]);if(g<.6||t1+t2<J.straight)return [e.p,f.p];
+  const d1=Math.hypot(e.d[0],e.d[1])||1,d2=Math.hypot(f.d[0],f.d[1])||1,k=g/3,p1=[e.p[0]+e.d[0]/d1*k,e.p[1]+e.d[1]/d1*k],p2=[f.p[0]+f.d[0]/d2*k,f.p[1]+f.d[1]/d2*k],out=[]; // a cubic: a third of the gap straight on from either end
+  for(let n=0;n<=J.curve;n++){const u=n/J.curve,w=1-u,a=w*w*w,b=3*w*w*u,c=3*w*u*u,d=u*u*u;out.push([a*e.p[0]+b*p1[0]+c*p2[0]+d*f.p[0],a*e.p[1]+b*p1[1]+c*p2[1]+d*f.p[1]]);}return out;};
+ let passed=0;for(const [,e,f,a,b] of pairs){if(used.has(id(e))||used.has(id(f)))continue;const via=bridge(a,b);if(through&&through(via)){passed++;continue;}used.add(id(e));used.add(id(f));
+  for(const [x,w] of [[e,a],[f,b]]){if(!w.drop)continue;const r=rows[x.i];rows[x.i]=x.first?r.slice(w.drop):r.slice(0,r.length-w.drop);x.p=w.p;x.d=w.d;cut.push([origin[x.i],x.first?1:0,w.drop]);trimmed++;} // the hook goes
+link.set(id(e),{end:f,via});link.set(id(f),{end:e,via:[...via].reverse()});add.push(via);joined++;}
  // chains of rows through their linked ends
  const done=new Set(),out=[];let closed=0;
- const walk=(i,fromFirst)=>{const pts=[];let cur=i,first=fromFirst;for(;;){done.add(cur);const r=rows[cur],seq=first?r:[...r].reverse();pts.push(...seq);const next=link.get(cur+(first?'b':'a'));if(!next)return {pts,ring:false};if(next.i===i)return {pts,ring:true};cur=next.i;first=next.first;}};
+ const walk=(i,fromFirst)=>{const pts=[];let cur=i,first=fromFirst;for(;;){done.add(cur);const r=rows[cur],seq=first?r:[...r].reverse();pts.push(...seq);const l=link.get(cur+(first?'b':'a'));if(!l)return {pts,ring:false};pts.push(...l.via.slice(1,-1));const next=l.end;if(next.i===i)return {pts,ring:true};cur=next.i;first=next.first;}};
  for(let i=0;i<rows.length;i++){if(done.has(i))continue;if(link.has(i+'a')){ // not a chain's beginning unless the chain is a ring: find the beginning
-   let cur=i,first=true,start=null;const seen=new Set();for(;;){const prev=link.get(cur+(first?'a':'b'));if(!prev){start=[cur,first];break;}if(seen.has(prev.i)||prev.i===i){start=[i,true];break;}seen.add(prev.i);cur=prev.i;first=!prev.first;}
+   let cur=i,first=true,start=null;const seen=new Set();for(;;){const prev=link.get(cur+(first?'a':'b'))?.end;if(!prev){start=[cur,first];break;}if(seen.has(prev.i)||prev.i===i){start=[i,true];break;}seen.add(prev.i);cur=prev.i;first=!prev.first;}
    const w=walk(start[0],start[1]);if(w.ring){w.pts.push([...w.pts[0]]);closed++;}out.push(w.pts);}
   else{const w=walk(i,true);out.push(w.pts);}}
  // a row's own ends close by: a ring
- for(const r of out){if(r.length<4||isClosed(r))continue;const g=dist(r[0],r[r.length-1]);if(g<=J.ring&&lengthOf(r)>=Math.max(J.least,4*g)){const a={p:r[0],d:[r[0][0]-r[1][0],r[0][1]-r[1][1]]},b={p:r[r.length-1],d:[r[r.length-1][0]-r[r.length-2][0],r[r.length-1][1]-r[r.length-2][1]]};if(meet(a,b,J.ring)!==null){add.push([r[r.length-1],r[0]]);r.push([...r[0]]);closed++;}}}
+ for(const r of out){if(r.length<4||isClosed(r))continue;const g=dist(r[0],r[r.length-1]);if(g<=J.ring&&lengthOf(r)>=Math.max(J.least,4*g)){const a={p:r[0],d:[r[0][0]-r[1][0],r[0][1]-r[1][1]]},b={p:r[r.length-1],d:[r[r.length-1][0]-r[r.length-2][0],r[r.length-1][1]-r[r.length-2][1]]};if(meet(a,b,J.ring)!==null){if(through&&through([r[r.length-1],r[0]])){passed++;continue;}add.push([r[r.length-1],r[0]]);r.push([...r[0]]);closed++;}}}
  // 3. an end that points at another row's side runs on to it
  let reached=0;{const all=out,side=sides(all);
-  all.forEach((r,i)=>{if(isClosed(r))return;for(const first of [true,false]){const p=first?r[0]:r[r.length-1],q=first?r[1]:r[r.length-2],hit=side(p,i,J.gap);if(!hit||hit.d<=J.touch)continue;if(turnBetween(p[0]-q[0],p[1]-q[1],hit.q[0]-p[0],hit.q[1]-p[1])>J.turn)continue;add.push([p,hit.q]);if(first)r.unshift(hit.q);else r.push(hit.q);reached++;}});}
- return {rows:out,joined,closed,reached,trimmed,patch:{cut,add:add.filter(([a,b])=>dist(a,b)>.02).map(packRow)}};
+  all.forEach((r,i)=>{if(isClosed(r))return;for(const first of [true,false]){const p=first?r[0]:r[r.length-1],q=first?r[1]:r[r.length-2],hit=side(p,i,J.gap);if(!hit||hit.d<=J.touch)continue;if(turnBetween(p[0]-q[0],p[1]-q[1],hit.q[0]-p[0],hit.q[1]-p[1])>J.turn)continue;if(through&&through([p,hit.q])){passed++;continue;}add.push([p,hit.q]);if(first)r.unshift(hit.q);else r.push(hit.q);reached++;}});}
+ return {rows:out,joined,closed,reached,trimmed,passed,patch:{cut,add:add.filter(([a,b])=>dist(a,b)>.02).map(packRow)}};
 }
 // The same result without the search, for the game's start (the search takes seconds over 19,400 rows): the rows as they
 // are in the city pack with the stubs' points dropped and the joining pieces as short rows of their own. The stones are
@@ -70,5 +91,18 @@ export function applyKerbJoins(packed,file){
  for(const [i,first,n] of file.cut||[]){const r=rows[i];if(!r||r.length/2-n<2)continue;if(!first){rows[i]=r.slice(0,r.length-2*n);continue;}let x=0,z=0;for(let k=0;k<=n;k++){x+=r[2*k];z+=r[2*k+1];}rows[i]=[x,z,...r.slice(2*n+2)];}
  return rows.concat(file.add||[]);
 }
+// Rows whose ends lie on the same point (to the centimetre), two at a point, strung into one row; a row that comes back
+// to its beginning is a ring. For what needs whole rows from the short way's pieces (scripts/kerb-pads.mjs: a closed row
+// holds an island). rows: lists of [x,z]. -> lists of [x,z]
+export function chainRows(rows){
+ const k=p=>Math.round(p[0]*100)+','+Math.round(p[1]*100),at=new Map();rows=rows.filter(r=>r.length>1);
+ rows.forEach((r,i)=>{if(k(r[0])===k(r[r.length-1]))return;for(const first of [true,false]){const key=k(first?r[0]:r[r.length-1]);let l=at.get(key);if(!l)at.set(key,l=[]);l.push([i,first]);}});
+ const next=(i,first)=>{const l=at.get(k(first?rows[i][0]:rows[i][rows[i].length-1]));if(!l||l.length!==2)return null;const o=l[0][0]===i&&l[0][1]===first?l[1]:l[0];return o[0]===i?null:o;},done=new Set(),out=[];
+ for(let i=0;i<rows.length;i++){if(done.has(i))continue;if(k(rows[i][0])===k(rows[i][rows[i].length-1])){done.add(i);out.push(rows[i]);continue;}
+  let cur=i,first=true;const seen=new Set([i]);for(;;){const o=next(cur,first);if(!o||seen.has(o[0]))break;seen.add(o[0]);cur=o[0];first=!o[1];} // back to the chain's beginning (or once round a ring)
+  const pts=[];let c=cur,fwd=first;for(;;){done.add(c);const r=fwd?rows[c]:[...rows[c]].reverse();pts.push(...(pts.length?r.slice(1):r));const o=next(c,!fwd);if(!o||done.has(o[0])){if(o&&o[0]===cur&&pts.length>2)pts.push([...pts[0]]);break;}c=o[0];fwd=o[1];}
+  out.push(pts);}
+ return out;
+}
 // The city pack's rows (centimetres, packed) in and out.
-export function joinKerbRows(packed,J=JOIN){const r=joinKerbPoints(packed.map(unpackRow),J);return {...r,rows:r.rows.map(packRow)};}
+export function joinKerbRows(packed,J=JOIN,opts={}){const r=joinKerbPoints(packed.map(unpackRow),J,opts);return {...r,rows:r.rows.map(packRow)};}
