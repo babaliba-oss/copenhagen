@@ -118,7 +118,7 @@ python3 scripts/kk-kerbs.py <kk data dir>/wfs copenhagen     # last, today only,
 python3 scripts/kerb-fit.py <kk data dir>/wfs copenhagen     # the carriageways cut back where they run on past a kerb (below)
 node scripts/stone-strips.mjs copenhagen --write      # after kerb-fit and anything that rewrites the 6.8 cm strips: asphalt-coloured
                                                     # strips that show in a street of setts take the stone's colour (review round 12 below)
-node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving, a kerbed pad gets an island
+node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
 node scripts/road-walls.mjs copenhagen
 python3 scripts/kk-shelters.py <kk data dir>/wfs copenhagen && python3 scripts/kk-water-toilets.py <kk data dir>/wfs copenhagen
@@ -471,6 +471,43 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Review round 16 (2026-12-25): the dark band behind the kerb stones.**
+- **Carriageway that runs on past a kerb row is parted along the row** (scripts/kerb-pads.mjs `partAlong` and the
+  parting pass). Round 14 turned whole triangles only and left 2,035 pieces (1,295 m2): the carriageway's own large
+  triangles run on 0.3 to 0.7 m past the kerb row, a dark band behind the kerb stones (round the paved square at
+  -1065,-1641, inside the kerb ring on the quay at 354,1501). A carriageway triangle that shows in a piece and also in
+  driven road or under the row is parted along the kerb segments that touch the piece, their neighbours in the row,
+  and across at the end of a row that ends there. The parts take the triangle's place with its height and colour
+  (every tile triangle has one of each: checked over all 1,916,144), so nothing changes to the eye until the parts
+  behind the row are turned.
+- **What counts as reached changed**: the fill from the lanes passes only through openings of three cells (0.75 m).
+  A sliver behind a row that ends was "reached" through its open end and stayed. A sliver (nowhere three cells wide)
+  now counts at any length when paving lies along 30% and more of its edge; with kerb on both sides it is the tip of a
+  taper or a kerbed strip and stays.
+- **A triangle may show in several pieces and in crumbs** under 0.3 m2 (the raster breaks a 0.2 m sliver into bits):
+  it takes what the piece it shows most in becomes.
+- **Only asphalt is turned** (the tiles' red under 0.35, as the ground shader tells asphalt from setts). The first
+  full run would have turned strips of setts along the kerb into slabs (-414,542 by a cycle track, 1237,1607): the
+  sett strip along the kerb belongs to a Copenhagen pavement. 167 pieces (441 m2) fell out with this rule.
+- **The triangles beside a parted one are parted too** (`mend`). A part's new corner lies inside an edge its
+  neighbour still has whole (a T-junction), and the seam showed as a pale hairline: along the road's middle line at
+  -1065,-1641 in the first after picture. Every triangle in the nine tiles round with such a corner within 2 mm of
+  one of its edges is parted at it, from the corner to its far corner.
+- Written until it turns 0 (three runs: 9,639 triangles, 59, 0): 4,840 m2 of triangles in 338 tiles; 4,226 triangles
+  parted and 15,165 more made by the mending in the first run; of its 4,830 m2, 3,290 became slabs at 4.5 cm, 779
+  cycle track, 372 slabs at 5 cm, 318 island, 57 pavement, 13 gravel. The area is larger than the pieces' 3,273 m2: a
+  triangle's parts under a pavement or an island go with it, unseen. Tiles: 1,916,144 to 1,961,298 triangles (after the setts below), 22.41
+  to 22.87 MB. **Left: 338 pieces, 289 m2**, mostly where no kerb segment lies between the piece and the road its
+  triangle runs into (a wedge between a row and the carriageway's edge that widens into a side road, 727,-863: half
+  of it turned; the asphalt outside the kerb ring on the quay at 354,1501).
+- **Round 14's setts are back.** It turned whole triangles whatever their surface: 287 of its 3,118 (117 m2 of 936,
+  in 28 tiles) were setts or stone flags, a sett pad across the verge at -272,-1507 among them. They have the height
+  and colour again that the tiles of f5b5402 give them (matched by their corners; none had been parted since). The
+  kerb script then turned 4 triangles more beside them and nothing after that. 340 tiles differ from the last push.
+- tests/kerb-pads.test.mjs: `partAlong`; a road that runs 0.6 m past a kerb row that ends (behind the row paving, past
+  its end road, setts on top as they were, no corner left inside a neighbour's edge, a rerun changes nothing); `mend`;
+  the synthetic scene compares what lies on top at a grid of 18,600 points before and after; Copenhagen: within 12 m of -1065,-1641 asphalt lies on one side of the kerb only.
 
 **Review round 15 (2026-12-25): blank gables, a way into the pavilions, riders in a row.**
 - **One wall, one face** (building-detail.js `analyseBuilding`). Wall triangles are sorted into faces by bins of their
