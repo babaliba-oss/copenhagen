@@ -34,7 +34,7 @@ test('Copenhagen: the file, and the game reads it',()=>{
  assert.ok(close<f.posts.length*.02,close+' posts within 1.2 m of another: no forest of posts on one spot');
  {const near=f.posts.filter(([x,z])=>Math.hypot(x+270,z+402)<6);assert.ok(near.length<=2,near.length+' posts on the metro island at Nørreport, where four stood');}
  const main=fs.readFileSync('src/main.js','utf8'),furn=fs.readFileSync('src/main-furniture.js','utf8'),life=fs.readFileSync('src/street-life.js','utf8');
- assert.match(main,/data\.signalPosts=\(await json\(dataUrl\('signal-posts\.json'\)\)\.catch\(\(\)=>null\)\)\?\.posts\|\|null;/);assert.match(main,/bikeSignals:city\.id==='copenhagen',signalPosts:data\.signalPosts,/);
+ assert.match(main,/data\.signalPosts=\(await json\(dataUrl\('signal-posts\.json'\)\)\.catch\(\(\)=>null\)\)\?\.posts\|\|null;/);assert.match(main,/bikeSignals:city\.id==='copenhagen',signalPosts:data\.signalPosts,/);assert.match(main,/'annexes\.json','signal-posts\.json'[,\]]/,'fetched ahead with the other era\'s files');
  assert.match(furn,/if\(data\.signalPosts\?\.length\)\{const n=mapped\.items\.length;mapped\.items=mapped\.items\.filter\(it=>it\.k!=='traffic-light'&&it\.k!=='crossing-light'\);/,'the photographs\' signal heads are left out where the rule\'s posts are there');
  assert.match(life,/if\(bikeSignals\)\{signalPosts\.add\(bikeHousing/,'a small head for the cycle track on each post');assert.match(life,/growLamps\(signalObjects\.length\*\(bikeSignals\?6:3\)\)/);assert.match(life,/if\(setPosts\?\.length\)\{if\(initial\)\{/);
 });

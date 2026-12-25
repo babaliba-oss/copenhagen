@@ -41,7 +41,7 @@ test('the game paints the pieces at boot',()=>{
  assert.match(src,/const from=new Map\(\);for\(const \[k,o\] of Object\.entries\(ax\.paint\)\)\{const q=at\.get\(o\);if\(q\?\.color\)from\.set\(k,\[q\.color,q\.roofColor\]\);\}/,'the houses\' colours are read before any piece is painted');
  assert.match(src,/if\(!p\|\|p\.duplicate\)continue;p\.color=c;if\(r\)p\.roofColor=r;/);
  assert.ok(src.indexOf("dataUrl('annexes.json')")>src.indexOf("dataUrl('duplicates.json')"),'after the parts that are not drawn are marked');
- const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/'rails\.json','annexes\.json'\]/,'fetched ahead with the other era\'s files');
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/'rails\.json','annexes\.json'[,\]]/,'fetched ahead with the other era\'s files');
 });
 
 test('the numbered buildings of one campus stand in one wall colour',async()=>{
