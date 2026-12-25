@@ -472,6 +472,24 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
 
+**Review round 15 (2026-12-25): blank gables, a way into the pavilions, riders in a row.**
+- **One wall, one face** (building-detail.js `analyseBuilding`). Wall triangles are sorted into faces by bins of their
+  normal and their offset, then by plane. A wall whose triangles fall either side of a bin's edge came out as two
+  faces: the gable end of the park pavilion at 439,-611 is three triangles, one of them 4 cm off the others' plane,
+  and neither face was whole under the window in the middle of the wall, so the gable facing the street stood blank.
+  On a part with an estimated front a face now joins the largest face in the bins round its own whose plane all its
+  corners lie on (15 cm, normals within 1.8 degrees). Over every tenth part of the city: 51,870 faces before, 46,543
+  after, 148,233 windows before, 152,331 after. The measured fronts of Helsinki's named buildings are chosen face
+  by face and keep their faces.
+- **A one-storey front of 4 m and more gets a street door** (facade-renderer.js `createFacade`, `lone`): one for the
+  whole part, in the middle of its widest run of wall that takes the doorway whole, and the window row on the other
+  walls. It had windows and no way in (a front of two storeys and more has a door a wall; under 4 m the small front
+  has its own).
+- **Riders queue** (copenhagen/city-cyclists.js `held`, `GAP`). A rider stops for the player right ahead, and each
+  one behind stopped on the same spot: three and more on one point behind a standing car (-147,-510). A rider
+  standing on the line ahead, the same way round, now holds the next one 1.9 m behind it; they ride on when the first
+  does. The riders waiting at a dead end in sight queue the same way.
+
 **Review round 14 (2026-12-25): asphalt behind a kerb row, and tour boats that sailed over land.**
 - **Kerb rings in the road hold a paved island, and asphalt on the pavement side of a kerb is paving**
   (scripts/kerb-pads.mjs, new). A kerb row parts small pieces of carriageway from every lane. Two kinds, both seen in

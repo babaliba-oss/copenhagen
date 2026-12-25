@@ -77,3 +77,15 @@ test('a rider waits for a car across its way, for a while, and rides by a car be
  assert.ok(ride(50,90)>r.cruise-.01,'a queue beside its line does not hold it');
  cars[0]={x:4,z:-58,heading:Math.PI/2,edge:null,halfLength:2.2,halfWidth:1};assert.ok(ride(50,90)>r.cruise-.01,'a car that is not in the traffic (recycled) is nobody');
 });
+
+test('riders held up behind the player queue a bicycle\'s length apart, they do not stop on one spot; they ride on when the way is clear',()=>{
+ const g=prepareGraph({nodes:[[0,0],[0,-300]],edges:[{from:0,to:1,points:[[0,0],[0,-300]],lane:1.7,bikeKerb:40}]});
+ const sim=new CityCyclists(g,world,4,()=>.5),player={x:4,z:-80,heading:0};sim.visibilityTest=()=>true; // the player's car stands on the riders' line
+ sim.riders.forEach((r,i)=>Object.assign(r,{route:[g.edges[0]],leg:0,s:10+i*9,speed:r.cruise,link:null,wait:0,x:4,z:-(10+i*9)})); // four riders coming up the street, 9 m apart
+ for(let i=0;i<30*40;i++)sim.step(1/30,player);
+ const at=sim.riders.map(r=>r.s).sort((a,b)=>a-b),gaps=at.slice(1).map((s,i)=>s-at[i]);
+ assert.ok(sim.riders.every(r=>r.speed<.05),'all four stand');assert.ok(at[3]<80,`short of the car (${at[3].toFixed(1)})`);
+ assert.ok(gaps.every(d=>d>1.6&&d<2.6),`in a row, ${gaps.map(d=>d.toFixed(2))} m apart`); // 0, 0, 0 before: one spot
+ player.x=60;for(let i=0;i<30*12;i++)sim.step(1/30,player);
+ assert.ok(sim.riders.every(r=>r.speed>2),'the car gone, all four ride on');
+});

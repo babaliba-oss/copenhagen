@@ -180,6 +180,10 @@ export function createFacade(faces,spec){
   for(const F of walls)windows+=smallFront(F,G,B,spec,c,at?.F===F?at.s:null,tall);
   return {triangles:G.triangles+B.triangles,glass:G.finish(),relief:B.finish(),signs:null,windows};
  }
+ // A front of one storey, 4 m and more (a pavilion, a kiosk, a hall): one street door for the whole part, in the middle of
+ // its widest run of wall that takes the doorway whole. It had a window a wall and no way in (439,-611, 2026-12-25).
+ let lone=null;if(spec.storeys===1&&spec.estimated&&spec.ground?.type==='solid')for(const face of faces){if(Math.abs(face.normal.y)>.12)continue;const F=new FaceFrame(face);if(F.s1-F.s0<2.5||F.y1-F.y0<3.2)continue;
+  for(const [a,b] of runs(F,F.y0+1.2,[F.s0,F.s1])){if(b-a<3.1||lone&&b-a<=lone.w)continue;const s=(a+b)/2;if(F.rect(s-.95,s+.95,F.y0+.1,F.y0+2.95))lone={face,s,w:b-a};}}
  for(const face of faces){
   const F=new FaceFrame(face),width=F.s1-F.s0,height=F.y1-F.y0;
   if(width<2.5||height<2.4||Math.abs(face.normal.y)>.12)continue;
@@ -188,7 +192,7 @@ export function createFacade(faces,spec){
   // A differently clad base (granite, brick) over the lower storeys.
   if(c.lower){const top=bands[Math.min(bands.length-1,spec.lowerStoreys-1)].y1;for(const [a,b] of runs(F,F.y0+1,[F.s0,F.s1]))slab(F,B,(a+b)/2,(F.y0+top)/2,.0,b-a,top-F.y0,.02,c.lower);}
   for(const band of bands){
-   if(band.index===0&&spec.storeys>1&&spec.ground?.type==='solid'&&spec.estimated){
+   if(band.index===0&&(spec.storeys>1||lone?.face===face)&&spec.ground?.type==='solid'&&spec.estimated){
     // Estimated fronts: windows on the ground floor too, and a street door in the widest run.
     let best=null;for(const [a,b] of runs(F,band.y0+1.2,[F.s0,F.s1]))if(!best||b-a>best[1]-best[0])best=[a,b];
     // Off the middle by up to a fifth of the run, but its surround kept 0.6 m off either end: on a narrow front (a
@@ -197,7 +201,8 @@ export function createFacade(faces,spec){
     // the whole doorway (surround, cornice, step) on this wall: one tested at a single height hung off a corner or a bend
     // in the front, and the door stood turned against the wall beside it
     if(door!==null&&!F.rect(door-.95,door+.95,band.y0+.1,band.y0+2.95))door=null;
-    windows+=upperStorey(F,G,B,band,storeyStyle(spec,1,spec.storeys),c,door);
+    if(spec.storeys===1)door=lone.s; // the one door of a one-storey front, found above
+    windows+=upperStorey(F,G,B,band,storeyStyle(spec,spec.storeys>1?1:0,spec.storeys),c,door);
     if(door!==null){const s=door,y0=band.y0;doorAt=s;
      // Street door: stone surround, two panelled leaves set back in it, a glazed fanlight and a step.
      for(const dx of [-.74,.74])slab(F,B,s+dx,y0+1.4,0,.18,2.8,.14,c.surround);slab(F,B,s,y0+2.86,0,1.66,.16,.18,c.cornice);

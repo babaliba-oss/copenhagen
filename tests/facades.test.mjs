@@ -158,3 +158,24 @@ test('a window\'s surround carries no faces that cannot be seen',async()=>{
  assert.match(src,/for\(const dx of \[-1,1\]\)jamb\(F,B,s\+dx\*\(w\/2\+\.07\),sideY,0,\.14,sideH\+\.14,\.16,c\.surround\);\n   if\(!arch\)head\(/);
  assert.ok(typeof createFacade==='function'&&typeof FaceFrame==='function');
 });
+
+test('a wall whose triangles fall either side of a face bin\'s edge is one face on an estimated front; a stepped front and a measured part keep their faces',()=>{
+ // a gable end 4.5 m wide: the wall up to the eaves at z = 0.09, the gable's triangle 4 cm off it at z = 0.13 (d*5 rounds to 0 and to 1).
+ // Two faces, neither whole under a window in the middle: the pavilions at 439,-611 stood with a blank gable (2026-12-25).
+ const wall=[0,0,.09,0,0, 4.5,0,.09,1,0, 4.5,4,.09,1,1, 0,0,.09,0,0, 4.5,4,.09,1,1, 0,4,.09,0,1],gable=[0,4,.13,0,0, 4.5,4,.13,1,0, 2.25,5.5,.13,.5,1];
+ const array=new Float32Array([...wall,...gable]),p=extra=>({id:'kk-gable',bbox:[0,0,4.5,.2],height:5.5,start:0,count:9,texture:null,...extra});
+ assert.equal(analyseBuilding(array,p(),null).faces.length,2,'a measured part: the faces as the bins have them');
+ const joined=analyseBuilding(array,p({facade:{estimated:true}}),null).faces;assert.equal(joined.length,1,'an estimated front: one wall');
+ assert.equal(joined[0].triangles.length,3);assert.ok(Math.abs(joined[0].s1-joined[0].s0-4.5)<1e-6&&Math.abs(joined[0].y1-5.5)<1e-6);
+ const stepped=new Float32Array([...wall,...gable.map((v,i)=>i%5===2?.29:v)]);assert.equal(analyseBuilding(stepped,p({facade:{estimated:true}}),null).faces.length,2,'20 cm apart is two walls');
+});
+
+test('a one-storey front of 4 m and more gets one street door for the whole part and a window on each other wall',async()=>{
+ const {estimatedFacade}=await import('../src/facade-data.js');
+ const ring=[[0,0],[0,4.6],[4.6,4.6],[4.6,0],[0,0]],array=extrude(ring,4.6),p={id:'kk-pavilion',bbox:[0,0,4.6,4.6],height:4.6,start:0,count:30,texture:null,color:[.8,.78,.7],roofColor:[.5,.2,.15]};
+ p.facade=estimatedFacade(p);assert.equal(p.facade.storeys,1);assert.equal(p.facade.ground.type,'solid');
+ const faces=analyseBuilding(array,p,null).faces,walls=faces.filter(f=>Math.abs(f.normal.y)<=.12&&f.s1-f.s0>4);assert.equal(walls.length,4);
+ const r=createFacade(faces,p.facade);assert.equal(r.windows,3,'three walls with a window, the fourth with the door'); // 4 and no door before
+ const door=new THREE.Color(p.facade.door),col=r.relief.attributes.color;let leaves=0;for(let i=0;i<col.count;i++)if(Math.abs(col.getX(i)-door.r)<1e-4&&Math.abs(col.getY(i)-door.g)<1e-4&&Math.abs(col.getZ(i)-door.b)<1e-4)leaves++;
+ assert.ok(leaves>0,'a door leaf in the door\'s colour');
+});

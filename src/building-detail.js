@@ -78,6 +78,19 @@ export function analyseBuilding(array,part,pixels){
    if(!f){const h=Math.hypot(t.n.x,t.n.z),n=new THREE.Vector3(t.n.x/h,t.n.y,t.n.z/h);f={tint:face.tint,normal:n,d:n.x*t.v[0][0]+n.z*t.v[0][2],yRef:t.v[0][1],lean:t.n.y/h,triangles:[],samples:[],s0:Infinity,s1:-Infinity,y0:Infinity,y1:-Infinity,windows:[]};subs.push(f);}
    f.triangles.push(t);f.samples.push(...t.samples);}
   planar.push(...subs);}
+ // The keys' bins part one wall in two where its triangles' offsets (or normals) fall either side of a bin's edge: a gable
+ // end in three triangles, two of them 4 cm off the third's plane, came out as two faces, neither whole under a window,
+ // and the wall stood blank (the pavilions at 439,-611, 2026-12-25). A face joins the largest face in the bins round its
+ // own whose plane all its corners lie on (PLANE_TOLERANCE), smallest first. Only for a part with an estimated front (the
+ // city model's): the measured fronts of Helsinki's named buildings are chosen face by face as they were.
+ if(part.facade?.estimated){const bin=f=>[Math.round(f.normal.x*40),Math.round(f.normal.z*40),Math.round(f.d*5)],at=new Map(),tint=f=>f.tint?f.tint.join(','):'';
+  planar.forEach((f,i)=>{f.order=i;f.area=f.triangles.reduce((sum,t)=>sum+t.area,0);const k=bin(f).join(',');if(!at.has(k))at.set(k,[]);at.get(k).push(f);});
+  for(const f of [...planar].sort((p,q)=>p.area-q.area||q.order-p.order)){const [a,b,c]=bin(f);let into=null;
+   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++)for(const g of at.get((a+i)+','+(b+j)+','+(c+k))||[]){
+    if(g===f||g.gone||g.area<f.area||g.area===f.area&&g.order>f.order||tint(g)!==tint(f)||g.normal.x*f.normal.x+g.normal.z*f.normal.z<.9995||into&&g.area<=into.area)continue;
+    if(f.triangles.every(t=>t.v.every(v=>Math.abs(g.normal.x*v[0]+g.normal.z*v[2]+g.lean*(v[1]-g.yRef)-g.d)<PLANE_TOLERANCE)))into=g;}
+   if(into){into.triangles.push(...f.triangles);into.samples.push(...f.samples);into.area+=f.area;f.gone=true;}}
+  for(let i=planar.length-1;i>=0;i--){const f=planar[i];if(f.gone)planar.splice(i,1);else{delete f.order;delete f.area;}}}
  for(const face of planar){
   const n=face.normal;face.d=n.x*face.triangles[0].v[0][0]+n.z*face.triangles[0].v[0][2];
   for(const t of face.triangles){t.local=t.v.map(v=>[v[0]*n.z-v[2]*n.x,v[1]]);for(const p of t.local){face.s0=Math.min(face.s0,p[0]);face.s1=Math.max(face.s1,p[0]);face.y0=Math.min(face.y0,p[1]);face.y1=Math.max(face.y1,p[1]);}}

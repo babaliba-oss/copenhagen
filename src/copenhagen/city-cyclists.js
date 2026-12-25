@@ -27,7 +27,7 @@ const P4={x:0,z:0,heading:0}; // scratch point
 // A rider waits for a car across its way: the car's box, CAR_GROW wider and longer, holding the point 2 m or 4 m ahead on the
 // rider's line. They rode through the cars at every junction. After WAIT_MAX seconds it goes on regardless (a car left
 // standing on its line, a queue that does not move), and a rider beside a queue (ROOM) is not held: its line is clear.
-const CAR_GROW=.3,WAIT_MAX=5,LEFT_TURN=.7;
+const CAR_GROW=.3,WAIT_MAX=5,LEFT_TURN=.7,GAP=1.9; // GAP: a standing rider holds the next one this far behind it (a bicycle is 1.8 m)
 export function lineOffset(l,e,s){if(typeof l==='number')return l/10;const n=l.length-1,i=Math.max(0,Math.min(n-1,Math.floor(s/10))),a=i*10,b=i===n-1?e.length:a+10,t=Math.max(0,Math.min(1,(s-a)/((b-a)||1)));return (l[i]+(l[i+1]-l[i])*t)/10;}
 export const trackOffset=(e,s)=>lineOffset(e.bikeLine,e,s);
 const least=l=>typeof l==='number'?l:Math.min(...l);
@@ -142,6 +142,14 @@ export class CityCyclists{
    const hx=-Math.sin(c.heading),hz=-Math.cos(c.heading),f=dx*hx+dz*hz,l=dx*hz-dz*hx;if(f<(c.halfLength??2.2)+CAR_GROW&&f>-(c.halfLength??2.2)-CAR_GROW&&l<(c.halfWidth??1)+CAR_GROW&&l>-(c.halfWidth??1)-CAR_GROW)return true;}
   return false;
  }
+ // A rider standing on the line ahead, the same way round, holds this one GAP behind it (and its braking distance, at 5 m/s2).
+ // With the player's car standing on a cycle track the riders stopped one by one on the same spot, three and more deep
+ // (-147,-510, 2026-12-25); so did those waiting at a dead end in sight. They queue now, and ride on when the first does.
+ held(r){
+  const st=this._still;if(!st||!st.length)return false;const fx=-Math.sin(r.heading),fz=-Math.cos(r.heading),reach=GAP+r.speed*r.speed/10;
+  for(const o of st){if(o===r)continue;const dx=o.x-r.x,dz=o.z-r.z,f=dx*fx+dz*fz;if(f<=.05||f>reach||Math.abs(dx*fz-dz*fx)>.6||Math.cos(o.heading-r.heading)<.5||(o.deckY!=null)!==(r.deckY!=null))continue;return true;}
+  return false;
+ }
  // The speed a rider aims for: none while the player is right ahead, or (for WAIT_MAX seconds at most) a car is across its way.
  aim(r,dt,playerAhead,carAhead){
   if(carAhead&&r.wait<WAIT_MAX)r.wait+=dt;else if(!carAhead)r.wait=0;
@@ -151,6 +159,7 @@ export class CityCyclists{
  step(dt,player){
   if(!player)return;
   this._cars=this.cars?this.cars():null;
+  {const st=this._still??=[];st.length=0;for(const r of this.riders)if(r.route&&r.speed<.5&&!r.knockdown&&!r.playerTaken&&!r.link)st.push(r);} // the riders standing on their line now (held below)
   for(const r of this.riders){
    if(r.knockdown||r.playerTaken){r.speed=0;continue;}
    if(!r.route||hypot(r.x-player.x,r.z-player.z)>RANGE){if(!this.spawn(r,player)){r.x=r.z=1e6;r.deckY=null;continue;}}
@@ -165,7 +174,7 @@ export class CityCyclists{
     const ahead=routePoint(e,s4,this.across(e,s4),undefined,undefined,P4),blocked=hypot(ahead.x-player.x,ahead.z-player.z)<3&&(player.deckY!=null)===(r.deckY!=null); // the player under the deck (or on it, the rider below) is no one in the way
     let car=r.deckY==null&&this.carAt(ahead.x,ahead.z);
     if(!car&&r.deckY==null){const s2=Math.min(e.length,r.s+2),near=routePoint(e,s2,this.across(e,s2),undefined,undefined,P4);car=this.carAt(near.x,near.z);}
-    r.speed+=Math.max(-5*dt,Math.min(1.5*dt,this.aim(r,dt,blocked,car)-r.speed));
+    r.speed+=Math.max(-5*dt,Math.min(1.5*dt,this.aim(r,dt,blocked||this.held(r),car)-r.speed));
     r.s+=r.speed*dt;
     // Near the street's end: onto the curve to the next street's line (the route is extended first when it ends here in sight).
     const b=Math.min(LINK,e.length/2);
