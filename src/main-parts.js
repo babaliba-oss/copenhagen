@@ -39,9 +39,9 @@ export function shopParts(tiles,shops,{grow=2}={}){let n=0;
   if(own.length){p.shops=own;n++;}else delete p.shops;}
  return n;}
 export function markStations(tiles,file,buildings){
- if(!file)return 0;const hide=new Set(file.hide),off=new Set(file.off),skip=new Set(file.skip),gone=new Set(file.gone||[]);let n=0; // gone: a mapped part of a station that lies under the ground (neither drawn nor solid)
+ if(!file)return 0;const hide=new Set(file.hide),off=new Set(file.off),skip=new Set(file.skip),gone=new Set(file.gone||[]),open=new Set((file.pavilions||[]).filter(p=>p.kind==='kiosk').map(p=>p.id));let n=0; // gone: a mapped part of a station that lies under the ground (neither drawn nor solid)
  for(const t of tiles)for(const p of t.parts)if(hide.has(t.file+':'+p.start)){p.duplicate=true;p.replaced='station';n++;}
- for(const b of buildings){if(gone.has(b.id))b.station=b.gone=true;else if(skip.has(b.id))b.station=true;else if(b.kind==='model'){const m=/^model-(.+)-\d+$/.exec(b.id);if(m&&off.has(m[1]))b.station=b.gone=true;}}
+ for(const b of buildings){if(gone.has(b.id))b.station=b.gone=true;else if(skip.has(b.id)){b.station=true;if(open.has(b.id))b.gone=true;} /* a kiosk is walked into: its outline with the way in (station.js) is what is solid, not the mapped footprint ("I cannot enter this store", Daniel, 25 Dec 2026) */else if(b.kind==='model'){const m=/^model-(.+)-\d+$/.exec(b.id);if(m&&off.has(m[1]))b.station=b.gone=true;}}
  return n;
 }
 // pieces.json: "<tile file>:<start>" of a model-only part -> of the named part it is a piece of. -> parts repainted

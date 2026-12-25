@@ -92,3 +92,15 @@ test('conversations also work with standing people that have no pose or heading 
  assert.equal(chat.interact(p,[a],{enabled:true}).closed,true);
  assert.equal(Object.hasOwn(a,'pose'),false);assert.equal(Object.hasOwn(a,'heading'),false);
 });
+
+test('the voice is a natural one, and someone you talk to keeps the character they were',async ()=>{
+ const {voicePool,NOVELTY_VOICE}=await import('../src/conversation-voice.js'),fs=await import('node:fs');
+ const v=(name,lang='en-US')=>({name,lang,localService:true}),mac=[v('Albert'),v('Bad News'),v('Samantha'),v('Zarvox'),v('Daniel','en-GB'),v('Whisper'),v('Eddy (English (US))'),v('Sara','da-DK'),v('Trinoids')];
+ assert.deepEqual(voicePool(mac).map(q=>q.name),['Samantha','Daniel'],'no novelty voice, no old robotic one ("the voice is mega creepy robotic", Daniel, 25 Dec 2026)');
+ assert.deepEqual(voicePool([...mac,v('Ava (Premium)'),v('Zoe (Enhanced)')]).map(q=>q.name),['Ava (Premium)','Zoe (Enhanced)'],'a natural voice first');
+ assert.deepEqual(voicePool([v('Zarvox'),v('Bells')]).map(q=>q.name),['Zarvox','Bells'],'a machine with nothing else still speaks');assert.deepEqual(voicePool([v('Sara','da-DK')]).map(q=>q.name),['Sara']);
+ for(const name of ['Samantha','Daniel','Karen','Moira','Tessa','Alex','Google US English','Microsoft Aria Online (Natural)'])assert.ok(!NOVELTY_VOICE.test(name),name);
+ const crowd=fs.readFileSync('src/skinned-people.js','utf8'),talk=fs.readFileSync('src/people-interaction.js','utf8');
+ assert.equal(crowd.split('(a.conversation?!a.talkAsModel:a.pose)').length,3,'the rigged few and the baked crowd both keep drawing a walker in a conversation as the character');
+ assert.match(talk,/person\.talkAsModel=!person\.pose;[^\n]*\n\s*person\.conversation=true;person\.pose='chat'/);assert.match(talk,/SAVED_FIELDS=\[[^\]]*'talkAsModel'\]/,'and it is cleared when the talk ends');
+});

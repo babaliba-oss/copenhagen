@@ -172,7 +172,7 @@ export function createBakedCrowd(lib,{range=130,capacity=40,pick=a=>a.id??0,onWa
   update(dt,viewer,actors,looks=[],near=null){
    drawn.clear();people.begin(viewer);if(!viewer||!actors?.length){people.end();return drawn;}
    for(let i=0;i<actors.length;i++){const a=actors[i],look=looks[i]||{};
-    if(!a.edge||a.knockdown||a.conversation||a.playerTaken||a.pose||a.suitcase||a.running||look.accessory==='stroller'||near?.has(a))continue;
+    if(!a.edge||a.knockdown||a.playerTaken||(a.conversation?!a.talkAsModel:a.pose)||a.suitcase||a.running||look.accessory==='stroller'||near?.has(a))continue;
     const k=people.kindOf(a);if(!k)continue;
     const scale=(look.height||1.72)/k.height,speed=Math.abs(a.speed||0);let st=phase.get(a);if(!st){st={p:Math.random(),h:a.heading||0};phase.set(a,st);}
     const walking=speed>IDLE;if(walking)st.p=(st.p+dt*THREE.MathUtils.clamp(speed/(1.25*scale),.55,1.7)/k.D)%1;
@@ -206,7 +206,7 @@ export function createSkinnedCrowd(lib,{max=10,range=24,pick=a=>a.id??0,onWalker
   update(dt,viewer,actors,looks=[]){
    drawn.clear();if(!viewer||!actors?.length){for(const [a,s] of slots)release(a,s);return drawn;}
    order.length=0;
-   for(let i=0;i<actors.length;i++){const a=actors[i];if(!a.edge||a.knockdown||a.conversation||a.playerTaken||a.pose||a.suitcase||looks[i]?.accessory==='stroller')continue; /* a pose (phone, chat, bike...), a suitcase or a pram: the procedural figure draws it */const d=hypot(a.x-viewer.x,a.z-viewer.z);if(d<range)order.push([d,i]);}
+   for(let i=0;i<actors.length;i++){const a=actors[i];if(!a.edge||a.knockdown||a.playerTaken||(a.conversation?!a.talkAsModel:a.pose)||a.suitcase||looks[i]?.accessory==='stroller')continue; /* a pose (phone, chat, bike...), a suitcase or a pram: the procedural figure draws it; someone you talk to stays the character they were */const d=hypot(a.x-viewer.x,a.z-viewer.z);if(d<range)order.push([d,i]);}
    order.sort((p,q)=>p[0]-q[0]);if(order.length>max)order.length=max;
    const keep=new Set(order.map(([,i])=>actors[i]));
    for(const [a,s] of slots)if(!keep.has(a))release(a,s);

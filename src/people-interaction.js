@@ -10,7 +10,7 @@ export const CONVERSATION_DISTANCE=4;
 export const CONVERSATION_TIMEOUT=65;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const finitePosition=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z);
-const SAVED_FIELDS=['pose','heading','expression','speaking','mouthOpen','conversation'];
+const SAVED_FIELDS=['pose','heading','expression','speaking','mouthOpen','conversation','talkAsModel'];
 
 function availablePerson(p,world){
  if(!finitePosition(p)||(p.walking===false&&!p.talkable)||(p.edge===null&&!p.talkable)||p.knocked||p.knockdown||p.reaction||p.running||p.hidden||p.playerTaken||p.visible===false)return false;
@@ -111,6 +111,7 @@ export class PeopleInteraction {
   const character=characterFor(person,this.cityContext()),dialogue=beginDialogue(person,memory,this.cityContext());
   const saved=SAVED_FIELDS.map(key=>({key,owned:Object.hasOwn(person,key),value:person[key]}));
   this.session={person,saved,memory,character,idle:0,history:[],...dialogue};
+  person.talkAsModel=!person.pose; // drawn as a character model until now (no pose of its own): it stays that character while you talk (skinned-people.js; "people change avatars when you speak with them", Daniel, 25 Dec 2026)
   person.conversation=true;person.pose='chat';person.speed=0;
   person.heading=Math.atan2(person.x-player.x,person.z-player.z);
   this.nearby=null;

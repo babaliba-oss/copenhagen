@@ -558,6 +558,35 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   first version built on it left 195 junctions with no light and was not shipped). street-life.js builds them
   (`signalPosts`): the cars' head and, lower on the same post, a small head for the cycle track over a blue plate
   (`bikeSignals`, `BIKE_HEAD`), both showing the approach's own phase. No separate walk signals.
+- **What Daniel found on foot at Nørreport** (25 Dec, nine pictures):
+    - "you extended the checkered patters on the street": at Frederiksborggade's mouth the kerb between plaza and
+      cycle track stops, the city's ground has the track there as paving level with the plaza, and the plaza's dark
+      slabs and pale lines ran out over it to the carriageway. `plazaOf` carries the kerb's line straight across a
+      mouth (`PLAZA.street`, `mouth`); paving beyond it is cycle track again (`onStreet`, `PLAZA.track`). The three
+      tiles were taken back to their state before the plaza paint (875f592a) and the ground steps run again: 236
+      lines, 133 m2 less plaza. A piece of carriageway with cycle track in it is never an orphan.
+    - "I cannot enter this store": a kiosk's mapped footprint stayed solid under the outline with the way in.
+      `markStations` marks kiosks `gone` (not solid as a house); station.js's ring with its slot is what stops feet.
+    - "not a block of concrete", then his photograph of the stair: "this goes down lower btw". A way down is drawn
+      as it is at Nørreport: some five metres (`WELL.deep` 5.1, up to 30 steps) in two flights with a landing
+      between, a dark strip along each tread's nose (looking down a flight only the treads show: it read as a ramp),
+      walls of dark stone under a pale band, square warm lamps let into them along the steps, two handrails on each
+      wall and a double one down the middle, a tactile strip at each landing, and the way on a dark opening under a
+      pale wall with a floor running on, lamps in its ceiling and a lit sign (TOG under a roof, METRO at the metro).
+      Past the opening the ground carries on over it (`lid`). To look into, not to walk. The bicycle beds are 28 cm
+      deep over 2.2 m now (40 cm over 3 m: from across the plaza the rim hid the wheels, "the bikes sync into the
+      ground").
+    - "people change avatars when you speak with them": a walker drawn as a character model went over to the plain
+      figure for the talk. `talkAsModel` (people-interaction.js) keeps the rigged few and the baked crowd
+      (skinned-people.js) drawing them. "the voice is mega creepy robotic": a Mac lists its novelty voices (Zarvox,
+      Trinoids, Bad News, Whisper) and old robotic ones as installed English voices; conversation-voice.js
+      `voicePool` leaves them out and takes a voice marked natural first.
+- **Frederiksborggade's middle is the metro's** (25 Dec; Daniel: "there are 2 buildings from the metro. One
+  elevator and the stairs"). The game drew a small stair where a low box of concrete stands, and a bare island
+  behind it. From the street views and GeoDanmark's orthophoto (docs/places/norreport.md): the box, the glass lift
+  that was there, the stair's mouth open between concrete walls going down toward the north-west, a hall 43 m long
+  (the same walls carrying a ridged glass roof on steel ribs; stations.json `halls`, solid), and a second glass lift
+  by Linnésgade (a pavilion given by its outline). `survey.metro` in scripts/station-structures.mjs.
 - **Shops in house fronts** (25 Dec; Daniel at Nørreport: "also the shops there, like in real life... mcdonalds, 365.
   Just change the names. And we can have people going inside, eating, doing groceries"). `scripts/shops.mjs` holds
   the shops that were looked up in the street (docs/places/<place>.md), each as two points along a named house's

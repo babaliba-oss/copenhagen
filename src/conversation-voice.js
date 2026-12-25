@@ -1,10 +1,15 @@
 // Browser-provided, installed voices only. Captions remain the authoritative
 // dialogue; an unavailable engine or voice never prevents an interaction.
+// A Mac lists its novelty voices (Zarvox, Trinoids, Bad News, Whisper, Bells...) and its old robotic ones as installed
+// English voices, and people spoke as one of them ("the voice is mega creepy robotic", Daniel, 25 Dec 2026). They are
+// left out, and a voice marked as a natural one is taken first.
+export const NOVELTY_VOICE=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|junior|kathy|organ|pipe organ|princess|ralph|superstar|trinoids|whisper|wobble|zarvox|fred|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i,NATURAL_VOICE=/premium|enhanced|natural|neural|siri/i;
+export function voicePool(list){const english=list.filter(v=>/^en(?:-|_)/i.test(v.lang)||v.lang==='en'),sane=english.filter(v=>!NOVELTY_VOICE.test(v.name||'')),best=sane.filter(v=>NATURAL_VOICE.test(v.name||''));return best.length?best:sane.length?sane:english.length?english:list;}
 export function createConversationVoice({synthesis=globalThis.speechSynthesis,Utterance=globalThis.SpeechSynthesisUtterance,enabled=true}={}){
  let active=null,pending=null,serial=0,disposed=false,speaking=false,failed=false;
  const supported=!!synthesis&&typeof synthesis.speak==='function'&&typeof Utterance==='function';
  const voices=()=>{try{return supported?(synthesis.getVoices?.()||[]).filter(v=>v.localService===true):[];}catch{return [];}};
- const selectVoice=seed=>{const list=voices(),english=list.filter(v=>/^en(?:-|_)/i.test(v.lang)||v.lang==='en'),pool=english.length?english:list;return pool.length?pool[Math.abs(seed||0)%pool.length]:null;};
+ const selectVoice=seed=>{const pool=voicePool(voices());return pool.length?pool[Math.abs(seed||0)%pool.length]:null;};
  function stop(){
   serial++;const owned=!!active||!!pending;pending=null;active=null;speaking=false;
   if(owned&&supported)try{synthesis.cancel();}catch{/* Text still works. */}

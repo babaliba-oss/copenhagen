@@ -25,6 +25,12 @@ pages, GeoDanmark's spring orthophoto of 2026.
 The roofs' undersides are pale board-marked concrete, their tops planted (sedum), the big one with solar panels and
 round skylights. The name stands in red letters on the big roof's edge.
 
+**The stairs** (Daniel's photograph, 25 Dec): about five metres down; pale granite steps with a dark strip at each
+nose; a landing with a dark tactile strip; walls of dark grey stone under a pale band, with square warm lamps let into
+them in a row that follows the steps; two steel handrails on each wall and a double one on posts down the middle; glass
+on a pale coping round the opening; the way on is a wide dark opening under a pale wall. In the game: as described, on
+the opening's long sides steel bars or a low wall as surveyed.
+
 ## Round the roofs
 
 - Eleven ventilation towers of frosted glass, about 10 m, some with round timber benches at their foot.
