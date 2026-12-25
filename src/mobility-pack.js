@@ -66,7 +66,9 @@ export function shopSpurs(walks,doors,{reach=16}={}){let n=0;if(!walks?.nodes||!
   for(let i=0;i<walks.nodes.length;i++){const q=walks.nodes[i],dx=q[0]-d.out[0],dz=q[1]-d.out[1],dist=Math.hypot(dx,dz);if(dist<bd&&dist>1.5&&dx*fx+dz*fz>0){bd=dist;best=i;}}
   if(best<0)continue;const a=walks.nodes[best],k=walks.nodes.length;walks.nodes.push([d.in[0],d.in[1]]);
   const pts=[[a[0],a[1]],[d.out[0],d.out[1]],[d.in[0],d.in[1]]],length=+(Math.hypot(pts[1][0]-pts[0][0],pts[1][1]-pts[0][1])+Math.hypot(pts[2][0]-pts[1][0],pts[2][1]-pts[1][1])).toFixed(2);
-  walks.edges.push({from:best,to:k,points:pts,length,lane:0,crossing:false,signal:-1,shop:'in'},{from:k,to:best,points:pts.map(q=>[q[0],q[1]]).reverse(),length,lane:0,crossing:false,signal:-1,shop:'out'});n++;}
+  const into={from:best,to:k,points:pts,length,lane:0,crossing:false,signal:-1,shop:'in'},back={from:k,to:best,points:pts.map(q=>[q[0],q[1]]).reverse(),length,lane:0,crossing:false,signal:-1,shop:'out'};
+  if(d.wall)into.through=back.through=true; // a shop in a house front: the way passes the wall, which hides whoever is inside (copenhagen/shops.js)
+  walks.edges.push(into,back);n++;}
  return n;}
 export function dropWalksThroughBuildings(walks,houses,{clearance=.5,run=1,ends=.75,res=.5}={}){
  const polys=(houses||[]).filter(h=>h?.rings?.[0]?.length>2);if(!walks?.edges?.length||!polys.length)return 0;

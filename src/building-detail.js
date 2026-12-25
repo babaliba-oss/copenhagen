@@ -237,7 +237,7 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
  const hexArr=a=>'#'+a.map(v=>Math.round(Math.max(0,Math.min(1,v))*255).toString(16).padStart(2,'0')).join('');
  let plain=[...tint(trim,part.ratu===324?'#927e60':'#d6d1c4'),...tint(ridges,'#606869'),...tint(chimneys,'#8b4b3c'),...(dormerWalls.length?[...tint(dormerWalls,hexArr((part.roofColor||[.3,.3,.3]).map(v=>v*1.08+.03))),...tint(dormerRoofs,hexArr((part.roofColor||[.3,.3,.3]).map(v=>v*.82))),...tint(dormerFrames,'#e9e5da')]:[])];
  let glass=[...tint(glazing,'#263e4d'),...tint(dormerGlass,'#22313a')];
- if(described){const r=createFacade(analysis.faces,described),m=facadeMaterials();windows+=r.windows;
+ if(described){const r=createFacade(analysis.faces,described,part.shops),m=facadeMaterials();windows+=r.windows;
   /* merge only matching layouts (position, normal, colour; non-indexed): BoxGeometry carries uvs the facade batches do not, and a mismatch made mergeGeometries return null, dropping all glass */
   const same=list=>list.map(g0=>{let g=g0.index?g0.toNonIndexed():g0;for(const k of Object.keys(g.attributes))if(!['position','normal','color'].includes(k))g.deleteAttribute(k);if(!g.attributes.normal)g.computeVertexNormals();return g;});
   plain=same(plain);glass=same(glass);if(r.relief)r.relief=same([r.relief])[0];if(r.glass)r.glass=same([r.glass])[0];

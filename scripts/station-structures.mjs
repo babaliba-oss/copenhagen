@@ -77,6 +77,9 @@ export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,kiosk
   // (photo sphere of Feb 2017, street view of Sep 2024). The city model has it as a white box with a pointed roof. Daniel, 25 Dec: "turn that
   // tower into a shop, like a mini bar that serves drinks". The name is made up.
   bars:[{id:'osm-way-819116079',name:'TÅRNBAREN'}],
+  // A low box of concrete beside the south-west roof, along the kerb of Nørre Voldgade (a shaft's cover: street view of Apr 2026 from the junction).
+  // Its place and size are read off GeoDanmark's spring orthophoto of 2026: 10.8 m by 3 m, its shadow that of something about a metre high.
+  boxes:[{at:[-358.6,-275.7],along:[.4,-.92],half:[5.4,1.5],h:1.1}],
   wells:[{part:'kk--273--404',rail:'glass'}],
   // the sunken bicycle beds of pale concrete, outlines to about a metre (eight of the nine: the photograph's long shadows hide the rest)
   beds:[[[-165,-470.9],[-160,-476.3],[-155,-478.4],[-147.5,-478.9],[-145,-476.3],[-145,-472.5],[-147.5,-467.5],[-151.3,-462.5],[-154.4,-460],[-157.5,-461.3],[-161.3,-465],[-165,-468.8]],
@@ -91,6 +94,10 @@ export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,kiosk
 // real beds, which are full from edge to edge). The city's rack register has 185 racks in the eight beds, in single lines and as rungs:
 // Daniel, 25 Dec: "all bikes are in 1 straight line. They should cover all that gray area, evenly". -> [[x, z, yaw]]
 export const BED={row:2.4,gap:2.5,inside:.7,half:1.1,depth:.4,slope:3}; // rows apart, racks apart in a row, room to the bed's edge, half a rack; how deep a bed lies and over what width it sinks
+// Under a roof that only shelters bicycles (Nørreport's south-west roof and the fifth one: street views of Apr 2026 and Sep 2024, full of bicycles in
+// rows on a pale floor at the level of the plaza): the same rows, clear of the roof's columns. Not sunk: these are no beds.
+export const SHELTER={in:1,post:.9};
+export function shelterRacks(roof){return bedRacks(inset(roof.ring,SHELTER.in)).filter(([x,z])=>!(roof.posts||[]).some(p=>Math.hypot(p[0]-x,p[1]-z)<SHELTER.post+BED.half));}
 export function bedRacks(ring){const o=open(ring),rc=rectOf(o);if(!rc)return [];const ux=Math.cos(rc.yaw),uz=Math.sin(rc.yaw),vx=-uz,vz=ux,out=[];
  const edge=(x,z)=>{let d=Infinity;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t));}return d;};
  for(let t=-rc.half[1]+BED.row/2;t<rc.half[1];t+=BED.row)for(let l=-rc.half[0]+BED.gap/2;l<rc.half[0];l+=BED.gap){const x=rc.at[0]+ux*l+vx*t,z=rc.at[1]+uz*l+vz*t;
@@ -186,7 +193,8 @@ export function stationStructures({buildings,parks,roads,index,tile,furniture=[]
    for(let i=0;i<n;i++){const a=o[i],b=o[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<ROOF.sign)continue;const nx=(b[1]-a[1])/l*sg,nz=-(b[0]-a[0])/l*sg,mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if([3,7,11].some(d=>onRoad(mx+nx*d,mz+nz*d)))continue;const f=pl.signFaces,score=f?(nx*f[0]+nz*f[1])/Math.hypot(f[0],f[1]):l/1000;if(f&&score<.5)continue;if(!best||score>best.score)best={score,l,a,b,n:[+nx.toFixed(3),+nz.toFixed(3)]};} // the edge that faces the way the place says, else the longest one not over the carriageway
    if(best)r.sign={text:pl.sign,a:best.a,b:best.b,out:best.n};}}
  for(const q of pavilions)delete q.from;
- return {roofs,towers,pavilions,stairs,wells,bars,hide:[...hide].sort(),off:[...off].sort(),skip:[...skip].filter(id=>!gone.has(id)).sort(),gone:[...gone].sort(),under:under.map(({t,p,...u})=>u)};
+ const boxes=places.flatMap(pl=>(pl.survey?.boxes||[]).map(b=>({at:b.at,yaw:+Math.atan2(b.along[1],b.along[0]).toFixed(4),half:b.half,h:b.h}))),shelters=places.flatMap(pl=>pl.survey?.under?.bare||[]).filter(id=>roofs.some(r=>r.id===id));
+ return {roofs,towers,pavilions,stairs,wells,bars,boxes,shelters,hide:[...hide].sort(),off:[...off].sort(),skip:[...skip].filter(id=>!gone.has(id)).sort(),gone:[...gone].sort(),under:under.map(({t,p,...u})=>u)};
 }
 
 // The lawn triangles of the ground tiles under the roofs take the slab paving nearest to them. load: key => Float32Array|null. -> {tiles:Map(key,array), triangles, m2}
@@ -273,6 +281,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   beds.push(...pz.beds.map(b=>b.ring));lines.push(...pz.lines);noKerb.push(...pz.noKerb);
   console.log(`${pl.name}: a plaza of ${Math.round(pz.m2)} m2 of paving; ${pz.beds.length} bicycle beds; ${pz.lines.length} pale lines, ${Math.round(pz.lines.reduce((s2,l)=>s2+Math.hypot(l[2]-l[0],l[3]-l[1]),0))} m; ${pz.orphans.length} patches of carriageway no lane reaches (${pz.orphans.map(o=>o.m2+' m2').join(', ')||'none'}), ${p.turned} of their triangles ${WRITE?'turned':'to turn'} to paving; ${pz.noKerb.length} kerb points with the plaza on both sides not laid; ${p.tris} ground triangles ${WRITE?'painted':'to paint'} (${Math.round(p.m2)} m2), ${p.laid} laid where the map has no ground, in ${dirty.size} tiles`);}
  if(WRITE){const racks=beds.flatMap(bedRacks);console.log(`${beds.length} bicycle beds, ${BED.depth} m deep, filled with ${racks.length} racks in rows`);
-  const out={kiosk:PLACES.find(q=>q.kiosk)?.kiosk,beds,bedDepth:BED.depth,bedSlope:BED.slope,racks,roofs:r.roofs.map(({area,place,...o})=>o),towers:r.towers,pavilions:r.pavilions,stairs:r.stairs,wells:r.wells,bars:r.bars,lines,lineWidth:PLAZA.width,noKerb,hide:r.hide,off:r.off,skip:r.skip,gone:r.gone};fs.writeFileSync(`${root}/stations.json`,JSON.stringify(out));
+  const shelters=r.shelters.map(id=>r.roofs.find(q=>q.id===id)),under=shelters.flatMap(shelterRacks);racks.push(...under);console.log(`${shelters.length} roofs over bicycles only: ${under.length} racks in rows under them`);
+  const out={kiosk:PLACES.find(q=>q.kiosk)?.kiosk,beds,bedDepth:BED.depth,bedSlope:BED.slope,racks,roofs:r.roofs.map(({area,place,...o})=>o),towers:r.towers,pavilions:r.pavilions,stairs:r.stairs,wells:r.wells,bars:r.bars,boxes:r.boxes,shelters:shelters.map(q=>q.ring),lines,lineWidth:PLAZA.width,noKerb,hide:r.hide,off:r.off,skip:r.skip,gone:r.gone};fs.writeFileSync(`${root}/stations.json`,JSON.stringify(out));
   for(const k of dirty){const a=cache.get(k);fs.writeFileSync(`${dir}/${k}.bin.pack`,zlib.gzipSync(Buffer.from(a.buffer,a.byteOffset,a.byteLength),{level:9}));}console.log('written',`${root}/stations.json`,fs.statSync(`${root}/stations.json`).size,'bytes;',dirty.size,'ground tiles');}
 }

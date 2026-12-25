@@ -357,7 +357,7 @@ export class Mobility {
  // at every "kerb" where a footway ran onto the carriageway or ground no pavement polygon covers (3,906 of 7,090 footways).
  walkable(x,z,edge){
   const v=this.groundKind(x,z);
-  return v===2||v===1&&(this.streetWalking||!!edge?.crossing)||v===3&&(this.streetWalking||edge?.wideRoom>0); // open ground beside a wide walk is the square's paving
+  return v===2||v===1&&(this.streetWalking||!!edge?.crossing)||v===3&&(this.streetWalking||edge?.wideRoom>0||!!edge?.shop)||v===0&&!!edge?.through; // open ground beside a wide walk is the square's paving; a shop's way crosses whatever lies before its door, and the house wall where the shop is in a house
  }
  safeWalkSegment(a,p,edge){
   const distance=hypot(p.x-a.x,p.z-a.z);if(distance>2)return false;
@@ -724,7 +724,7 @@ export class Mobility {
   // The last half-step out of a crossing is still part of that crossing. Testing
   // it as an ordinary footway strands pedestrians on the road and blocks cars.
   const segmentEdge=a.walking&&oldEdge.crossing?oldEdge:a.edge;
-  if(this.world.buildings.at(p.x,p.z)||(a.walking?(!this.walkable(p.x,p.z,a.edge)||!a.unpocket&&!this.safeWalkSegment(a,p,segmentEdge)||coachCells?.has(Math.floor(p.x/25)*65536+Math.floor(p.z/25))&&this.coachOver(p,a)):!safeVehicleSegment(a,p,this.world)&&!this.kerbCorner(a,p,oldEdge))){this.stepBlocked(a,p,player,oldS,oldEdge,oldPrev,coachCells);return;}
+  if(this.world.buildings.at(p.x,p.z)&&!a.edge.through||(a.walking?(!this.walkable(p.x,p.z,a.edge)||!a.unpocket&&!this.safeWalkSegment(a,p,segmentEdge)||coachCells?.has(Math.floor(p.x/25)*65536+Math.floor(p.z/25))&&this.coachOver(p,a)):!safeVehicleSegment(a,p,this.world)&&!this.kerbCorner(a,p,oldEdge))){this.stepBlocked(a,p,player,oldS,oldEdge,oldPrev,coachCells);return;}
   // Tiny successful steps between repeated failures are not real progress.
   // Previously they reset the recovery timer, leaving actors stuck indefinitely.
   if(!a.progressPoint||hypot(p.x-a.progressPoint.x,p.z-a.progressPoint.z)>.5){a.stuck=0;if(a.progressPoint){a.progressPoint.x=p.x;a.progressPoint.z=p.z;}else a.progressPoint={x:p.x,z:p.z};}

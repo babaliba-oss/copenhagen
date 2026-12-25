@@ -153,6 +153,9 @@ export function createStationStructures(file,buildings,groundAt){
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.computeVertexNormals();const m=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:'#9c9b95',roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.name='Station plaza lines';m.receiveShadow=true;group.add(m);}
  for(const s of file.stairs||[]){const ring=ringOf(s);if(!ring)continue;const o=open(ring),g=Math.max(...o.map(q=>groundAt(q[0],q[1])||0)),inner=inset(o,L.wall),y=g+L.parapet;
   P.band('stone',o,g-.3,o,y);P.band('stone',inner,g-.3,inner,y);P.band('stone',o,y,inner,y);P.cap('dark',inner,g+.04);}
+ // a low box of concrete (a shaft's cover beside Nørreport's south-west roof): solid, about a metre high
+ for(const [i,b] of (file.boxes||[]).entries()){const ux=Math.cos(b.yaw),uz=Math.sin(b.yaw),[hl,ht]=b.half,ring=[[-hl,-ht],[hl,-ht],[hl,ht],[-hl,ht]].map(([l,t])=>[b.at[0]+ux*l-uz*t,b.at[1]+uz*l+ux*t]),g=Math.min(...ring.map(q=>groundAt(q[0],q[1])||0)),top=Math.max(...ring.map(q=>groundAt(q[0],q[1])||0))+b.h;
+  P.band('concrete',ring,g-.2,ring,top);P.cap('concrete',ring,top);solidRing(`station-box-${i}`,ring,b.h,'box');}
  for(const [i,t] of (file.towers||[]).entries()){const [x,z]=t.at,g=groundAt(x,z)||0;
   if(t.duct){const split=Math.max(.5,t.h-L.duct);P.cylinder('duct',x,z,t.r,g,g+split,16);P.cylinder('steel',x,z,t.r,g+split,g+t.h,16);solid(`station-tower-${i}`,x,z,t.r,t.h,'tower');continue;} // a ventilation duct through a roof: dark under it, bright steel above
   if(t.bench){P.cylinder('wood',x,z,t.r+L.bench.out,g,g+L.bench.seat,24);P.cylinder('tower',x,z,t.r,g+L.bench.seat,g+t.h,24);P.cylinder('steel',x,z,t.r+.03,g+t.h,g+t.h+.1,24);solid(`station-tower-${i}`,x,z,t.r+L.bench.out,t.h,'tower');continue;} // a surveyed tower: frosted glass on a round timber bench

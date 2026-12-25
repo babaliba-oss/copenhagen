@@ -123,11 +123,21 @@ function runs(F,y,[a,b]){
  return out.filter(([p,q])=>q-p>.8);
 }
 
+// Shops with a front of their own (cities/<id>/shops.json, copenhagen/shops.js): the guessed shop bays, their band, awnings and
+// sign are left off the wall along such a front, or two shop fronts stood in each other (Nørreport, 25 Dec 2026). The fronts
+// come with the part (part.shops, main-parts.js shopParts): the houses are built in a worker (building-worker.js), which
+// shares nothing with the page but what a part carries.
+let shopFronts=[];
+export function setShopFronts(list){shopFronts=(list||[]).map(s=>({a:s.a,b:s.b,out:s.out}));}
+// the stretches of a wall (along it, metres) that such fronts take: fronts looking the wall's way, on the wall's plane
+export function shopSpans(F,fronts=shopFronts,{off=1.5,margin=.25}={}){const out=[];for(const f of fronts){if(F.nx*f.out[0]+F.nz*f.out[1]<.8)continue;
+  if(Math.abs(F.nx*f.a[0]+F.nz*f.a[1]-F.d)>off||Math.abs(F.nx*f.b[0]+F.nz*f.b[1]-F.d)>off)continue;const s0=F.nz*f.a[0]-F.nx*f.a[1],s1=F.nz*f.b[0]-F.nx*f.b[1];out.push([Math.min(s0,s1)-margin,Math.max(s0,s1)+margin]);}return out;}
+export function cutRuns(list,spans){let out=list;for(const [p,q] of spans)out=out.flatMap(([a,b])=>q<=a||p>=b?[[a,b]]:[[a,p],[q,b]].filter(([u,v])=>v-u>.8));return out;}
 function groundStorey(F,G,B,band,g,c){
  if(!g)return 0;const top=band.y1;let n=0;
  const fascia=g.type==='glass'?0:Math.min(.8,(top-band.y0)*.18),glassTop=top-fascia-.25,base=band.y0+(g.type==='glass'?.1:.45);
  if(glassTop-base<1.2)return 0;
- for(const [a,b] of runs(F,band.y0+1.2,[F.s0,F.s1])){
+ for(const [a,b] of cutRuns(runs(F,band.y0+1.2,[F.s0,F.s1]),shopSpans(F))){
   if(g.type!=='solid'&&fascia)slab(F,B,(a+b)/2,top-fascia/2-.15,.02,b-a,fascia,.14,c.band);
   // A shop sign on the fascia: one per run, a name from the shared atlas.
   if(g.type==='shops'&&fascia>.35&&b-a>2.6&&c.signs&&!F.signed&&c.signs.length<3&&F.s1-F.s0>8&&hash(F.d,a)<.75){F.signed=true;const k=Math.floor(hash(F.s0+a,F.d)*SHOP_NAMES.length),sw=Math.min(b-a-.5,2.4+hash(a,b)*1.4),sh=Math.min(fascia*.78,sw/4),[u0,v0,u1,v1]=signCell(k);
@@ -232,7 +242,7 @@ export function curvedWalls(faces,pitch,width){
 }
 
 // Meshes for every wall face of one described building part. Returns {glass,relief,windows,triangles}.
-export function createFacade(faces,spec){
+export function createFacade(faces,spec,shops=null){setShopFronts(shops);
  const c={glass:linear(spec.windows.glass),frame:linear(spec.windows.frame),trim:linear(spec.trim||spec.windows.frame),
   shop:linear('#30363a'),band:linear(spec.ground?.band||'#2e3134'),groundFrame:linear(spec.ground?.frame||'#2b2d2f'),
   awning:linear(spec.ground?.awning||'#2b2d2f'),canopy:linear(spec.ground?.canopy||'#2b2d2f'),door:linear(spec.door||'#3a2a20'),lower:spec.wallLower&&linear(spec.wallLower),cornice:linear(spec.cornice||spec.trim||spec.wall)};

@@ -124,6 +124,7 @@ node scripts/unmodelled-buildings.mjs copenhagen --write # after the building st
 node scripts/lawn-holes.mjs copenhagen --write         # landcover.json: lawns the surface map leaves out
 node scripts/kerb-join.mjs copenhagen                 # OFF (review round 20): would write the pieces that make the kerb rows one line (kerb-joins.json); not with --write until each kind is looked at
 node scripts/station-structures.mjs copenhagen --write # station roofs, pavilions, stair heads and towers (stations.json); the lawns mapped for Nørreport's planted roofs become paving
+node scripts/shops.mjs copenhagen --write            # shops looked up in the street, under made-up names, set on the 3D model's wall (shops.json)
 node scripts/signal-posts.mjs copenhagen --write     # after the ground steps and traffic-rules.py: one signal post for each way into a signalled junction (signal-posts.json)
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
@@ -557,6 +558,26 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   first version built on it left 195 junctions with no light and was not shipped). street-life.js builds them
   (`signalPosts`): the cars' head and, lower on the same post, a small head for the cycle track over a blue plate
   (`bikeSignals`, `BIKE_HEAD`), both showing the approach's own phase. No separate walk signals.
+- **Shops in house fronts** (25 Dec; Daniel at Nørreport: "also the shops there, like in real life... mcdonalds, 365.
+  Just change the names. And we can have people going inside, eating, doing groceries"). `scripts/shops.mjs` holds
+  the shops that were looked up in the street (docs/places/<place>.md), each as two points along a named house's
+  outline, a kind and a made-up name; it moves the front onto the 3D model's wall (`wallOffset`: the plane holding
+  the most ground-storey wall that looks the front's way; 10 to 20 cm off the outline at Nørreport, and the first
+  fronts lay inside the wall) and writes shops.json. `src/copenhagen/shops.js` draws a front on the wall: a band
+  with the name, a doorway, windows showing a lit room drawn per kind (shelves, a counter, tables, devices), and
+  outside what the kind has: a grocer's stands of fruit under an awning with customers and someone working, tables
+  with seated guests, a bench, a sign on a bracket. The house's guessed ground storey (facade-renderer.js
+  `groundStorey`: bays, band, awnings, a sign from the shared atlas) leaves those stretches alone (`setShopFronts`,
+  `shopSpans`, `cutRuns`; main-parts.js reads shops.json before the houses are drawn). Walkers go in: the door is a
+  spur of the walk graph as at the station kiosks, marked `through` so the way passes the house wall (mobility.js
+  `walkable` and the step's house test), which hides whoever is inside. Six shops round Nørreport: BOBLE TE,
+  HVERDAG, BØFHUSET, SKÆRM & LYD, SAFT & KRAFT, VOLDENS KAFFE. In the dev server a module edited after start can
+  be loaded twice (the shop fronts were set in one copy of facade-renderer.js and read in the other): restart vite
+  before judging a picture.
+- **Nørreport, the second look** (25 Dec): the south-west roof and the fifth one shelter bicycles only, so they
+  get racks in rows under them, clear of the columns (`shelterRacks`, stations.json `shelters`; 44 racks; the
+  register's own racks under them go, as in the beds). Beside the south-west roof a low box of concrete along the
+  kerb, read off GeoDanmark's orthophoto (`survey.boxes`, stations.json `boxes`, solid).
 - **Nørreport a third time, roof by roof** (25 Dec, after Daniel walked the second version: "people go through the
   building there.. metro entrance shouldb e there, you did not make it true to reality.... pls check real life closely").
   What stands under each roof had been set by rule from map footprints and checked against one photograph. It is now

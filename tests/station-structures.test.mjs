@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import zlib from 'node:zlib';
-import {stationStructures,paveUnder,plazaOf,paintPlaza,rectOf,wellRing,isRound,roundness,inset,hull,ringArea,inside,bedRacks,KIND,SMALL,TOWER,ROOF,WELL,PLAZA,PLACES,GREEN,BED,PAVILION} from '../scripts/station-structures.mjs';
+import {stationStructures,paveUnder,plazaOf,paintPlaza,rectOf,wellRing,isRound,roundness,inset,hull,ringArea,inside,bedRacks,shelterRacks,SHELTER,KIND,SMALL,TOWER,ROOF,WELL,PLAZA,PLACES,GREEN,BED,PAVILION} from '../scripts/station-structures.mjs';
 import {groundReader} from '../scripts/ground-paint.mjs';import {unpackRow} from '../src/kerb-join.js';
 import {createStationStructures,LOOK} from '../src/station.js';
 import {markStations} from '../src/main-parts.js';
@@ -145,9 +145,14 @@ test('Copenhagen: Nørreport\'s six roofs, and the file the game loads is the on
  const pz=plazaOf(PLACES[0],{at,roofs:r.roofs,houses,wells:r.wells,kerbs:data.kerbs.map(unpackRow)});assert.ok(pz.m2>9000&&pz.m2<16000,pz.m2+' m2 of plaza');assert.equal(pz.beds.length,8);assert.deepEqual(pz.lines,file.lines,'the lines in the file are the rules\'');assert.deepEqual(pz.noKerb,file.noKerb);
  assert.equal(paintPlaza(pz,get,(k,a)=>cache.set(k,a),['-1_-2','-2_-1','-2_-2','-1_-1','0_-2','-1_-3','-2_-3','0_-1','-3_-2']).tris,0,'the tiles are painted: run again, nothing to do');
  // the bicycle beds: sunk, and full of racks in rows ("all bikes are in 1 straight line. They should cover all that gray area, evently")
- assert.deepEqual(file.beds,pz.beds.map(b=>b.ring));assert.equal(file.bedDepth,BED.depth);assert.deepEqual(file.racks,file.beds.flatMap(bedRacks));
- {const items=JSON.parse(fs.readFileSync(root+'/furniture.json','utf8')).items,was=items.filter(it=>it.k==='bike-rack'&&file.beds.some(b=>inside(b,it.x,it.z))).length;assert.ok(file.racks.length>was*1.4&&file.racks.length<450,file.racks.length+' racks where the register has '+was);
-  for(const [x,z] of file.racks)assert.ok(file.beds.some(b=>inside(b,x,z)),'a rack in a bed');const one=bedRacks(file.beds[0]),rows=new Set(one.map(([x,z])=>{const rc=rectOf(file.beds[0]);return Math.round((-(x-rc.at[0])*Math.sin(rc.yaw)+(z-rc.at[1])*Math.cos(rc.yaw))*10);}));assert.ok(rows.size>=4,rows.size+' rows across the first bed');}
+ assert.deepEqual(file.beds,pz.beds.map(b=>b.ring));assert.equal(file.bedDepth,BED.depth);const sheltered=file.shelters.map(ring=>file.roofs.find(q=>JSON.stringify(q.ring)===JSON.stringify(ring)));assert.deepEqual(file.racks,[...file.beds.flatMap(bedRacks),...sheltered.flatMap(shelterRacks)]);
+ // the two roofs that only shelter bicycles (the south-west one and the fifth: street views of Apr 2026 and Sep 2024): racks in rows under them, clear of the columns, on the level
+ {assert.deepEqual(sheltered.map(q=>q.id),['osm-way-225625921','osm-way-486296251']);for(const q of sheltered){const under=shelterRacks(q);assert.ok(under.length>=12&&under.length<60,q.id+': '+under.length+' racks');for(const [x,z] of under){assert.ok(inside(q.ring,x,z),'under the roof');assert.ok(!file.beds.some(b=>inside(b,x,z)),'not in a sunk bed');assert.ok(q.posts.every(c=>Math.hypot(c[0]-x,c[1]-z)>=SHELTER.post+BED.half-.01),'clear of a column');assert.ok(!file.wells.some(w=>inside(wellRing(w,.3),x,z)),'no stair there');}}}
+ // the low box of concrete beside the south-west roof (GeoDanmark's orthophoto; street view of Apr 2026)
+ {assert.equal(file.boxes.length,1);const b=file.boxes[0];assert.ok(b.h>=.8&&b.h<=1.4&&b.half[0]>4&&b.half[0]<7&&b.half[1]>1&&b.half[1]<2.2);const r1=file.roofs.find(q=>q.id==='osm-way-225625921');assert.ok(!inside(r1.ring,...b.at),'beside the roof, not under it');const c=r1.ring.reduce((t,q)=>[t[0]+q[0]/r1.ring.length,t[1]+q[1]/r1.ring.length],[0,0]);assert.ok(Math.hypot(c[0]-b.at[0],c[1]-b.at[1])<22);assert.ok(!file.racks.some(([x,z])=>Math.hypot(x-b.at[0],z-b.at[1])<1.5),'no rack in it');}
+ {const mainSrc=fs.readFileSync('src/main.js','utf8'),stationSrc=fs.readFileSync('src/station.js','utf8');assert.match(mainSrc,/const beds=\[\.\.\.\(data\.stations\.beds\|\|\[\]\),\.\.\.\(data\.stations\.shelters\|\|\[\]\)\]\.map\(r=>\[r\]\);/,'the register\'s own racks under those roofs go, as in the beds');assert.match(stationSrc,/solidRing\(`station-box-\$\{i\}`,ring,b\.h,'box'\)/,'the box is solid');}
+ {const items=JSON.parse(fs.readFileSync(root+'/furniture.json','utf8')).items,was=items.filter(it=>it.k==='bike-rack'&&file.beds.some(b=>inside(b,it.x,it.z))).length;assert.ok(file.racks.length>was*1.4&&file.racks.length<500,file.racks.length+' racks where the register has '+was);
+  for(const [x,z] of file.racks)assert.ok(file.beds.some(b=>inside(b,x,z))||file.shelters.some(b=>inside(b,x,z)),'a rack in a bed or under a bicycle roof');const one=bedRacks(file.beds[0]),rows=new Set(one.map(([x,z])=>{const rc=rectOf(file.beds[0]);return Math.round((-(x-rc.at[0])*Math.sin(rc.yaw)+(z-rc.at[1])*Math.cos(rc.yaw))*10);}));assert.ok(rows.size>=4,rows.size+' rows across the first bed');}
 });
 
 test('the game loads the file, leaves the parts out and draws the structures',()=>{
