@@ -53,3 +53,17 @@ test('concave footprints and courtyards retain their open spaces',()=>{
  assert.equal(objects.overlap({x:0,z:0}),null);
  assert.equal(objects.overlap({x:6,z:0}),obstacle);
 });
+test('a lamp wire\'s mast stops the car as a tree trunk does, and is no house footprint',async()=>{
+ // "you can drive through poles with the car" (Daniel, 25 Dec 2026): the masts were placement only, with no body
+ const {WIRE_POLE_RADIUS}=await import('../src/mapped-furniture.js');const fs=await import('node:fs');
+ const src=fs.readFileSync(new URL('../src/mapped-furniture.js',import.meta.url),'utf8'),main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(src,/obstacles\.push\(\{id:`wire-pole-\$\{i\}`,name:'pole',breakable:true,collisionMode:'solid',x,z,radius:WIRE_POLE_RADIUS,/,'the mast is made as a solid circle');
+ assert.match(main,/streetObstacles\.filter\(o=>!o\.breakable\)/,'breakable keeps it out of the houses\' footprints (a circle has no ring to test)');
+ const r=WIRE_POLE_RADIUS,pole={id:'wire-pole-0',name:'pole',breakable:true,collisionMode:'solid',x:.4,z:-8,radius:r,height:8.2,bbox:[.4-r,-8-r,.4+r,-8+r]};
+ const objects=new WorldObjects([pole]),world=worldFor(objects);assert.equal(pole.collisionMode,'solid');
+ const car=makeCar(0,0);car.speed=14;for(let i=0;i<120&&car.z>-12;i++)driveStep(car,new Set(['KeyW']),1/60,world);
+ assert.ok(car.z>-8+2.3-.2,`the car stops with its nose at the mast (z ${car.z.toFixed(2)})`);assert.equal(objects.overlap(car),null,'not inside it');
+ // beside the car's path it is passed
+ const by=makeCar(3,0);by.speed=14;for(let i=0;i<90;i++)driveStep(by,new Set(['KeyW']),1/60,world);assert.ok(by.z<-10,`a car a lane over drives by (z ${by.z.toFixed(1)})`);
+ assert.ok(WIRE_POLE_RADIUS>=.09&&WIRE_POLE_RADIUS<=.2,'about as thick as it is drawn');
+});

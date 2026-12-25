@@ -571,13 +571,22 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   ground at Frederiksborggade 15, and a ceiling measured from its foot left 2.8 m of headroom and the columns
   through it). copenhagen/shops.js lays a pale floor, square stone-clad columns at the building line (solid) and
   round lamps in the ceiling. The walk's shops are given by their stretch along it and stand on the wall set back:
-  KVIKKØB, BØNNE (the coffee shop, tables in the walk), KURVEN. The far-away shell of the tile still has the wall
+  KVIKKØB, BØNNE (the coffee shop, tables in the walk), KURVEN. A walk marked `open` in `ARCADES` is open at its
+  ends (Daniel, 25 Dec: "the back of the passageway is empty in real life, so you could walk out"): the data step
+  finds the model's own wall across the walk at each end (`sideWall`: the house's corner, up to 2.5 m past the
+  front's end), moves the walk's ends there and writes `ends`, how far back each is open (the walk's depth, or less
+  where the front steps back: 3.4 m and 2.09 m at Frederiksborggade 15). `cutArcades` cuts that wall out under the
+  ceiling as far back as the end is open and leaves an end wall behind it; `notchOpenRing` (main-parts.js) takes
+  the walk and what stands before an open end out of the mapped outline with polygon-clipping (the mapped corner
+  lies up to a metre outside the model's: left in, it was an unseen wall across the way out). The far-away shell of the tile still has the wall
   whole.
 - **The stores across the street** (25 Dec; "also build the stores from accross the street... we need the whole
   area mapped"): ten more fronts from the survey in docs/places/norreport.md, on the north-west side of Nørre
   Voldgade and Frederiksborggade's north-east side (KANDEN, SMÅT & GODT, HJØRNEKØB, PORTENS CYKLER, PORTBAGEREN,
-  HUD & HELSE, VEKSEL, STUEN, STRIBEN, KLARSYN). A shop may carry its own colours (`band`, `ink`). A lift is a
-  glass tower with a thin top (no canopy).
+  HUD & HELSE, VEKSEL, STUEN, STRIBEN, KLARSYN). A shop may carry its own colours (`band`, `ink`) and its own
+  awning (`awning`, whatever it sells), and a corner shop a second front round the corner under the same name
+  (`second`): the chemist's front on Frederiksborggade under its long blue awning, and beside it the small coffee
+  bar KRUMME (Daniel's street-view screenshot, 25 Dec). A lift is a glass tower with a thin top (no canopy).
 - **A shop front and the house it stands in** (25 Dec; Daniel on the check pictures: "the brick wall goes through
   the sign", "windows over the sign... dont you quality check after you build smth?"). Four things were wrong, each
   now a rule: (1) a front is as high as a shop is (band to 3.4 m over the pavement), while the house's ground floor
@@ -709,6 +718,11 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   and lets them stand there (`SHOP_STAY`). The name DØGNEREN and its colours are made up (the real kiosks are a
   chain's). The old telephone kiosk at the Fiolstræde corner (the city model's white box with a pointed roof) is an
   eight-sided bar with hatches, an awning, a copper roof, staff, two guests and two café tables: TÅRNBAREN.
+  **The old road stone** before Frederiksborggade 18 (the survey's `stones`; the "statue" Daniel meant, 25 Dec) is a
+  square sandstone pillar 2.45 m high under a low pointed cap, solid, with a cut face to the street and one to the
+  houses (a canvas: two round crests, the towns' names; no distances, which could not be read on the picture).
+  **The towers' benches**: a ring of 44 timber slats in two tones over a dark foot, the glass in four rings with a
+  steel band at each joint and a door in the lowest; people sit on some (station.js `BENCH_SEAT`).
   **The bicycle beds** are sunk 40 cm (terrain.js `sinkBeds`, before anything is laid on the ground) and full of racks
   in rows 2.4 m apart (`bedRacks`: 309 racks where the city's register has 185 in single lines; the register's racks
   inside a bed are left out). Kerbside-class paving inside the plaza is slab paving now: the game draws the two
@@ -1978,6 +1992,50 @@ round it: 0.6 m clear of its side, the shorter way, at 0.6 of their speed, and b
 they would have to leave their line by more than 3.5 m for is waited for as before. (The test car stood on a pavement
 beside a track for 47 minutes on 25 Dec with riders standing at its nose.) Tests: tests/city-cyclists.test.mjs.
 
+### Riders and red lights (src/copenhagen/city-cyclists.js)
+
+A rider stops for a red light where the cars do: its front wheel at the stop line of the street's end (`stopAt`:
+lane-model.js `stopGap`, and before the curve into the next street starts). It brakes from the distance it needs
+(`STOP`), stands until green, and the riders behind it queue a bicycle's length apart as they do behind the player's
+car. A rider already over the stop when the light turns rides on. The light is the cars' own (`signalGreen` on the
+street's edge, given as `red` by main.js), so the small bicycle heads on the posts show what the riders obey.
+(Daniel, 25 Dec: "can we make them follow the red/green light?") Tests: tests/city-cyclists.test.mjs.
+
+### No bus appears in view (src/bus-simulation.js)
+
+A bus is brought in only where the camera does not look: within 300 m of the player (`BUS_VIEW.near`) a place in the
+picture gets none. That held for the buses on their runs; a bus at rest in its bay (`stationBays`) was put in the
+moment its bay was free, in front of the camera ("a bus spawned out of thin air there", Daniel at Nørreport, 25 Dec).
+Both ask the view test with a bus's reach now (9 m: with a car's 4 m a bus's end stood in the picture as it
+appeared); main.js `trafficInView(a,r)` takes the reach. At the start of a game the bays are filled wherever the
+camera looks. Test: tests/buses.test.mjs.
+
+### Shop windows show something (src/facade-renderer.js `display`)
+
+A guessed shop window was dark glass with a warm glow at its foot, and a street of them read as shut shops ("in
+norreport avoid blank bases, make shops", Daniel, 25 Dec; the test car's pictures showed the same on most streets).
+A lit window now shows one of three things, drawn from the window's place: goods on two shelves, clothes on figures,
+or a counter under lamps with the menu on a board. They are flat coloured pieces a few millimetres before the glass,
+in the houses' own batch (vertex colours, no texture, no draw call), about seven a window; a window that is dark
+(18 in 100, the same draw as its light) shows nothing. Shops with a front of their own (shops.json) are not touched.
+Test: tests/facades.test.mjs.
+
+### A knocked-down person lies clear of the houses (src/impacts.js `clearLie`)
+
+Only the pelvis of a thrown person was kept out of the houses, so one thrown against a wall came to lie with the
+body in it and the feet sticking out (the check pictures of 25 Dec, seen once people kept their own figure). Settling
+on the ground and lying, the body is turned to the nearest heading at which its whole length lies outside the houses
+(`lieAxis`: where the transform of impact-pose.js puts the head), and where no turn is enough the pelvis slides off
+the wall. It comes to rest only once it lies clear (or after 6 s). Test: tests/impacts.test.mjs.
+
+### Lamp wire masts are solid (src/mapped-furniture.js)
+
+The masts that carry a lamp's wire where no house stands are solid round posts among the world's objects
+(world-objects.js circles, as tree trunks are): the car stops at one or slides by, a walker goes round. They were
+placement only, with no body, since the day a 20 cm square among the houses' footprints wedged the car; "you can
+drive through poles with the car" (Daniel, 25 Dec). Sign posts, signals and lamp posts bend and snap as before
+(breakable-signs.js). Test: tests/world-objects.test.mjs.
+
 ## Engine entry (src/main.js and src/main-*.js)
 
 `src/main.js` holds boot, the frame loop, input, the HUD wiring and the state they share. Pieces that need little
@@ -2217,9 +2275,18 @@ phones), are the same characters baked (`createBakedCrowd`): each model's Walk c
 Idle frame) into absolute morph targets, and one InstancedMesh per model blends the two frames either side of each
 walker's phase through a per-instance morph texture, so a crowd of 80 costs a dozen draw calls and no skinning. The
 models bake one at a time after load (30 ms apart), so the first frames are not held up. Anyone with a pose (phone,
-chat, bike), a fall, a suitcase, a pram, running or in a conversation stays the procedural instanced figure
+chat, bike) of their own, a suitcase, a pram or running beyond the rigged range stays the procedural instanced figure
 (person-model.js), as does everyone beyond the baked range. Riding, falling and carrying, the player is the procedural
 figure too. `?procedural` turns the rigged and baked ones off.
+
+A walker who was a character stays that character through what happens to it (`ownPose`; Daniel, 25 Dec: "they turn
+into this roblox blocky character, can they keep their skin?"). A reaction's pose (flinch, wave, the phone that films
+a crash, bending to help) is not the walker's own pose: the rigged figure plays its Wave clip for the wave and
+HitRecieve for the flinch, and stands or walks otherwise; in the baked crowd it stands. Knocked by a car, the rigged
+figure is placed where the knock has it (`placeKnocked`, the transform the procedural figure gets in impact-pose.js):
+staggering, thrown, lying, getting up and walking back. The knocked and the reacting take the rigged figures before
+nearer walkers do, so they do not change for want of a free one. Someone you talk to stays what they were
+(`talkAsModel`). Tests: tests/skinned-people.test.mjs.
 - The other crowds are the characters as well: the cyclists (cyclists.js, set `ride`: 8 frames round the crank, two
   blended at each rider's crank angle, out to 140 m) and every crowd made by `createInstancedPeople` (market-life.js:
   the café guests, seated, set `sit`; the squares, the market, the game's people and the 1760 crowd, walking or

@@ -33,7 +33,14 @@ the opening's long sides steel bars or a low wall as surveyed.
 
 ## Round the roofs
 
-- Eleven ventilation towers of frosted glass, about 10 m, some with round timber benches at their foot.
+- Eleven ventilation towers of frosted glass, about 10 m: the glass in four rings of curved panes with a steel band at
+  each joint and a door in the lowest ring, lit from inside at dusk. At the foot of each a round bench of timber
+  slats, a seat's height and some 0.6 m wider than the glass, on a narrower dark foot (Daniel's photograph, 25 Dec:
+  "the glass beams in norreport have benches at their base, going in a circle"). Posters of concerts and events on
+  some ("irl the glass tubes have advertising on them"); his photograph shows clean glass. In the game: faintly green
+  frosted glass with the three bands and the door, the bench as 44 slats in two tones over a dark foot, people
+  sitting on some, three made-up event posters a tower away from the door (station.js `EVENTS`: no place, no name),
+  and a poster sleeve round every third roof column.
 - The metro's stair and its glass lift stand on the island in Frederiksborggade (open to the sky, glass rail).
 - Bicycle beds: pale concrete, sunk about 40 cm with sloping rims, full of bicycles from edge to edge in rows,
   between round steel posts with a pale cap and a wire hook each (Daniel's photograph, 25 Dec). In the game: sunk
@@ -41,8 +48,8 @@ the opening's long sides steel bars or a low wall as surveyed.
 - The plaza: dark paving with pale lines; small setts in the lane along the houses on the south-east side.
 - At the Fiolstræde corner an old telephone kiosk, eight-sided, dark green with a copper roof and a red awning, now a
   coffee bar with café tables. In the game: a small bar (Daniel, 25 Dec), TÅRNBAREN, with staff, guests and tables.
-- Small trees with benches and bins on the south-east side; round flower tubs at the north-east end; posters round
-  the towers' feet; an advertising screen on the south-east side. None of these in the game yet.
+- Small trees with benches and bins on the south-east side; round flower tubs at the north-east end; an advertising
+  screen on the south-east side. None of these in the game yet.
 - Signals: at a corner one post with the cars' head and a small bicycle head (seen at Gothersgade). In the game:
   one post for each way into a junction, both heads on it (scripts/signal-posts.mjs).
 
@@ -90,14 +97,22 @@ Street views of Oct 2018, Aug, Sep and Oct 2024, Apr 2025, Apr and May 2026; Geo
   lift (-330.9,-444.6) by the zebra crossings at Linnésgade. The middle is 4.6 m wide; the street is 24.7 m between
   the fronts, its direction (0.823, 0.570).
 - South-west side, no. 15: a modern office building of pale stone with bands of windows, six storeys. Its ground
-  floor stands back behind square stone-clad columns: a covered walk along the whole front (round lamps in the
-  ceiling), with a coffee chain's shop (glass from floor to ceiling, guests at tables, a round green sign hanging in
+  floor stands back behind square stone-clad columns: a covered walk along the whole front, open at both ends (round
+  lamps in the ceiling; in the game from the house's corner to its corner, 50.9 m, the model's side walls cut out
+  under the ceiling: 3.4 m at the north-west end, 2.1 m at the south-east end where the front steps back), with a coffee chain's shop (glass from floor to ceiling, guests at tables, a round green sign hanging in
   the walk), a convenience shop and, in 2018, a discount supermarket. Café tables between the columns. At the corner
   with Nørre Voldgade a bakery café with a pale awning.
 - North-east side: older houses, the ground floors rendered white with arched shop windows: a café with green striped
   awnings and tables (2018), a cash machine, an interior shop, an optician; a clothes shop at the Linnésgade corner.
 - North corner with Nørre Voldgade: a pale grey house, a hotel's name on the wall, a chemist's chain at the corner
-  with striped awnings.
+  with striped awnings. On Frederiksborggade (street view of Oct 2018, Daniel's screenshot of 25 Dec) the chemist's
+  front runs from the corner to the door of no. 18 under a long blue awning; then a small coffee, cake, juice and
+  sandwich bar (a dark band of words over glass in white frames); then the white house with the arched windows.
+  Before the door of no. 18, half a metre in from the kerb, stands an old road stone: a square pillar of sandstone
+  taller than a man, two round crests cut in its upper part and the towns the road leads to below them (FREDERIKS
+  SUND, FREDERIKS VÆRK). This is the "statue" Daniel meant. In the game: the stone at (-275.3,-417.9) with the two
+  names and no distances (they could not be read), the chemist's second front HUD & HELSE with a blue awning, and
+  the coffee bar KRUMME.
 
 **Nørre Voldgade, north-west side, from south-west to north-east:**
 
@@ -142,6 +157,7 @@ of the street, two or three in a row; on the south-east side a narrow pavement, 
 the junction; a convenience kiosk in the corner house and a tall red-brick house beside it.
 
 ## Not done, or not checked
+
 
 - Where exactly roof 2's stair lies.
 - The shops' doors are set by eye from one street view each; the red-brick corner house has no brick front of its own

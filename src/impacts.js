@@ -66,6 +66,21 @@ function lyingTarget(b){
  if(Math.abs(Math.sin(p))>=Math.abs(Math.sin(r)))return {pitch:Math.sign(p||1)*q,roll:0};
  return {pitch:0,roll:Math.sign(r||1)*q};
 }
+// The way a lying body's length runs on the ground (a unit vector toward the head) for its heading and how it lies
+// (lyingTarget): the transform of impact-pose.js applyImpactPose, laid flat.
+export function lieAxis(heading,t){return t.roll?[-Math.cos(heading)*Math.sign(t.roll),Math.sin(heading)*Math.sign(t.roll)]:[Math.sin(heading)*Math.sign(t.pitch),Math.cos(heading)*Math.sign(t.pitch)];}
+// Someone thrown against a house came to lie with the body in the wall and the feet sticking out of it (the check
+// pictures of 25 Dec 2026): only the pelvis was kept out of the houses. The nearest heading at which the whole length
+// lies clear of them, or null where it lies clear as it is (or would nowhere: a corner too tight to lie in).
+export const LIE={feet:.95,head:.8,turn:.15,turns:21,slide:.8};
+// -> null where it lies clear; else {heading: the nearest heading at which it lies clear (or the one with the least of
+// it in a house), push: with none clear, the way out for the pelvis (a unit vector away from what is in the house)}.
+export function clearLie(b,t,blocked){
+ const hits=h=>{const [ux,uz]=lieAxis(h,t),out=[];for(const d of [-LIE.feet,-LIE.feet/2,LIE.head/2,LIE.head]){const x=b.x+ux*d,z=b.z+uz*d;if(blocked(x,z))out.push([x,z]);}return out;};
+ if(!hits(b.heading).length)return null;let best=null;
+ for(let k=1;k<=LIE.turns;k++)for(const sg of [1,-1]){const h=b.heading+sg*k*LIE.turn,n=hits(h);if(!n.length)return {heading:h,push:null};if(!best||n.length<best.n.length)best={h,n};}
+ const cx=best.n.reduce((s,p)=>s+p[0],0)/best.n.length,cz=best.n.reduce((s,p)=>s+p[1],0)/best.n.length,l=Math.hypot(b.x-cx,b.z-cz);return {heading:best.h,push:l>1e-6?[(b.x-cx)/l,(b.z-cz)/l]:null};
+}
 // Thrown off a quay or a bridge: the water's surface relative to the ground under the body (body.y is measured from
 // groundAt), or null on land. Over the water groundAt is the bed, a quay shelf or the ramp raised under a bridge deck
 // (terrain.js raiseBridgeDecks), so a body landing on it lay in the air beside the bridge or on the water's skin. A
@@ -80,6 +95,7 @@ export function stepKnockdown(actor,dt,world=null){
  const k=actor.knockdown,b=k.body;k.elapsed+=dt;k.phaseTime+=dt;actor.speed=0;actor.running=false;
  const blocked=(x,z)=>!!world?.buildings?.at(x,z);
  const move=()=>{const nx=b.x+b.vx*dt,nz=b.z+b.vz*dt;if(blocked(nx,nz)){b.vx*=-.25;b.vz*=-.25;b.wp*=.5;b.wr*=.5;}else{b.x=nx;b.z=nz;}};
+ const settle=t=>{const c=clearLie(b,t,blocked);if(!c)return;b.heading+=wrap(c.heading-b.heading)*Math.min(1,dt*6);if(c.push){const nx=b.x+c.push[0]*LIE.slide*dt,nz=b.z+c.push[1]*LIE.slide*dt;if(!blocked(nx,nz)){b.x=nx;b.z=nz;}}}; // lying by a house: turned along its wall, and slid off it where no turn is enough
  if(k.phase==='stagger'){
   // Pushed back a step or two, leaning back, then an angry gesture at the driver.
   move();const f=Math.exp(-dt*2.5);b.vx*=f;b.vz*=f;b.pitch=toward(b.pitch,k.phaseTime<.35?.22:0,9,dt);
@@ -103,14 +119,15 @@ export function stepKnockdown(actor,dt,world=null){
    // Sliding and rolling on the ground: friction takes the speed off, the tumble settles flat.
    const h=hypot(b.vx,b.vz),d=Math.min(h,GROUND_FRICTION*dt*(1+lying));if(h>1e-6){b.vx-=b.vx/h*d;b.vz-=b.vz/h*d;}
    b.wp*=Math.exp(-dt*3);b.wr*=Math.exp(-dt*3);
-   if(lying>.25||k.phaseTime>.5){const t=lyingTarget(b);b.pitch=wrap(b.pitch);b.roll=wrap(b.roll);b.pitch=toward(b.pitch,t.pitch,5,dt);b.roll=toward(b.roll,t.roll,5,dt);}
-   if(h<.12&&b.vy===0&&lying>.9){k.phase='rest';k.phaseTime=0;b.vx=b.vz=0;}
+   if(lying>.25||k.phaseTime>.5){const t=lyingTarget(b);b.pitch=wrap(b.pitch);b.roll=wrap(b.roll);b.pitch=toward(b.pitch,t.pitch,5,dt);b.roll=toward(b.roll,t.roll,5,dt);
+    if(lying>.5)settle(t);} // settling by a wall: turned to lie along it, not into it
+   if(h<.12&&b.vy===0&&lying>.9&&(clearLie(b,lyingTarget(b),blocked)===null||k.phaseTime>6)){k.phase='rest';k.phaseTime=0;b.vx=b.vz=0;}
   }
   if(k.phaseTime>12){k.phase='rest';k.phaseTime=0;b.vx=b.vz=b.vy=0;b.y=.16;}
   return true;
  }
  if(k.phase==='sunk'){if(k.phaseTime>=Math.max(2,k.lie)){k.phase='return';k.phaseTime=0;b.x=k.anchor.x;b.z=k.anchor.z;b.y=PIVOT;b.pitch=b.roll=0;}return true;}
- if(k.phase==='rest'){const t=lyingTarget(b);b.pitch=toward(b.pitch,t.pitch,4,dt);b.roll=toward(b.roll,t.roll,4,dt);b.y=toward(b.y,.16,6,dt);if(k.phaseTime>=k.lie){k.phase='rise';k.phaseTime=0;k.from={pitch:b.pitch,roll:b.roll,y:b.y};}return true;}
+ if(k.phase==='rest'){const t=lyingTarget(b);b.pitch=toward(b.pitch,t.pitch,4,dt);b.roll=toward(b.roll,t.roll,4,dt);b.y=toward(b.y,.16,6,dt);settle(t);if(k.phaseTime>=k.lie){k.phase='rise';k.phaseTime=0;k.from={pitch:b.pitch,roll:b.roll,y:b.y};}return true;}
  if(k.phase==='rise'){
   // Roll over, push up, stand: orientation back to upright, pelvis back up.
   const t=Math.min(1,k.phaseTime/GET_UP),e=t*t*(3-2*t);

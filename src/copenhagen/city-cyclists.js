@@ -1,6 +1,7 @@
 import {routePoint,prepareGraph,weightedPick} from '../mobility.js';
 import {pointInPolygon,inWaterPolygons} from '../geo.js';
 import {raisedDecks,groundAt} from '../terrain.js';
+import {CAR_HALF_LENGTH} from '../lane-model.js';
 const hypot=(x,z)=>Math.sqrt(x*x+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed)
 
 // Copenhagen's cyclists: riders on the cycle tracks along the car streets (the strip right of the traffic
@@ -21,6 +22,10 @@ const ROOM=1.4;
 // joins the next street's line LINK metres in. Riders used to jump from the one to the other at every junction (a jump of
 // over a metre every 16 seconds of riding, 4.8 m on average, 17 m at the worst: a track 11 m out, the next street's 3 m).
 const LINK=6;
+// Stopping for a red light: front, the front wheel ahead of the rider's place; before, how far short of the curve into
+// the next street; past, how far over the stop a rider still stops (further: it rides on); brake and near, the reach it
+// starts braking from (speed squared over brake, plus near).
+export const STOP={front:.9,before:.3,past:.4,brake:8,near:.5};
 const bez=(k,u,out)=>{const v=1-u,a=v*v*v,b=3*v*v*u,c=3*v*u*u,d=u*u*u;out.x=a*k.x0+b*k.xa+c*k.xb+d*k.x1;out.z=a*k.z0+b*k.za+c*k.zb+d*k.z1;
  const dx=3*v*v*(k.xa-k.x0)+6*v*u*(k.xb-k.xa)+3*u*u*(k.x1-k.xb),dz=3*v*v*(k.za-k.z0)+6*v*u*(k.zb-k.za)+3*u*u*(k.z1-k.zb);out.heading=Math.atan2(-dx,-dz);return out;};
 const P4={x:0,z:0,heading:0},P_NEAR={f:0}; // scratch point; how far ahead the player's car begins (sidestep)
@@ -47,8 +52,8 @@ function deckProfile(e){const n=Math.ceil(e.length/STEP),out=new Float32Array(n+
 function deckY(e,s){const f=Math.max(0,Math.min(e.heights.length-1,s/STEP)),i=Math.floor(f),a=e.heights[i],b=e.heights[Math.min(i+1,e.heights.length-1)];return a!==a?(b!==b||f-i<.5?null:b):b!==b?(f-i<.5?a:null):a+(b-a)*(f-i);} // NaN: the ground
 
 export class CityCyclists{
- constructor(roads,world,count=36,random=Math.random,{parked=null,walks=null,decks=raisedDecks(),cars=null}={}){ // cars(): the traffic's cars ({x,z,heading,edge,knocked,halfWidth,halfLength}; mobility.cars), for carAt; // parked(x,z,r): boxes of the parked cars near a point ({x,z,heading,halfWidth,halfLength}; parked-cars.js near()); walks: the full footway graph (mobility.json), for the way onto a raised deck
-  this.roads=roads;this.world=world;this.random=random;this.offsets=new Map();this.parked=parked;this.cars=cars;
+ constructor(roads,world,count=36,random=Math.random,{parked=null,walks=null,decks=raisedDecks(),cars=null,red=null}={}){ /* red(edge): the light at the edge's end is red now (mobility.js signalGreen), for stopAt */ // cars(): the traffic's cars ({x,z,heading,edge,knocked,halfWidth,halfLength}; mobility.cars), for carAt; // parked(x,z,r): boxes of the parked cars near a point ({x,z,heading,halfWidth,halfLength}; parked-cars.js near()); walks: the full footway graph (mobility.json), for the way onto a raised deck
+  this.roads=roads;this.world=world;this.random=random;this.offsets=new Map();this.parked=parked;this.cars=cars;this.red=red;
   this.riders=Array.from({length:count},(_,id)=>({id,travelMode:'bike',halfWidth:.34,halfLength:.9,x:1e6,z:1e6,heading:0,speed:0,cruise:4.2+random()*1.8,phase:random()*6,route:null,leg:0,s:0,deckY:null,link:null,wait:0}));
   this.links=new Map();this.linkList=[];if(walks&&decks?.length)for(const d of decks)this.linkDeck(d,walks);
  }
@@ -165,6 +170,18 @@ export class CityCyclists{
   if(f1<-PASS.behind||f0>PASS.ahead||l0-PASS.clear>=0||l1+PASS.clear<=0)return 0; // behind the rider, far ahead, or beside its line with room
   const left=l0-PASS.clear,right=l1+PASS.clear,to=-left<right?left:right;P_NEAR.f=f0;return Math.abs(to)>PASS.most?null:to;
  }
+ // Where a rider waits at a red light on this street (its s): the front wheel at the cars' stop line (lane-model.js
+ // stopGap), and before the curve into the next street starts; null on a street with no light at its end ("can we make
+ // them follow the red/green light? like respect that like in real life?", Daniel, 25 Dec 2026).
+ stopAt(e){
+  if(!(e.signal>=0)||e.heights||!e.stopGap)return null;
+  const s=Math.min(e.length-(e.stopGap-CAR_HALF_LENGTH)-STOP.front,e.length-Math.min(LINK,e.length/2)-STOP.before);return s>1?s:null;
+ }
+ // Whether a rider at r.s holds for the red light: within braking reach of the stop, and not past it (who is past rides on).
+ holdsAtRed(r,e){
+  if(!this.red||r.deckY!=null)return false;const stop=this.stopAt(e);
+  return stop!=null&&r.s<=stop+STOP.past&&r.s+r.speed*r.speed/STOP.brake+STOP.near>=stop&&this.red(e);
+ }
  // The speed a rider aims for: none while the player is right ahead, or (for WAIT_MAX seconds at most) a car is across its way.
  aim(r,dt,playerAhead,carAhead){
   if(carAhead&&r.wait<WAIT_MAX)r.wait+=dt;else if(!carAhead)r.wait=0;
@@ -197,8 +214,9 @@ export class CityCyclists{
     const ahead=routePoint(e,s4,this.across(e,s4),undefined,undefined,P4),blocked=step==null&&hypot(ahead.x-player.x,ahead.z-player.z)<3&&level; // the player under the deck (or on it, the rider below) is no one in the way
     let car=r.deckY==null&&this.carAt(ahead.x,ahead.z);
     if(!car&&r.deckY==null){const s2=Math.min(e.length,r.s+2),near=routePoint(e,s2,this.across(e,s2),undefined,undefined,P4);car=this.carAt(near.x,near.z);}
-    r.speed+=Math.max(-5*dt,Math.min(1.5*dt,this.pace(r,step,this.aim(r,dt,blocked||this.held(r),car))-r.speed));
-    r.s+=r.speed*dt;
+    const red=this.holdsAtRed(r,e);
+    r.speed+=Math.max(-5*dt,Math.min(1.5*dt,this.pace(r,step,this.aim(r,dt,blocked||red||this.held(r),car))-r.speed));
+    r.s+=r.speed*dt;if(red){const stop=this.stopAt(e);if(r.s>stop){r.s=stop;r.speed=0;}} // never over the line on red
     // Near the street's end: onto the curve to the next street's line (the route is extended first when it ends here in sight).
     const b=Math.min(LINK,e.length/2);
     if(r.s>=e.length-b&&r.s<e.length&&!e.heights){

@@ -93,3 +93,24 @@ test('a player wedged against a bus keeps speed only while moving out of it',()=
  const world={roads:{at:(x)=>x<2},pavement:{at:()=>false},buildings:{at:()=>false}},player={x:1.5,z:0};
  assert.equal(nudgeOut(player,0,1.5,world),true);assert.ok(player.x<2&&player.x>1.5,'takes the part of the shift that fits');
 });
+test('thrown against a house, a person comes to lie along the wall, not with the body in it',async()=>{
+ // the check pictures of 25 Dec 2026: a woman's feet stuck out of a wall, the rest of her in it
+ const {lieAxis,clearLie,LIE}=await import('../src/impacts.js');
+ // the axis for each way of lying is where the transform (impact-pose.js) puts the head
+ for(const [t,h] of [[{pitch:Math.PI/2,roll:0},.7],[{pitch:-Math.PI/2,roll:0},-2.1],[{pitch:0,roll:Math.PI/2},1.3],[{pitch:0,roll:-Math.PI/2},3]]){
+  const m=new THREE.Matrix4().makeRotationY(h).multiply(new THREE.Matrix4().makeRotationX(t.pitch)).multiply(new THREE.Matrix4().makeRotationZ(t.roll)),up=new THREE.Vector3(0,1,0).applyMatrix4(m),[ux,uz]=lieAxis(h,t);
+  assert.ok(Math.abs(up.x-ux)<1e-9&&Math.abs(up.z-uz)<1e-9&&Math.abs(up.y)<1e-9,`head toward ${ux.toFixed(2)},${uz.toFixed(2)}`);}
+ const wall=(x,z)=>z<-10,t={pitch:Math.PI/2,roll:0}; // a house north of z = -10
+ assert.equal(clearLie({x:0,z:-8,heading:0},t,wall),null,'two metres off: it lies clear as it is');
+ const turned=clearLie({x:0,z:-9.7,heading:Math.PI},t,wall);assert.ok(turned&&turned.push===null,'head into the wall: a heading that clears it');
+ {const [ux,uz]=lieAxis(turned.heading,t);for(const d of [-LIE.feet,LIE.head])assert.ok(!wall(ux*d,-9.7+uz*d),'head and feet outside');}
+ {const tight=clearLie({x:0,z:-9.99,heading:Math.PI},t,wall);assert.ok(tight&&tight.push&&tight.push[1]>.5,'a centimetre off the wall no turn is enough: the pelvis slides off it');}
+ assert.ok(clearLie({x:0,z:-9.7,heading:0},t,()=>true),'in a house altogether: still an answer, and the pelvis is never moved into a house (stepKnockdown)');
+ // thrown at a wall four metres ahead: wherever they end, their length is outside it
+ for(const speed of [9,14,20])for(const heading of [0,.5,-.6]){
+  const sim=new ImpactSystem(),a={id:1,x:0,z:0,heading:1,speed:1,edge:{}},world={buildings:{at:(x,z)=>z<-4}};sim.world=world;
+  const from={x:Math.sin(heading)*5,z:Math.cos(heading)*5,speed,heading},car={...from,x:-Math.sin(heading)*5,z:-Math.cos(heading)*5};sim.collide(from,car,[a],[],[],null);if(!a.knockdown)continue;
+  let rest=false;for(let i=0;i<30*30&&a.knockdown;i++){sim.step(1/30,world);if(a.knockdown?.phase==='rest'&&a.knockdown.phaseTime>1.5){rest=true;break;}}
+  if(!rest)continue;const b=a.knockdown.body,q=Math.PI/2,lt=Math.abs(Math.sin(b.pitch))>=Math.abs(Math.sin(b.roll))?{pitch:Math.sign(b.pitch||1)*q,roll:0}:{pitch:0,roll:Math.sign(b.roll||1)*q},[ux,uz]=lieAxis(b.heading,lt);
+  for(const d of [-LIE.feet,-LIE.feet/2,LIE.head/2,LIE.head])assert.ok(!world.buildings.at(b.x+ux*d,b.z+uz*d),`speed ${speed}, heading ${heading}: the body at ${d} m along lies outside the wall (z ${(b.z+uz*d).toFixed(2)})`);}
+});

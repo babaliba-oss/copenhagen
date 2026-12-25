@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {groundAt} from './terrain.js';
-import {smoothHeading,PEOPLE_RANGE} from './person-model.js';
+import {smoothHeading,PEOPLE_RANGE} from './person-model.js';import {PIVOT} from './impact-pose.js';
 import {rigOf,measure,pose,RIDE,SIT,POSE_HEIGHT,standSpecFrom} from './people-poses.js';
 import {MeshoptSimplifier} from 'meshoptimizer';
 let simplifier=null;MeshoptSimplifier.ready.then(()=>{simplifier=MeshoptSimplifier;}).catch(()=>{});
@@ -172,7 +172,7 @@ export function createBakedCrowd(lib,{range=130,capacity=40,pick=a=>a.id??0,onWa
   update(dt,viewer,actors,looks=[],near=null){
    drawn.clear();people.begin(viewer);if(!viewer||!actors?.length){people.end();return drawn;}
    for(let i=0;i<actors.length;i++){const a=actors[i],look=looks[i]||{};
-    if(!a.edge||a.knockdown||a.playerTaken||(a.conversation?!a.talkAsModel:a.pose)||a.suitcase||a.running||look.accessory==='stroller'||near?.has(a))continue;
+    if(!a.edge||a.knockdown||a.playerTaken||ownPose(a)||a.suitcase||a.running||look.accessory==='stroller'||near?.has(a))continue;
     const k=people.kindOf(a);if(!k)continue;
     const scale=(look.height||1.72)/k.height,speed=Math.abs(a.speed||0);let st=phase.get(a);if(!st){st={p:Math.random(),h:a.heading||0};phase.set(a,st);}
     const walking=speed>IDLE;if(walking)st.p=(st.p+dt*THREE.MathUtils.clamp(speed/(1.25*scale),.55,1.7)/k.D)%1;
@@ -190,13 +190,32 @@ export function drawRider(people,a,look,crank,opts){
  const f=((crank/(Math.PI*2))%1+1)%1*CRANK,i0=Math.floor(f)%CRANK,w=f-Math.floor(f);
  return people.draw(a,look,i0,1-w,(i0+1)%CRANK,w,opts);
 }
+// A pose that is somebody's reaction to what just happened (crowd-reaction.js, impacts.js), not what they were doing.
+const REACTING=new Set(['flinch','wave','grabLow']);
+// Whether a walker is the procedural figure's to draw for what it does: a pose of its own (phone, chat, bike...). Not one
+// a reaction or a knock gave it: who was a character stays that character while they flinch, wave, film or fall ("people
+// still switch texture when they wave to you, they turn into this roblox blocky character, can they keep their skin?",
+// Daniel, 25 Dec 2026). Someone you talk to stays what they were (people-interaction.js talkAsModel).
+export function ownPose(a){
+ if(a.conversation)return !a.talkAsModel;
+ const p=a.reaction?a.reaction.prevPose:a.knockdown&&a.knockdown.prevPose!==undefined?a.knockdown.prevPose:a.pose;
+ return !!p&&!REACTING.has(p);
+}
+const Y_AXIS=new THREE.Vector3(0,1,0),X_AXIS=new THREE.Vector3(1,0,0),Z_AXIS=new THREE.Vector3(0,0,1),qTurn=new THREE.Quaternion(),hipDown=new THREE.Vector3();
+// A knocked walker's character where the knock has put it (impacts.js body: the pelvis at x/y/z, facing heading, pitched
+// and rolled), the same transform the procedural figure gets (impact-pose.js applyImpactPose). The model faces +Z.
+export function placeKnocked(root,a,scale){
+ const b=a.knockdown.body,q=root.quaternion.setFromAxisAngle(Y_AXIS,b.heading).multiply(qTurn.setFromAxisAngle(X_AXIS,b.pitch)).multiply(qTurn.setFromAxisAngle(Z_AXIS,b.roll));
+ hipDown.set(0,-PIVOT,0).applyQuaternion(q);root.position.set(b.x+hipDown.x,.13+b.y+(a.deckY??groundAt(b.x,b.z))+hipDown.y,b.z+hipDown.z);
+ q.multiply(qTurn.setFromAxisAngle(Y_AXIS,Math.PI));root.scale.setScalar(scale);
+}
 export function createSkinnedCrowd(lib,{max=10,range=24,pick=a=>a.id??0,onWalker=null}={}){
  const group=new THREE.Group();group.name='Rigged pedestrians (nearest)';
  if(warmer)for(const model of lib.models)warmer(model.scene); // the clones share these materials: compiled now, not when the first walker comes within range
  const pools=lib.models.map(()=>[]),slots=new Map(),drawn=new Set(),order=[];let total=0;
  function slotFor(m){const pool=pools[m];let s=pool.find(s=>!s.actor);if(s)return s;if(total>=max)return null;
   const model=lib.models[m],root=cloneSkinned(model.scene),mixer=new THREE.AnimationMixer(root),actions={};
-  for(const k of ['Walk','Run','Idle'])if(model.clips[k])actions[k]=mixer.clipAction(model.clips[k]);
+  for(const k of ['Walk','Run','Idle','Wave','HitRecieve'])if(model.clips[k])actions[k]=mixer.clipAction(model.clips[k]); /* Wave, HitRecieve: a reaction's wave and flinch */
   s={m,root,mixer,actions,actor:null,state:null,height:model.height,gait:{}};root.visible=false;group.add(root);pool.push(s);total++;return s;}
  function play(s,state){if(s.state===state)return;const next=s.actions[state],prev=s.state&&s.actions[s.state];if(!next)return;
   next.reset().setEffectiveWeight(1).play();if(prev){prev.crossFadeTo(next,FADE,false);}s.state=state;}
@@ -206,18 +225,22 @@ export function createSkinnedCrowd(lib,{max=10,range=24,pick=a=>a.id??0,onWalker
   update(dt,viewer,actors,looks=[]){
    drawn.clear();if(!viewer||!actors?.length){for(const [a,s] of slots)release(a,s);return drawn;}
    order.length=0;
-   for(let i=0;i<actors.length;i++){const a=actors[i];if(!a.edge||a.knockdown||a.playerTaken||(a.conversation?!a.talkAsModel:a.pose)||a.suitcase||looks[i]?.accessory==='stroller')continue; /* a pose (phone, chat, bike...), a suitcase or a pram: the procedural figure draws it; someone you talk to stays the character they were */const d=hypot(a.x-viewer.x,a.z-viewer.z);if(d<range)order.push([d,i]);}
+   for(let i=0;i<actors.length;i++){const a=actors[i];if(!a.edge||a.knockdown&&!a.knockdown.body||a.playerTaken||ownPose(a)||a.suitcase||looks[i]?.accessory==='stroller')continue; /* a pose of its own (phone, chat, bike...), a suitcase or a pram: the procedural figure draws it; someone you talk to stays the character they were */const d=hypot(a.x-viewer.x,a.z-viewer.z);if(d<range)order.push([a.knockdown||a.reaction?d-range:d,i]);} // the knocked and the reacting first: they are the ones being looked at, and must not change into the figure for want of a free character
    order.sort((p,q)=>p[0]-q[0]);if(order.length>max)order.length=max;
    const keep=new Set(order.map(([,i])=>actors[i]));
    for(const [a,s] of slots)if(!keep.has(a))release(a,s);
    for(const [,i] of order){const a=actors[i];let s=slots.get(a);
     if(!s){s=slotFor(Math.abs(pick(a)|0)%lib.models.length);if(!s)continue;s.actor=a;slots.set(a,s);}
-    const look=looks[i]||{},k=(look.height||1.72)/s.height,speed=Math.abs(a.speed||0);
-    s.root.visible=true;s.root.position.set(a.x,(a.groundY??.13)+groundAt(a.x,a.z),a.z);s.root.scale.setScalar(k);
-    s.root.rotation.set(0,smoothHeading(s.gait,(a.heading||0)+Math.PI,dt),0); // the model faces +Z; a walker's heading 0 faces -Z
-    const state=a.running||speed>RUN?'Run':speed>IDLE?'Walk':'Idle';play(s,state);
+    const look=looks[i]||{},k=(look.height||1.72)/s.height,kd=a.knockdown,speed=Math.abs(kd?kd.walk||0:a.speed||0);
+    s.root.visible=true;
+    if(kd){placeKnocked(s.root,a,k);s.gait.yaw=undefined;} // staggering, thrown, lying, getting up, walking back: where the knock has it
+    else{s.root.position.set(a.x,(a.groundY??.13)+groundAt(a.x,a.z),a.z);s.root.scale.setScalar(k);
+     s.root.rotation.set(0,smoothHeading(s.gait,(a.heading||0)+Math.PI,dt),0);} // the model faces +Z; a walker's heading 0 faces -Z
+    const has=n=>s.actions[n]?n:null;
+    const state=kd?(kd.phase==='gesture'&&has('Wave'))||(kd.phase==='stagger'&&has('HitRecieve'))||(kd.phase==='return'&&speed>IDLE?'Walk':'Idle')
+     :(a.pose==='wave'&&has('Wave'))||(a.pose==='flinch'&&!(speed>IDLE)&&has('HitRecieve'))||(a.running||speed>RUN?'Run':speed>IDLE?'Walk':'Idle');play(s,state);
     const act=s.actions[state];if(act)act.timeScale=state==='Walk'?THREE.MathUtils.clamp(speed/(1.25*k),.55,1.7):state==='Run'?THREE.MathUtils.clamp(speed/(3.4*k),.7,1.6):1;
-    s.mixer.update(dt);drawn.add(a);onWalker?.(a,look,{x:a.x,z:a.z,y:s.root.position.y,heading:s.root.rotation.y-Math.PI,phase:(act?act.time/(act.getClip().duration||1):0)%1,walking:state!=='Idle'});}
+    s.mixer.update(dt);drawn.add(a);if(!kd)onWalker?.(a,look,{x:a.x,z:a.z,y:s.root.position.y,heading:s.root.rotation.y-Math.PI,phase:(act?act.time/(act.getClip().duration||1):0)%1,walking:state==='Walk'||state==='Run'});}
    return drawn;
   },
   dispose(){for(const pool of pools)for(const s of pool){s.mixer.stopAllAction();group.remove(s.root);}pools.forEach(p=>p.length=0);slots.clear();total=0;}};

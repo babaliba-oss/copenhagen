@@ -117,3 +117,18 @@ test('Kauppatori: sightseeing circuits close on themselves and three or more dou
  assert.ok(bus.s<bus.path.end-20,'wrapped to loopTo');assert.ok(jump<.6,`teleported ${jump.toFixed(2)} m`);assert.equal(stopped,0);
  assert.ok(sim.buses.every(b=>busFitsRoad(b,w)));
 });
+test('no bus appears where the camera looks: a moving one, or one at rest in its bay',async()=>{
+ // "a bus spawned out of thin air there" (Daniel at Nørreport, 25 Dec 2026)
+ const {BUS_VIEW}=await import('../src/bus-simulation.js');
+ const w={roads:{at:()=>true},buildings:{at:()=>false},pavement:{at:()=>false}},bay={x:0,z:-60,heading:0,kind:'city',line:'5',destination:'X'},player={x:0,z:0,heading:0,speed:0};
+ const sim=new BusSimulation({paths:[],stationBays:[bay]},w,{cityCount:1});let seen=true;const asked=[];sim.visibilityTest=(p,r)=>{asked.push(r);return seen;};
+ sim.buses=[];sim.time=1;sim.supplyAt=0;sim.step(.1,player,[]);
+ assert.equal(sim.buses.length,0,'the bay is looked at from 60 m: it stays empty');assert.ok(asked.includes(BUS_VIEW.reach),'asked with a bus\'s reach, not a car\'s');
+ seen=false;sim.supplyAt=0;sim.step(.1,player,[]);assert.equal(sim.buses.filter(b=>b.parked).length,1,'the camera has turned away: the bus is there');
+ seen=true;sim.supplyAt=0;sim.step(.1,player,[]);assert.equal(sim.buses.filter(b=>b.parked).length,1,'and it stays when looked at again');
+ const far=new BusSimulation({paths:[],stationBays:[{...bay,z:-(BUS_VIEW.near+60)}]},w,{cityCount:1});far.visibilityTest=()=>true;far.buses=[];far.time=1;far.supplyAt=0;far.step(.1,player,[]);
+ assert.equal(far.buses.length,1,'far off it may come into being in view: nobody sees a bus appear there');
+ const start=new BusSimulation({paths:[],stationBays:[bay]},w,{cityCount:1});start.visibilityTest=()=>true;start.reset(player);assert.equal(start.buses.length,1,'at the start of a game the bays are filled wherever the camera looks');
+ assert.ok(BUS_VIEW.reach>=7,'a bus is 12 m long: the view test reaches its ends');
+ const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/const trafficInView=\(a,r=4\)=>\{trafficSphere\.radius=r;/);
+});

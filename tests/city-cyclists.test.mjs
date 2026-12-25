@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareGraph} from '../src/mobility.js';
-import {CityCyclists,PASS} from '../src/copenhagen/city-cyclists.js';
+import {CityCyclists,PASS,STOP} from '../src/copenhagen/city-cyclists.js';
+import {CAR_HALF_LENGTH} from '../src/lane-model.js';
 
 // A square block of two-way streets, 100 m a side: every route runs out at a junction sooner or later.
 const nodes=[[0,0],[100,0],[100,100],[0,100]],edges=[];
@@ -113,4 +114,28 @@ test('riders go round the player\'s car once it has stood three seconds: clear o
  // too far across to pass (a lorry's length over the whole track and more): they wait, as before
  {const {sim,widest}=run({x:4,z:-80,heading:Math.PI/2,speed:0,halfLength:6},30);assert.ok(sim.riders.every(r=>r.s<80&&r.speed<.05),'they stand');assert.equal(widest,0);}
  assert.ok(PASS.wait>=2&&PASS.wait<=5&&PASS.clear>=.5&&PASS.pace<1);
+});
+test('riders stop for a red light at the cars\' stop line, queue behind each other, and ride on at green',()=>{
+ // "can we make them follow the red/green light? like respect that like in real life?" (Daniel, 25 Dec 2026)
+ const g=prepareGraph({nodes:[[0,0],[0,-100],[0,-200]],edges:[{from:0,to:1,points:[[0,0],[0,-100]],lane:1.7,bikeKerb:40},{from:1,to:2,points:[[0,-100],[0,-200]],lane:1.7,bikeKerb:40}]});
+ const e=g.edges[0];e.signal=0;e.stopGap=CAR_HALF_LENGTH+8; // the stop line 8 m before the junction's node, as lane-model.js sets it
+ let red=true;const sim=new CityCyclists(g,world,3,()=>.5,{red:edge=>edge===e&&red}),player={x:150,z:-50,heading:0,speed:5};sim.visibilityTest=()=>true;
+ const stop=sim.stopAt(e);assert.ok(Math.abs(stop-(100-8-STOP.front))<1e-9,`the front wheel at the line (${stop})`);assert.equal(sim.stopAt(g.edges[1]),null,'no light, no stop');
+ sim.riders.forEach((r,i)=>Object.assign(r,{route:[e,g.edges[1]],leg:0,s:40-i*12,speed:r.cruise,link:null,wait:0,side:0,x:4,z:-(40-i*12)}));
+ for(let i=0;i<30*40;i++)sim.step(1/30,player);
+ const at=sim.riders.map(r=>r.s).sort((p,q)=>q-p);
+ assert.ok(sim.riders.every(r=>r.leg===0&&r.speed<.05),'all three stand on the street before the light');
+ assert.ok(at[0]<=stop+1e-6&&at[0]>stop-1,`the first at the line (${at[0].toFixed(2)} of ${stop.toFixed(2)})`);
+ assert.ok(at[0]-at[1]>1.6&&at[1]-at[2]>1.6,`the others a bicycle's length behind (${at.map(v=>v.toFixed(1))})`);
+ red=false;for(let i=0;i<30*12;i++)sim.step(1/30,player);
+ assert.ok(sim.riders.every(r=>r.leg===1&&r.speed>2),'green: all three ride on into the next street');
+ // a rider already over the stop when the light turns rides on (it would otherwise stand in the junction)
+ {const one=new CityCyclists(g,world,1,()=>.5,{red:()=>true}),r=one.riders[0];one.visibilityTest=()=>true;Object.assign(r,{route:[e,g.edges[1]],leg:0,s:stop+STOP.past+.2,speed:r.cruise,link:null,wait:0,side:0,x:4,z:-(stop+1)});
+  for(let i=0;i<30*10;i++)one.step(1/30,player);assert.equal(r.leg,1,'over the line: it rides on');}
+ // no red() given (the tests above, a city without lights): nobody stops
+ {const free=new CityCyclists(g,world,1,()=>.5),r=free.riders[0];free.visibilityTest=()=>true;Object.assign(r,{route:[e,g.edges[1]],leg:0,s:40,speed:r.cruise,link:null,wait:0,side:0,x:4,z:-40});
+  for(let i=0;i<30*25;i++)free.step(1/30,player);assert.equal(r.leg,1);}
+ // on a short street the stop is before the curve into the next street, never behind the street's start
+ {const short=prepareGraph({nodes:[[0,0],[0,-6],[0,-60]],edges:[{from:0,to:1,points:[[0,0],[0,-6]],lane:1.7,signal:0,stopGap:CAR_HALF_LENGTH+2.2},{from:1,to:2,points:[[0,-6],[0,-60]],lane:1.7}]});
+  const s=new CityCyclists(short,world,1,()=>.5,{red:()=>true}).stopAt(short.edges[0]);assert.ok(s>1&&s<3,`on the 6 m street the stop is at ${s}`);}
 });

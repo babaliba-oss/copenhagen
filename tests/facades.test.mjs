@@ -205,3 +205,17 @@ test('a curved wall of narrow facets gets windows laid along the curve; a short 
  // a measured front is laid out as it is described: no bays of the game's own on its curve
  const measured=createFacade(faces,{...spec,estimated:false}).windows;assert.equal(measured,createFacade(faces.filter(f=>f.s1-f.s0>=CURVE.facet),{...spec,estimated:false}).windows);
 });
+test('a lit shop window shows what the shop sells: pieces inside the pane, just before the glass; a dark one shows nothing',async()=>{
+ // "in norreport avoid blank bases, make shops" (Daniel, 25 Dec 2026); the test car's pictures showed dark empty windows on most streets
+ const {display,DISPLAY}=await import('../src/facade-renderer.js');
+ const run=(s,base,w,h)=>{const list=[],F={place:(g,ss,y,e)=>{g.userData={s:ss,y,e};return g;}},G={add:(g,col)=>list.push({w:g.parameters.width,h:g.parameters.height,...g.userData,col})};return {n:display(F,G,s,base,w,h),list};};
+ let lit=0,dark=0,pieces=0;const kinds=new Set();
+ for(let i=0;i<400;i++){const s=3+i*2.37,base=.45+(i%5)*.3,w=1.2+(i%7)*.35,h=2.2+(i%3)*.3,{n,list}=run(s,base,w,h);assert.equal(n,list.length);
+  if(!n){dark++;continue;}lit++;pieces+=n;kinds.add(n);
+  for(const q of list){assert.ok(q.s-q.w/2>=s-w/2+DISPLAY.inset-1e-6&&q.s+q.w/2<=s+w/2-DISPLAY.inset+1e-6,`inside the pane across (${q.s},${q.w} in ${s},${w})`);assert.ok(q.y-q.h/2>=base-1e-6&&q.y+q.h/2<=base+h*.75,'in the lower part of the glass: the top keeps the sky\'s reflection');assert.ok(q.e>.08&&q.e<.1,'a few millimetres before the glass (the pane stands 8 cm proud)');assert.ok(q.col&&q.col.isColor);}}
+ assert.ok(lit>280&&dark>30,`most windows are lit, some are not (${lit} lit, ${dark} dark)`);assert.ok(pieces/lit<11,`cheap: ${(pieces/lit).toFixed(1)} flat pieces a window`);assert.ok(kinds.size>=3,'not every window alike');
+ assert.equal(run(5,.45,.7,2.4).n,0,'a slit of a pane shows nothing');
+ const src=(await import('node:fs')).readFileSync(new URL('../src/facade-renderer.js',import.meta.url),'utf8');
+ assert.match(src,/pane\(F,G,s,y,w,h,c\.shop,g\.type==='arcade',shopTone\);display\(F,G,s,base,w,/,'every guessed shop window gets one');
+ assert.match(src,/if\(!\(hash\(s,y\*1\.7\)<DISPLAY\.lit\)\)return 0;/,'the same draw as the glass\'s own light (shopTone, from the pane\'s middle): nothing on show behind dark glass');assert.match(src,/function shopTone\(s,y,h\)\{const r=hash\(s,y\*1\.7\),/);
+});

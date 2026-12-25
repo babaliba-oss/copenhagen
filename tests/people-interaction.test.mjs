@@ -101,6 +101,6 @@ test('the voice is a natural one, and someone you talk to keeps the character th
  assert.deepEqual(voicePool([v('Zarvox'),v('Bells')]).map(q=>q.name),['Zarvox','Bells'],'a machine with nothing else still speaks');assert.deepEqual(voicePool([v('Sara','da-DK')]).map(q=>q.name),['Sara']);
  for(const name of ['Samantha','Daniel','Karen','Moira','Tessa','Alex','Google US English','Microsoft Aria Online (Natural)'])assert.ok(!NOVELTY_VOICE.test(name),name);
  const crowd=fs.readFileSync('src/skinned-people.js','utf8'),talk=fs.readFileSync('src/people-interaction.js','utf8');
- assert.equal(crowd.split('(a.conversation?!a.talkAsModel:a.pose)').length,3,'the rigged few and the baked crowd both keep drawing a walker in a conversation as the character');
+ assert.equal(crowd.split('||ownPose(a)||').length,3,'the rigged few and the baked crowd both ask ownPose');assert.match(crowd,/export function ownPose\(a\)\{\n if\(a\.conversation\)return !a\.talkAsModel;/,'which keeps a walker in a conversation the character it was');
  assert.match(talk,/person\.talkAsModel=!person\.pose;[^\n]*\n\s*person\.conversation=true;person\.pose='chat'/);assert.match(talk,/SAVED_FIELDS=\[[^\]]*'talkAsModel'\]/,'and it is cleared when the talk ends');
 });

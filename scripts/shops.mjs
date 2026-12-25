@@ -33,6 +33,8 @@ export const SHOPS=[
  {place:'Nørreport',name:'HUD & HELSE',kind:'market',band:'#1d2733',ink:'#f4f1e6',real:'a chemist\'s chain in the grey corner house (a hotel above), a dark front with striped awnings',house:'osm-relation-13732243',from:[-261.42,-414.93],to:[-254.58,-422.23],door:.5,seen:'street views, Apr 2025 and May 2026'},
  // a clothes shop with racks outside stands between the chemist and the money exchange (street view, May 2026): the 3D model has no single wall along that stretch, so it is not set yet
  {place:'Nørreport',name:'VEKSEL',kind:'tea',band:'#d9661f',ink:'#fff7e8',real:'a money exchange with orange signs in the red-brick house',house:'osm-relation-13732243',from:[-247.39,-429.9],to:[-242.26,-435.37],door:.5,seen:'street view, May 2026'},
+ {place:'Nørreport',name:'HUD & HELSE',second:true /* the corner shop's other front: one shop, one name */,kind:'market',band:'#1d2733',ink:'#f4f1e6',awning:'#2f5fa8',real:'the chemist\'s front on Frederiksborggade, from the corner to the door of no. 18, under a long blue awning',house:'osm-relation-13732243',from:[-265.31,-414.44],to:[-273.2,-419.91],door:.35,seen:'street view, Oct 2018 (Daniel\'s screenshot, 25 Dec 2026)'},
+ {place:'Nørreport',name:'KRUMME',kind:'coffee',band:'#2b2d30',ink:'#efe9da',real:'a small coffee, cake, juice and sandwich bar in the grey corner house: a dark band of words over glass in white frames, beside the old road stone',house:'osm-relation-13732243',from:[-274.84,-421.05],to:[-279.77,-424.47],door:.72,seen:'street view, Oct 2018 (Daniel\'s screenshot, 25 Dec 2026)'},
  {place:'Nørreport',name:'STUEN',kind:'gadgets',band:'#5a3b2a',ink:'#f3e6c8',real:'an interior shop behind arched windows, Frederiksborggade\'s north-east side',house:'osm-relation-13732243',from:[-280.24,-424.83],to:[-286.82,-429.39],door:.5,seen:'street view, Oct 2018'},
  {place:'Nørreport',name:'STRIBEN',kind:'cafe',band:'#2f5a3c',ink:'#f3e6c8',real:'a café with green striped awnings and tables outside',house:'osm-relation-13732243',from:[-290.11,-431.67],to:[-299.99,-438.51],door:.5,seen:'street view, Oct 2018'},
  {place:'Nørreport',name:'KLARSYN',kind:'gadgets',band:'#e9e7e1',ink:'#1d2733',real:'an optician',house:'osm-relation-13732243',from:[-307.4,-443.64],to:[-313.98,-448.2],door:.5,seen:'street view, Aug 2024 (its sign across the street)'},
@@ -41,8 +43,8 @@ export const SHOPS=[
 // named house's outline; depth and height of the walk; its shops are given by their stretch along it (span, metres
 // from `from`) and stand on the wall set back.
 export const ARCADES=[
- {place:'Nørreport',name:'Frederiksborggade 15',house:'osm-relation-165391',from:[-335.6,-433.1],to:[-295.4,-404.9],depth:3.4,h:3.9,every:5.4,real:'a covered walk along the whole front of a modern office building: square stone-clad columns, round lamps in the ceiling, shops in glass set back',seen:'street view, Aug 2024 (from inside the walk) and Oct 2018',
-  shops:[{name:'KVIKKØB',kind:'market',real:'a convenience shop, fridges seen through the glass',span:[3,15],door:.5},{name:'BØNNE',kind:'coffee',real:'a coffee chain\'s shop: glass from floor to ceiling, guests at tables inside, tables in the walk',span:[17,31],door:.3},{name:'KURVEN',kind:'market',band:'#e0b21e',ink:'#221f19',real:'a discount supermarket (street view of Oct 2018; the map\'s label for this block)',span:[33,47],door:.5}]},
+ {place:'Nørreport',name:'Frederiksborggade 15',house:'osm-relation-165391',from:[-335.6,-433.1],to:[-295.4,-404.9],depth:3.4,h:3.9,every:5.4,open:true /* both ends: "the back of the passageway is empty in real life, so you could walk out" (Daniel, 25 Dec 2026) */,real:'a covered walk along the whole front of a modern office building, open at both ends: square stone-clad columns, round lamps in the ceiling, shops in glass set back',seen:'street view, Aug 2024 (from inside the walk, and from the square at its south-east end) and Oct 2018',
+  shops:[{name:'KVIKKØB',kind:'market',real:'a convenience shop, fridges seen through the glass',span:[3,15],door:.5},{name:'BØNNE',kind:'coffee',real:'a coffee chain\'s shop: glass from floor to ceiling, guests at tables inside, tables in the walk',span:[17,31],door:.3},{name:'KURVEN',kind:'market',band:'#e0b21e',ink:'#221f19',real:'a discount supermarket (street view of Oct 2018; the map\'s label for this block)',span:[33,49.6],door:.5}]},
 ];
 // Not here: the discount supermarket's own front on Nørre Voldgade (no. 15). Its house stood behind scaffolding and a hoarding
 // in the street view of Oct 2024, so its front has not been seen.
@@ -54,7 +56,7 @@ const onRing=(r,x,z)=>{let best=null;for(let i=0;i+1<r.length;i++){const a=r[i],
 export function shopFront(shop,ring){const A=onRing(ring,...shop.from),B=onRing(ring,...shop.to);if(!A||!B||A.d>SNAP||B.d>SNAP)return null;
  const dx=B.p[0]-A.p[0],dz=B.p[1]-A.p[1],len=Math.hypot(dx,dz);if(len<2)return null;let ox=-dz/len,oz=dx/len;const mx=(A.p[0]+B.p[0])/2,mz=(A.p[1]+B.p[1])/2;
  if(inside(ring,mx+ox*.6,mz+oz*.6)){ox=-ox;oz=-oz;}if(inside(ring,mx+ox*.6,mz+oz*.6))return null; // not a front: a house on both sides
- return {name:shop.name,kind:shop.kind,a:A.p.map(v=>+v.toFixed(2)),b:B.p.map(v=>+v.toFixed(2)),out:[+ox.toFixed(3),+oz.toFixed(3)],door:shop.door,...(shop.band?{band:shop.band,ink:shop.ink}:{})};}
+ return {name:shop.name,kind:shop.kind,a:A.p.map(v=>+v.toFixed(2)),b:B.p.map(v=>+v.toFixed(2)),out:[+ox.toFixed(3),+oz.toFixed(3)],door:shop.door,...(shop.band?{band:shop.band,ink:shop.ink}:{}),...(shop.awning?{awning:shop.awning}:{})};}
 
 // The wall the game draws is the city's 3D model, and it stands off the mapped outline (10 to 20 cm out at Nørreport: the
 // first shop fronts were laid 7 cm off the outline and lay inside the wall). The front is moved onto the model's wall: of the
@@ -89,6 +91,18 @@ export function onWall(front,tris,{ground=null}={}){const w=wallOffset(front,tri
  let [c0,c1]=clear;if(c0>0)c0+=WALL.margin;if(c1<len)c1-=WALL.margin;if(c1-c0<WALL.front)return null; // no stretch of one wall long enough for a shop
  const pt=s=>[+(ax+ux*s+ox*off).toFixed(2),+(az+uz*s+oz*off).toFixed(2)];return {...front,a:pt(c0),b:pt(c1),moved:off,...(c0>0||c1<len?{cut:+(len-(c1-c0)).toFixed(2)}:{})};}
 
+// An open end of a covered walk: the model's own wall across the walk there (the house's corner), found from the front's
+// end outward. -> {s: where it stands along the front (from front.a), open: how far back from the front it runs, at most
+// the walk's depth} | null (no such wall within reach: the end stays closed).
+export const SIDE={in:.6,out:2.5,thin:.3,front:.3};
+export function sideWall(front,tris,end,depth,top){const [ax,az]=front.a,[bx,bz]=front.b,len=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/len,uz=(bz-az)/len,[ox,oz]=front.out;let best=null;
+ for(const t of tris){const e1=[t[1][0]-t[0][0],t[1][1]-t[0][1],t[1][2]-t[0][2]],e2=[t[2][0]-t[0][0],t[2][1]-t[0][1],t[2][2]-t[0][2]],n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],l=Math.hypot(...n);if(l<1e-6)continue;
+  if(Math.abs(n[1])/l>.2||Math.abs(n[0]*ux+n[2]*uz)/l<WALL.turn)continue;const s=t.map(v=>(v[0]-ax)*ux+(v[2]-az)*uz),o=t.map(v=>(v[0]-ax)*ox+(v[2]-az)*oz);
+  if(Math.max(...s)-Math.min(...s)>SIDE.thin||Math.min(t[0][1],t[1][1],t[2][1])>top-.5)continue;const at=(Math.min(...s)+Math.max(...s))/2,beyond=end?at-len:-at;
+  if(beyond<-SIDE.in||beyond>SIDE.out||Math.max(...o)<-depth||Math.min(...o)>SIDE.front)continue;
+  if(!best||beyond<best.beyond-.05)best={beyond,s:at,back:-Math.min(...o)};else if(Math.abs(beyond-best.beyond)<=.05)best.back=Math.max(best.back,-Math.min(...o));}
+ return best&&{s:+best.s.toFixed(2),open:+Math.min(depth,best.back).toFixed(2)};}
+
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  const city=process.argv.slice(2).find(a=>!a.startsWith('--'))||'copenhagen',WRITE=process.argv.includes('--write'),root=`public/cities/${city}`;
  const {expandCity}=await import('../src/city-pack.js');let b=fs.readFileSync(`${root}/city.pack`);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);const data=expandCity(JSON.parse(b)),byId=new Map(data.buildings.map(h=>[h.id,h]));
@@ -99,9 +113,13 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  const {SHOP,baseOf}=await import('../src/copenhagen/shops.js'),yOf=f=>{const len=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1]),ux=(f.b[0]-f.a[0])/len,uz=(f.b[1]-f.a[1])/len;return +baseOf(len,(t,o)=>groundAt(f.a[0]+ux*t+f.out[0]*o,f.a[1]+uz*t+f.out[1]*o)||0)[0].toFixed(2);}; // y: the height the front stands at, the highest ground along it (copenhagen/shops.js baseOf); top: where its band ends, which the house's first floor begins over (facade-renderer.js)
  const shops=[];for(const s of SHOPS){const ring=byId.get(s.house)?.rings?.[0],f0=ring&&shopFront(s,ring);if(!f0){console.log(s.name+': no front found on '+s.house);continue;}const f=onWall(f0,wallsNear(f0),{ground:groundAt((f0.a[0]+f0.b[0])/2+f0.out[0],(f0.a[1]+f0.b[1])/2+f0.out[1])||0});if(!f){console.log(s.name+': the 3D model has no wall along its front');continue;}const {moved,cut,...rest}=f;if(cut)console.log(`  ${s.name}: ${cut} m of its front left to a wall that stands further out`);{const y=yOf(f);shops.push({...rest,y,top:+(y+SHOP.band[1]).toFixed(2)});}console.log(`${s.place}: ${s.name} (${s.kind}; in reality ${s.real}), ${Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1]).toFixed(1)} m of front, the model's wall ${moved} m out from the mapped outline`);}
  const arcades=[];for(const a of ARCADES){const ring=byId.get(a.house)?.rings?.[0],f0=ring&&shopFront({name:a.name,kind:'arcade',from:a.from,to:a.to,door:.5},ring),f=f0&&onWall(f0,wallsNear(f0));if(!f){console.log(a.name+': no wall for the covered walk');continue;}
+  let ends=null;if(a.open){ // from the house's corner to its corner: the front's ends go to the model's side walls, which are cut out under the ceiling (arcade-cut.js)
+   let top0=-Infinity;{const l0=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1]),u0=[(f.b[0]-f.a[0])/l0,(f.b[1]-f.a[1])/l0];for(let s=0;s<=l0;s+=2)top0=Math.max(top0,groundAt(f.a[0]+u0[0]*s+f.out[0]*.4,f.a[1]+u0[1]*s+f.out[1]*.4)||0);top0+=a.h;
+    const tris=wallsNear(f),w0=sideWall(f,tris,0,a.depth,top0),w1=sideWall(f,tris,1,a.depth,top0),pt=s=>[+(f.a[0]+u0[0]*s).toFixed(2),+(f.a[1]+u0[1]*s).toFixed(2)],A=w0?pt(w0.s):f.a,B=w1?pt(w1.s):f.b;
+    ends=[w0?w0.open:0,w1?w1.open:0];console.log(`  ${a.name}: open at its ends ${ends.join(' m and ')} m deep (the model's side walls ${w0?w0.s:'none'} and ${w1?(w1.s-l0).toFixed(2):'none'} m from the front's ends)`);f.a=A;f.b=B;}}
   const len=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1]),ux=(f.b[0]-f.a[0])/len,uz=(f.b[1]-f.a[1])/len,[ox,oz]=f.out,at=(s,o)=>[+(f.a[0]+ux*s+ox*o).toFixed(2),+(f.a[1]+uz*s+oz*o).toFixed(2)];
   let ground=-Infinity;for(let s=0;s<=len;s+=2)for(const o of [.4,-a.depth/2])ground=Math.max(ground,groundAt(...at(s,o))||0); // the ceiling is a.h over the highest ground along the walk
-  arcades.push({a:f.a,b:f.b,out:f.out,depth:a.depth,h:a.h,top:+(ground+a.h).toFixed(2),every:a.every});console.log(`${a.place}: covered walk at ${a.name}, ${len.toFixed(1)} m, ${a.depth} m deep`);
+  arcades.push({a:f.a,b:f.b,out:f.out,depth:a.depth,h:a.h,top:+(ground+a.h).toFixed(2),every:a.every,...(ends?.some(w=>w>0)?{ends}:{})});console.log(`${a.place}: covered walk at ${a.name}, ${len.toFixed(1)} m, ${a.depth} m deep`);
   for(const s of a.shops){{const w={name:s.name,kind:s.kind,a:at(s.span[0],-a.depth),b:at(Math.min(s.span[1],len-.3),-a.depth),out:f.out,door:s.door,...(s.band?{band:s.band,ink:s.ink}:{})};shops.push({...w,y:yOf(w),top:arcades.at(-1).top});} /* top: the walk's ceiling */console.log(`  in the walk: ${s.name} (${s.kind}; in reality ${s.real})`);}}
  if(WRITE){fs.writeFileSync(`${root}/shops.json`,JSON.stringify({source:'scripts/shops.mjs: real shops\' places, made-up names',shops,arcades}));console.log('written',`${root}/shops.json`);}
 }

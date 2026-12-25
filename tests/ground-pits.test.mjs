@@ -23,7 +23,7 @@ test('a ground material leaves the wells out, and only where wells are set',()=>
 
 test('the game cuts both ground materials and the station hands its wells over',()=>{
  const main=fs.readFileSync('src/main.js','utf8'),st=fs.readFileSync('src/station.js','utf8');
- assert.match(main,/cutPits\(ground\.material\);cutPits\(surfaceMaterial\);/);assert.match(main,/setPits\(st\.wells\)/);assert.match(st,/return \{group,obstacles,wells,people,doors,posters\};/);
+ assert.match(main,/cutPits\(ground\.material\);cutPits\(surfaceMaterial\);/);assert.match(main,/setPits\(st\.wells\)/);assert.match(st,/return \{group,obstacles,wells,people,doors,posters,eventPosters,stoneFaces\};/);
  assert.match(st,/solidRing\(`station-well-\$\{n\}`/,'a well is closed to feet and wheels: the ground keeps its height there');
  const lc=fs.readFileSync('src/landcover.js','utf8'),prep=fs.readFileSync('src/main-parts.js','utf8');assert.match(lc,/cutLowerYard\(mat\);cutPits\(mat\);/,'lawns leave the wells out too');
  assert.match(prep,/data\.parks=data\.parks\.filter\(p=>!roofs\.has\(p\.id\)\)/,'a station roof mapped as a lawn is no lawn on the ground: it showed green in the well under the north roof');

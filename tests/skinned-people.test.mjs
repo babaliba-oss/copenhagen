@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import * as THREE from 'three';
-import {createSkinnedCrowd} from '../src/skinned-people.js';
+import {createSkinnedCrowd,ownPose,placeKnocked} from '../src/skinned-people.js';
+import {PIVOT} from '../src/impact-pose.js';
 import {createPlayerTravelRenderer} from '../src/player-travel-renderer.js';
 
 // A two-bone stand-in for a Quaternius character: one skinned mesh, Walk/Run/Idle clips on its bones.
@@ -35,6 +36,33 @@ test('anyone with a pose, a fall, a suitcase or a conversation keeps the procedu
  const crowd=createSkinnedCrowd(fakeLibrary(),{max:10,range:24});
  const list=[walker(1,1,0,{pose:'phone'}),walker(2,2,0,{knockdown:{}}),walker(3,3,0,{suitcase:true}),walker(4,4,0,{conversation:true}),walker(5,5,0,{pose:'cycle'}),walker(6,6,0)];
  assert.deepEqual([...crowd.update(.016,{x:0,z:0},list,[])].map(a=>a.id),[6]);
+});
+
+// "peopl still switch texture when they wave to you, they turn into this roblox blocky character, can they keep their
+// skin?" (Daniel, 25 Dec 2026): a reaction's pose or a knock is not the walker's own pose.
+test('a walker who was a character stays that character while reacting or knocked down',()=>{
+ assert.equal(ownPose({pose:'phone'}),true);assert.equal(ownPose({pose:'wave'}),false,'a wave is a reaction');assert.equal(ownPose({}),false);
+ assert.equal(ownPose({pose:'phone',reaction:{prevPose:undefined}}),false,'filming a crash: no pose before it');
+ assert.equal(ownPose({pose:'flinch',reaction:{prevPose:'chat'}}),true,'the figure stays the figure');
+ assert.equal(ownPose({pose:'wave',knockdown:{prevPose:undefined}}),false);assert.equal(ownPose({pose:'chat',conversation:true,talkAsModel:true}),false);
+ const lib=fakeLibrary(),clip=n=>new THREE.AnimationClip(n,1,[new THREE.NumberKeyframeTrack('Hips.position[y]',[0,1],[1,1.05])]);
+ lib.models[0].clips.Wave=clip('Wave');lib.models[0].clips.HitRecieve=clip('HitRecieve');
+ const crowd=createSkinnedCrowd(lib,{max:2,range:24});
+ const body={x:6,y:.16,z:1,heading:0,pitch:-Math.PI/2,roll:0};
+ const list=[walker(1,1,0),walker(2,2,0),walker(3,3,0,{speed:0,pose:'wave',reaction:{prevPose:undefined}}),walker(4,5,0,{speed:0,knockdown:{phase:'rest',body,walk:0}})];
+ const drawn=crowd.update(.016,{x:0,z:0},list,[]);
+ assert.deepEqual([...drawn].map(a=>a.id).sort(),[3,4],'the reacting and the knocked come before nearer walkers: they are the ones looked at');
+ const lying=crowd.group.children.find(c=>c.visible&&Math.abs(c.position.x-6)<1e-6);assert.ok(lying,'the knocked one is drawn where the knock put it');
+ assert.ok(Math.abs(lying.position.y-(.13+.16))<1e-6,`the pelvis line ${lying.position.y}`);
+ const up=new THREE.Vector3(0,1,0).applyQuaternion(lying.quaternion);assert.ok(Math.abs(up.y)<1e-6,'lying flat');
+ // upright with the pelvis at PIVOT: the feet on the ground under the body, facing the body's heading
+ const root=new THREE.Object3D();placeKnocked(root,{knockdown:{body:{x:2,y:PIVOT,z:3,heading:Math.PI/2,pitch:0,roll:0}}},1.1);
+ assert.ok(Math.abs(root.position.x-2)<1e-6&&Math.abs(root.position.y-.13)<1e-6&&Math.abs(root.position.z-3)<1e-6,`stands at ${root.position.toArray()}`);
+ const face=new THREE.Vector3(0,0,1).applyQuaternion(root.quaternion);assert.ok(Math.abs(face.x+1)<1e-6&&Math.abs(face.z)<1e-6,`faces ${face.toArray()}`);assert.equal(root.scale.x,1.1);
+ // a knock-down without a body (the player's own fall) and a walker with a pose of its own stay the figure's
+ assert.deepEqual([...createSkinnedCrowd(fakeLibrary(),{max:5,range:24}).update(.016,{x:0,z:0},[walker(1,1,0,{knockdown:{}}),walker(2,2,0,{pose:'chat',reaction:{prevPose:'chat'}})],[])],[]);
+ const src=fs.readFileSync('src/skinned-people.js','utf8');
+ assert.match(src,/a\.pose==='wave'&&has\('Wave'\)/,'the wave is the character\'s own Wave clip');assert.match(src,/kd\.phase==='gesture'&&has\('Wave'\)/);
 });
 
 test('figures are released when their walker leaves the range and reused for the next',()=>{

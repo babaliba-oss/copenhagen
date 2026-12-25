@@ -3,6 +3,7 @@
 // Scripts read GONE from this file.
 import {dataUrl} from './cities.js';
 import {notchRing} from './arcade-cut.js';
+import polygonClipping from 'polygon-clipping';
 
 import {SpatialIndex,inWaterPolygons} from './geo.js';
 // A campus numbers its buildings ("Bygning 25", "Bygning 33"), and the model's wall colours are drawn per building: the 16
@@ -36,11 +37,22 @@ export function markUnmodelled(parts,file){
 // A shop with a front of its own (shops.json) is written onto the parts of the 3D model whose wall it is on: the houses
 // are built in a worker, and the part is what reaches it. A part takes a front that lies within its box (grown a little).
 export function shopParts(tiles,shops,{grow=2,arcades=null}={}){let n=0;const within=(b,s)=>[s.a,s.b].every(q=>q[0]>=b[0]-grow&&q[0]<=b[2]+grow&&q[1]>=b[1]-grow&&q[1]<=b[3]+grow);
- for(const t of tiles)for(const p of t.parts){const b=p.bbox;if(!b)continue;const own=(shops||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,top:s.top})),walks=(arcades||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,depth:s.depth,h:s.h,top:s.top}));
+ for(const t of tiles)for(const p of t.parts){const b=p.bbox;if(!b)continue;const own=(shops||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,top:s.top})),walks=(arcades||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,depth:s.depth,h:s.h,top:s.top,...(s.ends?{ends:s.ends}:{})})); /* ends: the walk's open ends (arcade-cut.js) */
   if(own.length){p.shops=own;n++;}else delete p.shops;if(walks.length)p.arcades=walks;else delete p.arcades;}
  return n;}
 // A covered walk is open to feet: the house's mapped outline gets the walk notched out of it (before the outlines become walls).
-export function notchArcades(buildings,arcades){let n=0;for(const a of arcades||[])for(const b of buildings){const r=b.rings?.[0],bb=b.bbox;if(!r||bb&&(a.a[0]<bb[0]-2||a.a[0]>bb[2]+2||a.a[1]<bb[1]-2||a.a[1]>bb[3]+2))continue;const cut=notchRing(r,a);if(cut){b.rings=[cut,...b.rings.slice(1)];n++;}}return n;} // every footprint with this front, not the first: a house is in the list more than once (its mapped outline, the model's own pieces), and with one of them notched the walk was still inside the other (feet stopped at the columns)
+// A covered walk open at an end: the outline loses the walk and, past an open end, what stands before the opening (the
+// mapped corner lies up to a metre outside the model's: left in, it was an unseen wall across the way out). -> the new
+// ring (closed), or null where the walk lies on none of the ring's edges.
+export const OPEN_NOTCH={beyond:2.5,front:2};
+export function notchOpenRing(ring,a){if(!notchRing(ring,a))return null;
+ const [ax,az]=a.a,[bx,bz]=a.b,len=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/len,uz=(bz-az)/len,[ox,oz]=a.out,P=(s,o)=>[ax+ux*s+ox*o,az+uz*s+oz*o],F=OPEN_NOTCH.front;
+ const rect=(s0,s1,depth)=>[[P(s0,F),P(s1,F),P(s1,-depth),P(s0,-depth),P(s0,F)]],holes=[rect(0,len,a.depth)],ends=a.ends||[0,0];
+ if(ends[0]>0)holes.push(rect(-OPEN_NOTCH.beyond,.01,ends[0]));if(ends[1]>0)holes.push(rect(len-.01,len+OPEN_NOTCH.beyond,ends[1]));
+ const closed=ring[0][0]===ring.at(-1)[0]&&ring[0][1]===ring.at(-1)[1]?ring:[...ring,ring[0]],area=r=>{let n=0;for(let i=0;i+1<r.length;i++)n+=r[i][0]*r[i+1][1]-r[i+1][0]*r[i][1];return Math.abs(n)/2;};
+ let best=null;for(const poly of polygonClipping.difference([closed],...holes))if(!best||area(poly[0])>area(best))best=poly[0];
+ return best?best.map(q=>[+q[0].toFixed(2),+q[1].toFixed(2)]):null;}
+export function notchArcades(buildings,arcades){let n=0;for(const a of arcades||[])for(const b of buildings){const r=b.rings?.[0],bb=b.bbox;if(!r||bb&&(a.a[0]<bb[0]-2||a.a[0]>bb[2]+2||a.a[1]<bb[1]-2||a.a[1]>bb[3]+2))continue;const cut=a.ends?.some(w=>w>0)?notchOpenRing(r,a):notchRing(r,a);if(cut){b.rings=[cut,...b.rings.slice(1)];n++;}}return n;} // every footprint with this front, not the first: a house is in the list more than once (its mapped outline, the model's own pieces), and with one of them notched the walk was still inside the other (feet stopped at the columns)
 export function markStations(tiles,file,buildings){
  if(!file)return 0;const hide=new Set(file.hide),off=new Set(file.off),skip=new Set(file.skip),gone=new Set(file.gone||[]),open=new Set((file.pavilions||[]).filter(p=>p.kind==='kiosk').map(p=>p.id));let n=0; // gone: a mapped part of a station that lies under the ground (neither drawn nor solid)
  for(const t of tiles)for(const p of t.parts)if(hide.has(t.file+':'+p.start)){p.duplicate=true;p.replaced='station';n++;}

@@ -37,7 +37,7 @@ import {currentSeason,createSeasonalDecor,noteDrawnWalls,wantDrawnWalls} from '.
 import {inWaterPolygons,bounds} from './geo.js';
 import {vehicleBodyParts,VEHICLE_SPECS} from './vehicle-models.js';
 import {animateVehicle} from './vehicles.js';
-import {Mobility,ROAD_EDGE_LISTS} from './mobility.js';
+import {Mobility,ROAD_EDGE_LISTS,signalGreen} from './mobility.js';
 import {createStreetLife} from './street-life.js';
 import {buildTileInWorker,materialiseBuilding} from './building-loader.js';
 import {createBuildingBatches} from './building-batches.js';
@@ -215,7 +215,7 @@ let readyOpen;const readyGate=new Promise(r=>{readyOpen=r;}); // opens when the 
 let inspectionCamera=null,cinematic=null,peopleLoading=false; // peopleLoading: the character models on their way (the trailer waits for them and their bakes)
 const CINEMATIC=/[?&]cinematic\b/.test(location.search),FIXED=CINEMATIC?+(new URLSearchParams(location.search).get('fixed'))||0:0;let fixedNow=0,fixedCall=false,frameNow=0,skipRender=false,holdDraw=0;const BACKGROUND=/[?&]bg\b/.test(location.search);const bgDrawOnce=()=>{const h=window.openCityDrive;if(!h?.drawHidden)return false;h.drawHidden=false;return true;}; /* ?bg steps the game in a hidden tab without drawing. A script that wants to see what the car drives past sets openCityDrive.drawHidden: the next hidden step is drawn, once, and the flag is cleared (the script reads the canvas in afterFrame) */let bgCall=false; /* ?bg: the world keeps going while the tab is hidden (30 steps a second from a worker, nothing drawn, no pause), so a test drive is not held up whenever another tab is in front (2026-12-24; the tick is set up after openCityDrive, below) */ /* ?cinematic&fixed=30: a capture script steps each shot frame by frame (1/30 s a frame) at full quality */if(CINEMATIC)try{for(const e of ['h','m'])sessionStorage.setItem('cph-paper-'+e,'1');}catch{} // no newspaper over the trailer
 const trafficFrustum=new THREE.Frustum(),trafficProjection=new THREE.Matrix4(),trafficSphere=new THREE.Sphere(new THREE.Vector3(),4);
-const trafficInView=a=>{trafficSphere.center.set(a.x,1.5+groundAt(a.x,a.z),a.z);return trafficFrustum.intersectsSphere(trafficSphere);};
+const trafficInView=(a,r=4)=>{trafficSphere.radius=r;trafficSphere.center.set(a.x,1.5+groundAt(a.x,a.z),a.z);return trafficFrustum.intersectsSphere(trafficSphere);}; // r: how far the thing reaches from its middle (a bus: 9 m; with 4 m a bus's end stood in the picture as it appeared)
 const focus=new THREE.Vector3(0,0,85);
 // Math.hypot allocates in V8 (it copies its arguments into a fresh array on every call) and the game calls it
 // thousands of times a frame: the same result for the one to four arguments it is used with, without the garbage.
@@ -1844,7 +1844,7 @@ async function boot(){
    await breathe();
    tramSim=new TramSimulation(tramData,world);tramSim.reset(car);tramRenderer=createTramRenderer(scene,tramSim);tramRenderer.update(car);
    await breathe();
-   cyclists=city.id==='copenhagen'?new CityCyclists(mobility.roads,world,touchScreen?36:64,undefined,{parked:parkedCars?(x,z,r)=>parkedCars.near(x,z,r):null,walks:mobilityData?.walks,cars:()=>mobility.cars /* riders wait for a car across their way */} /* walks: the way onto Cykelslangen (a cycle-only link) */):new Cyclists(data,helsinki?8:0); /* the riders follow Helsinki's harbour cycleway: elsewhere (1760, Tampere) 8 stood at NaN, posed and drawn every frame */cyclistRenderer=createCyclistRenderer(scene,cyclists);cyclistRenderer.update(car);await breathe();
+   cyclists=city.id==='copenhagen'?new CityCyclists(mobility.roads,world,touchScreen?36:64,undefined,{parked:parkedCars?(x,z,r)=>parkedCars.near(x,z,r):null,walks:mobilityData?.walks,cars:()=>mobility.cars /* riders wait for a car across their way */,red:e=>!signalGreen(e,mobility.time) /* and for a red light */} /* walks: the way onto Cykelslangen (a cycle-only link) */):new Cyclists(data,helsinki?8:0); /* the riders follow Helsinki's harbour cycleway: elsewhere (1760, Tampere) 8 stood at NaN, posed and drawn every frame */cyclistRenderer=createCyclistRenderer(scene,cyclists);cyclistRenderer.update(car);await breathe();
    npcScooters=new ScooterRiders(mobility.walks,world,city.id.startsWith('copenhagen')?{count:0}:undefined);npcScooters.reset(car);npcScooterRenderer=createScooterRiderRenderer(scene,npcScooters);npcScooterRenderer.update(car);
    birds=createBirds(data,{colonies:birdColonies});cityModel.add(birds.group);
    safeBirdFlight=createBirdFlightClearance({buildings:world.cameraBuildings,stalls:market.stalls||[],water:world.water});
@@ -1911,7 +1911,7 @@ async function boot(){
    if(import.meta.env.DEV){window.openCityDrive.post=post;window.openCityDrive.camera=camera;} // perf/visual inspection of the post pipeline
    if(import.meta.env.DEV){window.openCityDrive.mobility=mobility;window.openCityDrive.travel=travel;window.openCityDrive.objects=world.objects;window.openCityDrive.npcScooters=npcScooters;} // tests: stage NPC cars for crash checks
    if(import.meta.env.DEV){window.openCityDrive.queues=()=>({uploads:uploads.size});window.__scene=scene;window.openCityDrive.cph=()=>cph;window.__renderer=renderer;window.openCityDrive.police=police;window.openCityDrive.tramSim=tramSim;window.openCityDrive.roadblock=roadblock;window.openCityDrive.car=()=>car;window.openCityDrive.mobileControls=mobileControls;window.openCityDrive.extensionStreamer=extensionStreamer;window.openCityDrive.streetLife=streetLife;window.openCityDrive.mobility=mobility;window.openCityDrive.travelRenderer=travelRenderer;} // tests: surge/arrest diagnostics, tram fleet A/B for frame-rate checks
-   if(import.meta.env.DEV){window.openCityDrive.birds=birds;window.openCityDrive.impacts=impacts;window.openCityDrive.crowd=crowd;window.openCityDrive.detailPeople=()=>detailPeople;window.openCityDrive.squarePeople=()=>squarePeople;} // bird flocks: snapshot(), advance()
+   if(import.meta.env.DEV){window.openCityDrive.birds=birds;window.openCityDrive.impacts=impacts;window.openCityDrive.cyclists=()=>cyclists;window.openCityDrive.crowd=crowd;window.openCityDrive.detailPeople=()=>detailPeople;window.openCityDrive.squarePeople=()=>squarePeople;} // bird flocks: snapshot(), advance()
    if(BACKGROUND)try{const tick=new Worker(new URL('./tick-worker.js',import.meta.url),{type:'module'});tick.onmessage=()=>{if(!document.hidden||!started||paused||gameIsStopped())return;bgCall=true;try{frame(performance.now());}finally{bgCall=false;}window.openCityDrive.afterFrame?.();};}catch{} /* ?bg: hidden, no animation frame comes; a worker's timer is not slowed down as a hidden page's own is. afterFrame: a test driver's own step, for the same reason */
    if(import.meta.env.DEV){window.openCityDrive.season=()=>seasonal;window.openCityDrive.world=()=>world;window.openCityDrive.buses=()=>buses;window.openCityDrive.carriage=()=>carriage;}if(import.meta.env.DEV)window.openCityDrive.scene=scene; // perf inspection: triangle/draw breakdown by object
    // Repeatable street-level debug viewpoints; absent from production builds.

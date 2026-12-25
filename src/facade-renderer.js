@@ -52,6 +52,21 @@ function glassTone(s,y,h,base){
 const SHOP_LIGHT=[linear('#e2c08a'),linear('#d8d2c4'),linear('#c7a27e'),linear('#b9c6c9')];
 function shopTone(s,y,h){const r=hash(s,y*1.7),light=SHOP_LIGHT[Math.floor(r*4)%4],lit=r<.82;
  return (c,worldY)=>{const v=Math.min(1,Math.max(0,(worldY-y)/h+.5));if(lit)c.lerp(light,.55*(1-v)*(1-v)+.08);c.lerp(SKY,.05+.3*v*v);};}
+// What stands in a lit shop window, so a shop reads as a shop from the street and not as a dark panel ("in norreport
+// avoid blank bases, make shops", Daniel, 25 Dec 2026; the test car's pictures showed dark empty windows on most
+// streets): goods on two shelves, clothes on figures, or a counter under lamps with the menu on a board. Flat pieces a
+// few millimetres before the glass, in the houses' own batch: vertex colours, no texture, no draw call of their own.
+const GOODS=['#b5483a','#d9a441','#3f6f8f','#6f8f55','#e3dccb','#7a5a8c','#c7773c','#2f5f5a'].map(linear),SHELF=linear('#cfc4ae'),SKIN=linear('#d8b79a'),COUNTER=linear('#6b4f38'),LAMP=linear('#fff0c4'),BOARD=linear('#22262a');
+export const DISPLAY={lit:.82,out:.088,inset:.16};
+export function display(F,G,s,base,w,h,y=base+h/2){ // y: the pane's middle, which its light is drawn from (an arched pane's is higher than the middle of what is on show)
+ if(!(hash(s,y*1.7)<DISPLAY.lit))return 0; // shopTone's own draw: a window that is dark shows nothing
+ const kind=Math.floor(hash(s*1.31,base+2.7)*3),inner=w-2*DISPLAY.inset,n=inner>2.4?4:inner>1.5?3:2,step=inner/n,x0=s-inner/2;let q=0;if(inner<.6)return 0;
+ const put=(cx,y0,bw,bh,col)=>{if(bw<.05||bh<.05)return;G.add(F.place(new THREE.PlaneGeometry(bw,bh),cx,y0+bh/2,DISPLAY.out),col);q++;};
+ const pick=(i,j=0)=>GOODS[Math.floor(hash(s+i*3.7,base+j*5.1)*GOODS.length)];
+ if(kind===0){for(const [j,f] of [[0,.08],[1,.36]]){const y=base+h*f;put(s,y-.04,inner,.04,SHELF);for(let i=0;i<n;i++)put(x0+step*(i+.5),y,step*(.45+.3*hash(i+s,j+base)),h*(.1+.12*hash(s+i,base+j)),pick(i,j));}} // goods on two shelves
+ else if(kind===1){for(let i=0;i<n-1;i++){const cx=x0+inner*(i+1)/n,bw=Math.min(.42,step*.5),bh=h*.44,y=base+h*.06;put(cx,y,bw,bh,pick(i));put(cx,y+bh+.03,bw*.42,bw*.46,SKIN);}} // clothes on figures
+ else{put(s,base+h*.04,inner,h*.2,COUNTER);for(let i=0;i<n-1;i++)put(x0+inner*(i+1)/n,base+h*.58,.14,.1,LAMP);put(x0+step*.5,base+h*.32,Math.min(.7,step*.7),h*.2,BOARD);} // a counter under lamps, the menu on a board
+ return q;}
 function pane(F,G,s,y,w,h,glass,arch=false,tone=null){
  let g;
  if(arch){const r=w/2,sh=new THREE.Shape();sh.moveTo(-r,-h/2);sh.lineTo(r,-h/2);sh.lineTo(r,h/2-r);sh.absarc(0,h/2-r,r,0,Math.PI,false);sh.lineTo(-r,-h/2);g=new THREE.ShapeGeometry(sh,5);}
@@ -151,7 +166,7 @@ function groundStorey(F,G,B,band,g,c){
   for(const s of bays(a,b,g.pitch,.4)){
    const w=g.pitch-(g.type==='glass'?.12:.7),h=glassTop-base,y=base+h/2;
    if(!F.rect(s-w/2,s+w/2,base-(g.type==='glass'?0:.2),glassTop))continue; // the whole shop front on wall: the run is tested at one height, and a bay wider than a short run (or one at a stepped corner) hung past the wall's end
-   pane(F,G,s,y,w,h,c.shop,g.type==='arcade',shopTone);
+   pane(F,G,s,y,w,h,c.shop,g.type==='arcade',shopTone);display(F,G,s,base,w,g.type==='arcade'?h-w/2:h,y); // an arched window: under the arch's spring
    if(g.type!=='arcade'&&w>1.4)slab(F,B,s,base+h*.62,.03,w,.06,.06,c.groundFrame); // transom bar
    for(const dx of [-w/2,w/2])slab(F,B,s+dx,y-(g.type==='arcade'?w/4:0),.03,.12,h-(g.type==='arcade'?w/2:0),.09,c.groundFrame);
    if(g.type!=='glass')slab(F,B,s,base-.2,.02,w,.4,.1,c.groundFrame);

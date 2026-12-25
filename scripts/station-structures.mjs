@@ -82,6 +82,11 @@ export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,kiosk
   // Read again on 25 Dec with the kerb rows drawn over the photograph: it lies along the street, a metre behind the kerb (it stood turned 9 degrees
   // from the street and its end a metre out over the kerb, with kerbstones showing from under it).
   boxes:[{at:[-357.9,-274.6],along:[.541,-.841],half:[5.05,1.35],h:1.1}],
+  // The old road stone on Frederiksborggade's north-east pavement, before the door of no. 18 between the coffee bar and the chemist (street view
+  // of Oct 2018, Daniel's screenshot of 25 Dec: "that part in norreport also has shops and a statue there ... I meant that one there"): a square
+  // pillar of sandstone, taller than a man, two round crests cut in its upper part and the towns the road leads to cut below them (FREDERIKS SUND
+  // and FREDERIKS VÆRK are read on it; the distances are not, and are left off). It stands half a metre in from the kerb. face: the way it looks.
+  stones:[{at:[-275.3,-417.9],face:[-.57,.822],w:.78,h:2.45,lines:['FREDERIKS','SUND','FREDERIKS','V\u00c6RK']}],
   // Frederiksborggade's middle is the metro's (street views of Oct 2018, Aug and Sep 2024, Apr 2025; Daniel, 25 Dec: "there are 2 buildings
   // from the metro. One elevator and the stairs"). From Nørre Voldgade: a low square box of concrete (the city model's block, which the game
   // drew as a stair), a glass lift, the stair's mouth open to the sky between concrete walls, the same walls carrying a glass roof for 43 m,
@@ -204,8 +209,8 @@ export function stationStructures({buildings,parks,roads,index,tile,furniture=[]
    for(let i=0;i<n;i++){const a=o[i],b=o[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<ROOF.sign)continue;const nx=(b[1]-a[1])/l*sg,nz=-(b[0]-a[0])/l*sg,mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if([3,7,11].some(d=>onRoad(mx+nx*d,mz+nz*d)))continue;const f=pl.signFaces,score=f?(nx*f[0]+nz*f[1])/Math.hypot(f[0],f[1]):l/1000;if(f&&score<.5)continue;if(!best||score>best.score)best={score,l,a,b,n:[+nx.toFixed(3),+nz.toFixed(3)]};} // the edge that faces the way the place says, else the longest one not over the carriageway
    if(best)r.sign={text:pl.sign,a:best.a,b:best.b,out:best.n};}}
  for(const q of pavilions)delete q.from;
- boxes.push(...places.flatMap(pl=>(pl.survey?.boxes||[]).map(b=>({at:b.at,yaw:+Math.atan2(b.along[1],b.along[0]).toFixed(4),half:b.half,h:b.h}))));const shelters=places.flatMap(pl=>pl.survey?.under?.bare||[]).filter(id=>roofs.some(r=>r.id===id));
- return {roofs,towers,pavilions,stairs,wells,bars,boxes,halls,shelters,hide:[...hide].sort(),off:[...off].sort(),skip:[...skip].filter(id=>!gone.has(id)).sort(),gone:[...gone].sort(),under:under.map(({t,p,...u})=>u)};
+ boxes.push(...places.flatMap(pl=>(pl.survey?.boxes||[]).map(b=>({at:b.at,yaw:+Math.atan2(b.along[1],b.along[0]).toFixed(4),half:b.half,h:b.h}))));const shelters=places.flatMap(pl=>pl.survey?.under?.bare||[]).filter(id=>roofs.some(r=>r.id===id));const stones=places.flatMap(pl=>pl.survey?.stones||[]);
+ return {roofs,towers,pavilions,stairs,wells,bars,boxes,stones,halls,shelters,hide:[...hide].sort(),off:[...off].sort(),skip:[...skip].filter(id=>!gone.has(id)).sort(),gone:[...gone].sort(),under:under.map(({t,p,...u})=>u)};
 }
 
 // The lawn triangles of the ground tiles under the roofs take the slab paving nearest to them. load: key => Float32Array|null. -> {tiles:Map(key,array), triangles, m2}
@@ -308,6 +313,6 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   console.log(`${pl.name}: a plaza of ${Math.round(pz.m2)} m2 of paving; ${pz.beds.length} bicycle beds; ${pz.lines.length} pale lines, ${Math.round(pz.lines.reduce((s2,l)=>s2+Math.hypot(l[2]-l[0],l[3]-l[1]),0))} m; ${pz.orphans.length} patches of carriageway no lane reaches (${pz.orphans.map(o=>o.m2+' m2').join(', ')||'none'}), ${p.turned} of their triangles ${WRITE?'turned':'to turn'} to paving; ${pz.noKerb.length} kerb points with the plaza on both sides not laid; ${p.tris} ground triangles ${WRITE?'painted':'to paint'} (${Math.round(p.m2)} m2), ${p.laid} laid where the map has no ground, in ${dirty.size} tiles`);}
  if(WRITE){const racks=beds.flatMap(bedRacks);console.log(`${beds.length} bicycle beds, ${BED.depth} m deep, filled with ${racks.length} racks in rows`);
   const shelters=r.shelters.map(id=>r.roofs.find(q=>q.id===id)),under=shelters.flatMap(shelterRacks);racks.push(...under);console.log(`${shelters.length} roofs over bicycles only: ${under.length} racks in rows under them`);
-  const out={kiosk:PLACES.find(q=>q.kiosk)?.kiosk,beds,bedDepth:BED.depth,bedSlope:BED.slope,racks,roofs:r.roofs.map(({area,place,...o})=>o),towers:r.towers,pavilions:r.pavilions,stairs:r.stairs,wells:r.wells,bars:r.bars,boxes:r.boxes,halls:r.halls,shelters:shelters.map(q=>q.ring),lines,lineWidth:PLAZA.width,noKerb,hide:r.hide,off:r.off,skip:r.skip,gone:r.gone};fs.writeFileSync(`${root}/stations.json`,JSON.stringify(out));
+  const out={kiosk:PLACES.find(q=>q.kiosk)?.kiosk,beds,bedDepth:BED.depth,bedSlope:BED.slope,racks,roofs:r.roofs.map(({area,place,...o})=>o),towers:r.towers,pavilions:r.pavilions,stairs:r.stairs,wells:r.wells,bars:r.bars,boxes:r.boxes,stones:r.stones,halls:r.halls,shelters:shelters.map(q=>q.ring),lines,lineWidth:PLAZA.width,noKerb,hide:r.hide,off:r.off,skip:r.skip,gone:r.gone};fs.writeFileSync(`${root}/stations.json`,JSON.stringify(out));
   for(const k of dirty){const a=cache.get(k);fs.writeFileSync(`${dir}/${k}.bin.pack`,zlib.gzipSync(Buffer.from(a.buffer,a.byteOffset,a.byteLength),{level:9}));}console.log('written',`${root}/stations.json`,fs.statSync(`${root}/stations.json`).size,'bytes;',dirty.size,'ground tiles');}
 }

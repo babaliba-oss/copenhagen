@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import zlib from 'node:zlib';
 import {stationStructures,paveUnder,plazaOf,paintPlaza,rectOf,wellRing,isRound,roundness,inset,hull,ringArea,inside,bedRacks,shelterRacks,SHELTER,KIND,SMALL,TOWER,ROOF,WELL,PLAZA,PLACES,GREEN,BED,PAVILION} from '../scripts/station-structures.mjs';
 import {groundReader} from '../scripts/ground-paint.mjs';import {unpackRow} from '../src/kerb-join.js';
-import {createStationStructures,LOOK,ADVERTS} from '../src/station.js';
+import {createStationStructures,LOOK,ADVERTS,EVENTS,EVENT_POSTER} from '../src/station.js';
 import {markStations} from '../src/main-parts.js';
 import {expandCity} from '../src/city-pack.js';
 
@@ -86,7 +86,12 @@ test('a surveyed place is built from the survey: its towers, nothing from the ro
   const some=stationStructures({buildings,parks,roads,index,tile:()=>t.array,furniture:[[-58,0],[-58,1],[-57,-1]]},[place]).wells.find(w=>w.roof);assert.ok(some&&!inside(wellRing(some,WELL.clear),-58,0),'with a few stands in the middle the well stands beside them');}
  {const w=under[0];assert.equal(w.rail,'steel');assert.ok(Math.abs(w.yaw)<1e-6,'along the station');for(const q of wellRing(w))assert.ok(inside(inset(bare,WELL.fit),q[0],q[1]),'inside the roof with room to walk round');for(const [x,z] of r.roofs.find(o=>o.id==='bare-roof').posts)assert.ok(!inside(wellRing(w,.6),x,z),'no column in the well');}
  const bs=buildings.map(b=>({...b}));markStations([{file:'t.pack',parts:t.parts.map(p=>({...p}))}],r,bs);assert.ok(bs.find(b=>b.id==='room').gone&&bs.find(b=>b.id==='model-kk-huts-0').gone&&!bs.find(b=>b.id==='house').gone);
- const s=createStationStructures(r,bs,()=>0),names=s.group.children.map(m=>m.name);assert.ok(names.includes('Station wood'),'a surveyed tower stands on its bench');assert.equal(s.obstacles.filter(o=>o.part==='tower').length,2);assert.equal(s.wells.length,2);
+ const s=createStationStructures(r,bs,()=>0),names=s.group.children.map(m=>m.name);assert.ok(names.includes('Station slat')&&names.includes('Station slatB')&&names.includes('Station benchFoot'),'a surveyed tower has its round bench: timber slats in two tones on a dark foot ("benches at their base, going in a circle", Daniel, 25 Dec 2026)');
+ assert.ok(LOOK.bench.out>=.5&&LOOK.bench.out<=.7&&LOOK.bench.seat>.4&&LOOK.bench.seat<.5&&LOOK.bench.under>.1,'a little wider than the glass, a seat\'s height, its edge over a shadow');
+ {const sit=s.people.filter(q=>q.bench);assert.ok(sit.length>=1&&sit.every(q=>q.seated),'somebody sits on one');const tw=r.towers.filter(t=>t.bench);for(const q of sit){const t=tw.find(t=>Math.hypot(q.x-t.at[0],q.z-t.at[1])<t.r+LOOK.bench.out);assert.ok(t,'on the ring');const out=[q.x-t.at[0],q.z-t.at[1]],f=[-Math.sin(q.heading),-Math.cos(q.heading)];assert.ok(out[0]*f[0]+out[1]*f[1]>0,'facing away from the glass');}}
+ assert.equal(s.eventPosters.filter(q=>q.r>1).length,EVENT_POSTER.n*r.towers.filter(t=>t.bench).length,'and carries posters of what is on in town round its glass ("irl the glass tubes have advertising on them", Daniel, 25 Dec 2026)');
+ for(const q of s.eventPosters){assert.ok(q.k>=0&&q.k<EVENTS.length&&q.y1>q.y0);if(q.r>1)assert.ok(q.y0>=.9&&q.y1<3,'at eye height');}
+ assert.ok(EVENT_POSTER.n*EVENT_POSTER.w<Math.PI*1.4,'a few posters: most of the glass stays clean, as on his photograph');assert.ok(new Set(EVENTS.map(e=>e[2])).size===EVENTS.length&&EVENTS.length>=6,'made-up events, each its own');assert.equal(s.obstacles.filter(o=>o.part==='tower').length,2);assert.equal(s.wells.length,2);
  const q=rectOf([[0,0],[6,0],[6,2],[0,2]]);assert.deepEqual(q.half,[3,1]);assert.ok(Math.abs(Math.sin(q.yaw))<1e-9);
 });
 

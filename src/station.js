@@ -17,7 +17,7 @@ import * as THREE from 'three';
 // three sides (glass at the metro, steel bars under the roofs) and one down the middle; a pavilion is glass with a
 // counter inside, not a wall; the plaza's pale lines lie on its dark paving (the paving itself is in the ground tiles).
 export const LOOK={rim:.7,edge:.22,deep:.75,belly:3,column:.13,parapet:1.05,wall:.22,plinth:.12,band:.28,mullion:1.5,overhang:.3,letters:1.6,
- bench:{out:.55,seat:.46},landing:2.8,cross:6,ad:{w:1.2,h:1.25,y:.2},rest:1.5,foot:2.6,cope:.45,counter:1.1,door:2,doorHigh:2.3,poster:1.15,fascia:.5,frost:2.2,kiosk:{counter:1.05,counterHalf:1.7,fridgeIn:1,fridgeHalf:1.95,shelfOut:1.55,shelfFrom:1.3,shelfLong:2.4},duct:2.25,stand:{r:.05,h:.95,cap:.06},bar:{sill:1,head:2.25,eave:2.7,neck:3.75,top:5.2,awning:1},rail:1.05,railPost:1.3,kerb:.14,going:.3,rise:.165,portal:2.3,line:.1,lineStep:6};
+ bench:{out:.6,seat:.46,thick:.09,under:.14,slats:44,gap:.035},towerDoor:{w:1.15,h:2.35},stone:{foot:.2,cap:.42,brow:.07},landing:2.8,cross:6,ad:{w:1.2,h:1.25,y:.2},rest:1.5,foot:2.6,cope:.45,counter:1.1,door:2,doorHigh:2.3,poster:1.15,fascia:.5,frost:2.2,kiosk:{counter:1.05,counterHalf:1.7,fridgeIn:1,fridgeHalf:1.95,shelfOut:1.55,shelfFrom:1.3,shelfLong:2.4},duct:2.25,stand:{r:.05,h:.95,cap:.06},bar:{sill:1,head:2.25,eave:2.7,neck:3.75,top:5.2,awning:1},rail:1.05,railPost:1.3,kerb:.14,going:.3,rise:.165,portal:2.3,line:.1,lineStep:6};
 
 const open=r=>{const o=r.map(p=>[p[0],p[1]]);if(o.length>1&&Math.hypot(o[0][0]-o[o.length-1][0],o[0][1]-o[o.length-1][1])<.01)o.pop();return o;};
 const signed=o=>{let s=0;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];s+=a[0]*b[1]-b[0]*a[1];}return s;};
@@ -52,6 +52,42 @@ export const KIOSK={band:'#12696b',ink:'#f1c232'};
 const flat=(color,roughness)=>new THREE.MeshStandardMaterial({color,roughness,side:THREE.DoubleSide});
 // The adverts on the poster boards at the foot of a stair: made up, nobody's. One picture holds them all side by side.
 export const ADVERTS=[['#f2c230','#2a2418','KAFFE','hele dagen'],['#1f5fa8','#f4f1e6','SOMMER','i byen'],['#c8402f','#fff3dc','NYT!','hver uge'],['#2f7d57','#f1eedf','CYKLER','vi lapper alt'],['#efe9da','#2b2a28','B\u00d8GER','l\u00e6s en mere'],['#6a3d8f','#f6eeda','MUSIK','l\u00f8rdag kl. 20']];
+// What is on in town, on the glass towers and round some of the roofs' columns ("irl the glass tubes have advertising on
+// them, posters with concerts, events, etc", Daniel, 25 Dec 2026): made up, nobody's; no place and no name on them.
+export const EVENTS=[['#16161c','#f5d04c','JAZZ','fredag kl. 21','tre aftener'],['#c8402f','#fff3dc','KOR','for\u00e5rskoncert','s\u00f8ndag kl. 16'],['#efe9da','#1d3a5f','LOPPER','marked i g\u00e5rden','l\u00f8rdag 10-16'],['#23422f','#f1eedf','TEATER','premiere','13. maj'],
+ ['#2b4f9a','#ffffff','FILM','under \u00e5ben himmel','hele august'],['#f2c230','#2a2418','DANS','for alle','torsdag kl. 19'],['#5b2b73','#f6eeda','ORGEL','natkoncert','kl. 22'],['#e8e2d2','#b3352c','REVY','sommer','billetter i d\u00f8ren']];
+// Sitting on a tower's bench: the cycling pose with the bench for a saddle and the hands in the lap (as the café guests sit, copenhagen/shops.js).
+const BENCH_SEAT={hipY:.5,hipZ:.04,crank:0,crankR:0,crankY:0,crankZ:-.4,barX:.13,barY:.58,barZ:-.2,seated:true,lean:.05};
+// The posters' place on a tower and round a column (metres): w, h a poster; y its foot over the tower's bench; n round a
+// tower; out: off the glass; wrap: a column's sleeve from `from` to `to` over the ground, `r` thick, on every `every`th column.
+export const EVENT_POSTER={w:1.15,h:1.72,y:.5,n:3,out:.025,parts:4,wrap:{from:.95,to:2.25,r:.2,every:3,parts:10}};
+function events(){
+ if(typeof document==='undefined')return null;const W=192,H=288,c=document.createElement('canvas');c.width=W*EVENTS.length;c.height=H;const g=c.getContext('2d');
+ EVENTS.forEach(([bg,fg,word,line,small],i)=>{const x=i*W;g.fillStyle=bg;g.fillRect(x,0,W,H);g.save();g.beginPath();g.rect(x,0,W,H);g.clip();g.fillStyle=fg;g.globalAlpha=.2;
+  if(i%3===0){g.beginPath();g.arc(x+W*.5,H*.3,W*.42,0,7);g.fill();}else if(i%3===1){g.translate(x+W/2,H*.3);g.rotate(-.5);g.fillRect(-W,-H*.09,W*2,H*.18);g.fillRect(-W,H*.14,W*2,H*.05);}else{for(let k=0;k<5;k++)g.fillRect(x+W*(.12+k*.17),H*.1,W*.08,H*(.18+((k*7+i)%4)*.07));}
+  g.restore();g.globalAlpha=1;g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.font='800 50px "Helvetica Neue",Arial,sans-serif';g.fillText(word,x+W/2,H*.6,W-20);g.font='600 20px "Helvetica Neue",Arial,sans-serif';g.fillText(line,x+W/2,H*.76,W-20);g.font='500 16px "Helvetica Neue",Arial,sans-serif';g.fillText(small,x+W/2,H*.86,W-20);
+  g.lineWidth=4;g.strokeStyle=fg;g.globalAlpha=.55;g.strokeRect(x+6,6,W-12,H-12);g.globalAlpha=1;});
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
+// A poster bent round an upright cylinder at (x,z): from angle a0, `width` metres of arc at radius r, y0 to y1, the k-th
+// of the events. Seen from outside it reads left to right. -> pushes into pos, uv
+function bentPoster(pos,uv,x,z,r,a0,width,y0,y1,k,parts){const N=EVENTS.length,span=width/r;
+ for(let j=0;j<parts;j++){const p=a0-span*j/parts,q=a0-span*(j+1)/parts,u0=(k+j/parts)/N,u1=(k+(j+1)/parts)/N,A=[x+Math.cos(p)*r,z+Math.sin(p)*r],B=[x+Math.cos(q)*r,z+Math.sin(q)*r];
+  pos.push(A[0],y0,A[1],B[0],y0,B[1],B[0],y1,B[1],A[0],y0,A[1],B[0],y1,B[1],A[0],y1,A[1]);uv.push(u0,0,u1,0,u1,1,u0,0,u1,1,u0,1);}}
+// A road stone's cut face: its own stone, a groove round the field, two round crests side by side at the top and the
+// lines of letters under them, cut in (dark, with a pale lower edge). Nothing here is copied from a picture of the stone.
+export const STONE={face:'#a08a6c',dark:'#84705a',cut:'#5d4f3e',lit:'#b9a587'};
+function stoneFace(lines,w,h){
+ if(typeof document==='undefined')return null;const W=256,H=Math.round(256*h/w),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ g.fillStyle=STONE.face;g.fillRect(0,0,W,H);for(let i=0;i<900;i++){g.fillStyle=i%2?'rgba(60,48,36,.07)':'rgba(255,240,215,.06)';g.fillRect((i*73)%W,(i*131)%H,3+(i%5),2+(i%3));} // weathering
+ g.lineWidth=5;g.strokeStyle=STONE.cut;g.strokeRect(12,12,W-24,H-24);g.lineWidth=2;g.strokeStyle=STONE.lit;g.strokeRect(16,16,W-32,H-32);
+ const r=W*.19,cy=H*.2;for(const cx of [W*.29,W*.71]){g.beginPath();g.arc(cx,cy,r,0,7);g.fillStyle=STONE.dark;g.fill();g.lineWidth=5;g.strokeStyle=STONE.cut;g.stroke();g.beginPath();g.arc(cx,cy,r*.72,0,7);g.lineWidth=3;g.strokeStyle=STONE.lit;g.stroke();
+  g.fillStyle=STONE.cut;g.fillRect(cx-r*.34,cy-r*.08,r*.68,r*.16);g.fillRect(cx-r*.08,cy-r*.42,r*.16,r*.84);} // a plain cross in each: a crest's place, no real arms
+ g.fillStyle=STONE.cut;g.fillRect(W*.2,cy+r+16,W*.6,5);
+ g.textAlign='center';g.textBaseline='middle';const top=cy+r+44,step=Math.min(46,(H-top-30)/Math.max(1,lines.length));g.font='700 '+Math.round(step*.72)+'px Georgia,"Times New Roman",serif';
+ lines.forEach((t,i)=>{const y=top+step*(i+.5);g.fillStyle=STONE.lit;g.fillText(t,W/2,y+2,W-44);g.fillStyle=STONE.cut;g.fillText(t,W/2,y,W-44);});
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
 function adverts(){
  if(typeof document==='undefined')return null;const W=256,H=272,c=document.createElement('canvas');c.width=W*ADVERTS.length;c.height=H;const g=c.getContext('2d');
  ADVERTS.forEach(([bg,fg,word,line],i)=>{const x=i*W;g.fillStyle=bg;g.fillRect(x,0,W,H);g.fillStyle=fg;g.globalAlpha=.16;g.beginPath();g.arc(x+W*(.25+.5*(i%2)),H*.36,W*.44,0,7);g.fill();g.globalAlpha=1;
@@ -72,14 +108,15 @@ function letters(text){
 // Is the point in one of a station's boxes (stations.json boxes: at, yaw, half), `grow` metres out from its walls?
 export const inStationBox=(boxes,x,z,grow=0)=>(boxes||[]).some(b=>{const c=Math.cos(b.yaw),sn=Math.sin(b.yaw),dx=x-b.at[0],dz=z-b.at[1];return Math.abs(dx*c+dz*sn)<b.half[0]+grow&&Math.abs(-dx*sn+dz*c)<b.half[1]+grow;});
 export function createStationStructures(file,buildings,groundAt){
- const group=new THREE.Group();group.name='Station roofs, pavilions, stair heads and towers';const obstacles=[],P=pile(),L=LOOK,byId=new Map(buildings.map(b=>[b.id,b]));
+ const group=new THREE.Group();group.name='Station roofs, pavilions, stair heads and towers';const obstacles=[],P=pile(),L=LOOK,byId=new Map(buildings.map(b=>[b.id,b]));const eventPosters=[],stoneFaces=[];
  const solid=(id,x,z,r,height,part)=>{const ring=[];for(let i=0;i<8;i++){const a=i/8*Math.PI*2;ring.push([x+Math.cos(a)*r,z+Math.sin(a)*r]);}obstacles.push({id,kind:'station',part,rings:[ring],bbox:[x-r,z-r,x+r,z+r],height});};
  const solidRing=(id,ring,height,part)=>{const xs=ring.map(q=>q[0]),zs=ring.map(q=>q[1]);obstacles.push({id,kind:'station',part,rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height});};
  for(const [n,r] of (file.roofs||[]).entries()){
   const o=open(r.ring),cx=o.reduce((s,p)=>s+p[0],0)/o.length,cz=o.reduce((s,p)=>s+p[1],0)/o.length,g=Math.max(groundAt(cx,cz)||0,...(r.posts||[]).map(p=>groundAt(p[0],p[1])||0)),yb=g+r.clear,yt=yb+L.deep,ye=yt-L.edge;
   const belly=Math.min(L.belly,Math.sqrt(area(o))/5),r1=inset(o,L.rim),r2=inset(o,belly);
   P.band('concrete',o,yt,r1,yt);P.cap('sedum',r1,yt+.015);P.band('concrete',o,yt,o,ye);P.band('soffit',o,ye,r2,yb);P.cap('soffit',r2,yb);
-  for(const [i,p] of (r.posts||[]).entries()){P.cylinder('steel',p[0],p[1],L.column,groundAt(p[0],p[1])||g,yb+.3,10);solid(`station-column-${n}-${i}`,p[0],p[1],L.column+.05,r.clear,'column');}
+  for(const [i,p] of (r.posts||[]).entries()){P.cylinder('steel',p[0],p[1],L.column,groundAt(p[0],p[1])||g,yb+.3,10);solid(`station-column-${n}-${i}`,p[0],p[1],L.column+.05,r.clear,'column');
+   if((n*2+i)%EVENT_POSTER.wrap.every===0){const W=EVENT_POSTER.wrap,gp=groundAt(p[0],p[1])||g;eventPosters.push({x:p[0],z:p[1],r:W.r,a0:(n*5+i)*1.3,width:Math.PI*2*W.r,y0:gp+W.from,y1:gp+W.to,k:(n*3+i)%EVENTS.length,parts:W.parts});}} // a poster sleeve round every third column, as the real ones carry
   if(r.sign){const map=letters(r.sign.text);if(map){const [a,b]=[r.sign.a,r.sign.b],len=Math.hypot(b[0]-a[0],b[1]-a[1]),w=Math.min(len-1.5,r.sign.text.length*1.25),mx=(a[0]+b[0])/2-r.sign.out[0]*.12,mz=(a[1]+b[1])/2-r.sign.out[1]*.12,material=new THREE.MeshBasicMaterial({map,transparent:true,alphaTest:.35,side:THREE.FrontSide});
     for(const turn of [0,Math.PI]){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,L.letters),material);m.position.set(mx,yt+.04+L.letters/2,mz);m.rotation.y=Math.atan2(r.sign.out[0],r.sign.out[1])+turn;m.name='Station name on the roof edge';group.add(m);}}}
  }
@@ -197,14 +234,40 @@ export function createStationStructures(file,buildings,groundAt){
  // a low box of concrete (a shaft's cover beside Nørreport's south-west roof): solid, about a metre high
  for(const [i,b] of (file.boxes||[]).entries()){const ux=Math.cos(b.yaw),uz=Math.sin(b.yaw),[hl,ht]=b.half,ring=[[-hl,-ht],[hl,-ht],[hl,ht],[-hl,ht]].map(([l,t])=>[b.at[0]+ux*l-uz*t,b.at[1]+uz*l+ux*t]),g=Math.min(...ring.map(q=>groundAt(q[0],q[1])||0)),top=Math.max(...ring.map(q=>groundAt(q[0],q[1])||0))+b.h;
   P.band('concrete',ring,g-.2,ring,top);P.cap('concrete',ring,top);solidRing(`station-box-${i}`,ring,b.h,'box');}
+ // An old road stone (Frederiksborggade by no. 18): a square pillar of sandstone on a foot, under a low pointed cap, two
+ // round crests cut in its upper part and the towns the road leads to below them, on the side to the street and the side
+ // to the houses. Solid.
+ for(const [i,st] of (file.stones||[]).entries()){const [x,z]=st.at,g=groundAt(x,z)||0,fx=st.face[0],fz=st.face[1],w=st.w/2,sq=h=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([l,t])=>[x+(fx*l-fz*t)*h,z+(fz*l+fx*t)*h]);
+  const foot=sq(w+.09),shaft=sq(w),brow=sq(w+.05),tip=sq(w*.3),y1=g+L.stone.foot,y2=g+st.h-L.stone.cap,y3=y2+L.stone.brow,y4=g+st.h;
+  P.band('sandstoneDark',foot,g-.15,foot,y1);P.cap('sandstoneDark',foot,y1);P.band('sandstone',shaft,y1,shaft,y2);P.band('sandstoneDark',brow,y2,brow,y3);P.cap('sandstoneDark',brow,y3);P.band('sandstone',shaft,y3,tip,y4);P.cap('sandstone',tip,y4);
+  solidRing(`station-stone-${i}`,foot,st.h,'stone');
+  for(const sgn of [1,-1])stoneFaces.push({x:x+fx*sgn*(w+.012),y:(y1+y2)/2,z:z+fz*sgn*(w+.012),out:[fx*sgn,fz*sgn],w:st.w-.1,h:y2-y1-.1,lines:st.lines||[]});}
  for(const [i,t] of (file.towers||[]).entries()){const [x,z]=t.at,g=groundAt(x,z)||0;
   if(t.duct){const split=Math.max(.5,t.h-L.duct);P.cylinder('duct',x,z,t.r,g,g+split,16);P.cylinder('steel',x,z,t.r,g+split,g+t.h,16);solid(`station-tower-${i}`,x,z,t.r,t.h,'tower');continue;} // a ventilation duct through a roof: dark under it, bright steel above
-  if(t.bench){P.cylinder('wood',x,z,t.r+L.bench.out,g,g+L.bench.seat,24);P.cylinder('tower',x,z,t.r,g+L.bench.seat,g+t.h,24);P.cylinder('steel',x,z,t.r+.03,g+t.h,g+t.h+.1,24);solid(`station-tower-${i}`,x,z,t.r+L.bench.out,t.h,'tower');continue;} // a surveyed tower: frosted glass on a round timber bench
+  if(t.bench){const B=L.bench,seat=g+B.seat,door=i*.7; // a surveyed tower; door: the way its door panel looks (each tower its own)
+   // The round bench at its foot ("the glass beams in norreport have benches at their base, going in a circle", Daniel
+   // with a photograph, 25 Dec 2026): a ring of timber slats a little wider than the glass, low, on a narrower dark
+   // foot so that a shadow runs under its edge. Before: one solid drum (brown, then pale), which read as a kerb.
+   P.cylinder('benchFoot',x,z,t.r+B.out-B.under,g,seat-B.thick,24);
+   {const N=B.slats,r0=t.r-.02,r1=t.r+B.out,yb=seat-B.thick,ring=[];for(let q=0;q<24;q++){const a=q/24*Math.PI*2;ring.push([x+Math.cos(a)*(r1-.03),z+Math.sin(a)*(r1-.03)]);}P.cap('benchFoot',ring,yb+.002);
+    for(let q=0;q<N;q++){const a=q/N*Math.PI*2,e=(q+1)/N*Math.PI*2-B.gap/r1,c=[Math.cos(a),Math.sin(a)],d=[Math.cos(e),Math.sin(e)],k=q%2?'slatB':'slat';
+     P.quad(k,[x+c[0]*r0,seat,z+c[1]*r0],[x+c[0]*r1,seat,z+c[1]*r1],[x+d[0]*r1,seat,z+d[1]*r1],[x+d[0]*r0,seat,z+d[1]*r0]);P.quad(k,[x+c[0]*r1,yb,z+c[1]*r1],[x+d[0]*r1,yb,z+d[1]*r1],[x+d[0]*r1,seat,z+d[1]*r1],[x+c[0]*r1,seat,z+c[1]*r1]);}}
+   P.cylinder('tower',x,z,t.r,seat,g+t.h,24);P.cylinder('steel',x,z,t.r+.03,g+t.h,g+t.h+.1,24);
+   // the glass stands in four rings of curved panes: a steel band at each joint, and a door in the lowest ring
+   {const H=g+t.h-seat,R=t.r+.014,arc=(k,a0,a1,y0,y1,n=4)=>{for(let q=0;q<n;q++){const u=a0+(a1-a0)*q/n,v=a0+(a1-a0)*(q+1)/n;P.quad(k,[x+Math.cos(u)*R,y0,z+Math.sin(u)*R],[x+Math.cos(v)*R,y0,z+Math.sin(v)*R],[x+Math.cos(v)*R,y1,z+Math.sin(v)*R],[x+Math.cos(u)*R,y1,z+Math.sin(u)*R]);}};
+    for(let q=1;q<4;q++)arc('steel',0,Math.PI*2,seat+H*q/4-.025,seat+H*q/4+.025,24);
+    const half=L.towerDoor.w/2/t.r,top=seat+Math.min(L.towerDoor.h,H/4-.12),jamb=.045/t.r;arc('frame',door-half,door-half+jamb,seat,top,1);arc('frame',door+half-jamb,door+half,seat,top,1);arc('frame',door-half,door+half,top-.045,top);}
+   solid(`station-tower-${i}`,x,z,t.r+B.out,t.h,'tower');
+   // what is on in town, on the glass at eye height: a few posters between the door and the next (his photograph shows clean glass too)
+   {const E=EVENT_POSTER,R=t.r+E.out,y0=seat+E.y;for(let k=0;k<E.n;k++)eventPosters.push({x,z,r:R,a0:door+Math.PI/E.n*(2*k+1)+E.w/t.r/2,width:E.w,y0,y1:y0+E.h,k:(i*3+k)%EVENTS.length,parts:E.parts});}
+   // people sit on it, their backs to the glass, between the posters
+   if(i%3!==1)for(const [q,da] of [[0,2.2],[1,3.95]]){if(q&&i%2)continue;const a=door+da,fx=Math.cos(a),fz=Math.sin(a),rr=t.r+B.out*.5;people.push({x:x+fx*rr,z:z+fz*rr,heading:Math.atan2(-fx,-fz),pose:'cycle',bike:BENCH_SEAT,seated:true,walking:false,talkable:true,bench:true});}
+   continue;}
   P.cylinder('tower',x,z,t.r,g+.45,g+t.h,20);P.cylinder('steel',x,z,t.r+.07,g,g+.45,20);P.cylinder('steel',x,z,t.r+.04,g+t.h,g+t.h+.12,20);if(!t.id)solid(`station-tower-${i}`,x,z,t.r,t.h,'tower');}
  const materials={concrete:new THREE.MeshStandardMaterial({color:'#ecebe6',roughness:.85,side:THREE.DoubleSide}),sedum:new THREE.MeshStandardMaterial({color:'#7c8a4e',roughness:1,side:THREE.DoubleSide}),soffit:new THREE.MeshStandardMaterial({color:'#f1f0ec',roughness:.9,emissive:'#f1f0ec',emissiveIntensity:.2,side:THREE.DoubleSide}), /* the underside is lit from the plaza: without a little light of its own it stood brown in the roof's own shadow */
   steel:new THREE.MeshStandardMaterial({color:'#b9bdc0',roughness:.5,metalness:.15,side:THREE.DoubleSide}),frame:new THREE.MeshStandardMaterial({color:'#3c4145',roughness:.6,metalness:.3,side:THREE.DoubleSide}),
   glass:new THREE.MeshStandardMaterial({color:'#a9c3cf',roughness:.12,transparent:true,opacity:.36,depthWrite:false,side:THREE.DoubleSide}),core:new THREE.MeshStandardMaterial({color:'#d9cfb9',roughness:.9,side:THREE.DoubleSide}),
-  tower:new THREE.MeshStandardMaterial({color:'#dfe6e8',roughness:.4,emissive:'#9db0ba',emissiveIntensity:.16,transparent:true,opacity:.93,side:THREE.DoubleSide}), /* frosted: the towers read as pale grey columns by day and glow at night */
+  tower:new THREE.MeshStandardMaterial({color:'#d9e8e0',roughness:.4,emissive:'#9bb8aa',emissiveIntensity:.16,transparent:true,opacity:.93,side:THREE.DoubleSide}), /* frosted, with the glass's faint green: the towers read as pale columns by day and glow at night */sandstone:new THREE.MeshStandardMaterial({color:STONE.face,roughness:.95,side:THREE.DoubleSide}),sandstoneDark:new THREE.MeshStandardMaterial({color:STONE.dark,roughness:.95,side:THREE.DoubleSide}),slat:new THREE.MeshStandardMaterial({color:'#7d6850',roughness:.85,side:THREE.DoubleSide}),slatB:new THREE.MeshStandardMaterial({color:'#6c5843',roughness:.85,side:THREE.DoubleSide}),benchFoot:new THREE.MeshStandardMaterial({color:'#2e2b28',roughness:.9,side:THREE.DoubleSide}),
   stone:new THREE.MeshStandardMaterial({color:'#9c9a95',roughness:.9,side:THREE.DoubleSide}),dark:new THREE.MeshBasicMaterial({color:'#0b0c0d',side:THREE.DoubleSide}),riser:new THREE.MeshStandardMaterial({color:'#5d5c59',roughness:.9,emissive:'#5d5c59',emissiveIntensity:.15,side:THREE.DoubleSide}),wellWall:new THREE.MeshStandardMaterial({color:'#55575a',roughness:.8,emissive:'#55575a',emissiveIntensity:.32,side:THREE.DoubleSide}),passage:new THREE.MeshBasicMaterial({color:'#1b1c1e',side:THREE.DoubleSide}),passFloor:new THREE.MeshBasicMaterial({color:'#5a5a58',side:THREE.DoubleSide}),hallWall:new THREE.MeshBasicMaterial({color:'#bdbab1',side:THREE.DoubleSide}),lampWarm:new THREE.MeshBasicMaterial({color:'#ffd49a',side:THREE.DoubleSide}),lid:new THREE.MeshStandardMaterial({color:'#8a8b8d',roughness:.95,side:THREE.DoubleSide}),lamp:new THREE.MeshBasicMaterial({color:'#fff4cf',side:THREE.DoubleSide}),hallGlass:new THREE.MeshStandardMaterial({color:'#9fc1cf',roughness:.15,metalness:.1,transparent:true,opacity:.42,side:THREE.DoubleSide}),
   granite:new THREE.MeshStandardMaterial({color:'#6b6965',roughness:.85,emissive:'#6b6965',emissiveIntensity:.12,side:THREE.DoubleSide}),tread:new THREE.MeshStandardMaterial({color:'#a3a19c',roughness:.9,emissive:'#a3a19c',emissiveIntensity:.22,side:THREE.DoubleSide}), /* a well lies in its own shadow: without a little light of their own the steps were one black hole */wood:new THREE.MeshStandardMaterial({color:'#8a6a4a',roughness:.8,side:THREE.DoubleSide}),
   duct:flat('#4b4e51',.7),poster:flat(KIOSK.band,.7),posterB:flat(KIOSK.ink,.7),floor:flat('#d6d2c8',.9),counter:flat('#4f3d2c',.7),shelf:flat('#e4e1da',.8),frost:new THREE.MeshStandardMaterial({color:'#d3dcdf',roughness:.5,transparent:true,opacity:.92,side:THREE.DoubleSide}),
@@ -215,5 +278,9 @@ export function createStationStructures(file,buildings,groundAt){
  // the poster boards: one picture of all the adverts, one mesh
  {const map=posters.length?adverts():null;if(map){const pos=[],uv=[],N=ADVERTS.length;for(const q of posters){const rx=q.out[1],rz=-q.out[0],hw=q.w/2,hh=q.h/2,c=[[-hw,-hh,0,0],[hw,-hh,1,0],[hw,hh,1,1],[-hw,-hh,0,0],[hw,hh,1,1],[-hw,hh,0,1]];for(const [dx,dy,u,v] of c){pos.push(q.x+rx*dx,q.y+dy,q.z+rz*dx);uv.push((q.k+u)/N,v);}}
    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));const m=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide}));m.name='Station poster boards';group.add(m);}}
- return {group,obstacles,wells,people,doors,posters};
+ // what is on in town: one picture of all the events, one mesh
+ {const map=eventPosters.length?events():null;if(map){const pos=[],uv=[];for(const q of eventPosters)bentPoster(pos,uv,q.x,q.z,q.r,q.a0,q.width,q.y0,q.y1,q.k,q.parts);
+   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));const m=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map})) /* one-sided: through the glass the posters on a tower's far side showed in mirror writing */;m.name='Station event posters';group.add(m);}}
+ for(const q of stoneFaces){const map=stoneFace(q.lines,q.w,q.h);if(!map)continue;const m=new THREE.Mesh(new THREE.PlaneGeometry(q.w,q.h),new THREE.MeshStandardMaterial({map,roughness:.95}));m.position.set(q.x,q.y,q.z);m.rotation.y=Math.atan2(q.out[0],q.out[1]);m.name='Station stone face';m.receiveShadow=true;group.add(m);}
+ return {group,obstacles,wells,people,doors,posters,eventPosters,stoneFaces};
 }

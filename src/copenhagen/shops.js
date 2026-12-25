@@ -60,6 +60,7 @@ export function createShops(file,groundAt){
   doors.push({out:[+(ax+ux*dt+ox*L.outside).toFixed(2),+(az+uz*dt+oz*L.outside).toFixed(2)],in:[+(ax+ux*dt-ox*L.inside).toFixed(2),+(az+uz*dt-oz*L.inside).toFixed(2)],wall:true});
   // what stands outside
   const free=dt>len/2?[.4,dt-L.door.w/2-.5]:[dt+L.door.w/2+.5,len-.4]; // the longer side of the door
+  if(s.awning&&s.kind!=='grocer'&&s.kind!=='cafe'){const bays=Math.max(1,Math.round(len/3.3));for(let i=0;i<bays;i++){const t0=len*i/bays+.15,t1=len*(i+1)/bays-.15;quad('awning:'+s.awning,at(t0,L.out,2.7),at(t1,L.out,2.7),at(t1,1.3,2.28),at(t0,1.3,2.28));}} // a shop's own awning, whatever it sells (the chemist's long blue one on Frederiksborggade)
   if(s.kind==='grocer'){quad('awning:'+look.awning,at(free[0]-.2,L.out,2.68),at(free[1]+.2,L.out,2.68),at(free[1]+.2,1.75,2.28),at(free[0]-.2,1.75,2.28));
    const m=Math.max(1,Math.floor((free[1]-free[0])/1.45));for(let i=0;i<m;i++){const t0=free[0]+(free[1]-free[0])*i/m+.1,t1=t0+1.25;box('crate',t0,t1,.25,1.2,0,.72);for(let k=0;k<3;k++)quad(['goodsA','goodsB','goodsC','goodsD'][(i+k)%4],at(t0+.05+k*.4,.3,.74+k*.0),at(t0+.4+k*.4,.3,.74),at(t0+.4+k*.4,1.15,.86),at(t0+.05+k*.4,1.15,.86));solid(t0,t1,.25,1.2,.9,'stand');}
    person(free[0]+.9,1.75,-ox,-oz,{pose:'browse'});if(m>2)person(free[0]+(free[1]-free[0])*.62,1.8,-ox,-oz,{pose:'browse'});person(free[1]-.4,1.55,-ux,-uz,{pose:'chat',staff:true,talkable:true});}
