@@ -520,7 +520,9 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
     pieces to lay, `applyKerbJoins` applies them where the rows enter the world (main.js). Runs are told by shared ends
     (`keepLongKerbs`), so a piece between two rows makes them one run.
   - scripts/kerb-pads.mjs takes the joined rows: 7 kerbed pads more (172 m2, 81 island triangles) and 2,584 carriageway
-    triangles (626 m2, 238 tiles) behind a now closed row turned to paving; run to 0 (2,579, 5, 0).
+    triangles (626 m2, 238 tiles) behind a now closed row turned to paving; run to 0 (2,579, 5, 0). Then
+    scripts/stone-strips.mjs again (170 strip triangles in 40 tiles showed asphalt in streets of setts after the parting:
+    the first ship failed on tests/stone-strips.test.mjs). Order: kerb-join, kerb-pads to 0, stone-strips to 0.
   - Views: gtc-out/r30/kb (before), ka (after); ground maps kj-church.jpg, kj-c616.jpg.
 - **The radio moves to the next station by itself** after two songs (src/copenhagen/radio.js `AUTO`; tests/radio.test.mjs).
   The coverage drive played one station for a day (Daniel: "I see nyhavn jazz ever since we started"; it should be the
