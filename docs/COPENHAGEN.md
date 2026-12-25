@@ -119,6 +119,7 @@ python3 scripts/kerb-fit.py <kk data dir>/wfs copenhagen     # the carriageways 
 node scripts/stone-strips.mjs copenhagen --write      # after kerb-fit and anything that rewrites the 6.8 cm strips: asphalt-coloured
                                                     # strips that show in a street of setts take the stone's colour (review round 12 below)
 node scripts/pedestrian-streets.mjs copenhagen --write # after the surface steps and kk-signs.py: car lanes in a pedestrian street (paved, a sign post E49/E50 at it), traffic keeps off
+node scripts/unmodelled-buildings.mjs copenhagen --write # after the building steps: the parts outside the city's 3D model (Frederiksberg) and a height for those OpenStreetMap gives none
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
 node scripts/road-walls.mjs copenhagen
@@ -472,6 +473,49 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Review round 18 (2026-12-25): Frederiksberg's houses.**
+- **The buildings outside the 3D model are not newer buildings** (scripts/unmodelled-buildings.mjs, new;
+  public/cities/copenhagen/unmodelled.json; main-parts.js `markUnmodelled`; shell-colors.js `BLOCK_WALLS`,
+  `BLOCK_ROOFS`; main.js: period roofs for them). The coverage drive's frames from Frederiksberg (329 to 520) showed
+  brick blocks three storeys high with dark glazed bands under flat grey roofs, street after street. The city's 3D
+  model stops at the municipal border. Frederiksberg, a municipality of its own inside the map, comes from
+  OpenStreetMap: flat boxes with no roof colour, four in five with no height or storey count (city-build's default
+  10 m). `ensurePartColours` took every such box for a newer building "kept from OpenStreetMap": the contemporary
+  greys, `modern` (glazed bands on 45% of them), and a street house with a small outline came down to 3.4 m with the
+  kiosks.
+  - **Which parts**: no roof colour, fewer than 4 modelled parts within about 150 m, and 20 such parts within 300 m
+    (a lone new house is not a district). That leaves a strip of 150 m along the border out, where the model's houses
+    stand across the street; it is taken in house by house: a box joins when 4 of its 6 nearest parts (within 60 m,
+    by the gap between their boxes) have no roof colour either and one of them is in. 3,486 parts, 3,480 buildings,
+    all west of the lakes; 1,583 inside the map. Vesterbro's new blocks south of the border and the new houses
+    among the model's own stay as they were (675 parts). The street-lamp register, the city's carriageway polygons
+    and the model's own footprints were tried as a marker of the border and do not tell one side of a border street
+    from the other.
+  - **How tall**, for the 2,777 at the default 10 m: the eaves height measured on the model's houses with the same
+    kind of footprint. Measured: 5,779 whole modelled buildings (kk-osm-way-N, cut by the OpenStreetMap footprint
+    osm-way-N) in the squares of 1 km round the district, eaves = the middle wall top above the foot, wall triangles
+    weighed by area. Sorted by the footprint's area (under 40, 40 to 100, 100 to 200, 200 to 400, 400 m2 and more),
+    its distance to a traffic lane (under 9 m, under 16 m, behind) and whether 3 m of its outline lie along another
+    building's: a block's street house of 200 to 400 m2 has its eaves at 15.0/16.8/17.7 m (25th, middle, 75th
+    percentile of 646), a free-standing house of 100 to 200 m2 at the street at 4.2/7.1/10.4 (35), a box under 40 m2
+    in a yard at 2.6/2.8/3.1 (658); sheds, garages, kiosks and the like by kind: 2.8/3.2/3.5. A part takes a value
+    between the 35th and 65th percentile of its class, by its id; a class measured on fewer than 20 houses falls
+    back on the footprint without the shared wall. Given: 1,663 under 6 m, 444 from 6 to 13 m, 665 of 13 m and more.
+    The 709 with a height or storeys in OpenStreetMap keep theirs.
+  - **In the game**: `unmodelled`, a part takes the walls and roofs the model's own blocks were given
+    (kk-buildings.py's 14 and 7) and is not `modern`: windows in the wall, a cornice, hoods. Its flat top gets the
+    pitched roof of period-roofs.js (the 1760 map's: up to 4.2 m at 0.95, a low plateau on a deep block), as the
+    measured houses have a roof above their eaves.
+  - **A small piece built onto a house takes its colours** (`like` in the file, 198 pieces): under 200 m2, eaves to
+    6.5 m, 3 m of its outline along a house no smaller than it and 2 m taller. Each part takes its colours by its
+    id, and a lean-to came out as a box of another brick glued to the house (what annexes.json does for the model's
+    own parts).
+  - These heights are estimates. Real ones are in Denmark's height model and in the building register (BBR); neither
+    is in the repo, and both sit behind an account.
+  - tests/unmodelled-buildings.test.mjs (7 tests): the district, the lone house, the border strip, the footprint's
+    class, the eaves of a house with a ridge, the estimate and its fall-back, what a marked part and a piece built
+    onto it look like, and Copenhagen's file against the rule.
 
 **Review round 17 (2026-12-25): windows round a curved front.**
 - **A curved wall gets its windows** (facade-renderer.js `curvedWalls`, `CURVE`, and the pass at the end of

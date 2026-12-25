@@ -16,6 +16,18 @@ export function campusPalette(parts,reach=100){
   for(const p of set)if(p!==lead&&p.color.some((v,i)=>v!==lead.color[i])){p.color=[...lead.color];n++;}}
  return n;
 }
+// The city's 3D model stops at the municipal border: Frederiksberg's houses are OpenStreetMap boxes with no colours,
+// most with no height. unmodelled.json (scripts/unmodelled-buildings.mjs) lists them, with the eaves height measured on
+// the model's houses of the same kind of footprint where OpenStreetMap gave none. Marked `unmodelled`, a part is not
+// taken for a newer building (shell-colors.js: the blocks' walls and roofs; main.js: a pitched roof on its flat top).
+// -> [parts marked, of them given a height]
+export function markUnmodelled(parts,file){
+ const list=file?.parts;if(!list)return [0,0];let n=0,tall=0;const own=new Map();if(file.like)for(const p of parts)if(p.color&&p.roofColor&&!own.has(p.id))own.set(p.id,p);
+ for(const p of parts){const h=list[p.id];if(h===undefined||p.color&&p.roofColor||p.duplicate)continue;p.unmodelled=true;n++; // OpenStreetMap's boxes come with the builder's grey for a wall and no roof colour
+  const like=file.like?.[p.id],o=like&&own.get(like);if(o){p.color=[...o.color];p.roofColor=[...o.roofColor];}else if(like)p.colourOf=like; // a small piece built onto a house takes the house's colours: the model's own, or what the house's id picks
+  if(h>0&&p.height===10&&p.sourceHeight===undefined){p.sourceHeight=10;p.height=p.measuredHeight=h;tall++;}}
+ return [n,tall];
+}
 export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWAY_CLEAR,json){
    if(city.id.startsWith('copenhagen')){const dup=new Set(await json(dataUrl('duplicates.json')).catch(()=>[]));const ins=new Set(await json(dataUrl('insets.json')).catch(()=>[]));const late=new Set((eraData&&(await eraData)?.anachronisms)||[]);let n=0;for(const t of roofIndex.tiles)for(const p of t.parts){const k=t.file+':'+p.start;if(dup.has(k)||late.has(p.id)){p.duplicate=true;n++;if(late.has(p.id))placeHidden.add(p.id);}else if(ins.has(k))p.inset=true;} /* anachronisms (era.json): models from today left in 1760, Knippelsbro's 1937 tower */
   {const kk=new Map();for(const t of roofIndex.tiles)for(const p of t.parts)if(p.id.startsWith('kk-osm-'))kk.set(p.id.slice(3),p.bbox);let n=0; // the OpenStreetMap box of a building the municipal model also has (kk-<same id>) stood inside it, two houses built into each other (10 m box through a 16 m model): the box goes when the model covers most of it
@@ -45,5 +57,6 @@ export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWA
    if(city.era===1760){let n=0;for(const t of roofIndex.tiles)for(const p of t.parts){if(p.name||p.noFacade||p.duplicate||p.height<=13.5)continue;let h=0;for(const ch of p.id)h=(h*31+ch.charCodeAt(0))>>>0;
      p.sourceHeight??=p.height;p.height=p.measuredHeight=9.5+(h%9)*.5;n++;}console.info('1760: houses brought down to period height',n);} // the municipal model is today's city: 5-7 storey blocks. In 1760 houses had 2-4 storeys under steep roofs
    if(city.id.startsWith('copenhagen')){const afloat=[];for(const t of roofIndex.tiles)for(const p of t.parts){const [a,b,c,d]=p.bbox,ix=(c-a)*.25,iz=(d-b)*.25,wet=[[(a+c)/2,(b+d)/2],[a+ix,b+iz],[c-ix,b+iz],[a+ix,d-iz],[c-ix,d-iz]].filter(([x,z])=>inWaterPolygons(data.water,x,z)).length;if(wet>=4){if(city.era===1760)p.duplicate=true;else if(!p.id.startsWith('kk-')&&p.height===10){p.sourceHeight=10;p.height=p.measuredHeight=3.4;}afloat.push(p);}}console.info('Buildings standing in the water (houseboats: low, none in 1760)',afloat.length);if(import.meta.env.DEV)window.__afloat=afloat.map(p=>[p.id,p.name||'',p.height,p.bbox.map(Math.round).join(',')]);} // houseboats and ships mapped as buildings: OpenStreetMap's default 10 m made them tall boxes in the canals
+   if(city.id==='copenhagen'){const [n,tall]=markUnmodelled(roofIndex.tiles.flatMap(t=>t.parts),await json(dataUrl('unmodelled.json')).catch(()=>null));if(n)console.info('Buildings outside the 3D model (Frederiksberg): block colours and pitched roofs',n,'of them given a height',tall);} // before the small-houses rule below: a street house with a small outline is not a kiosk
    if(city.id==='copenhagen'){let n=0;for(const t of roofIndex.tiles)for(const p of t.parts){const [a,b,c,d]=p.bbox;if(p.id.startsWith('kk-')||p.height!==10||p.sourceHeight!==undefined||(c-a)*(d-b)>=150)continue;p.sourceHeight=10;p.height=p.measuredHeight=3.4;n++;}console.info('Small houses at the default height brought down (kiosks, sheds, rides)',n);} /* the city model's own houses are surveyed; newer ones from OpenStreetMap without a height got 10 m, and every kiosk, shed and Tivoli carousel stood as a blank 10 m tower */
 }

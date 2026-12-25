@@ -10,13 +10,18 @@ export {creasedNormalsArray};
 // contemporary Copenhagen palette, so nothing is left builder's grey.
 const MODERN_WALLS=['#d9d4c7','#b9b2a5','#8f8b84','#c7b79a','#a5634c','#e6e1d6','#7d8790','#c9c2b4','#9b5a46','#d2c5ad'];
 const MODERN_ROOFS=['#4a4d50','#5b5f63','#3e4144','#6a6e70'];
+// Parts outside the city's 3D model (part.unmodelled: Frederiksberg, main-parts.js markUnmodelled) are the same brick
+// and plaster blocks as the model's own across the border, not newer buildings: they take the walls and roofs the
+// model's blocks were given (scripts/kk-buildings.py WALLS and ROOFS).
+export const BLOCK_WALLS=['#e8d9b0','#f0e2c4','#e5c27a','#d9a45b','#c8664a','#b5523b','#efe9dc','#d8d2c4','#9c4f3a','#e9c9a1','#cfd8c4','#e2b8a4','#f2efe6','#bfb7a6'],BLOCK_ROOFS=['#8a3e2c','#7a3626','#9a4a32','#4b4f55','#3f4348','#5a5f66','#6f8f7a'];
 const hash=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h;};
 const lin=hex=>{const c=new THREE.Color(hex);return [c.r,c.g,c.b];}; // THREE.Color(hex) is already linear
 const linArr=a=>{const c=new THREE.Color(a[0],a[1],a[2]).convertSRGBToLinear();return [c.r,c.g,c.b];};
 
 export function partColours(part){
  if(part.color&&part.roofColor)return {wall:linArr(part.color),roof:linArr(part.roofColor)};
- const h=hash(part.id);
+ const h=hash(part.unmodelled&&part.colourOf||part.id); // colourOf: a small piece built onto a house, in the house's colours
+ if(part.unmodelled)return {wall:lin(BLOCK_WALLS[h%BLOCK_WALLS.length]),roof:lin(BLOCK_ROOFS[(h>>>8)%BLOCK_ROOFS.length])};
  return {wall:lin(MODERN_WALLS[h%MODERN_WALLS.length]),roof:lin(MODERN_ROOFS[(h>>>8)%MODERN_ROOFS.length])};
 }
 // Give untextured parts colours their own colour too (so estimated façades can apply to them as well).
@@ -24,8 +29,9 @@ export function partColours(part){
 const PERIOD_WALLS=['#d8b56a','#e3cf9a','#9b4a36','#c9c1ae','#e8e1cf','#b7703f','#d9c08a','#a8a294'],PERIOD_ROOFS=['#8a3b2a','#93432e','#7c3526','#4a4f52'];
 export function ensurePartColours(part,era=null){
  if(part.color&&part.roofColor)return part;
- const h=hash(part.id),hex=x=>{const o={};new THREE.Color(x).getRGB(o,THREE.SRGBColorSpace);return [o.r,o.g,o.b].map(v=>+v.toFixed(3));};
+ const h=hash(part.unmodelled&&part.colourOf||part.id),hex=x=>{const o={};new THREE.Color(x).getRGB(o,THREE.SRGBColorSpace);return [o.r,o.g,o.b].map(v=>+v.toFixed(3));};
  if(era===1760){part.color=hex(PERIOD_WALLS[h%PERIOD_WALLS.length]);part.roofColor=hex(PERIOD_ROOFS[(h>>>8)%PERIOD_ROOFS.length]);return part;}
+ if(part.unmodelled){part.color=hex(BLOCK_WALLS[h%BLOCK_WALLS.length]);part.roofColor=hex(BLOCK_ROOFS[(h>>>8)%BLOCK_ROOFS.length]);return part;} // not `modern`: windows in the wall, not glazed bands
  part.color=hex(MODERN_WALLS[h%MODERN_WALLS.length]);part.roofColor=hex(MODERN_ROOFS[(h>>>8)%MODERN_ROOFS.length]);part.modern=true;return part;
 }
 

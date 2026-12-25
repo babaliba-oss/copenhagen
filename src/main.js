@@ -625,9 +625,11 @@ async function buildRoof(t,at){
   // Far level: one merged shell per atlas. Near level: per-part shells until the worker's details replace them.
   const shells=await shellNormals(a,mergedShellRanges(parts).map(r=>[r.start,r.end])); // off the main thread (15-40 ms a tile)
   const mask=createShellMask(parts.length);const merged=createMergedShells(a,parts,textures,mask,shells?.normals);if(merged.length)group.add(...merged); /* a tile with every part drawn elsewhere (1760 Christiansborg): add() with nothing logged an error */addShadowCasters(group,shells?.positions);
+  const addRoofs=roofs=>{if(loadedTiles.get(t.file)!==group)return;const m=periodRoofMesh(roofs,facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}))); // own material: the camera fade sets opacity per mesh
+    if(m){Object.assign(m.userData,{shell:true,role:'detail',occlusion:{opacity:1,clearTime:1},box:m.geometry.boundingBox.clone()});freezeMesh(m);applyMeshLod(m,group.userData.level||'near',focus);group.add(m);}};
   if(city.era===1760&&!/[?&]flatroofs/.test(location.search)){const roofParts=parts.filter(p=>!/vold|bastion|batteri|skanse|krudt/i.test(p.name||'')).map(p=>p.noFacade||p.embankment?{...p,noRoof:p.noFacade,noWalls:p.embankment}:p); /* landmarks (noFacade) keep their roofs but get their open cuts walled too; earthworks no walls */
-   roofsInWorker(a,roofParts).then(roofs=>{if(loadedTiles.get(t.file)!==group)return;const m=periodRoofMesh(roofs,facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}))); // own material: the camera fade sets opacity per mesh
-    if(m){Object.assign(m.userData,{shell:true,role:'detail',occlusion:{opacity:1,clearTime:1},box:m.geometry.boundingBox.clone()});freezeMesh(m);applyMeshLod(m,group.userData.level||'near',focus);group.add(m);}});} // flat roofs get period hipped roofs (period-roofs.js), computed in a worker
+   roofsInWorker(a,roofParts).then(addRoofs);} // flat roofs get period hipped roofs (period-roofs.js), computed in a worker
+  else if(city.id==='copenhagen'){const roofParts=parts.filter(p=>p.unmodelled&&!p.noFacade&&!p.texture).map(p=>({...p,noWalls:true}));if(roofParts.length)roofsInWorker(a,roofParts).then(addRoofs);} // outside the 3D model (Frederiksberg, unmodelled.json): OpenStreetMap's flat boxes get the pitched roof the model's blocks have above their eaves
   // Waiting parts keep their own chase-camera fade, written into the mask (see the occlusion pass).
   const waiting=parts.map((p,i)=>({i,id:p.id,start:p.start,count:p.count,occlusion:{opacity:1,clearTime:1},box:new THREE.Box3(new THREE.Vector3(p.bbox[0]-.5,(p.base||0)-.5,p.bbox[1]-.5),new THREE.Vector3(p.bbox[2]+.5,(p.base||0)+p.height+.5,p.bbox[3]+.5))}));
   Object.assign(group.userData,{textures,windows:0,tile:t,mask,waiting,pending:{array:a,parts,images:new Map([...images].map(([f,i])=>[f,i.bytes]))}});
@@ -979,7 +981,7 @@ async function prefetchOtherEra(){
  const net=navigator.connection;if(net&&(net.saveData||net.type==='cellular'||/2g|3g/.test(net.effectiveType||'')))return; // 15-20 MB for a switch the player may never make: not on Data Saver, mobile data or a slow link (browsers that report it)
  const other=CITIES[city.id==='copenhagen'?'copenhagen-1760':'copenhagen'];if(!other?.dataRoot)return;
  const get=f=>fetch(`${other.dataRoot}/${f}`,{priority:'low'}).then(r=>r.ok?r:null).catch(()=>null);
- const files=['city.pack','mobility.json','surface-index.json','landcover.json','trams.json','terrain.pack','anchors.json','boats.json','furniture.json','bus-corridors.json','duplicates.json','insets.json','recolour.json',...(other.era===1760?['era.json','stalls.json']:['lane-ground.json','pedestrian-streets.json','parked.json','cafes.json','facades.json','quay-shores.json','rails.json','annexes.json'])]; // only what that era has (no 404s)
+ const files=['city.pack','mobility.json','surface-index.json','landcover.json','trams.json','terrain.pack','anchors.json','boats.json','furniture.json','bus-corridors.json','duplicates.json','insets.json','recolour.json',...(other.era===1760?['era.json','stalls.json']:['lane-ground.json','pedestrian-streets.json','parked.json','unmodelled.json','cafes.json','facades.json','quay-shores.json','rails.json','annexes.json'])]; // only what that era has (no 404s)
  for(const f of files)await get(f);
  const idx=await get('buildings3d-index.json').then(r=>r?.json()).catch(()=>null);
  const near=(idx?.tiles||[]).filter(t=>hypot((t.bbox[0]+t.bbox[2])/2-car.x,(t.bbox[1]+t.bbox[3])/2-car.z)<500);
