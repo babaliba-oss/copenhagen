@@ -143,6 +143,7 @@ export class Mobility {
   this.roads=prepareGraph(data.roads);this.walks=prepareGraph(data.walks);this.signals=data.signals;this.signalControl=annotateJunctions(this.roads,data.signals||[]);annotateCrossings(this.walks,this.signalControl);this.signalAxes=this.signalControl.axes;this.world=world;this.random=random;this.time=0;this.collisions=0;this.externalObstacles=[];this.externalBodies=[];this.externalVehicles=[];this.trams=null;this.edgeCars=new Map();this.boxCars=new Map();this.approaching=new Map();
   if(world?.laneWalls)this.walledLanes=markWalledLanes(this.roads.edges,world.laneWalls); // lanes through a wall the model draws on the road (road-walls.json) are routed round
   if(world?.shutLanes?.length)this.shutLanes=markShutLanes(this.roads.edges,world.shutLanes); // and the lanes the robot driver could not get a car through (shut-lanes.json)
+  if(world?.pedestrianLanes?.length)this.pedestrianLanes=markShutLanes(this.roads.edges,world.pedestrianLanes); // and the car lanes that lie in a pedestrian street (pedestrian-streets.json)
   // What step() and spawn() work out per edge later (fits, conflict zones, walkers' room...) has its field from the start: each first
   // one added gave that edge a new shape mid-game, and the optimised code reading edges was thrown out ('wrong map').
   this.weighted=attachTraffic(this.roads.edges,data);attachSpeedLimits(this.roads.edges,data);

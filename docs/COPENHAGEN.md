@@ -118,6 +118,7 @@ python3 scripts/kk-kerbs.py <kk data dir>/wfs copenhagen     # last, today only,
 python3 scripts/kerb-fit.py <kk data dir>/wfs copenhagen     # the carriageways cut back where they run on past a kerb (below)
 node scripts/stone-strips.mjs copenhagen --write      # after kerb-fit and anything that rewrites the 6.8 cm strips: asphalt-coloured
                                                     # strips that show in a street of setts take the stone's colour (review round 12 below)
+node scripts/pedestrian-streets.mjs copenhagen --write # after the surface steps and kk-signs.py: car lanes in a pedestrian street (paved, a sign post E49/E50 at it), traffic keeps off
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
 node scripts/road-walls.mjs copenhagen
@@ -472,7 +473,7 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
 
-**Review round 16 (2026-12-25): the dark band behind the kerb stones.**
+**Review round 16 (2026-12-25): the dark band behind the kerb stones, and no cars down Blågårdsgade.**
 - **Carriageway that runs on past a kerb row is parted along the row** (scripts/kerb-pads.mjs `partAlong` and the
   parting pass). Round 14 turned whole triangles only and left 2,035 pieces (1,295 m2): the carriageway's own large
   triangles run on 0.3 to 0.7 m past the kerb row, a dark band behind the kerb stones (round the paved square at
@@ -505,6 +506,22 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   in 28 tiles) were setts or stone flags, a sett pad across the verge at -272,-1507 among them. They have the height
   and colour again that the tiles of f5b5402 give them (matched by their corners; none had been parted since). The
   kerb script then turned 4 triangles more beside them and nothing after that. 340 tiles differ from the last push.
+- tests/kk-surfaces.test.mjs looked at every seventh triangle of stone and gravel for one whose middle lies on a road,
+  a house or the water, and found none; with the tiles' new order it found five. Counted in full: 12 before (2.8 m2),
+  37 now (7.4 m2): 25 slivers of asphalt behind a kerb row took the gravel beside them and lie inside the carriageway's
+  own polygon. The test now counts every triangle and allows 15 m2 a layer and no piece of 3 m2.
+- **Traffic keeps off the pedestrian streets** (scripts/pedestrian-streets.mjs, new;
+  public/cities/copenhagen/pedestrian-streets.json; mobility.js `pedestrianLanes`). The coverage drive went 350 m down
+  Blågårdsgade on its stone flags: the lane graph is made of OpenStreetMap's car streets and has lanes there, and the
+  game's cars drove them. What the city's data says of such a street: stone flags, slabs, pavement or gravel lie on top
+  along 70% of the lane, and a pedestrian-street sign post (E49 begins, E50 ends: 72 posts in the sign register) stands
+  within 30 m of it. Neither is enough alone: 573 car lanes (21.6 km) lie on such paving, Blegdamsvej and Øster Søgade
+  among them, and a post stands at the mouth, beside the car street too. The register has no bearing for a post (the
+  game turns it to the nearest lane), so the paving tells which side of the post the street is on. From there it runs
+  on through a paved link of up to 20 m and through an edge between two stretches. 14 lanes: Blågårdsgade from
+  -1187,-611 to -998,-900 (346 m, past the asphalt street that crosses it) and 120 m on Holmen at 1629,-188. The file
+  holds one spot on each lane's own line and is read like shut-lanes.json (`markShutLanes`): traffic and the police
+  route round, the player drives where he likes. tests/pedestrian-streets.test.mjs.
 - tests/kerb-pads.test.mjs: `partAlong`; a road that runs 0.6 m past a kerb row that ends (behind the row paving, past
   its end road, setts on top as they were, no corner left inside a neighbour's edge, a rerun changes nothing); `mend`;
   the synthetic scene compares what lies on top at a grid of 18,600 points before and after; Copenhagen: within 12 m of -1065,-1641 asphalt lies on one side of the kerb only.
