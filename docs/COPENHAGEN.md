@@ -121,6 +121,8 @@ node scripts/stone-strips.mjs copenhagen --write      # after kerb-fit and anyth
 node scripts/pedestrian-streets.mjs copenhagen --write # after the surface steps and kk-signs.py: car lanes in a pedestrian street (paved, a sign post E49/E50 at it), traffic keeps off
 node scripts/building-pieces.mjs copenhagen --write # after save-years.py and landmark-colours.py: model-only parts that are a piece of a named building take its colours
 node scripts/unmodelled-buildings.mjs copenhagen --write # after the building steps: the parts outside the city's 3D model (Frederiksberg) and a height for those OpenStreetMap gives none
+node scripts/kerb-join.mjs copenhagen --write         # after kerb-rows.py: the kerb rows' stubs to drop and the pieces that make them one line (kerb-joins.json)
+node scripts/station-structures.mjs copenhagen --write # station roofs, pavilions, stair heads and towers (stations.json); the lawns mapped for Nørreport's planted roofs become paving
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
 node scripts/road-walls.mjs copenhagen
@@ -474,6 +476,67 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   Not measured on a real phone: the sandbox has no GPU. If his phone still sits at 30 fps at q8, the next thing to
   look at is the building shells and street surfaces ("Mesh", 236k triangles in 30 draws at Kongens Nytorv, untouched
   here) and the 41 draws of street furniture.
+
+**Review round 20 (2026-12-25): Nørreport as a station, kerbs as one line, the radio changes station by itself.**
+
+- **What stands at a station is drawn as what it is** (scripts/station-structures.mjs, new; public/cities/copenhagen/
+  stations.json, 6 KB; src/station.js, new; src/main-parts.js `markStations`; tests/station-structures.test.mjs, 5 tests).
+  Daniel's screenshot at Nørreport (-190,-475): "those buildings are sitting on the road". None of them is a house.
+  OpenStreetMap maps a stair down to the trains, a lift, a ventilation tower and a glazed kiosk as building=train_station;
+  with no height they got the station default of 12 m, and where the city's 3D model has nothing, the brick box with a
+  window grid that every unmodelled house gets. The model holds a station roof as a block from the ground up: a long
+  plastered house with arched windows and a tiled roof at the kerb.
+  - Every station (29 footprints of kind train_station, station, elevator, stairway): a footprint of up to 150 m2 whose
+    model, if it has one, is no taller than 7 m and not older than 1950 is a structure on the street. Round and up to
+    5.5 m wide: a glass cylinder. Up to 60 m2: a stair head, a low wall round the way down. Else, and every lift: a
+    glass pavilion with a flat roof. An OpenStreetMap box at the default 10 or 12 m says nothing of its height. 3 towers,
+    8 stair heads and 1 pavilion outside a roof. Station buildings (Hovedbanegården, Nørrebro, the 1911 one at -677,990)
+    stay houses.
+  - Nørreport, looked up (photographs of the built station from Daniel and an image search; nothing is copied from them,
+    the outlines and places are the map's): its six roofs are mapped in OpenStreetMap as lawns, because their tops are
+    planted, and were drawn as six lawns on the plaza. A rounded lawn of 100 to 1,500 m2 within 185 m of the place is a
+    roof: a white slab, 22 cm at the edge and 75 cm deep toward the middle, planted on top, 4.6 m over the plaza on slim
+    steel columns (36 of them, 2.2 m in from the edge, about 9 m apart, none in the carriageway or in a pavilion). The
+    lawn's 267 triangles (2,043 m2, three ground tiles) took the paving beside them. Low parts of the 3D model standing
+    mostly under a roof are not drawn (the model's blocks for the roofs, what it holds of the pavilions: 18 parts with the
+    station footprints' own), and the blocks' outlines are no walls any more (`gone`). Every mapped footprint under a
+    roof is a glass pavilion up to it (5); a round hole in a roof (3) and a thin part of the model under it (3) are
+    cylinders through it. The name stands in red letters on the largest roof's north-east end (`signRoof`, `signFaces`:
+    first set on another roof's long side, where Daniel read it "as if you are looking at the street").
+  - Not there yet: the plaza's dark paving with its grid of pale lines, the bicycle beds, and most of the ventilation
+    towers (2 of about 9 are mapped as footprints).
+  - Views: gtc-out/r30/st-b (before), st-a and st-c (after).
+- **Kerb rows are one line** (src/kerb-join.js, new; scripts/kerb-join.mjs, new; public/cities/copenhagen/
+  kerb-joins.json, 222 KB; tests/kerb-join.test.mjs, 8 tests). Daniel on the kerb by Marmorkirken (832,-594): "make it a
+  continuous line, like what is that even? and the one on the left is shit, like it extends into what?". The register's
+  kerb lines are many short features and kerb-rows.py looks each up on its own, so the stones stopped for a metre or two
+  where one ends and the next begins: 8,610 pairs of row ends faced each other within 3 m, 6,387 of them 1 to 2 m apart.
+  On the ends that touch no other row: a last piece of up to 2.5 m after a turn of 57 degrees or more that ends in
+  nothing goes (937 stubs); two loose ends within 2.6 m, neither turning more than 66 degrees to reach the other, are one
+  row (4,427 pairs, the nearest first), a row's own ends within 3 m close it (203 rings); an end that points at another
+  row's side within 2.6 m runs on to it (4,213). 19,400 rows are 15,012; 1,086.4 km of stones are 1,097.8 km. A cycle
+  track's mouth stays open (its two kerb ends lie side by side).
+  - The search takes 3 s in node, so the game does not make it: kerb-joins.json holds the stubs' points to drop and the
+    pieces to lay, `applyKerbJoins` applies them where the rows enter the world (main.js). Runs are told by shared ends
+    (`keepLongKerbs`), so a piece between two rows makes them one run.
+  - scripts/kerb-pads.mjs takes the joined rows: 7 kerbed pads more (172 m2, 81 island triangles) and 2,584 carriageway
+    triangles (626 m2, 238 tiles) behind a now closed row turned to paving; run to 0 (2,579, 5, 0).
+  - Views: gtc-out/r30/kb (before), ka (after); ground maps kj-church.jpg, kj-c616.jpg.
+- **The radio moves to the next station by itself** after two songs (src/copenhagen/radio.js `AUTO`; tests/radio.test.mjs).
+  The coverage drive played one station for a day (Daniel: "I see nyhavn jazz ever since we started"; it should be the
+  default "so we have more genres"). A station tuned by hand (L, Shift+L, the card) stays for the visit; "Radio off"
+  stays off; a station with no signal is passed over.
+- **A computer's picture never goes below x1.0** (src/main.js `createAdaptiveResolution` min; was x0.75). Daniel's Mac
+  sat at x0.75 for two thirds of a 22 minute drive, a blur on a x2 screen. At x1.0 the quality steps take over, the
+  soft corner shadows first. His answer to the open question: "just do what you think is best". The other one, the white
+  crosses in three junction boxes (-701,179; 264,-1749; 568,-1458): kept, they are the city's own paint in its register.
+- **An aerial photograph of a place by workflow** (scripts/ortho-photo.mjs, .github/workflows/ortho-photo.yml: started by
+  hand): GeoDanmark's spring orthophoto of a square round a point of the game's map, with the box and projection beside
+  it, to read off what no dataset here holds (Nørreport's ventilation towers, its bicycle beds). Same secret, same care.
+- **The building register by workflow** (scripts/bbr-buildings.mjs, .github/workflows/bbr-buildings.yml: started by hand).
+  Storeys, year, use and place of a municipality's buildings from BBR's GraphQL service, with the repository secret
+  DATAFORDELER_API_KEY (read from the environment, sent as `apiKey`, cut out of every line the script prints), handed
+  back as a file. For Frederiksberg's heights (unmodelled.json holds estimates). Not run yet when this was written.
 
 **Review round 19 (2026-12-25): one set of floors a building, the Black Diamond, cars round a car standing across.**
 - **A made-up front has one set of floor levels** (facade-renderer.js `buildingLevels`, `faceBands`, `LEVELS`;

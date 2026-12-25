@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRadio,stationPosition,storedStation,storeStation,RADIO_OFF,RADIO_KEY} from '../src/copenhagen/radio.js';
+import {createRadio,stationPosition,storedStation,storeStation,RADIO_OFF,RADIO_KEY,AUTO} from '../src/copenhagen/radio.js';
 
 const fakeAudio=()=>{const l={};return {src:'',volume:0,paused:true,readyState:4,duration:300,currentTime:0,
  addEventListener(k,f){(l[k]||=[]).push(f);},fire(k){(l[k]||[]).forEach(f=>f());},load(){},play(){this.paused=false;return Promise.resolve();},pause(){this.paused=true;}};};
@@ -110,4 +110,17 @@ test('while a station tunes in the game\'s own tune waits, for 12 s at most',()=
  const slow=fakeAudio();slow.readyState=0;slow.play=function(){return Promise.resolve();};let u=0;const r2=createRadio({stations,audio:slow,clock:()=>u,random:()=>0,initial:1});
  r2.update(.1,{on:true});u=13;assert.equal(r2.tuning,false,'a station that stays silent gives the tune back');
  const none=createRadio({stations,audio:fakeAudio(),clock:()=>u,random:()=>0,initial:RADIO_OFF});none.update(.1,{on:true});assert.equal(none.tuning,false,'Radio off');
+});
+
+test('the radio moves to the next station by itself after two songs; a station tuned by hand stays',()=>{
+ let t=0;const audio=fakeAudio(),shown=[];
+ const radio=createRadio({stations,audio,clock:()=>t,random:()=>0,banner:(a,b)=>shown.push([a,b]),initial:1});
+ radio.update(.1,{on:true});assert.equal(radio.station,1);assert.equal(radio.held,false);assert.equal(AUTO.songs,2);
+ audio.fire('ended');assert.equal(radio.station,1,'one song: the next one of the same station');assert.equal(audio.src,'b.mp3');
+ audio.fire('ended');assert.equal(radio.station,2,'two songs: the next station');assert.equal(audio.src,'c.mp3');assert.equal(shown.at(-1)[0],'Jazz','and the card says so');
+ audio.fire('ended');audio.fire('ended');assert.equal(radio.station,1,'round again, never to Radio off');
+ radio.next();assert.equal(radio.station,2);assert.equal(radio.held,true);for(let i=0;i<5;i++)audio.fire('ended');assert.equal(radio.station,2,'tuned by hand: it stays');
+ const a2=fakeAudio(),fixed=createRadio({stations,audio:a2,clock:()=>t,random:()=>0,initial:1,auto:false});fixed.update(.1,{on:true});for(let i=0;i<5;i++)a2.fire('ended');assert.equal(fixed.station,1,'auto off: as before');
+ const a3=fakeAudio(),one=createRadio({stations:[stations[0]],audio:a3,clock:()=>t,random:()=>0,initial:1});one.update(.1,{on:true});for(let i=0;i<5;i++)a3.fire('ended');assert.equal(one.station,1,'one station: nowhere to go');
+ const a4=fakeAudio(),off=createRadio({stations,audio:a4,clock:()=>t,random:()=>0,initial:0});off.update(.1,{on:true});a4.fire('ended');a4.fire('ended');assert.equal(off.station,RADIO_OFF,'off stays off');
 });

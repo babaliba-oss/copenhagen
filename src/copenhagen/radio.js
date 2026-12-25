@@ -1,12 +1,17 @@
 // GTA-style car radio for today's Copenhagen. Stations stream royalty-free recordings (public domain, CC0 or
 // CC BY, listed with their sources in public/radio-stations.json) straight from the public library that hosts
 // them, in a plain <audio> element. Each station runs like a broadcast: its playlist loops on a clock that keeps
-// going while you are out of the car, so getting back in finds it mid-song. L tunes to the next station (Shift+L
-// back), "Radio off" is one of the stops; it plays only while you drive with the sound on. A station that cannot
+// going while you are out of the car, so getting back in finds it mid-song. It moves on to the next station by itself
+// after two songs (AUTO); L tunes to the next station (Shift+L back) and holds it, "Radio off" is one of the stops; it plays only while you drive with the sound on. A station that cannot
 // be reached (offline, a moved file) skips the track, and after a few misses shows "no signal" for a while.
 // Getting in announces the station and what is on air (main.js shows it on the "now playing" card). The station is
 // connected to before the first drive (prime) and the game's own tune waits while one tunes in (tuning).
 export const RADIO_OFF=0;
+// The radio moves on to the next station by itself when AUTO.songs songs have played to their end, so a long drive hears
+// every station (Daniel, 24 Dec: "is the music not changing? I see nyhavn jazz ever since we started"; 25 Dec: it should
+// be the default "so we have more genres"). A station you tune to yourself (L, Shift+L, the card) stays for the rest of
+// the visit: next() holds it. "Radio off" stays off.
+export const AUTO={songs:2};
 
 // The station you last chose comes back on your next drive (0: you switched the radio off); the very first drive
 // tunes to station 1, GTA style. Storage can be missing or throw (private mode, blocked site data): that only
@@ -29,10 +34,11 @@ export function stationPosition(station,t){
 }
 
 // initial: the station to start on (0 = Radio off), clamped to the stations there are; nothing plays until you drive.
-export function createRadio({stations=[],banner=null,initial=RADIO_OFF,clock=()=>performance.now()/1000,audio=null,random=Math.random}={}){
+export function createRadio({stations=[],banner=null,initial=RADIO_OFF,clock=()=>performance.now()/1000,audio=null,random=Math.random,auto=true}={}){
  const list=stations.filter(s=>s.tracks?.length).map(s=>({...s,offset:random()*3600}));
  const player=audio||(typeof Audio!=='undefined'?new Audio():null);
  if(player){player.preload='auto';player.volume=0;}
+ let songs=0,held=false; // songs played to their end on this station; held: tuned by hand
  let loadAt=0,tuneAt=0,sounded=false,primed=false,station=Math.max(0,Math.min(list.length,initial|0)),active=false,track=null,failures=0,silentUntil=0,silentFor=null,volume=0,target=0,pendingSeek=0,tuned=null;
  const current=()=>station>0?list[station-1]:null;
  // 'No signal' is the station that failed: one host down silenced every station for 45 s (L to the next one said No signal too).
@@ -50,11 +56,14 @@ export function createRadio({stations=[],banner=null,initial=RADIO_OFF,clock=()=
   if(muted(s))return;
   const pos=stationPosition(s,clock());if(pos)load(pos.index,pos.offset);}
  const credit=tr=>`${tr.title}${tr.artist?' · '+tr.artist:''}${tr.licence&&!/public domain/i.test(tr.licence)?` (${tr.licence})`:''}`; // CC BY needs the credit on screen
- function nextTrack(){if(!track)return;const s=track.station,i=(track.index+1)%s.tracks.length;load(i,0);if(active)show(s.name,credit(s.tracks[i]));}
+ function nextTrack(ended=false){if(!track)return;
+  if(ended&&auto&&!held&&list.length>1&&station>0&&track.station===current()&&++songs>=AUTO.songs){songs=0;for(let k=0;k<list.length;k++){station=station%list.length+1;if(!muted(current()))break;} // the next station that can be reached
+   if(muted(current())){track=null;tuned=null;player?.pause?.();}else tune();if(active)announce();return;}
+  const s=track.station,i=(track.index+1)%s.tracks.length;load(i,0);if(active)show(s.name,credit(s.tracks[i]));}
  if(player){
   player.addEventListener?.('loadedmetadata',()=>{if(pendingSeek&&Number.isFinite(player.duration)&&pendingSeek<player.duration-8){try{player.currentTime=pendingSeek;}catch{}}pendingSeek=0;});
   player.addEventListener?.('playing',()=>{failures=0;sounded=true;});
-  player.addEventListener?.('ended',()=>nextTrack());
+  player.addEventListener?.('ended',()=>nextTrack(true));
   player.addEventListener?.('error',()=>fail());
  }
  function fail(){{if(!track)return;if(primed&&!active){primed=false;track=null;tuned=null;return;} /* the early connection did not come up: the drive tunes in as usual */failures++;
@@ -79,8 +88,9 @@ export function createRadio({stations=[],banner=null,initial=RADIO_OFF,clock=()=
   prime(){if(active||track||!player)return;const s=current();if(!s||muted(s))return;const pos=stationPosition(s,clock());if(pos){load(pos.index,pos.offset,false);primed=true;}},
   // the track now on air (for the now-playing card and the credits line)
   nowPlaying(){return track?track.station.tracks[track.index]:null;},
-  next(step=1){if(!list.length){show('No stations');return;}station=((station+step)%(list.length+1)+list.length+1)%(list.length+1);unprime();if(active)tune();announce();return station;},
-  set(i){station=Math.max(0,Math.min(list.length,i|0));unprime();if(active)tune();announce();},
+  get held(){return held;}, // tuned by hand: it does not move on by itself
+  next(step=1){if(!list.length){show('No stations');return;}station=((station+step)%(list.length+1)+list.length+1)%(list.length+1);held=station>0;songs=0;unprime();if(active)tune();announce();return station;},
+  set(i){station=Math.max(0,Math.min(list.length,i|0));songs=0;unprime();if(active)tune();announce();},
   // every frame: on (driving, sound on) or off; fades the volume and keeps the station tuned. Coming on announces
   // the station, so the card comes up with it (and with "Radio off" when that is the choice).
   update(dt,{on=false,level=.55}={}){
