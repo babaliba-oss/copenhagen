@@ -12,8 +12,12 @@ import {prepareGraph,routePoint} from '../src/mobility.js';
 const id=process.argv[2]||'copenhagen',dir=`public/cities/${id}`;
 const roads=prepareGraph(expandMobility(JSON.parse(readFileSync(`${dir}/mobility.json`,'utf8'))).roads);
 const parked=JSON.parse(readFileSync(`${dir}/parked.json`,'utf8'));
-// A parked car's box (half 0.9 x 2.15 m) next to a moving car's (half width 0.98 m): any lane centre closer than this to its axis touches it.
-const HW=.9,HL=2.15,CLEAR=HW+.98,C=10,grid=new Map(),cell=(x,z)=>Math.floor(x/C)+','+Math.floor(z/C);
+// A parked car's box (half 0.9 x 2.15 m) next to a moving car's (half width 0.98 m): any lane centre closer than this to
+// its axis touches it. ROOM: the space left between the two. With none (the two boxes side by side to the centimetre)
+// 210 parked cars stood within 0.2 m of a passing car's side, one of them at the inside of a bend south of Nyhavn
+// (747,87): the survey robot, steering the lane to a few decimetres, struck it and stood wedged in the junction for 35
+// minutes with the traffic jammed round it. 0.3 m, as a driver leaves.
+const HW=.9,HL=2.15,ROOM=.3,CLEAR=HW+.98+ROOM,C=10,grid=new Map(),cell=(x,z)=>Math.floor(x/C)+','+Math.floor(z/C);
 const add=(map,k,v)=>{let l=map.get(k);if(!l)map.set(k,l=[]);l.push(v);};
 for(const e of roads.edges){if(e.crossing)continue;for(const off of new Set([e.lane,...(e.laneOffsets||[])]))for(let s=0;s<=e.length;s+=1){const p=routePoint(e,s,off);add(grid,cell(p.x,p.z),[p.x,p.z]);}}
 const near=(map,x,z)=>{const gx=Math.floor(x/C),gz=Math.floor(z/C),out=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)out.push(...(map.get((gx+i)+','+(gz+j))||[]));return out;};
@@ -25,7 +29,7 @@ const movingGrid=new Map();for(const m of moving)add(movingGrid,cell(m[0],m[1]),
 const boxes=(a,b,[aw,al],[bw,bl])=>{const axes=[a[2],b[2]].flatMap(y=>[[Math.sin(y),Math.cos(y)],[Math.cos(y),-Math.sin(y)]]),dx=b[0]-a[0],dz=b[1]-a[1];
  const r=(c,w,l,[ux,uz])=>l*Math.abs(Math.sin(c[2])*ux+Math.cos(c[2])*uz)+w*Math.abs(Math.cos(c[2])*ux-Math.sin(c[2])*uz);
  return axes.every(ax=>Math.abs(dx*ax[0]+dz*ax[1])<r(a,aw,al,ax)+r(b,bw,bl,ax));};
-const inLane=c=>{const [x,z,yaw]=c,ux=Math.sin(yaw),uz=Math.cos(yaw);return near(grid,x,z).some(([px,pz])=>{const dx=px-x,dz=pz-z;return Math.abs(dx*ux+dz*uz)<HL+.3&&Math.abs(dz*ux-dx*uz)<CLEAR;})||near(movingGrid,x,z).some(m=>Math.abs(m[0]-x)<5&&Math.abs(m[1]-z)<5&&boxes(c,m,[HW,HL],[.98,2.36]));};
+const inLane=c=>{const [x,z,yaw]=c,ux=Math.sin(yaw),uz=Math.cos(yaw);return near(grid,x,z).some(([px,pz])=>{const dx=px-x,dz=pz-z;return Math.abs(dx*ux+dz*uz)<HL+.3&&Math.abs(dz*ux-dx*uz)<CLEAR;})||near(movingGrid,x,z).some(m=>Math.abs(m[0]-x)<5&&Math.abs(m[1]-z)<5&&boxes(c,m,[HW,HL],[.98+ROOM,2.36]));};
 // Two boxes overlap (separating axes on both cars' axes).
 const overlap=(a,b)=>{const axes=[a[2],b[2]].flatMap(y=>[[Math.sin(y),Math.cos(y)],[Math.cos(y),-Math.sin(y)]]),dx=b[0]-a[0],dz=b[1]-a[1];
  const r=(c,[ux,uz])=>HL*Math.abs(Math.sin(c[2])*ux+Math.cos(c[2])*uz)+HW*Math.abs(Math.cos(c[2])*ux-Math.sin(c[2])*uz);

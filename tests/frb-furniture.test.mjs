@@ -38,7 +38,7 @@ test('Frederiksberg\'s items stand clear of the roads, the houses and the water;
 
 test('parked cars stand on Frederiksberg\'s parking strips, and the municipality is credited',()=>{
  const parked=read('parked.json');assert.match(parked.source,/Frederiksberg Kommune, Parkeringspladser, CC BY 4\.0/);
- const west=parked.cars.filter(c=>c[0]<-1900&&c[1]>-900&&c[1]<1100).length;assert.ok(west>=300,`${west} cars in the map's west`); // 100 before, on Copenhagen's side of the border
+ const west=parked.cars.filter(c=>c[0]<-1900&&c[1]>-900&&c[1]<1100).length;assert.ok(west>=240,`${west} cars in the map's west`); // 100 before, on Copenhagen's side of the border; over 300 with the strips, 263 once a parked car leaves a passing car 0.3 m of room (scripts/parked-lanes.mjs ROOM)
  const today=JSON.parse(readFileSync(new URL('../public/cities/index.json',import.meta.url),'utf8')).cities.find(c=>c.id==='copenhagen');
  assert.match(today.attribution,/Frederiksberg Kommune, Skraldespande, Parkeringsautomater, Offentlige toiletter, Friluftstilbud and Parkeringspladser, CC BY 4\.0 \(opendata\.dk\/city-of-frederiksberg\)/);
  assert.match(read('furniture.json').licence,/Frederiksberg Kommune open data CC BY 4\.0/);

@@ -139,7 +139,7 @@ test('walking into a wall at an angle slides along it; straight on stops',()=>{
  assert.ok(Math.abs(travel.actor.x)<.3&&travel.actor.speed===0,'head on it stops');
 });
 
-// Copenhagen's kerbs are lined with parked cars (13,065 of them): on foot, the one the player stands beside can be
+// Copenhagen's kerbs are lined with parked cars (11,874 of them): on foot, the one the player stands beside can be
 // taken ("should we make it so you can steal other cars?", Daniel). Its own box is among the walker's obstacles.
 test('on foot the player takes a car parked at the kerb: it leaves the kerb, is driven, and is back when given up',async()=>{
  const {createParkedCars}=await import('../src/copenhagen/parked-cars.js');

@@ -1005,6 +1005,11 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   bend and where the loop turns back (its heading eased, as the harbour buses': it snapped to each leg's).
 
 **Review round 13 (2026-12-24, late night): parked cars face the way of their lane.**
+- **A parked car leaves a passing car room** (scripts/parked-lanes.mjs `ROOM`). The script dropped a parked car whose
+  box touched a moving car's on any lane, to the centimetre: 210 stood within 0.2 m of a passing car's side. One at the
+  inside of a bend south of Nyhavn (747,87) was struck by the survey robot, which steers a lane to a few decimetres: it
+  stood wedged in the junction for 35 minutes with the traffic jammed round it. Now 0.3 m of room is asked, on the
+  straight and through bends (the moving car's box that much wider): 13,065 -> 11,874 parked cars.
 - **A parked car stands nose forward at its kerb** (scripts/parked-lanes.mjs, parked-cars.py). 10,753 of the 13,065
   parked cars faced the oncoming traffic of their own side: every row at the right kerb showed its headlamps to the
   car driving past. parked-cars.py picked the right way to face (the traffic of that side) and wrote it as
@@ -2106,6 +2111,35 @@ Stuck cars over eight places, five seeds and 200 s each (gtc tool `flowmany.mjs`
 433 before, 290 with the first rule, 168 with the first two. tests/traffic-ring.test.mjs builds the full ring out of the
 real junction and fails without the second rule; it also holds a car turning in the junction beside one at red.
 
+### A kerb in a lane's path (src/mobility.js `pinches`, `PINCH`)
+
+A lane counts as one cars can drive when a car's outline (nine points, road-safety.js `vehicleFitsRoad`) is on the
+carriageway every 2 m along it (`fits`). The traffic itself tests every step. Between the 2 m places a kerb can step
+into the lane's path: a pavement built out for bicycle racks or a crossing, the corner of a side street's pavement, or
+a hole between two carriageway polygons. A car stopped there for good ("road"), the street queued behind it, and near
+the player it was never taken off: the survey robot met two cars standing like that at (696,1522), and the dev build
+showed five queued before the bicycle racks at (329,-229). 77 lanes in the loaded middle of the city had such a place
+(gtc eval `lanefits2.js`: half-metre steps, the lane's ends left out), all but one with the car's right side off the
+carriageway by a few decimetres for 0.5 to 2.5 m.
+
+- `kerbSide(pose, world)` (road-safety.js) says how a pose fails: only its right or only its left side off the
+  carriageway (middle, nose and tail on it, nothing in a house or on an island), or anything else.
+- `pinches(e)` runs once a lane, after `fits` has passed it, every `STEP` (0.5 m) between its ends (2.5 m of corner
+  blend and a metre more from each: `kerbCorner` has the ends). For each stretch with one side off it takes the first of
+  `SHIFTS` (0.3, 0.6, 0.9, 1.2 m) away from that side with which the outline fits from `LEAD` (10 m) before to `TAIL`
+  (2 m) after; on a two-way street no shift that would bring the car within `CENTRE` (0.15 m) of the middle line. The
+  stretches are kept as `e.pinch` = [from, to, shift]. `position` moves a car's lane by the shift there (it eases
+  across at 1.4 m/s like any other change of lane offset).
+- No shift fits and nothing is mapped where the side is (no pavement, no water): a hole in the carriageway's polygons,
+  asphalt in the picture. Kept with shift 0 and driven over as it is (`overHole`).
+- Anything else in the path (a house corner, an island, the lane's middle off the carriageway, pavement with no shift
+  that fits): `e.fits = false`. The lane is a trap like any lane off the carriageway and cars are not sent into it.
+- Copenhagen (harness world): 80 lanes get a shift (97 stretches, every one 0.3 m, one of them to the right), no holes,
+  21 lanes are closed (a house corner at (46,14) among them). tests/kerb-pinch.test.mjs walks every fitting lane with
+  its shifts: none is left with a place a car cannot pass between its ends.
+- The fit of a lane costs about five times the tests it did (the budget a step is the same: `FIT_WARM.samples`,
+  `SPAWN_WORK.fitSamples`, so lanes near the player are known a little later, not at a higher cost a frame).
+
 ### Pockets: a few lanes with no way on (src/mobility.js `pocket`)
 
 At Christianshavns Torv the robot met a "standing queue": seven cars on 29 m of lanes, turning back and forth. The lanes
@@ -2145,7 +2179,7 @@ Tests: tests/recover-car.test.mjs, tests/speedometer.test.mjs.
 ### Taking a car parked at the kerb (src/copenhagen/parked-cars.js `sources`)
 
 On foot, any stopped car the player stands beside can be taken with F (player-travel.js `choices`); the prompt over the
-dashboard reads "F · Enter car". That covered traffic that had stopped and a few placed cars. The 13,065 cars parked along
+dashboard reads "F · Enter car". That covered traffic that had stopped and a few placed cars. The 11,874 cars parked along
 the kerbs were scenery. Now each of them within reach is offered too (`parkedCars.sources(x, z)`, one source a car, made
 when first asked for, as the station's taxis are: parked-car-sources.js). Taken, the car leaves the kerb with its box
 and the player drives it in its own body type and paint. It is back at its kerb spot when it is given up: left 300 m

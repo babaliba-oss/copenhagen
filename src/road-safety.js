@@ -1,4 +1,5 @@
 import {routePoint} from './mobility.js';
+import {inWaterPolygons} from './geo.js';
 
 const hypot=(x,z)=>Math.sqrt(x*x+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a step
 // Adjacent road polygons do not always meet exactly; a hair-thin unmapped sliver with road on both sides
@@ -13,6 +14,19 @@ export function vehicleFitsRoad(p,world){
  const s=Math.sin(p.heading),c=Math.cos(p.heading);
  for(let i=0;i<FOOTPRINT.length;i+=2){const lx=FOOTPRINT[i],lz=FOOTPRINT[i+1],x=p.x+lx*c+lz*s,z=p.z-lx*s+lz*c;if(!roadAt(world,x,z)||world.trafficForbidden.at(x,z)||world.buildings.at(x,z))return false;}
  return true;
+}
+// How a pose fails vehicleFitsRoad. 0: it fits. 1 or -1: only points of its right or its left side are off the mapped
+// carriageway, with its middle, nose and tail on it and nothing of it in a house or on an island: a kerb that steps into
+// the lane's path, or a hole between two carriageway polygons. 2: anything else. `gap` (optional, an array) is set to [1]
+// when none of the points off the carriageway is on mapped pavement or water (the hole: asphalt is drawn there).
+export function kerbSide(p,world,gap=null){
+ const s=Math.sin(p.heading),c=Math.cos(p.heading);let right=0,left=0,paved=false;
+ for(let i=0;i<FOOTPRINT.length;i+=2){const lx=FOOTPRINT[i],lz=FOOTPRINT[i+1],x=p.x+lx*c+lz*s,z=p.z-lx*s+lz*c;
+  if(world.trafficForbidden?.at(x,z)||world.buildings.at(x,z))return 2;
+  if(roadAt(world,x,z))continue;if(lx===0)return 2;if(lx>0)right++;else left++;
+  if(!paved&&(world.pavement?.at(x,z)||world.water&&inWaterPolygons(world.water,x,z)))paved=true;}
+ if(gap)gap[0]=paved?0:1;
+ return right&&left?2:right?1:left?-1:0;
 }
 const along={x:0,z:0,heading:0};
 export function safeVehicleSegment(a,b,world){

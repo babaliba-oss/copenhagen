@@ -1,9 +1,9 @@
 // Pure simulation: routes come from Helsinki's measured mobility network.
 import {crashImpulse,knockCar,stepKnocked,playerSpeedAfter,REST_RECYCLE_AFTER} from './crash-physics.js';
-import {vehicleFitsRoad,safeVehicleSegment,trafficFootprintsOverlap,markWalledLanes,markShutLanes} from './road-safety.js';
+import {vehicleFitsRoad,safeVehicleSegment,kerbSide,trafficFootprintsOverlap,markWalledLanes,markShutLanes} from './road-safety.js';
 import {cornerSpeedLimit,edgeCruise,approachCruise,edgeTopSpeed,carLane} from './traffic-driving.js';
 import {sweptContact} from './contact-geometry.js';
-import {annotateJunctions,annotateCrossings,annotateTramRelations,annotateTramSignals,signalGreen as phaseGreen,tramThreat,boxesOverlap,carBox,oncomingPasses,CAR_HALF_LENGTH} from './lane-model.js';
+import {annotateJunctions,annotateCrossings,annotateTramRelations,annotateTramSignals,signalGreen as phaseGreen,tramThreat,boxesOverlap,carBox,oncomingPasses,CAR_HALF_LENGTH,CAR_HALF_WIDTH} from './lane-model.js';
 const hypot=(x,z)=>Math.sqrt(x*x+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a step
 // Every car and walker is made with all the fields step() and spawn() give it, in one order: they were added as each
 // first came up, in different orders, so the agents had dozens of shapes and step() was thrown back out of its
@@ -20,7 +20,7 @@ function settleShape(a){
   if(typeof v==='number')a[k]=.5;else if(MIXED.has(k)){a[k]=.5;a[k]=null;}else{a[k]={};a[k]=[];a[k]='';a[k]=null;}a[k]=v;}
  return a;
 }
-const ROAD_EDGE_FIELDS=['_gi','fits','walled','zones','bounds','speed','pocket'],WALK_EDGE_FIELDS=['_gi','_room','_roomOf','wideRoom'],edgeFields=(e,keys)=>{for(const k of keys)if(!(k in e))e[k]=undefined;};
+const ROAD_EDGE_FIELDS=['_gi','fits','walled','zones','bounds','speed','pocket','pinch'],WALK_EDGE_FIELDS=['_gi','_room','_roomOf','wideRoom'],edgeFields=(e,keys)=>{for(const k of keys)if(!(k in e))e[k]=undefined;};
 const STANDING_PROBES=[3,6,10,15]; // metres ahead checked for a standing bus
 const NEXT_ONE=[null],NO_EDGES=[],REACH_P={x:0,z:0,heading:0}; // the next planned edge, passed to cornerSpeedLimit without a fresh array per car
 // Walker grid cells (mobility step): a 1024-slot hash of 1.5 m cells; collisions only cost a distance test.
@@ -141,6 +141,15 @@ export const STARVED=45,SQUEEZE=6,WEDGED=120,WEDGED_BY_PLAYER=30,NEAR_PLAYER=60;
 //   - a car does not drive round a block back to a corner it came by while another way leads on (the last TRAIL corners);
 //   - EXIT_PATIENCE seconds at its line with the way out full, it takes another way out of that junction, if one is free.
 export const EXIT_PATIENCE=8,TRAIL=6;
+// A kerb in a lane's path (fits): the lane counts as fitting when a car's outline is on the carriageway every 2 m, and
+// between those places a kerb can step into its path (a pavement built out for bicycle racks or a crossing) or the
+// carriageway's polygons leave a hole. A car stopped there for good with the street behind it: 77 lanes in Copenhagen's
+// middle. STEP: metres between the places looked at between the two ends (CORNER_BLEND + 1 m from each: kerbCorner has
+// the ends). SHIFTS: the lane is moved off the kerb by the first of these that fits, from LEAD metres before the place to
+// TAIL after it, on a two-way street no further than CENTRE from its middle line. A hole (no pavement, no water) is driven
+// over as it is. Anything else in the path (a house, an island, the lane's middle off the carriageway, no shift that
+// fits): no lane for cars.
+export const PINCH={STEP:.5,LEAD:10,TAIL:2,SHIFTS:[.3,.6,.9,1.2],CENTRE:.15};
 // A few lanes with no way on (the lanes beyond do not fit the street: a wall, a kerb build-out, a shut lane), which a car
 // can drive into or be put on: it turned at the end, found no way out and turned again, for good. At Christianshavns Torv
 // seven cars stood on 29 m of such lanes (the survey robot: "standing queue"; a flow run: 11 to 22 cars stuck in 200 s).
@@ -234,6 +243,7 @@ export class Mobility {
   // there. Shared narrow streets remain shared; crossing rails cause no detour.
   let target=a.edge.lane;
   if(!a.walking&&a.edge.laneOffsets){const own=carLane(a.edge,a.id),q=routePoint(a.edge,a.s,own,nextDir,prevDir,S[1]);if(vehicleFitsRoad(q,this.world)){target=own;p=q;}}
+  if(!a.walking&&a.edge.pinch&&target===a.edge.lane)for(const q of a.edge.pinch)if(q[2]&&a.s>q[0]-PINCH.LEAD&&a.s<q[1]+PINCH.TAIL){target=a.edge.lane+q[2];p=routePoint(a.edge,a.s,target,nextDir,prevDir,S[1]);break;} // off a kerb that steps into the lane's path (PINCH)
   // A car is either clear of a parallel track (by a tram's half width plus its own) or on it, sharing the lane
   // with trams; straddling the edge of a tram's path would hold up both. Keep to the right where the road allows.
   const rails=this.world.railAvoidance;
@@ -481,7 +491,19 @@ export class Mobility {
  }
  // An edge whose lane runs off the mapped carriageway somewhere would stop a car there for good: route
  // around it when there is a choice. Checked once per edge, when a car first considers it.
- fits(e){if(e.fits===undefined){e.fits=true;let n=0;for(let s=Math.min(1,e.length/2);s<e.length;s+=2){n++;if(!vehicleFitsRoad(routePoint(e,s),this.world)){e.fits=false;break;}}this.fitWork-=n;}return e.fits;}
+ fits(e){if(e.fits===undefined){e.fits=true;let n=0;for(let s=Math.min(1,e.length/2);s<e.length;s+=2){n++;if(!vehicleFitsRoad(routePoint(e,s),this.world)){e.fits=false;break;}}if(e.fits)n+=this.pinches(e);this.fitWork-=n;}return e.fits;}
+ // Between the places fits looks at: where a kerb steps into the lane's path or the carriageway has a hole (PINCH). Sets
+ // e.pinch, a list of [from, to, shift] along the lane (shift 0: a hole, driven over as it is), or e.fits=false where a
+ // car cannot pass. Returns the number of places looked at.
+ pinches(e){const w=this.world,L=e.length,end=CORNER_BLEND+1,lane=e.lane||0;if(e.crossing||L<=2*end)return 0;let n=0,run=null;const runs=[],gap=[0];
+  for(let s=end;s<=L-end;s+=PINCH.STEP){n++;const k=kerbSide(routePoint(e,s),w,gap);if(k===0){if(run){runs.push(run);run=null;}continue;}if(k===2){e.fits=false;return n;}
+   if(run&&run[2]!==k){runs.push(run);run=null;}if(!run)run=[s,s,k,1];else run[1]=s;if(!gap[0])run[3]=0;}
+  if(run)runs.push(run);if(!runs.length)return n;
+  const twoWay=this.roads.outgoing[e.to].some(o=>o.to===e.from),room=twoWay?Math.abs(lane)-CAR_HALF_WIDTH-PINCH.CENTRE:Infinity,out=[];
+  for(const [s0,s1,k,hole] of runs){let shift=null;
+   for(const d of PINCH.SHIFTS){if(d>room)break;let ok=true;for(let s=Math.max(end,s0-PINCH.LEAD);s<=Math.min(L-end,s1+PINCH.TAIL);s+=PINCH.STEP){n++;if(!vehicleFitsRoad(routePoint(e,s,lane-k*d),w)){ok=false;break;}}if(ok){shift=-k*d;break;}}
+   if(shift===null){if(!hole){e.fits=false;return n;}shift=0;}out.push([s0,s1,shift]);}
+  e.pinch=out;return n;}
  // fits() is worked out the first time a car or a spawn looks at an edge (vehicleFitsRoad every 2 m): driving into a part of
  // town not seen yet, spawnCandidates' trap() test on the new edges within 320 m took 5-30 ms in one step. The edges within
  // FIT_WARM.r of the player are worked out ahead, at most FIT_WARM.samples tests a step (the same answers, only earlier), and
@@ -700,6 +722,9 @@ export class Mobility {
  // Christianshavn) undid every step a car took there: it stood across the junction for good, beside the player where
  // nothing recycles it, and the cars giving way to it or queued behind it waited too. After half a second of that, a step
  // through the corner whose centre is still on the carriageway is taken anyway.
+ // A hole between the carriageway's polygons on the lane (PINCH, a span with no shift): the step over it is taken as long as
+ // the car's middle is on the carriageway and nothing of it is in a house or on an island.
+ overHole(a,p){const l=a.edge.pinch;if(!l)return false;for(const q of l)if(!q[2]&&a.s>q[0]-1&&a.s<q[1]+1)return kerbSide(p,this.world)!==2;return false;}
  kerbCorner(a,p,oldEdge){if(!((a.stuck||0)>.5||this.time<(a.kerbUntil||0))||!(a.edge!==oldEdge||a.s<CORNER_BLEND+1||a.edge.length-a.s<CORNER_BLEND+1)||!this.world.roads.at(p.x,p.z)||this.world.trafficForbidden?.at(p.x,p.z))return false;a.kerbUntil=this.time+1.5;return true;} // then through the rest of the corner without stopping again
  hitsBody(box){for(const body of this.externalBodies)if(boxesOverlap(box,body))return body;return null;}
  // Moving into a tram or bus body is refused; moving out of one (it drove into us) is allowed.
@@ -797,7 +822,7 @@ export class Mobility {
   // The last half-step out of a crossing is still part of that crossing. Testing
   // it as an ordinary footway strands pedestrians on the road and blocks cars.
   const segmentEdge=a.walking&&oldEdge.crossing?oldEdge:a.edge;
-  if(this.world.buildings.at(p.x,p.z)&&!a.edge.through||(a.walking?(!this.walkable(p.x,p.z,a.edge)||!a.unpocket&&!this.safeWalkSegment(a,p,segmentEdge)||coachCells?.has(Math.floor(p.x/25)*65536+Math.floor(p.z/25))&&this.coachOver(p,a)):!safeVehicleSegment(a,p,this.world)&&!this.kerbCorner(a,p,oldEdge))){this.stepBlocked(a,p,player,oldS,oldEdge,oldPrev,coachCells);return;}
+  if(this.world.buildings.at(p.x,p.z)&&!a.edge.through||(a.walking?(!this.walkable(p.x,p.z,a.edge)||!a.unpocket&&!this.safeWalkSegment(a,p,segmentEdge)||coachCells?.has(Math.floor(p.x/25)*65536+Math.floor(p.z/25))&&this.coachOver(p,a)):!safeVehicleSegment(a,p,this.world)&&!this.kerbCorner(a,p,oldEdge)&&!this.overHole(a,p))){this.stepBlocked(a,p,player,oldS,oldEdge,oldPrev,coachCells);return;}
   // Tiny successful steps between repeated failures are not real progress.
   // Previously they reset the recovery timer, leaving actors stuck indefinitely.
   if(!a.progressPoint||hypot(p.x-a.progressPoint.x,p.z-a.progressPoint.z)>.5){a.stuck=0;if(a.progressPoint){a.progressPoint.x=p.x;a.progressPoint.z=p.z;}else a.progressPoint={x:p.x,z:p.z};}
