@@ -70,6 +70,16 @@ export const STREETS=[{
  // photograph the pavement's edge runs straight on from Gothersgade's kerb to Øster Voldgade's. The frame runs west along that edge.
  name:'The corner before the Botanical Garden\'s gate',at:[-157.6,-523.4],along:[-.974,.229],
  road:{edge:[[0,0],[3.5,0]],reach:4.2},
+},{
+ // The nose of the paved island between Nørre Voldgade's carriageway and the cycle track along Ørstedsparken, where the parking lane
+ // begins (the robot's helper, 26 Dec 2026, picture run188-011: "the paving's near end is a torn, stepped edge about 6 m across", the
+ // island's kerb hooked round one corner, the track's kerb stopping in a separate piece, 3 m of the edge with no kerb). On the
+ // photograph the island ends in a clean nose before the first parked car. The torn metre and a half is carriageway; the nose is cut
+ // straight across the island between its two kerbs (the photograph's nose is tapered and hatched: not drawn). The frame runs east
+ // along the cut from the track's kerb to the carriageway's.
+ name:'The island\'s nose on Nørre Voldgade by Ørstedsparken',at:[-450.6,-172.6],along:[.970,.243],
+ road:{edge:[[0,0],[5.77,0]],reach:4},
+ kerbs:[[[0,0],[5.77,0]]], // the nose's own kerb: no car lane lies square to it, so the ground's rule (a street's edge) lays none there
 }];
 
 const frame=st=>{const l=Math.hypot(...st.along),ux=st.along[0]/l,uz=st.along[1]/l;return {ux,uz,nx:-uz,nz:ux};};

@@ -70,6 +70,17 @@ test('the corner before the Botanical Garden\'s gate: no tongue of paving out in
  const posts=JSON.parse(fs.readFileSync(`${root}/signal-posts.json`,'utf8')).posts.filter(p=>Math.hypot(p[0]+159,p[1]+522)<8);for(const p of posts)assert.equal(at(p[0],p[1])?.[0],'paving',`the signal post at ${p[0]},${p[1]} stands on the pavement`);
 });
 
+test('the island\'s nose by Ørstedsparken: a straight end between its two kerbs, with a kerb of its own',()=>{
+ // the robot's helper on ship188: a torn, stepped edge 6 m across, the kerbs hooked and stopping, 3 m with no kerb
+ const c=STREETS.find(s=>/island\'s nose/.test(s.name)),at=groundReader(load).at,kind=(s,t)=>{const g=at(...toXZ(c,s,t));return g?g[0]:null;};assert.ok(c&&!c.track&&c.kerbs.length===1);
+ for(const s of [.6,1.5,3,4.5,5.2]){for(const t of [-.4,-1.2,-2.5])assert.notEqual(kind(s,t),'paving',`before the nose at s ${s}, t ${t}: carriageway (or the seam)`);assert.equal(kind(s,.5),'paving',`the island behind the line at s ${s}`);}
+ const laid=file.kerbs.map(unpackRow),nose=laid.find(r=>Math.hypot(r[0][0]+450.6,r[0][1]+172.6)<.4);assert.ok(nose,'the nose has its row in street-survey.json');assert.ok(Math.abs(Math.hypot(nose.at(-1)[0]-nose[0][0],nose.at(-1)[1]-nose[0][1])-5.77)<.2);
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ const near=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;};
+ assert.ok(rows.some(r=>near(r,nose[0][0],nose[0][1],.5)),'the track\'s kerb passes the nose\'s west corner');assert.ok(rows.some(r=>near(r,nose.at(-1)[0],nose.at(-1)[1],.5)),'the carriageway\'s kerb begins at its east corner');
+ assert.equal(paintStreet(c,load,()=>{throw new Error('painted twice');},['-2_-1']).road,0,'a second run paints nothing');
+});
+
 test('Nørre Voldgade by the bus layover: the cycle track runs in front of the bays, the island is no wider than on the photograph',()=>{
  const at=groundReader(load).at,kind=(s,t)=>{const g=at(...toXZ(st,s,t));return g?g[0]:null;};
  // the track, from behind the pavement to the kerbed piece before the crossing ("on the left there's a bike lane")

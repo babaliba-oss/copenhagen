@@ -2057,7 +2057,26 @@ Two rules added on 26 Dec, later the same day (32,046 rows, 1,237.9 km):
   of the edge must differ, or the lower surface must be a hair (under 10 cm: its own edge lies under the upper polygon
   and is never read; 33 m of kerb at (1318,-1782) hang on this). Rows beside another row: 179 km before, 98 km now.
 
-After both: 23,670 rows, 1,230.0 km (31,518 and 1,237.6 km before). Checked against the rows as they were
+- **A kerb that stops and goes on** (`EDGE.bridge`, `bridgeTo`, `bridgeOpp`, `beside`, `tipLong`; `tidyRows`,
+  `joinRows` with `joinCos`, `joinOpp` and a `clear` test). After the rules above the robot's helper counted, on
+  ship188, 6,612 places where a row ends and another row's end lies 0.4 to 2.5 m on with no row between, and 6,465
+  ends whose last piece, under 1.5 m, is turned more than 50 degrees off its row: where the ground's edge is torn for
+  a metre or two. A dropped kerb for cars is 3 m and more, and is cut where a lane crosses, after this; a break under
+  2.5 m between two ends that face each other is the ground's seam. Ends up to `bridge` (2.5 m) apart are one row
+  when each lies within 40 degrees of the other's own direction, the two rows run on the same way (their ends'
+  directions more than 130 degrees apart: not round a corner, which a straight piece would cut), no other row passes
+  within 0.4 m of the piece between them, and no station or surveyed street wants no kerb there (`skip`: the lifts'
+  walls on the island at Nørreport, where a first run laid stones under them): 1,415 breaks closed. Then a last piece
+  under `tipLong` (1.5 m) turned more than 50 degrees goes, unless another row is within 0.4 m of its end (a kerb
+  that meets another): 2,678. Not closed: breaks round a corner, breaks with a sideways step, and rows that break at
+  a ground tile's border (382 row ends lie on one, e.g. (-338,-600), where the two tiles' pavement edges are a metre
+  apart).
+
+After all of these: 22,570 rows, 1,229.9 km (ship188: 23,670 rows, 1,230.0 km; before it 31,518 and 1,237.6 km).
+Against ship188's rows: 0.94 km of them has no row within 0.6 m now (1,116 places, none over 10 m: the turned ends),
+1.22 km is new (839 places, none over 10 m: the closed breaks).
+
+Before ship188's two rules: 23,670 rows, 1,230.0 km (31,518 and 1,237.6 km before). Checked against the rows as they were
 (/tmp kerbdiff: every half metre of the old rows, the nearest new row): 0.74 km of the old rows has no new row within
 0.6 m, in 482 places, 464 of them under 4 m (the turned ends); two over 10 m, the track under Nørreport's roof (meant,
 below) and a sett street at (-1194,1252) that had two kerbs 1.4 m apart along one edge and has one. The other way
@@ -2216,6 +2235,13 @@ kerb turning out into the junction by the crossing). The ground had a tongue of 
 the junction, kerbed all round, with the signal post on it. From the street the corner is one round kerb. `road`
 turns its 6.3 m2 to carriageway along the line from Gothersgade's kerb to Øster Voldgade's; one kerb row runs round
 the corner now and the post stands on the pavement.
+
+A fifth, **the island's nose on Nørre Voldgade by Ørstedsparken** ((-449,-173), where the parking lane begins; the
+robot's helper on ship188: "a torn, stepped edge about 6 m across", the kerbs hooked and stopping, 3 m with no kerb).
+On the photograph (a new one of this spot, 8 px to the metre) the island ends in a tapered, hatched nose before the
+first parked car. `road` turns the torn end, 11.8 m2, to carriageway along a straight cut across the island between
+its two kerbs; `kerbs` lays the nose's own row, because no car lane lies square to that edge and the ground's rule
+(a street's edge) lays none there. The taper and its hatching are not drawn.
 
 ### Riders and the player's standing car (src/copenhagen/city-cyclists.js)
 

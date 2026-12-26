@@ -92,13 +92,13 @@ test('a hook at a row\'s end goes, and the row that goes on from the corner is j
 test('fair lines: a small step sideways goes, a bigger one is eased, a turned last piece goes; a real corner stays',()=>{
  const rows=[[[0,0],[0,10],[.3,10.2],[.3,20]], // 30 cm sideways in the middle of a straight kerb
   [[30,0],[30,10],[30.4,10.3]], // half a metre turned 53 degrees at the end
-  [[50,0],[50,10],[49,10]], // a square corner a metre long
+  [[50,0],[50,10],[48,10]], // a square corner two metres long
   [[60,0],[60,10],[60.6,10],[60.6,20]], // 60 cm sideways
   [[80,0],[80,10],[90,10]]]; // a street corner
  const t=tidyRows(rows.map(r=>r.map(p=>[p[0],p[1]])),{}),at=x=>t.rows.find(r=>Math.abs(r[0][0]-x)<1||Math.abs(r.at(-1)[0]-x)<1),turns=r=>{let m=0;for(let i=1;i+1<r.length;i++){const a=r[i-1],b=r[i],c=r[i+1],u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]];m=Math.max(m,Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)))))*180/Math.PI);}return m;};
  assert.equal(at(0).length,2,'the 30 cm step is gone: one straight piece');assert.ok(Math.abs(len(at(0))-20)<.05);assert.ok(t.stats.faired>=2);
  assert.equal(at(30).length,2);assert.ok(!near(t.rows,30.4,10.3,.1),'the turned last piece is gone');assert.ok(near(t.rows,30,9.9,.05));assert.ok(t.stats.tips>=1);
- assert.ok(near(t.rows,49.5,10,.05),'a square corner a metre long is no tip');
+ assert.ok(near(t.rows,48.5,10,.05),'a square corner two metres long is no tip');
  const eased=at(60);assert.equal(t.stats.eased,1);assert.ok(turns(eased)<15,'no square turn left: '+turns(eased).toFixed(0)+' degrees');assert.ok(near([eased],60,5,.01)&&near([eased],60.6,15,.01),'on both lines away from the step');
  assert.ok(Math.abs(eased[1][1]-(10-EDGE.ease))<.01&&Math.abs(eased[2][1]-(10+EDGE.ease))<.01,'eased over '+EDGE.ease+' m to either side');
  const corner=at(80);assert.ok(corner.some(p=>Math.abs(p[0]-80)<.01&&Math.abs(p[1]-10)<.01),'a corner between two long pieces stays where it is');assert.ok(Math.abs(turns(corner)-90)<.5);
@@ -120,6 +120,27 @@ test('a kerb is where the ground changes at the edge itself: an edge between two
  const hairline=rowsOf(ground(rect('P',100,100,200,200),rect('B',140,100,160.01,200),rect('R',140,100,160,200))).filter(r=>len(r)>50);
  assert.equal(hairline.filter(r=>r.every(p=>p[0]>159.9&&p[0]<160.1)).length,1,'and for one a centimetre wide (the 33 m of kerb at (1318,-1782))');
  assert.ok(EDGE.hair>EDGE.in&&EDGE.hair<EDGE.look);
+});
+
+// After ship188 the robot's helper counted 6,612 places where a kerb stops and goes on within 2.5 m, and 6,465 row ends with a last piece under
+// 1.5 m turned more than 50 degrees.
+test('a kerb that stops and goes on is one kerb; a turned last piece of a metre that meets nothing goes',()=>{
+ const rows=()=>[[[0,0],[0,10]],[[0,11.5],[0,20]], // 1.5 m apart on one line
+  [[30,0],[30,10]],[[30.6,11.4],[30.6,20]], // 1.4 m on and 0.6 m to the side
+  [[60,0],[60,10]],[[61.5,10],[70,10]], // round a corner: a straight piece would cut it
+  [[90,0],[90,10]],[[90,13.5],[90,20]], // 3.5 m: a dropped kerb
+  [[120,0],[120,10]],[[120,11.5],[120,20]],[[118,10.75],[122,10.75]], // another kerb runs through the break
+  [[150,0],[150,10],[151,10]], // a metre turned square at the end, meeting nothing
+  [[180,0],[180,10],[181,10]],[[181.2,5],[181.2,15]]].map(r=>r.map(p=>p.slice())); // the same, but it meets another kerb
+ const t=tidyRows(rows(),{}),at=(x,z)=>t.rows.filter(r=>near([r],x,z,.05));
+ assert.equal(t.stats.bridged,2);assert.equal(at(0,5)[0],at(0,15)[0],'one row');assert.ok(near(t.rows,0,10.75,.05),'the break is closed');assert.equal(at(30,5)[0],at(30.6,15)[0]);
+ assert.notEqual(at(60,5)[0],at(65,10)[0],'not round a corner');assert.ok(!near(t.rows,60.75,10,.3));assert.notEqual(at(90,5)[0],at(90,15)[0],'3.5 m stays open');assert.ok(!near(t.rows,90,11.75,.5));
+ assert.notEqual(at(120,5)[0],at(120,15)[0],'not across another kerb');
+ assert.equal(t.stats.longTips,1);assert.ok(!near(t.rows,150.6,10,.2),'the turned metre is gone');assert.ok(near(t.rows,150,9.9,.05));assert.ok(near(t.rows,180.6,10,.05),'a piece that meets another kerb stays');
+ // where a station or a surveyed street wants no kerb, the break left for it stays
+ const kept=tidyRows(rows(),{skip:(x,z)=>x<5&&z>10&&z<11.5});assert.equal(kept.stats.bridged,1);assert.notEqual(kept.rows.find(r=>near([r],0,5,.05)),kept.rows.find(r=>near([r],0,15,.05)));
+ assert.ok(EDGE.bridge>EDGE.join&&EDGE.bridge<3,'under a dropped kerb\'s width');assert.ok(EDGE.tipLong>EDGE.tip&&EDGE.tipLong<=1.5);
+ assert.match(fs.readFileSync('scripts/kerb-edges.mjs','utf8'),/tidyRows\(chained,\{seed:[^}]*,lanes,inside:cls,skip\}\)/,'the script passes its own no-kerb places');
 });
 
 test('a small ring with a car lane through it gets no kerb; the same island with its lane beside it keeps its ring',()=>{
