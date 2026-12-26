@@ -2072,7 +2072,41 @@ Two rules added on 26 Dec, later the same day (32,046 rows, 1,237.9 km):
   a ground tile's border (382 row ends lie on one, e.g. (-338,-600), where the two tiles' pavement edges are a metre
   apart).
 
-After all of these: 22,570 rows, 1,229.9 km (ship188: 23,670 rows, 1,230.0 km; before it 31,518 and 1,237.6 km).
+- **Which rows stand** (rule 9, `standRows`; `EDGE.meet`, `meetEnd`, `run`, `spur`, `spurTurn`, `corner`). The robot's helper
+  at (-394,-365) by Torvehallerne, 26 Dec: "both corners bare for 2.7 m and 7 m", and the rows were in the file. The game
+  laid only runs of kerb of 5 m and more and told a run by points shared to the decimetre (street-furniture.js
+  `keepLongKerbs`, written for kerbs taken from pavement polygons' edges: a bar of stones alone in the road). Rows read
+  off the ground meet their neighbours 0.1 to 0.3 m apart at a corner, a row cut by lanes shares no point with the
+  next, and so 4,024 of the file's 22,569 rows (11.9 km) were never laid (my count; the helper's 4,015 with the
+  crossings taken into account). On the photograph of the Nørreport area the rows not laid are of two sorts. Rows
+  that meet a neighbour (an end within 0.5 m of another row's line: 2,756 of them) are nearly all right: the short
+  side of a corner, a row going on after a step. Rows alone (1,268) are right about half the time (the sides of the
+  island with the metro stairs between two zebras) and wrong the other half: the seven pieces of 3 to 4.5 m along
+  the painted side of the track before the bus bays on Nørre Voldgade, cut by the buses' lanes, where there is no
+  kerb at all; a piece across a zebra's end; a piece at a house corner. Length does not tell them apart.
+  So the file now holds what is laid and the game lays every row of it (street-life.js: `rows?kerbs:keepLongKerbs(kerbs,5)`).
+  The rule, last in `tidyRows`: a row's end meets another row when it lies within `meet` (0.5 m) of its line or within
+  `meetEnd` (1 m) of one of its ends; a surveyed street's rows count as neighbours. Rows that meet are a run; a run
+  under `run` (5 m) in all goes: 998 rows, as before in the game. Of the rows that meet, three shapes under `spur` (3 m) go:
+  a spur (one end against another row's side, turned more than 50 degrees off it, the other end free: 107), a bump
+  (both ends on the same row, not closing it: 74) and a ring under 3 m round (a post's plinth: 16). A closed row
+  of 3 m and more is an island and rule 5's to judge. Then the ends are set on each other, so the stones meet: two
+  ends at a corner both go to where their lines cross, each along its own line, when that point is within `corner`
+  (1.5 m) of both and leaves neither row under `least` (7,966 corners); an end on a row's side, on a surveyed row or
+  on an end it goes on from gets one last short piece to that point (4,487 ends; the end itself stays where it is: moving it
+  would turn the whole last piece, 20 cm over 20 m in the first test). Two kerbs side by side that run the same way
+  (a strip's two edges) are not tied at their ends. A row whose only neighbour's end went to a corner with a third
+  row is sifted once more.
+  Against what the game drew on ship191: of 1,217.9 km drawn, 0.02 km goes (31 places, the longest 2.4 m); 6.76 km
+  is new in 2,166 places (35 over 10 m: several rows under 5 m that meet each other; four of them looked at from above in the game, (1011,-312), (-346,-1596), (1232,552), (1690,1240): kerbs round tree islands and along pavements with parking pads, nothing out in the road). Still not laid, and right on the
+  photograph: lone sides of small islands (the metro stairs' island at Nørreport). Those want a surveyed row.
+  In the game before and after (gtc-out/r57/before, after): the corner by Torvehallerne has its kerb round it, the small
+  island at Rådhuspladsen (-504,481) is kerbed all round, the bus layover and the path's mouth are as they were.
+  Seen there and not this rule's: a wedge of sett ground torn into the pavement at about (-399,-366), with a bar of
+  stones along its edge across the pavement.
+  The lists and plots of this step: gtc-out/r57 (kerbdrop.json, the contact sheets on the photograph).
+
+After all of these: 21,374 rows, 1,227.5 km (ship190: 22,570 rows, 1,229.9 km; ship188: 23,670 rows, 1,230.0 km; before it 31,518 and 1,237.6 km).
 Against ship188's rows: 0.94 km of them has no row within 0.6 m now (1,116 places, none over 10 m: the turned ends),
 1.22 km is new (839 places, none over 10 m: the closed breaks).
 
@@ -2655,6 +2689,15 @@ where it was left like any car the player took. A source is made once per bus an
 travel system holds on to the one it claimed. A bus under way cannot be taken (over 1.2 m/s, as for a car).
 Not built: passengers, doors that open for the player, the bus's own width in the physics (it is felt 2 m wide, the
 model is 2.55 m).
+
+### The starter rides keep clear of kerbs (src/player-travel.js `starterRides`, `kerbsRound`, `RIDE_KERB`)
+
+The robot's helper at the Nørreport start, 26 Dec: the cargo bike stood on the kerb of the cycle track under the
+roof, 1.8 m right of the car. The starter bicycle and scooter are put on the pavement nearest the car, and the
+pavement was told by the pack's polygons, which know nothing of a track the survey cut into the ground. Now the
+first choice is a spot on the pavement where neither the ride's middle nor its two ends are within 1.2 m of a kerb
+row (`world.kerbs`, the rows as laid; read once a start, those within 45 m): not astride a kerb, and not on a track
+(2.2 m between its kerbs). Where the pavement is too narrow for that the ride stands where it stood before.
 
 ### Taking a boat (src/boat-rides.js `createBoatRideSources`, src/player-travel.js mode `boat`)
 

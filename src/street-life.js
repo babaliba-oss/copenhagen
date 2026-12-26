@@ -92,7 +92,10 @@ export function createStreetLife(scene,mobility,{paintedMarkings=true,mappedSign
  }
  // Runs under 5 m in all are left out (3 m before): of the 3,300 runs of 3-5 m nearly all were the end of a footway polygon
  // lying across a carriageway or a stray piece at a crossing, a bar of stones on its own in the road (12 km of them).
- const longKerbs=keepLongKerbs(kerbs,5),kerbGroup=longKerbs.length&&paintedMarkings?(rows?createGraniteKerbs(longKerbs,{chunk:150,range:kerbRange,lazy:true,settle:settleObject}):settleObject(createGraniteKerbs(longKerbs,{range:kerbRange}))):null;if(kerbGroup){group.add(kerbGroup);kerbGroups.push(kerbGroup);} // stray stubs (bricks in the road) left out; the add was swallowed by this comment, so no kerbs were drawn
+ // The city file's rows are all laid: which of them stand is settled where they are made (scripts/kerb-edges.mjs rule 9, with
+ // the ground and the lanes at hand). Told by points shared to the decimetre, 4,024 of its 22,569 rows (11.9 km) were runs
+ // of their own under 5 m and went here: the short side of a corner, a row closed late. Corners stood bare.
+ const longKerbs=rows?kerbs:keepLongKerbs(kerbs,5),kerbGroup=longKerbs.length&&paintedMarkings?(rows?createGraniteKerbs(longKerbs,{chunk:150,range:kerbRange,lazy:true,settle:settleObject}):settleObject(createGraniteKerbs(longKerbs,{range:kerbRange}))):null;if(kerbGroup){group.add(kerbGroup);kerbGroups.push(kerbGroup);} // stray stubs (bricks in the road) left out; the add was swallowed by this comment, so no kerbs were drawn
  const signalPosts=createBreakableSigns('Traffic signal posts');
  // One post per approach that stops at the signal (lane-model.js), showing that approach's own phase.
  const ways=[];

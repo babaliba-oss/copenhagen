@@ -29,7 +29,8 @@ export function hallTrees(trees,buildings,{ids=MARKET_HALLS,reach=HALL.tree.reac
 }
 export const HALL={eaves:5,glass:[.12,2.7],band:[2.7,3.2],bay:5.1,post:.2,over:.5,roof:.22,
  lantern:{n:3,w:4.6,h:2,in:2.2},door:{w:2.6,h:2.55},
- parasol:{every:6.4,out:3.4,size:3.3,pole:2.45,rise:.7,cloth:'#dcd8cc',end:4},table:{l:1.8,w:.72,h:.74,seat:.44,wood:'#9a7b55'},
+ parasol:{every:6.4,out:3.4,size:3.3,pole:2.45,rise:.7,cloth:'#dcd8cc',end:4,near:2.2,street:7.5}, // near: metres out on a street side (a carriageway within `street` of the wall): the register's bicycle racks stand 4.5 to 5.1 m from Hal 2's wall on Linnésgade, and a table at 3.4 m had its bench in their wheels
+table:{l:1.8,w:.72,h:.74,seat:.44,wood:'#9a7b55'},
  column:{w:.7,h:6.2,disc:.95,out:7},
  steel:'#2c3033',panel:'#5d646a',glassTint:'#9fbccb',
  hut:{h:2.7,over:.35,sill:.95,head:2.2,awning:.9,cloth:'#3f6b52'},tree:{reach:16,height:5.4},
@@ -71,7 +72,7 @@ export function inMarket(plan,x,z,pad=.6,M=MARKET){if(!plan?.stalls?.length)retu
 
 // buildings: the pack's (or [{id,rings}]); groundAt(x,z); trees: the mapped trees (a stall keeps clear of one).
 // -> {group, hidden (model part ids not to draw), halls, count, obstacles, people (records for createInstancedPeople)}
-export function createMarketHalls(buildings,groundAt,{ids=MARKET_HALLS,huts=MARKET_HUTS,trees=null}={}){
+export function createMarketHalls(buildings,groundAt,{ids=MARKET_HALLS,huts=MARKET_HUTS,trees=null,road=null}={}){ // road(x,z): is this carriageway
  const group=new THREE.Group();group.name='Market halls';const lists=new Map(),get=k=>lists.get(k)||lists.set(k,[]).get(k),pictures=[],H=HALL,hidden=[],halls=[],count={bays:0,parasols:0,tables:0,lanterns:0,huts:0,stalls:0,crates:0},people=[],facing=(fx,fz)=>Math.atan2(-fx,-fz);
  const quad=(k,a,b,c,d)=>get(k).push(...a,...b,...c,...a,...c,...d),obstacles=[];
  const solid=(kind,ring,height)=>{const xs=ring.map(q=>q[0]),zs=ring.map(q=>q[1]);obstacles.push({id:`hall-${kind}-${obstacles.length}`,kind,rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height});}; // a table and the sign column are solid: the car does not drive through them
@@ -98,8 +99,10 @@ export function createMarketHalls(buildings,groundAt,{ids=MARKET_HALLS,huts=MARK
     const name=H.names[sign++%H.names.length];pictures.push({text:name,p:wall.p((q0+q1)/2,.05,(H.band[0]+H.band[1])/2),w:Math.min(q1-q0-.5,name.length*.3+.5),h:(H.band[1]-H.band[0])*.7,yaw:wall.yaw});}
    // parasols with a picnic table under each, in a row along the wall (not before the door)
    const P_=H.parasol,m=Math.max(1,Math.floor((wall.len-2)/P_.every));
+   // a street side: the tables stand nearer the wall, clear of the racks along the kerb
+   let out=P_.out;if(road)for(const f of [.25,.5,.75])for(let d=3;d<=P_.street;d+=.5){const [x,,z]=wall.p(wall.len*f,d,0);if(road(x,z)){out=P_.near;break;}}if(out===P_.near)count.streetSides=(count.streetSides||0)+1;
    for(let i=0;i<m;i++){const q=wall.len/2+(i-(m-1)/2)*P_.every;if(Math.abs(q-(mid+.5)*bw)<H.door.w/2+1.2)continue;
-    const [x,,z]=wall.p(q,P_.out,0),gy=groundAt(x,z)||g,at=(a,o,y)=>{const p=wall.p(q+a,P_.out+o,0);return [p[0],gy+y,p[2]];},h=P_.size/2,T=H.table;count.parasols++;count.tables++;
+    const [x,,z]=wall.p(q,out,0),gy=groundAt(x,z)||g,at=(a,o,y)=>{const p=wall.p(q+a,out+o,0);return [p[0],gy+y,p[2]];},h=P_.size/2,T=H.table;count.parasols++;count.tables++;
     const rod=(k,a,o,w2,y0,y1)=>{for(const [[a0,o0],[a1,o1]] of [[[a-w2,o-w2],[a+w2,o-w2]],[[a+w2,o-w2],[a+w2,o+w2]],[[a+w2,o+w2],[a-w2,o+w2]],[[a-w2,o+w2],[a-w2,o-w2]]])quad(k,at(a0,o0,y0),at(a1,o1,y0),at(a1,o1,y1),at(a0,o0,y1));};
     rod('steel',0,0,.035,0,P_.pole+P_.rise); // the pole through the table's middle
     const c0=at(-h,-h,P_.pole),c1=at(h,-h,P_.pole),c2=at(h,h,P_.pole),c3=at(-h,h,P_.pole),tc=at(0,0,P_.pole+P_.rise);

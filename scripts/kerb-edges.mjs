@@ -38,7 +38,20 @@
 //      a kerb with a step of 15 or 30 cm between their edges), and a last piece under EDGE.tip turned off the row's line;
 //      a bigger step sideways, under EDGE.jog, is eased over EDGE.ease to either side; a break under EDGE.bridge between
 //      two ends that face each other is closed, and a turned last piece under EDGE.tipLong that meets no other row goes;
-//   8. what is left under EDGE.least metres goes.
+//   8. what is left under EDGE.least metres goes;
+//   9. which rows stand, and where they meet (`standRows`). The game laid only runs of 5 m and more, and told a run by
+//      points shared to the decimetre (street-furniture.js keepLongKerbs). Rows read off the ground meet their neighbours
+//      0.1 to 0.3 m apart at a corner, and a row cut by lanes or closed late shares no point with the next, so 4,024 of
+//      22,569 rows (11.9 km) were in this file and never laid: corners stood bare (found by the robot's helper, 26 Dec 2026).
+//      Now the file holds what is laid, and the game lays all of it. A row's end meets another row when it lies within
+//      EDGE.meet of its line or within EDGE.meetEnd of one of its ends (a surveyed street's rows count as neighbours). Rows
+//      that meet are a run; a run under EDGE.run metres in all goes (a piece between two lowered stretches with nothing
+//      near: on the photograph about half of those are no kerb at all, the flush side of the track at the bus layover on
+//      Nørre Voldgade is seven of them). Of the rows that meet, three shapes go as well, all under EDGE.spur metres: a spur
+//      (one end against another row's side, turned more than EDGE.spurTurn off it, the other end free: a bar of stones
+//      out into the roadway), a bump (both ends on the same row, not closing it) and a ring (its two ends together).
+//      Then the ends are set on each other: an end on the neighbour's line, two ends at a corner on the point where
+//      their lines cross when that is within EDGE.corner of both, so the stones meet.
 //
 //   node scripts/kerb-edges.mjs copenhagen            # dry run: the numbers
 //   node scripts/kerb-edges.mjs copenhagen --write    # needs --max-old-space-size=2600, and nothing else heavy beside it
@@ -47,7 +60,7 @@ import {groundReader,kind} from './ground-paint.mjs';
 import {classAt,settLanes,LEVEL} from './kerb-level.mjs';
 import {packRow,unpackRow} from '../src/kerb-join.js';
 
-export const EDGE={step:.5,in:.02,look:.3,snap:.02,stub:.8,simplify:.1,twin:.35,join:.6,least:1.5,loop:3,end:3,wide:5,lane:1.6,off:1,street:14,strip:1.5,reach:1.8,near:1.2,through:25,thin:.06,hook:110,fair:.2,tip:.6,tipTurn:35,hair:.1,jog:.8,ease:1.5,par:20,bridge:2.5,bridgeTo:40,bridgeOpp:130,beside:.4,tipLong:1.5,tipLongTurn:50};
+export const EDGE={step:.5,in:.02,look:.3,snap:.02,stub:.8,simplify:.1,twin:.35,join:.6,least:1.5,loop:3,end:3,wide:5,lane:1.6,off:1,street:14,strip:1.5,reach:1.8,near:1.2,through:25,thin:.06,hook:110,fair:.2,tip:.6,tipTurn:35,hair:.1,jog:.8,ease:1.5,par:20,bridge:2.5,bridgeTo:40,bridgeOpp:130,beside:.4,tipLong:1.5,tipLongTurn:50,meet:.5,meetEnd:1,run:5,spur:3,spurTurn:50,corner:1.5};
 const DRIVEN={R:1,S:1,T:1};
 // a kerb between these two? one side driven, the other not the same; W water, B a house: none against those
 export const worthy=(a,b)=>a!==b&&!!(DRIVEN[a]||DRIVEN[b])&&a!=='W'&&b!=='W'&&a!=='B'&&b!=='B';
@@ -136,6 +149,55 @@ export function joinRows(rows,E=EDGE,clear=null){const C=Math.max(1,E.join),opp=
 // The rows tidied: wiggles out, a ring round a scrap out (inside(x,z): the class in it; an island stays), of two rows side
 // by side the longer stays (seed: rows that are laid anyway, a surveyed street's), then cut where a lane crosses (lanes:
 // [[x,z],...] polylines), and what is left under E.least goes. -> {rows, stats}
+// Rule 9: rows and seed are lists of [x,z]. -> the rows that stand (new lists; seed rows are not returned), ends set on each other.
+export function standRows(rows,seed=[],E=EDGE,stats={}){
+ const all=rows.map(r=>r.map(q=>q.slice())).concat(seed),n=rows.length,S=4,segs=new Map(),len=all.map(lengthOf),gone=new Uint8Array(all.length);
+ const index=()=>{segs.clear();all.forEach((r,ri)=>{if(gone[ri])return;for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1];for(let gx=Math.floor(Math.min(a[0],b[0])/S);gx<=Math.floor(Math.max(a[0],b[0])/S);gx++)for(let gz=Math.floor(Math.min(a[1],b[1])/S);gz<=Math.floor(Math.max(a[1],b[1])/S);gz++){const k=gx+','+gz;let l=segs.get(k);if(!l)segs.set(k,l=[]);l.push(ri,i);}}});};index();
+ const endOf=(r,e)=>e?r[r.length-1]:r[0],into=(r,e)=>{const a=endOf(r,e),b=e?r[r.length-2]:r[1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l];}; // from the end into the row
+ // the nearest other row to this end: {k, d, pt, u (that row's direction there), end: which of its ends this is by, or -1 for its side}
+ const meetOf=(ri,e)=>{const p=endOf(all[ri],e),gx=Math.floor(p[0]/S),gz=Math.floor(p[1]/S);let best=null;
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=segs.get((gx+i)+','+(gz+j));if(!l)continue;
+   for(let q=0;q<l.length;q+=2){const k=l[q],si=l[q+1];if(k===ri||gone[k])continue;const r=all[k],a=r[si],b=r[si+1],dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz;if(!L)continue;
+    const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/L)),x=a[0]+dx*t,z=a[1]+dz*t,d=Math.hypot(p[0]-x,p[1]-z);
+    const d0=si===0?Math.hypot(p[0]-r[0][0],p[1]-r[0][1]):Infinity,d1=si===r.length-2?Math.hypot(p[0]-r[r.length-1][0],p[1]-r[r.length-1][1]):Infinity,end=d0<=E.meetEnd&&d0<=d1?0:d1<=E.meetEnd?1:-1;
+    if(d>E.meet&&end<0)continue;const dd=end<0?d:Math.min(d0,d1);if(best&&best.d<=dd)continue;const l1=Math.sqrt(L);best={k,d:dd,pt:end<0?[x,z]:endOf(r,end).slice(),u:[dx/l1,dz/l1],end};}}
+  return best;};
+ const meets=new Array(n);let changed=true,pass=0;stats.lone=0;stats.spurs=0;stats.bumps=0;stats.loops=0;
+ const sift=shapes=>{changed=false;
+  const parent=all.map((_,i)=>i),find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+  for(let ri=0;ri<n;ri++){if(gone[ri])continue;meets[ri]=[meetOf(ri,0),meetOf(ri,1)];for(const m of meets[ri])if(m){const a=find(ri),b=find(m.k);if(a!==b)parent[a]=b;}}
+  const total=new Map();for(let i=0;i<all.length;i++)if(!gone[i]){const f=find(i);total.set(f,(total.get(f)||0)+len[i]);}
+  for(let ri=0;ri<n;ri++){if(gone[ri])continue;const r=all[ri],[m0,m1]=meets[ri],drop=why=>{gone[ri]=1;stats[why]++;changed=true;stats.where?.push([why,r[0][0],r[0][1],ri]);}; // stats.where: a list to note each place in, for a look
+   if(len[ri]>=E.spur&&Math.hypot(r[0][0]-r[r.length-1][0],r[0][1]-r[r.length-1][1])<E.snap*2)continue; // a closed row: an island, kept or not by rule 5 (one under E.spur metres round is a post's plinth: a loop, below)
+   if(len[ri]<E.spur&&Math.hypot(r[0][0]-r[r.length-1][0],r[0][1]-r[r.length-1][1])<=E.meet){drop('loops');continue;}
+   if(total.get(find(ri))<E.run){drop('lone');continue;}
+   if(!shapes||len[ri]>=E.spur)continue;
+   if(m0&&m1&&m0.k===m1.k&&!(m0.end>=0&&m1.end>=0&&m0.end!==m1.end)){drop('bumps');continue;}
+   const m=m0&&!m1?m0:m1&&!m0?m1:null;if(m&&m.end<0){const u=into(r,m===m0?0:1);if(Math.abs(u[0]*m.u[0]+u[1]*m.u[1])<Math.cos(E.spurTurn*Math.PI/180))drop('spurs');}}
+ };
+ while(changed&&pass++<6)sift(true);
+ // the ends set on each other. On a row's side, on a surveyed row or end on end in one line: a last short piece to the
+ // neighbour's point (the end itself stays: moving it would turn the whole last piece). Two ends at a corner: both go to
+ // where their lines cross, along their own lines, if that is within E.corner of both and leaves no row under E.least.
+ stats.set=0;stats.corners=0;const cos30=Math.cos(Math.PI/6),links=[];
+ for(let ri=0;ri<n;ri++){if(gone[ri])continue;const r=all[ri];
+  for(const e of [0,1]){const m=meetOf(ri,e);if(!m||m.d<.03)continue;const p=endOf(r,e),link=q=>{if(m.d>E.meet)return;links.push([ri,e,q.slice(),m.k,m.end]);}; // laid after the loop: a new first point would shift the pieces the grid knows
+   const u=into(r,e);
+   if(m.end<0||m.k>=n){if(Math.abs(u[0]*m.u[0]+u[1]*m.u[1])<=cos30||m.end>=0)link(m.pt);continue;} // not beside a row that runs the same way (a strip's two kerbs)
+   const o=all[m.k],q=endOf(o,m.end),v=into(o,m.end),c=u[0]*v[0]+u[1]*v[1];
+   if(c<-cos30){link(q);continue;} // the two rows go on from each other
+   if(c>cos30)continue; // side by side, the same way: two kerbs, not one
+   const den=u[0]*v[1]-u[1]*v[0],sr=((q[0]-p[0])*v[1]-(q[1]-p[1])*v[0])/den,so=((q[0]-p[0])*u[1]-(q[1]-p[1])*u[0])/den; // metres from each end along its own line (into the row: positive)
+   const lr=Math.hypot(p[0]-(e?r[r.length-2]:r[1])[0],p[1]-(e?r[r.length-2]:r[1])[1]),lo=Math.hypot(q[0]-(m.end?o[o.length-2]:o[1])[0],q[1]-(m.end?o[o.length-2]:o[1])[1]);
+   if(Math.abs(sr)<=E.corner&&Math.abs(so)<=E.corner&&sr<lr-.05&&so<lo-.05&&lengthOf(r)-sr>=E.least&&lengthOf(o)-so>=E.least){const X=[p[0]+u[0]*sr,p[1]+u[1]*sr];if(e)r[r.length-1]=X;else r[0]=X;if(m.end)o[o.length-1]=X.slice();else o[0]=X.slice();stats.corners++;stats.where?.push(['corner',X[0],X[1],ri]);}
+   else link(q);}}
+ for(const [ri,e,q,k,ke] of links){const r=all[ri],p=endOf(r,e);if(Math.hypot(p[0]-q[0],p[1]-q[1])<.03)continue;
+  if(ke>=0){const t=endOf(all[k],ke);if(Math.hypot(p[0]-t[0],p[1]-t[1])<.03)continue;} // the other row has come to this end already
+  if(e)r.push(q);else r.unshift(q);stats.set++;stats.where?.push(['set',q[0],q[1],ri]);}
+ // a row whose only neighbour's end went to a corner with a third row may stand alone now
+ for(let i=0;i<n;i++)len[i]=lengthOf(all[i]);index();changed=true;pass=0;while(changed&&pass++<6)sift(false);
+ const out=[];for(let ri=0;ri<n;ri++)if(!gone[ri])out.push(all[ri]);return out;
+}
 export function tidyRows(rows,{seed=[],lanes=[],inside=null,skip=null}={},E=EDGE){ // skip(x,z): no kerb is wanted there (edgeSegments' own): a break left for it is not closed
  const inRing=(r,x,z)=>{let c=false;for(let i=0,j=r.length-2;i<r.length-1;j=i++){const p=r[i],q=r[j];if((p[1]>z)!==(q[1]>z)&&x<p[0]+(q[0]-p[0])*(z-p[1])/(q[1]-p[1]))c=!c;}return c;};
  const laneIn=lanes.length?(()=>{const S=4,g=new Map();for(const lane of lanes)for(let i=0;i+1<lane.length;i++){const p=lane[i],q=lane[i+1],l=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(l/.4));for(let k=0;k<=n;k++){const x=p[0]+(q[0]-p[0])*k/n,z=p[1]+(q[1]-p[1])*k/n,key=Math.floor(x/S)+','+Math.floor(z/S);let c=g.get(key);if(!c)g.set(key,c=[]);c.push(x,z);}}
@@ -210,7 +272,7 @@ export function tidyRows(rows,{seed=[],lanes=[],inside=null,skip=null}={},E=EDGE
    let from=0;for(const [c0,c1] of [...merged,[total,total]]){const to=Math.min(total,c0);if(to-from>.01){const piece=[point(from)];for(let k=1;k<r.length-1;k++)if(at[k]>from+.005&&at[k]<to-.005)piece.push(r[k]);piece.push(point(to));cut.push(piece);}from=Math.max(from,c1);if(from>=total)break;}});
   out=cut;}
  const kept=out.filter(r=>{if(lengthOf(r)>=E.least)return true;stats.short++;return false;});
- return {rows:kept,stats};}
+ return {rows:E.run?standRows(kept,seed,E,stats):kept,stats};}
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  const city=process.argv.slice(2).find(a=>!a.startsWith('--'))||'copenhagen',WRITE=process.argv.includes('--write'),root=`public/cities/${city}`;
@@ -236,6 +298,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  const old=laidKerbs(data.kerbs,{joins:J('kerb-joins.json'),level:J('kerb-level.json'),noKerb:stations?.noKerb,survey}).map(unpackRow);
  console.log(`${city}: ${segs.length} edge pieces -> ${chained.length} rows -> ${rows.length} rows, ${km(rows).toFixed(1)} km (the surveyed rows as laid until now: ${old.length}, ${km(old).toFixed(1)} km)`);
  console.log(`  ${stats.rings} rings round scraps left out, ${stats.driven} small rings with a car lane through them, ${stats.hooks} hooks at row ends, ${stats.faired} points off the line by less than ${EDGE.fair} m and ${stats.tips} turned end pieces taken out, ${stats.eased} steps sideways eased, ${stats.bridged} breaks under ${EDGE.bridge} m between facing ends closed, ${stats.longTips} turned end pieces under ${EDGE.tipLong} m taken out, ${stats.twins.toFixed(0)} m beside another row, lowered at ${stats.lowered} lane crossings, ${stats.short} pieces under ${EDGE.least} m; ${((Date.now()-t0)/1000).toFixed(0)} s`);
+ console.log(`  which rows stand: ${stats.lone} in runs under ${EDGE.run} m, ${stats.spurs} spurs, ${stats.bumps} bumps and ${stats.loops} loops under ${EDGE.spur} m left out; ${stats.set} ends set on a neighbour, ${stats.corners} corners made`);
  const file={note:'Kerb rows read off the ground tiles (scripts/kerb-edges.mjs): whole centimetres, the first point, then the step to each next one. Made again after any step that changes the ground.',rows:rows.map(packRow)};
  if(WRITE){fs.writeFileSync(`${root}/kerb-edges.json`,JSON.stringify(file));console.log(`written ${root}/kerb-edges.json ${fs.statSync(`${root}/kerb-edges.json`).size} bytes`);}
  if(process.env.OUT)fs.writeFileSync(process.env.OUT,JSON.stringify(file));

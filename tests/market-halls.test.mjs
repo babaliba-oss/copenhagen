@@ -27,6 +27,19 @@ test('a hall: posts, glass with the stalls behind it, a sign band, panels to the
  assert.deepEqual(createMarketHalls([],()=>0).halls,[]);assert.equal(createMarketHalls([{id:'a',rings:[ring]}],()=>0,{ids:['a']}).obstacles.filter(o=>o.kind==='column').length,0,'one hall alone has no market mouth');
 });
 
+// The robot's helper, 26 Dec 2026, on Linnésgade: "a rack full of bicycles stands against a table's bench, wheels at the table".
+// The register's racks stand 5.1 m from Hal 2's wall there; a table at 3.4 m has its outer bench at 4.35 m, the bicycles begin at 4.2 m.
+test('on a street side the tables stand nearer the wall, clear of the racks along the kerb',()=>{
+ const ring=[[0,0],[50,0],[50,24],[0,24],[0,0]],hall=[{id:'a',rings:[ring]}],P=HALL.parasol,mid=o=>[(o.bbox[0]+o.bbox[2])/2,(o.bbox[1]+o.bbox[3])/2],tables=h=>h.obstacles.filter(o=>o.kind==='table').map(mid);
+ const plain=createMarketHalls(hall,()=>0,{ids:['a']}),street=createMarketHalls(hall,()=>0,{ids:['a'],road:(x,z)=>z<-6.5}),far=createMarketHalls(hall,()=>0,{ids:['a'],road:(x,z)=>z<-9});
+ const south=h=>tables(h).filter(p=>p[1]<0),north=h=>tables(h).filter(p=>p[1]>24);assert.ok(south(plain).length>=4&&north(plain).length>=4);
+ for(const p of south(plain))assert.ok(Math.abs(p[1]+P.out)<.01,'3.4 m out where no street is near: '+p[1]);for(const p of south(street))assert.ok(Math.abs(p[1]+P.near)<.01,'nearer the wall with the carriageway 6.5 m from it: '+p[1]);
+ for(const p of north(street))assert.ok(Math.abs(p[1]-24-P.out)<.01,'the other sides as they were');assert.equal(street.count.streetSides,1);assert.equal(plain.count.streetSides,undefined);assert.equal(far.count.streetSides,undefined,'a carriageway 9 m off is not this wall\'s street');
+ assert.equal(south(street).length,south(plain).length);assert.ok(P.near+T_BENCH<5.1-.9-.3,'the outer bench ends 30 cm and more short of the bicycles in a rack 5.1 m out');
+ assert.match(fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/createMarketHalls\(data\.buildings,groundAt,\{trees:data\.trees,road:\(x,z\)=>!!world\?\.roads\?\.at\(x,z\)\}\)/);
+});
+const T_BENCH=.95; // from a table's middle to its outer bench's edge
+
 test('the four sales huts are kiosks, not brick houses; the trees round the halls are pollards',()=>{
  const ring=[[0,0],[50,0],[50,24],[0,24],[0,0]],hut=[[60,30],[64,30],[64,34],[60,34],[60,30]],houses=[{id:'a',rings:[ring]},{id:'h',rings:[hut]},{id:'other',rings:[hut]}];
  assert.equal(hideMarketHuts(houses,['h']),1);assert.equal(houses[1].gone,true,'the mapped footprint is neither drawn nor solid as a house');assert.equal(houses[2].gone,undefined);
@@ -66,7 +79,7 @@ test('Torvehallerne in the pack: two halls of about 50 by 24 m side by side, 22 
  assert.match(main,/if\(city\.id==='copenhagen'\)\{for\(const id of MARKET_HALLS\)placeHidden\.add\('kk-'\+id\);hideMarketHuts\(data\.buildings\);hallTrees\(data\.trees,data\.buildings\);\}/,'hidden before any tile is loaded, in today\'s city only');
  for(const id of MARKET_HUTS){const hut=pack.buildings.find(q=>q.id===id);assert.ok(hut,id);const F=hallFrame(hut.rings[0]);assert.ok(F.L<5&&F.W>2.5,'a hut of about 3.4 by 2.9 m');assert.ok(frames.some(H2=>Math.hypot(H2.c[0]-F.c[0],H2.c[1]-F.c[1])<45),'by the halls');}
  assert.ok(hallTrees(structuredClone(pack.trees),pack.buildings)>=12,'the unnamed trees round the halls');
- assert.match(main,/const h=createMarketHalls\(data\.buildings,groundAt,\{trees:data\.trees\}\);if\(h\.halls\.length\)\{cityModel\.add\(h\.group\);addSolids\(h\.obstacles\);marketPeople\.push\(\.\.\.h\.people\);/);assert.match(main,/const sp=\[\.\.\.sh\.people,\.\.\.marketPeople\]/,'the sellers and buyers stand with the shops\' people');
+ assert.match(main,/const h=createMarketHalls\(data\.buildings,groundAt,\{trees:data\.trees,road:\(x,z\)=>!!world\?\.roads\?\.at\(x,z\)\}\);if\(h\.halls\.length\)\{cityModel\.add\(h\.group\);addSolids\(h\.obstacles\);marketPeople\.push\(\.\.\.h\.people\);/);assert.match(main,/const sp=\[\.\.\.sh\.people,\.\.\.marketPeople\]/,'the sellers and buyers stand with the shops\' people');
  assert.match(fs.readFileSync('src/main-furniture.js','utf8'),/mapped\.items=mapped\.items\.filter\(it=>!\/\^\(bench\|bin\|bike-rack\)\$\/\.test\(it\.k\)\|\|!inMarket\(plan,it\.x,it\.z\)\);/,'no mapped bench or bin in a stall');
  const real=marketPlan(pack.buildings,{trees:pack.trees});assert.ok(real.stalls.length>=16,real.stalls.length+' stalls at Torvehallerne');const fur=JSON.parse(fs.readFileSync(root+'furniture.json','utf8'));assert.ok((fur.items||fur).some(it=>/^(bench|bin)$/.test(it.k)&&inMarket(real,it.x,it.z)),'the register has a bench or a bin where the stalls stand: the reason for the filter');
  assert.ok(fs.existsSync('docs/places/torvehallerne.md'));

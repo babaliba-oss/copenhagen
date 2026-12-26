@@ -128,15 +128,24 @@ export const STARTER_VISUALS={};
 // Walkable in a straight line past buildings and water (street furniture and parked cars ignored).
 function reachable(a,b,world){const n=Math.max(1,Math.ceil(gap(a,b)/.5));for(let i=1;i<=n;i++){const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;
  if((world.collisionBuildings||world.buildings).at(x,z))return false;if(!world.roads.at(x,z)&&!world.pavement?.at(x,z)&&inWaterPolygons(world.water,x,z))return false;}return true;}
+// The kerbs round a spot (world.kerbs: the rows as the stones are laid, whole centimetres, a first point and the step to each
+// next one): -> (x,z,r) => does a kerb pass within r metres. Read once a start, the rows with a point within `reach`.
+export function kerbsRound(rows,x,z,reach=45){
+ const segs=[];for(const row of rows||[]){let px=row[0]/100,pz=row[1]/100;for(let i=2;i+1<row.length;i+=2){const qx=px+row[i]/100,qz=pz+row[i+1]/100;if(Math.abs((px+qx)/2-x)<reach+Math.abs(qx-px)&&Math.abs((pz+qz)/2-z)<reach+Math.abs(qz-pz))segs.push(px,pz,qx,qz);px=qx;pz=qz;}}
+ return (ax,az,r)=>{for(let i=0;i<segs.length;i+=4){const dx=segs[i+2]-segs[i],dz=segs[i+3]-segs[i+1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((ax-segs[i])*dx+(az-segs[i+1])*dz)/l)):0;if(Math.hypot(ax-segs[i]-dx*t,az-segs[i+1]-dz*t)<r)return true;}return false;};
+}
+export const RIDE_KERB=1.2; // a starter ride stands this far from any kerb when the pavement has the room: not astride one, and not on a cycle track (2.2 m between its kerbs)
 export function starterRides(car,world){
- const origin=exitPosition(car,'car',world),rides=[];
+ const origin=exitPosition(car,'car',world),rides=[],kerb=world.kerbs?.length?kerbsRound(world.kerbs,car.x,car.z):null;
  if(!origin)return rides;
  for(const mode of ['bike','scooter']){
   if(STARTER_VISUALS.none?.includes(mode))continue;
   let best=null;
   // Parked on the pavement (never the carriageway or a cycle track) when there is any within 30 m;
   // only a start with no pavement near falls back to the nearest clear spot.
-  for(const strict of [true,false]){
+  // (the robot's helper at the Nørreport start, 26 Dec 2026: the cargo bike stood on the kerb of the cycle track under the
+  // roof, 1.8 m right of the car. That track is in the drawn ground and the kerb rows only: the pavement polygons know nothing of it)
+  for(const pass of kerb?[0,1,2]:[1,2]){const strict=pass<2;
    for(let radius=3;radius<=(strict?30:22)&&!(best&&radius-3.5>best.score);radius+=1.5){const steps=radius>10?48:24;for(let i=0;i<steps;i++){
     const a=i*2*Math.PI/steps,x=car.x+Math.cos(a)*radius,z=car.z+Math.sin(a)*radius;
     // parked along the car's heading, or across it, whichever keeps both ends (the Copenhagen ladcykel's box reaches ~1.3 m
@@ -147,6 +156,7 @@ export function starterRides(car,world){
     // a quay or square mapped as neither road nor pavement (Nyhavn's quayside) is fine too, kept a metre clear of the carriageway
     const offStreet=!onWalk&&!cycle&&!pavement&&clearEnds(q.heading)&&[[0,0],[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]].every(([dx,dz])=>!world.roads.at(q.x+dx,q.z+dz))&&![[0,0],[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]].some(([dx,dz])=>inWaterPolygons(world.water,q.x+dx,q.z+dz));
     if(strict&&!onWalk&&!offStreet)continue;
+    if(pass===0&&[-reach,0,reach].some(t=>kerb(x+Math.sin(q.heading)*t,z+Math.cos(q.heading)*t,RIDE_KERB)))continue; // first choice: clear of every kerb, its two ends as well
     // on the pavement only the spot itself must be clear (parked cars or racks along the kerb may stand between)
     if(travelCollision(q,mode,world,[car,...rides])||(strict?!reachable(origin,q,world):!clearTravelPath(origin,q,world,[car,...rides]))||rides.some(r=>gap(r,q)<2.3))continue;
     const score=gap(origin,q)+(onWalk?0:offStreet?3:14);

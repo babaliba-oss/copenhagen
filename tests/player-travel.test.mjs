@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SpatialIndex,setPlayableRadius} from '../src/geo.js';
 import {makeCar} from '../src/physics.js';
-import {PlayerTravel,travelCollision,TRAVEL_MODES,exitPosition,slopeFactor,JUMP} from '../src/player-travel.js';
+import {PlayerTravel,travelCollision,TRAVEL_MODES,exitPosition,slopeFactor,JUMP,starterRides,kerbsRound,RIDE_KERB} from '../src/player-travel.js';
+import {packRow} from '../src/kerb-join.js';
 import fs from 'node:fs';
 import {setTerrain} from '../src/terrain.js';
 import {trafficFootprintsOverlap,sweptContact} from '../src/contact-geometry.js';
@@ -190,4 +191,23 @@ test('on foot Space is a jump: up and down again in under a second, at the pace 
  assert.match(src('player-travel-renderer.js'),/\+\(pose==='walk'\?p\.air\|\|0:0\)/,'the walker is drawn that high over the ground');
  assert.match(src('gamepad.js'),/walk&&pressed\.includes\('L3'\)\)held\.push\('Space'\)/);assert.match(src('player-travel-ui.js'),/hop\.id='travel-jump'/);assert.match(src('main.js'),/jump:\(\)=>\{if\(started&&!paused&&!mapOpen&&!police\?\.busted\)travel\?\.jump\(\);\}/);
  assert.match(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/<span>Jump on foot<\/span><kbd data-pad="L3">SPACE<\/kbd>/,'in the help');
+});
+
+// The robot's helper at the Nørreport start, 26 Dec 2026: "the start's cargo bike on the track's kerb", 1.8 m right of the car.
+// The cycle track under the station roof is in the drawn ground and the kerb rows; the pavement polygons do not know it.
+test('a starter ride stands clear of every kerb when the pavement has the room: not astride one, not on a track between two',()=>{
+ // a street along z: carriageway x -4..4, pavement beyond on both sides; in the east pavement a cycle track x 5..7.2 between two kerbs
+ const street=()=>({buildings:new SpatialIndex([]),roads:new SpatialIndex([rect(-4,-200,8,400)]),pavement:new SpatialIndex([rect(-40,-200,36,400),rect(4,-200,36,400)]),water:[]});
+ const kerbs=[[[4,-100],[4,100]],[[5,-100],[5,100]],[[7.2,-100],[7.2,100]],[[-4,-100],[-4,100]]].map(packRow),near=kerbsRound(kerbs,0,0);
+ assert.equal(near(4.5,0,.6),true);assert.equal(near(9,0,RIDE_KERB),false);assert.equal(near(6.1,0,RIDE_KERB),true,'the middle of a 2.2 m track is within reach of both its kerbs');assert.equal(kerbsRound(kerbs,500,500)(4,0,5),false,'only the rows round the start are kept');
+ const car=makeCar(2.6,0,0),plain=starterRides(car,street()),w=street();w.kerbs=kerbs;const clear=starterRides(car,w);
+ assert.equal(plain.length,2);assert.equal(clear.length,2);
+ const ends=r=>[-1.3,0,1.3].map(t=>[r.x+Math.sin(r.heading)*t,r.z+Math.cos(r.heading)*t]);
+ assert.ok(plain.some(r=>ends(r).some(([x,z])=>near(x,z,RIDE_KERB))),'without the rows a ride stands by a kerb or on the track: '+JSON.stringify(plain.map(r=>[r.x,r.z])));
+ for(const r of clear)for(const [x,z] of r.mode==='bike'?ends(r):[[r.x,r.z]])assert.ok(!near(x,z,RIDE_KERB),`${r.mode} at ${r.x.toFixed(1)},${r.z.toFixed(1)} is clear of the kerbs`);
+ for(const r of clear)assert.ok(Math.abs(r.x)>4,'on a pavement');
+ // a pavement too narrow to stand clear of its kerb: the ride stands on it all the same, as before
+ const narrow=()=>({buildings:new SpatialIndex([rect(5.6,-200,30,400),rect(-35.6,-200,30,400)]),roads:new SpatialIndex([rect(-4,-200,8,400)]),pavement:new SpatialIndex([rect(-5.6,-200,1.6,400),rect(4,-200,1.6,400)]),water:[]}),n=narrow();n.kerbs=[[[4,-100],[4,100]],[[-4,-100],[-4,100]]].map(packRow);
+ const tight=starterRides(makeCar(2.6,0,0),n),same=starterRides(makeCar(2.6,0,0),narrow());assert.equal(tight.length,same.length);assert.deepEqual(tight.map(r=>[r.x,r.z]),same.map(r=>[r.x,r.z]),'no room: where it stood before');
+ assert.match(fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/kerbs:laidKerbs\(/,'the game\'s world carries the rows');
 });

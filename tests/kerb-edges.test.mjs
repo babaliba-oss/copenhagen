@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {groundReader} from '../scripts/ground-paint.mjs';
 import {classAt,settLanes} from '../scripts/kerb-level.mjs';
-import {EDGE,worthy,edgeSegments,chainSegments,tidyRows,simplify,joinRows} from '../scripts/kerb-edges.mjs';
+import {EDGE,worthy,edgeSegments,chainSegments,tidyRows,simplify,joinRows,standRows} from '../scripts/kerb-edges.mjs';
 import {unpackRow,laidKerbs,packRow} from '../src/kerb-join.js';
 
 // "kerb is not continuous in norreport", "again, kerbs. Can we find a much smarter system for these? So we avoid this
@@ -194,6 +194,38 @@ test('rows whose ends face each other a step apart are one row; rows that stop s
  const ring=joinRows([[[0,0],[4,0],[4,4],[0,4],[0,.2]]]);assert.equal(ring.length,1);assert.deepEqual(ring[0][ring[0].length-1],ring[0][0],'a row whose own ends meet is closed');
 });
 
+// 26 Dec 2026, the robot's helper at (-394,-365) by Torvehallerne: "both corners bare for 2.7 m and 7 m", the rows in the file.
+// The game told a run of kerb by points shared to the decimetre and left runs under 5 m out; rows read off the ground meet
+// 0.1 to 0.3 m apart, so 4,024 rows (11.9 km) of the file were never laid. The file now holds what is laid (rule 9).
+test('which rows stand: a short row that meets its neighbours does, a short row alone does not; a spur, a bump and a plinth go',()=>{
+ const long=[[0,0],[40,0]],st={where:[]};
+ const rows=[long,
+  [[40.2,.15],[40.2,3]], // 1: the short side of the corner, 25 cm off the long row's end
+  [[60,0],[63,0]], // 2: three metres alone
+  [[20,.3],[20,2.2]], // 3: a spur: one end against the long row's side, square to it, the other free
+  [[10,.2],[10.6,1],[11.2,.2]], // 4: a bump: both ends on the long row
+  [[70,0],[70.6,0],[70.6,.6],[70,.6],[70,0]], // 5: a plinth, 2.4 m round
+  [[80,0],[81.4,0],[81.4,1.4],[80,1.4],[80,0]], // 6: an island 5.6 m round: a closed row, kept by the rule for rings
+  [[100,0],[103,0]],[[103.3,.1],[106,.1]], // 7, 8: two rows of 3 m that go on from each other: one run of 5.7 m
+  [[120,0],[150,0]],[[150.4,0],[150.4,-4]],[[150.4,-4.3],[153,-4.3]]], // 9, 10, 11: a long row, its corner piece, and a piece that meets the corner piece only
+  kept=standRows(rows,[],EDGE,st),has=(x,z,d=.05)=>near(kept,x,z,d);
+ assert.equal(st.lone,1);assert.equal(st.spurs,1);assert.equal(st.bumps,1);assert.equal(st.loops,1);assert.deepEqual(st.where.filter(w=>!['set','corner'].includes(w[0])).map(w=>w[3]).sort((a,b)=>a-b),[2,3,4,5]);
+ assert.ok(has(40.2,2)&&!has(61.5,0)&&!has(20,1.5)&&!has(10.6,1)&&!has(70.6,.3)&&has(81.4,.7)&&has(101,0)&&has(105,.1)&&has(150.4,-2)&&has(152,-4.3));
+ // the corner: both ends on the point where the two lines cross, each along its own line
+ const corner=kept.find(r=>near([r],40.2,2)),first=kept.find(r=>near([r],5,0));assert.deepEqual(corner[0].map(v=>+v.toFixed(3)),[40.2,0]);assert.deepEqual(first.at(-1).map(v=>+v.toFixed(3)),[40.2,0]);assert.equal(first.length,2,'the long row is still one straight piece');
+ assert.ok(st.corners>=2,'and the other corner: '+st.corners);
+ // end on end in one line: the end stays, a last short piece goes to the neighbour's end (moving the end would turn the whole last piece)
+ const a=kept.find(r=>near([r],101,0));assert.deepEqual(a.slice(0,2),[[100,0],[103,0]]);assert.deepEqual(a.at(-1),[103.3,.1]);assert.ok(st.set>=1);
+ // two kerbs side by side, half a metre apart (a strip's two edges), are not tied at their ends; a surveyed row counts as a neighbour and is not returned or moved
+ const strip=standRows([[[0,0],[0,50]],[[.5,0],[.5,50]]]);assert.deepEqual(strip,[[[0,0],[0,50]],[[.5,0],[.5,50]]]);
+ const seed=[[[0,0],[30,0]]],beside=standRows([[[30.2,.1],[30.2,3]]],seed);assert.equal(beside.length,1,'3 m of row at a surveyed row\'s end stands');assert.deepEqual(seed,[[[0,0],[30,0]]]);assert.deepEqual(beside[0].at(-1),[30.2,3]);assert.deepEqual(beside[0][0],[30,0],'tied to it');
+ assert.equal(standRows([[[30.2,.1],[30.2,3]]]).length,0,'and without it does not');
+ // the input is not changed, and tidyRows applies the rule last
+ assert.deepEqual(rows[1],[[40.2,.15],[40.2,3]]);const src=fs.readFileSync(new URL('../scripts/kerb-edges.mjs',import.meta.url),'utf8');assert.match(src,/return \{rows:E\.run\?standRows\(kept,seed,E,stats\):kept,stats\};/);
+ // the game lays every row of the file: no second opinion on runs there
+ const life=fs.readFileSync(new URL('../src/street-life.js',import.meta.url),'utf8');assert.match(life,/const longKerbs=rows\?kerbs:keepLongKerbs\(kerbs,5\),/);
+});
+
 test('the game lays the ground\'s rows in place of the pack\'s, and a surveyed street\'s rows as before',()=>{
  const pack=[packRow([[0,0],[10,0]])],edges={rows:[packRow([[0,5],[10,5]]),packRow([[0,9],[4,9]])]},survey={noKerb:[],kerbs:[packRow([[20,0],[30,0]])]};
  const rows=laidKerbs(pack,{edges,joins:{drop:[],add:[packRow([[50,50],[60,50]])]},level:{rows:[[0]]},survey}).map(unpackRow);
@@ -207,6 +239,13 @@ test('Copenhagen: kerb-edges.json is what the script reads off the ground; Melda
  const file=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')),rows=file.rows.map(unpackRow),km=total(rows)/1000;
  assert.ok(rows.length>20000&&rows.length<50000,`${rows.length} rows`);assert.ok(km>1100&&km<1400,`${km.toFixed(0)} km`);
  for(const r of file.rows)assert.ok(r.length>=4&&r.length%2===0&&r.every(Number.isInteger));assert.ok(rows.every(r=>len(r)>=EDGE.least-.03),'no piece under the least length');
+ // rule 9 on the city: every row is in a run of 5 m and more (rows whose ends meet, a surveyed street's rows with them), or is a closed island
+ {const seeds=JSON.parse(fs.readFileSync(`${root}/street-survey.json`,'utf8')).kerbs.map(unpackRow),all=rows.concat(seeds),S=4,seg=new Map(),parent=all.map((_,i)=>i),find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+  all.forEach((r,ri)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1];for(let gx=Math.floor(Math.min(a[0],b[0])/S);gx<=Math.floor(Math.max(a[0],b[0])/S);gx++)for(let gz=Math.floor(Math.min(a[1],b[1])/S);gz<=Math.floor(Math.max(a[1],b[1])/S);gz++){const k=gx+','+gz;let l=seg.get(k);if(!l)seg.set(k,l=[]);l.push(ri,i);}}});
+  rows.forEach((r,ri)=>{for(const p of [r[0],r.at(-1)]){const gx=Math.floor(p[0]/S),gz=Math.floor(p[1]/S);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=seg.get((gx+i)+','+(gz+j))||[];for(let q=0;q<l.length;q+=2){const k=l[q];if(k===ri)continue;const o=all[k],a=o[l[q+1]],b=o[l[q+1]+1],L=(b[0]-a[0])**2+(b[1]-a[1])**2||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/L));
+     if(Math.hypot(a[0]+(b[0]-a[0])*t-p[0],a[1]+(b[1]-a[1])*t-p[1])<=EDGE.meet+.03||Math.min(Math.hypot(o[0][0]-p[0],o[0][1]-p[1]),Math.hypot(o.at(-1)[0]-p[0],o.at(-1)[1]-p[1]))<=EDGE.meetEnd+.03){const x=find(ri),y=find(k);if(x!==y)parent[x]=y;}}}}}); // 3 cm: the file is in whole centimetres
+  const sum=new Map();all.forEach((r,i)=>{const f=find(i);sum.set(f,(sum.get(f)||0)+len(r));});
+  const short=rows.filter((r,i)=>sum.get(find(i))<EDGE.run-.05&&Math.hypot(r[0][0]-r.at(-1)[0],r[0][1]-r.at(-1)[1])>.05);assert.equal(short.length,0,`rows in runs under ${EDGE.run} m: ${short.length}, the first at ${short[0]?.[0]}`);}
  // a 16 m grid of the rows' pieces, for the place checks
  const C=16,grid=new Map();rows.forEach(r=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1];for(let gx=Math.floor((Math.min(a[0],b[0])-1)/C);gx<=Math.floor((Math.max(a[0],b[0])+1)/C);gx++)for(let gz=Math.floor((Math.min(a[1],b[1])-1)/C);gz<=Math.floor((Math.max(a[1],b[1])+1)/C);gz++){const k=gx+','+gz;let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push([a,b]);}}});
  const kerb=(x,z,d)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [a,b] of grid.get((Math.floor(x/C)+i)+','+(Math.floor(z/C)+j))||[]){const l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,t=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*t-x,a[1]+(b[1]-a[1])*t-z)<d)return true;}return false;};
@@ -214,6 +253,8 @@ test('Copenhagen: kerb-edges.json is what the script reads off the ground; Melda
  assert.ok(kerb(-897.6,601.5,.3)&&kerb(-912.9,605.1,.3),'Meldahlsgade\'s pavements are kerbed');assert.ok(!kerb(-903.9,603,1.2),'no kerb round its parking strip');
  // Nørreport: the island in Frederiksborggade is kerbed; so are both sides of Nørre Voldgade's roadway beside the station
  assert.ok(kerb(-305,-428,.3));
+ // rule 9: the corners by Torvehallerne are closed (rows that were in the file and never laid), and the painted side of the track before the bus bays on Nørre Voldgade has no stones (seven lone pieces between the buses' lanes)
+ assert.ok(kerb(-397.7,-362.6,.3)&&kerb(-397.1,-363.5,.3)&&kerb(-393.2,-360.3,.3),'Torvehallerne\'s corners');assert.ok(!kerb(-379.3,-254,1.5)&&!kerb(-371.5,-265,1.5),'no kerb along the painted track before the bus bays');
  // the read is the script's: one tile and its neighbours read again give the file's rows there
  const cache=new Map(),get=k=>{if(!cache.has(k)){const f=`${root}/surfaces/${k}.bin.pack`;let a=null;if(fs.existsSync(f)){const b=gz(f);a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));}cache.set(k,a);}return cache.get(k);},at=groundReader(get).at;
  const {expandCity}=await import('../src/city-pack.js'),{SpatialIndex,inWaterPolygons}=await import('../src/geo.js'),{expandMobility}=await import('../src/mobility-pack.js'),{prepareGraph,routePoint}=await import('../src/mobility.js');
