@@ -110,6 +110,7 @@ export function applyKerbLevel(packed,file){
   const pts=unpackRow(r),at=[0];for(let k=1;k<pts.length;k++)at.push(at[k-1]+Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]));
   const point=d=>{let k=1;while(k<pts.length-1&&at[k]<d)k++;const l=at[k]-at[k-1]||1,t=Math.max(0,Math.min(1,(d-at[k-1])/l));return [pts[k-1][0]+(pts[k][0]-pts[k-1][0])*t,pts[k-1][1]+(pts[k][1]-pts[k-1][1])*t];};
   for(let s=0;s+1<spans.length;s+=2){const from=spans[s]/100,to=spans[s+1]/100,p=[point(from)];for(let k=1;k<pts.length-1;k++)if(at[k]>from+.005&&at[k]<to-.005)p.push(pts[k]);p.push(point(to));add.push(packRow(p));}}
+ for(const c of file.chords||[])add.push(packRow([[c[0]/100,c[1]/100],[c[2]/100,c[3]/100]])); // straight across the gap of a tab that is not laid
  return rows.filter(Boolean).concat(add);
 }
 // The kerb rows as the game lays them, from the city pack's: the joins (their row numbers are the pack's), the rows cut to

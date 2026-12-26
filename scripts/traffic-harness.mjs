@@ -41,7 +41,7 @@ export function loadCity(id){
  if(cache.has(id))return cache.get(id);
  const root=cityRoot(id);if(!existsSync(`${root}/mobility.json`))throw Error(`No built city at ${root}`);
  const helsinki=id==='helsinki',read=f=>JSON.parse(readFileSync(`${root}/${f}`));
- const city=JSON.parse(gunzipSync(readFileSync(`${root}/city.pack`))),mobility=read('mobility.json'),trams=existsSync(`${root}/trams.json`)?read('trams.json'):{paths:[],stops:[]},buses=existsSync(`${root}/bus-corridors.json`)?read('bus-corridors.json'):{paths:[]};
+ const city=JSON.parse(gunzipSync(readFileSync(`${root}/city.pack`))),mobility=read('mobility.json'),tramFile=existsSync(`${root}/trams.json`)?read('trams.json'):{paths:[],stops:[]},trams=id.startsWith('copenhagen')?{...tramFile,paths:[],stops:[]}:tramFile /* as main.js: Copenhagen has no street trams; its trams.json holds the S-train routes of the Boulevard tunnel, and with them here cars on Nørre Voldgade kept 3 m off a track that is not in the street */,buses=existsSync(`${root}/bus-corridors.json`)?read('bus-corridors.json'):{paths:[]};
  const islands=city.roads.filter(r=>/Koroke/.test(r.kind));
  const world={buildings:new SpatialIndex(helsinki?[...city.buildings,...createSenateSquare().obstacles]:city.buildings),roads:new SpatialIndex(city.roads.filter(r=>!/Koroke/.test(r.kind))),pavement:new SpatialIndex(city.pavement),
   trafficForbidden:new SpatialIndex(helsinki?[...city.pavement.filter(inHarbour),...islands,...olympiaTramOnlySurfaces(city)]:islands),water:city.water};

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FLOW_SPOTS,createScenario,runFlow,summarize} from '../scripts/traffic-harness.mjs';
+import fs from 'node:fs';
+import {FLOW_SPOTS,createScenario,runFlow,summarize,loadCity} from '../scripts/traffic-harness.mjs';
 import {COACH_HALF_LENGTH,COACH_HALF_WIDTH} from '../src/copenhagen/carriage.js';
 
 // Headless flow check (scripts/traffic-harness.mjs): cars, trams and buses stepped together as in the game,
@@ -33,6 +34,16 @@ test('Tampere keeps flowing: Hämeenkatu at Keskustori and the railway station',
  // were before it (5.3 and 5.5%), while seeds 1, 2 and 4 stayed at 0 to 0.2%.
  check(run('tampere',['Hämeenkatu (Keskustori)','Rautatieasema'],70,[1,2,3]),{tramsOverSeeds:true});
 });
+test('Copenhagen has no street trams here either: its trams.json is the S-train routes of the Boulevard tunnel',()=>{
+ // main.js drops them (drawn as tram track they crossed Nørreport at street level). Left in here, cars on Nørre Voldgade kept
+ // 3.2 m off a track that is not in the street, stood beside the cars that kept the lane, and Nørreport's numbers were not the game's.
+ assert.match(fs.readFileSync('src/main.js','utf8'),/if\(city\.id\.startsWith\('copenhagen'\)\)tramData=\{\.\.\.tramData,paths:\[\],stops:\[\]\}/,'the game drops them');
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/trams.json','utf8'));assert.ok(file.paths.length>0&&file.paths.every(p=>/^S-tog/.test(p.routeName)),'S-train routes are all the file holds');
+ const c=loadCity('copenhagen');assert.equal(c.trams.paths.length,0);assert.equal(c.trams.stops.length,0);
+ const s=createScenario('copenhagen',{x:-330,z:-300,heading:0},{seed:1,people:0});assert.equal(s.trams.trams.length,0);assert.equal(s.trams.paths.length,0);
+ const rails=s.mobility.world.railAvoidance;assert.ok(!rails||rails.clear({x:-276.5,z:-377.5,heading:-42*Math.PI/180}),'no track to keep off on Nørre Voldgade over the tunnel');
+});
+
 test('Copenhagen 1760: coaches keep a coach and pair\'s length apart and keep moving',()=>{
  const reports=FLOW_SPOTS['copenhagen-1760'].map(spot=>runFlow(createScenario('copenhagen-1760',spot,{seed:3,people:20,cars:20,size:{halfLength:COACH_HALF_LENGTH,halfWidth:COACH_HALF_WIDTH}}),{seconds:60,dt:1/20,warmup:8}));
  const total=summarize(reports),where=reports.flatMap(r=>r.overlaps.map(o=>`${o.pair} at ${o.x},${o.z} ${o.street}`));

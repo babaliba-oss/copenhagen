@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import zlib from 'node:zlib';
-import {LEVEL,classAt,kerbWorthy,sampleRow,cutRow,levelRow,levelRows} from '../scripts/kerb-level.mjs';
+import {LEVEL,classAt,kerbWorthy,sampleRow,cutRow,levelRow,levelRows,tabsOf,standingThings} from '../scripts/kerb-level.mjs';
 import {groundReader} from '../scripts/ground-paint.mjs';
 import {unpackRow,packRow,applyKerbLevel,applyKerbJoins,laidKerbs,dropKerbPoints,applyStreetSurvey} from '../src/kerb-join.js';
 import {expandCity} from '../src/city-pack.js';
@@ -60,6 +60,34 @@ test('a sett street keeps its kerbs; a row inside the setts does not',()=>{
  assert.equal(levelRow(ring,isle).spans,null,'an island in a sett square keeps its kerb');
 });
 
+test('a tab of driven ground out in the asphalt is not kerbed: the row runs straight on across it; a built-out pavement, an island, a tab with a sign in it and a wide bay stay',()=>{
+ // setts east of x = 0 (a sett street's side), asphalt west of it; the row runs along the edge and at z = 14 goes 2 m out, 2.2 m along and back
+ const row=[[0,0],[0,14],[-2,14],[-2,16.2],[0,16.2],[0,30]],inTab=(x,z)=>x>-2&&x<0&&z>14&&z<16.2,setts=ground((x,z)=>x>=0||inTab(x,z)?'S':'R');
+ const t=tabsOf(row,setts);assert.equal(t.length,1);assert.equal(t[0].ground,'SRS','setts in it, asphalt beyond its tip, setts behind');
+ assert.ok(Math.abs(t[0].from-14)<1e-9&&Math.abs(t[0].to-20.2)<1e-9);assert.ok(Math.abs(t[0].chord-2.2)<1e-9&&Math.abs(t[0].deep-2)<1e-9);assert.deepEqual(t[0].out.map(v=>Math.round(v)+0),[-1,0],'it points west');
+ const r=levelRow(row,setts);assert.equal(r.pieces.length,2,'the row either side of the tab');assert.ok(r.pieces.every(p=>p.every(q=>q[0]>-.01)),'nothing laid out in the asphalt');
+ assert.ok(Math.abs(laid(r)-27.8)<.6,`${laid(r).toFixed(1)} m of the 27.8 along the edge laid`);assert.ok(r.dropped.some(d=>d.pair==='tab'&&d.m>5),'the 6.2 m round the tab');
+ assert.deepEqual(r.chords,[[[0,14],[0,16.2]]],'and straight across the gap, from where the row left to where it came back');
+ // a kerbed box on its own (the row is the tab): nothing of it is laid, and nothing across it
+ const box=levelRow([[0,14],[-2,14],[-2,16.2],[0,16.2]],setts);assert.equal(box.pieces.length,0);assert.equal(box.chords.length,0);
+ const stub=levelRow([[0,13],[0,14],[-2,14],[-2,16.2],[0,16.2],[0,30]],setts);assert.equal(stub.pieces.length,1,'the metre before the tab is too short to lay');assert.equal(stub.chords.length,0,'so nothing to run on from');
+ // a sign, a signal or a bollard standing in it: an island whose ground is not drawn, and its kerb stays
+ const sign=standingThings([{k:'sign',x:-1,z:15.1}]),far=standingThings([{k:'sign',x:-3.5,z:15.1},{k:'bollard',x:1.2,z:15}]);
+ assert.equal(tabsOf(row,setts,LEVEL,sign).length,0);assert.equal(levelRow(row,setts,LEVEL,sign).spans,null,'the whole row laid round the sign');assert.equal(tabsOf(row,setts,LEVEL,far).length,1,'a sign beside it does not count');
+ assert.equal(tabsOf(row,setts,LEVEL,standingThings([{k:'bollard',x:-2.2,z:15}])).length,0,'one on its line does');
+ // a row doubled back along itself for 15 m is no tab (the gap's line is the row's own)
+ assert.equal(tabsOf([[0,0],[0,16],[.4,16],[.4,1]],ground(x=>x<.2?'R':'T')).length,0);
+ // a cycle track's kerb with a tab of track out in the carriageway: the same
+ const track=levelRow(row,ground((x,z)=>x>=0||inTab(x,z)?'T':'R'));assert.equal(track.pieces.length,2);assert.ok(track.pieces.every(p=>p.every(q=>q[0]>-.01)));
+ // the same shape holding paving (a built-out pavement), an island or a tree's bed: a kerb goes round it
+ for(const [edge,inside] of [['P','P'],['S','I'],['S','G'],['P','G']]){const at=ground((x,z)=>inTab(x,z)?inside:x>=0?edge:'R');assert.equal(tabsOf(row,at).length,0,`${inside} in it`);assert.equal(levelRow(row,at).spans,null,`${inside} in it: the whole row laid`);}
+ // a bay 6 m along is no tab, nor is one 4 m deep; a tab at a pavement with nothing but asphalt in it went by the older rule and still does
+ const bay=[[0,0],[0,12],[-2,12],[-2,18],[0,18],[0,30]],bayAt=ground((x,z)=>x>=0||x>-2&&z>12&&z<18?'S':'R');assert.equal(tabsOf(bay,bayAt).length,0);assert.equal(levelRow(bay,bayAt).spans,null);
+ const deep=[[0,0],[0,14],[-4,14],[-4,16.2],[0,16.2],[0,30]],deepAt=ground((x,z)=>x>=0||x>-4&&z>14&&z<16.2?'S':'R');assert.equal(tabsOf(deep,deepAt).length,0);assert.equal(levelRow(deep,deepAt).spans,null);
+ const bare=levelRow(row,ground(x=>x>=0?'P':'R'));assert.equal(bare.pieces.length,2);assert.ok(bare.pieces.every(p=>p.every(q=>q[0]>-.61)));
+ const plain=ground(x=>x>=0?'S':'R');assert.equal(tabsOf([[0,0],[0,30]],plain).length,0);assert.equal(levelRow([[0,0],[0,30]],plain).spans,null,'a straight row is as before');
+});
+
 test('the game cuts the rows by the file: the stretches laid, in centimetres along the row',()=>{
  const rows=[[[0,0],[0,10],[10,10]],[[50,0],[60,0]],[[100,0],[100,5]]].map(packRow);
  const out=applyKerbLevel(rows,{rows:[[0,200,1000,1500,2000],[2]]}).map(unpackRow);
@@ -76,8 +104,8 @@ test('Copenhagen: the file is what the script makes; no kerb across a track\'s e
  const root='public/cities/copenhagen',gz=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return b;};
  const cache=new Map(),load=k=>{if(!cache.has(k)){const f=`${root}/surfaces/${k}.bin.pack`;let a=null;if(fs.existsSync(f)){const b=gz(f);a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));}cache.set(k,a);}return cache.get(k);},at=groundReader(load).at;
  const packed=expandCity(JSON.parse(gz(`${root}/city.pack`))).kerbs,file=JSON.parse(fs.readFileSync(`${root}/kerb-level.json`,'utf8')),joins=JSON.parse(fs.readFileSync(`${root}/kerb-joins.json`,'utf8'));
- const rows=applyKerbJoins(packed,joins).slice(0,packed.length).map(unpackRow),r=levelRows(rows,at);
- assert.deepEqual(file.rows,r.file.rows,'kerb-level.json is what scripts/kerb-level.mjs --write makes of the ground as it is (run it after the ground steps)');
+ const things=standingThings(JSON.parse(fs.readFileSync(`${root}/furniture.json`,'utf8')).items),rows=applyKerbJoins(packed,joins).slice(0,packed.length).map(unpackRow),r=levelRows(rows,at,LEVEL,things);
+ assert.deepEqual(file.rows,r.file.rows,'kerb-level.json is what scripts/kerb-level.mjs --write makes of the ground as it is (run it after the ground steps)');assert.deepEqual(file.chords,r.file.chords);
  const s=r.stats;assert.ok(s.km>1000&&s.goneKm>8&&s.goneKm<16,`${s.goneKm.toFixed(1)} km of ${s.km.toFixed(0)} not laid`);assert.ok(s.by['R|T']>3000,'most of it across the ends of cycle tracks');assert.ok((s.by['R|R']||0)<600);
  for(const e of file.rows){assert.ok(Number.isInteger(e[0])&&e[0]<packed.length&&e.length%2===1);for(let k=1;k+1<e.length;k+=2)assert.ok(e[k+1]-e[k]>=LEVEL.keep*100-1,'no piece under two metres');}
  const stations=JSON.parse(fs.readFileSync(`${root}/stations.json`,'utf8')),survey=JSON.parse(fs.readFileSync(`${root}/street-survey.json`,'utf8'));
@@ -86,10 +114,16 @@ test('Copenhagen: the file is what the script makes; no kerb across a track\'s e
  // the ends Daniel walked past on 25 Dec: the track's end on Nørre Voldgade's north-west side (his fourth picture), the kerbed square on the south-east track, the stub at the covered walk
  for(const [x,z] of [[-284.4,-383.9],[-265.6,-384.5],[-289.9,-403.3],[-279.8,-418.8]]){assert.ok(near(before,x,z,.5),`there was kerb at ${x},${z}`);assert.ok(!near(now,x,z,.45),`none across the track at ${x},${z}`);
   assert.ok(near(now,x,z,3.2),`the track's side kerbs still run up to its end at ${x},${z}`);} // the kerb to the carriageway and the kerb to the pavement
+ // tabs: kerbed boxes a metre or two across out in the asphalt are not laid (the survey robot met the one at (286.5,1101.2) on 26 Dec: setts in it, asphalt round it)
+ assert.ok(r.tabs.length>40&&r.tabs.length<90,`${r.tabs.length} tabs`);assert.ok(file.chords.length>8&&file.chords.length<=r.tabs.length&&file.chords.every(c=>c.length===4&&c.every(Number.isInteger)&&Math.hypot(c[2]-c[0],c[3]-c[1])<=LEVEL.tab.chord*100+2));assert.ok(r.tabs.every(t=>t.chord<=LEVEL.tab.chord+1e-9&&t.deep<=LEVEL.tab.deep+1e-9&&'RST'.includes(t.ground[0])&&'RST'.includes(t.ground[1])));
+ assert.ok(s.by.tab>150&&s.by.tab<600,`${s.by.tab.toFixed(0)} m of kerb round tabs not laid`);
+ for(const c of file.chords)assert.ok(near(now,c[0]/100,c[1]/100,.02)&&near(now,(c[0]+c[2])/200,(c[1]+c[3])/200,.02),'a chord is laid');
+ const tab=r.tabs.find(t=>Math.hypot(t.at[0]-286.5,t.at[1]-1101.2)<1.5);assert.ok(tab,'the tab on Islands Brygge');assert.equal(tab.ground,'SRS');
+ const tip=[tab.at[0]+tab.out[0]*tab.deep/2,tab.at[1]+tab.out[1]*tab.deep/2];assert.ok(near(before,tip[0],tip[1],.4),'there was kerb round its tip');assert.ok(!near(now,tip[0],tip[1],.9),'none now');assert.ok(near(now,tab.at[0],tab.at[1],4.5),'the row goes on beside it');
  const m=l=>l.reduce((q,row)=>{for(let i=0;i+1<row.length;i++)q+=Math.hypot(row[i+1][0]-row[i][0],row[i+1][1]-row[i][1]);return q;},0);
  assert.ok(m(before)-m(now)>8000&&m(before)-m(now)<16000);
  // run on the rows as laid, next to nothing more goes (a piece's new end may shed a sample)
- const again=levelRows(applyKerbLevel(packed,file).map(unpackRow),at).stats;assert.ok(again.goneKm<.4,`${(again.goneKm*1000).toFixed(0)} m more on a second run`);
+ const again=levelRows(applyKerbLevel(packed,file).map(unpackRow),at,LEVEL,things).stats;assert.ok(again.goneKm<.4,`${(again.goneKm*1000).toFixed(0)} m more on a second run`);
 });
 
 test('the game fetches and lays it; the kerb pads read the rows before the cut',()=>{

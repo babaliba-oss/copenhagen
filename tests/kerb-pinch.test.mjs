@@ -63,6 +63,15 @@ test('a hole in the carriageway is driven over; a house or an island in the path
  const short=scene();short.m.roads.edges[0].length=6;assert.doesNotThrow(()=>short.m.pinches(short.m.roads.edges[0]),'a lane too short to have a middle');
 });
 
+test('a kerb clipped by a car\'s side at a lane\'s end is taken at once; a house corner there still stops the car first',()=>{
+ // the built-out pavement 0.1 to 0.8 m before the lane's end: only poses in the last three metres touch it
+ const end=[2.45,-139.9,-139.2],run=sc=>{let road=0,slow=Infinity;for(let t=0;t<600&&sc.a.edge===sc.e&&sc.a.s<139.95;t++){sc.m.fitWork=Infinity;sc.m.step(1/60,sc.player);if(sc.a.edge!==sc.e)break;if(sc.a.hold==='road')road++;if(sc.a.s>134)slow=Math.min(slow,sc.a.speed);}return {road,slow};};
+ const kerb=scene({road:street(end),pavement:[tongue(end)],start:120});assert.equal(kerb.m.fits(kerb.e),true);assert.equal(kerb.e.pinch,undefined,'not between the lane\'s ends: no shift');
+ const k=run(kerb);assert.equal(k.road,0,'not stopped by the road');assert.ok(k.slow>3,`drove on through the corner: slowest ${k.slow.toFixed(1)} m/s`);
+ const shed=poly('shed',[[2.5,-139.2],[3.4,-139.2],[3.4,-139.9],[2.5,-139.9]]),house=scene({road:street(null),pavement:[],houses:[shed],start:120});assert.equal(house.m.fits(house.e),true);
+ const h=run(house);assert.ok(h.road>=25,`stood before the house corner for the half second: ${h.road} steps`);assert.ok(h.slow<.1);
+});
+
 test('Copenhagen: the lanes with a kerb in their path get a shift, a few are closed, none is left to stop a car for good',()=>{
  const c=loadCity('copenhagen'),m=new Mobility(structuredClone(c.mobility),c.world,{random:seeded(1),cars:0,people:0});let pinched=0,spans=0,max=0,bad=0;
  for(const e of m.roads.edges){m.fitWork=Infinity;if(!m.fits(e))continue;if(e.pinch){pinched++;for(const q of e.pinch){spans++;max=Math.max(max,Math.abs(q[2]));}}

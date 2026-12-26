@@ -835,6 +835,20 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
     game in the sandbox, and scripts/traffic-harness.mjs headless in 13 s). Of the four cars the player holds there,
     one has no shift that stays on the carriageway beside it (an island), the others would need 4 to 4.6 m, and the
     queues behind them stand on `follow` and `keep clear`. Daniel's "everyone just stands still" of 24 Dec is this.
+- **Going round the player: on once across, and not into a car coming the other way** (26 Dec; mobility.js `roomAround`,
+  `ROUND_AHEAD`, the `round` hold; tests/mobility.test.mjs). Two faults, seen where the survey robot stood in the lane at
+  (-1737,-29) with three streets queued round it:
+  - "Sideways first, on once clear of it" held the car until the player was a car's width off its axis, measured across
+    the car's own heading. Where the lane bends towards the side the car moves to, that never came true: the car behind
+    the robot moved 2.8 m left in the junction's mouth, stood there the 12 s a pass lasts, eased back, waited 25 s and
+    began again, with 10 and 7 cars standing over 20 s behind it after four minutes (harness, two of three seeds). The
+    hold now ends when the car has reached its passing offset; `roomAround` has already checked that line against the
+    player's car. Same place after: none standing but the queue at the red light.
+  - `roomAround` looked at the carriageway and the player's car only. A car pulled out with one coming the other way
+    30 m off; they met nose to nose on the centre line (bodies in one another in the model street) and the oncoming car
+    stood 4 to 6 s. It now takes no shift whose line an oncoming car stands in or will be in during the next
+    `ROUND_AHEAD` 8 s (its place every half second at its speed), and looks again a second later (`roundBusy`) instead of
+    backing off. Cars of its own direction are not counted: a queue held by the player still backs off from the rear.
 
 **Review round 18 (2026-12-25): Frederiksberg's houses.**
 - **The buildings outside the 3D model are not newer buildings** (scripts/unmodelled-buildings.mjs, new;
@@ -1963,14 +1977,27 @@ stone lies where carriageway (asphalt or setts) or cycle track meets something e
   2.2 km in paving);
 - a row across a track's end, told by the track running on 3 m square to the row while it is under 5 m across along
   it (4.1 km: some 1,500 track ends; a wide track's side kerbs stay);
+- a tab (26 Dec): the row leaves its line, runs out up to 3 m and comes back within 2.2 m of where it left, by a path
+  of 2.5 m or more and at least 1.8 times the gap, straying no more than 1.5 m along the gap's line, and what it goes
+  round is driven ground (asphalt, setts in the road, a cycle track) with driven ground beyond its tip too (`tabsOf`).
+  60 of them, 350 m of kerb: the register's lowered kerbs and ramps, and places where two of its lines run past each
+  other. Each was a kerbed box a metre or two across out in the asphalt; the survey robot met one on Islands Brygge at
+  (286.5,1101.2), another stood before an island's nose in a zebra crossing at (1191,1516). The stretch round the tab
+  is not laid. Where the row is laid up to the tab on both sides it runs straight on across the gap (16 `chords` in
+  the file: two-point rows `applyKerbLevel` adds), so an island's nose or a track's kerb is not left open; elsewhere
+  the kerb ends at the tab, as at a lowered kerb. A tab holding paving, an island, a tree's bed or a lawn is a
+  built-out pavement and keeps its kerb. So does one with a sign, a signal or a bollard standing in it or on its line
+  (furniture.json, `standingThings`): an island whose ground is not drawn. The keep-right sign at (-1179,-294) keeps
+  its kerbed ring; the one at (-1216,-292) has stood alone in the asphalt all along, which is the look to avoid.
+  Twelve places were looked at in the dev build before and after (gtc r50, kerb-tabs-before/after);
 - what is left of a row in pieces under 2 m.
 A row in paving with carriageway or track 0.9 to 1.5 m out on one side only is that pavement's own kerb, drawn a
 little inside it, and stays, unless another row lies on the edge beside it (two rows a metre apart on one pavement).
-12.0 km of 1,086 km is not laid; 5,099 rows are cut. Sheets of random stretches of each kind were looked at before it
+12.35 km of 1,086 km is not laid; 5,109 rows are cut. Sheets of random stretches of each kind were looked at before it
 went live, and the spots in Daniel's pictures in the game.
 
 `kerb-level.json` has, for each row not laid whole, its number in the pack and the stretches laid in centimetres along
-it. `laidKerbs` (src/kerb-join.js) is the one order for the game and the tests: the joins, this file (both count rows
+it, and the chords across tabs as [x1, z1, x2, z2] in centimetres. `laidKerbs` (src/kerb-join.js) is the one order for the game and the tests: the joins, this file (both count rows
 as the pack does), the stations' points, a surveyed street's rows. kerb-pads.mjs reads the rows before this cut (the
 file says which stones lie on the ground as drawn; it does not redraw the ground). Rows are not moved: where a row
 ran a metre out from a pavement in the asphalt, that edge has no kerb now. Tests: tests/kerb-level.test.mjs.
@@ -2137,8 +2164,22 @@ carriageway by a few decimetres for 0.5 to 2.5 m.
 - Copenhagen (harness world): 80 lanes get a shift (97 stretches, every one 0.3 m, one of them to the right), no holes,
   21 lanes are closed (a house corner at (46,14) among them). tests/kerb-pinch.test.mjs walks every fitting lane with
   its shifts: none is left with a place a car cannot pass between its ends.
+- A lane's ends (`kerbCorner`): through a corner the outline may leave the carriageway, and a car took it only after
+  standing there half a second. 329 lane ends in the middle of the city have such a corner, and every car on them
+  stopped dead and set off again. Since 26 Dec a pose with only one side off (`kerbSide` 1 or -1: middle, nose and tail
+  on the carriageway, nothing in a house or on an island) is taken at once; anything else still waits the half second.
 - The fit of a lane costs about five times the tests it did (the budget a step is the same: `FIT_WARM.samples`,
   `SPAWN_WORK.fitSamples`, so lanes near the player are known a little later, not at a higher cost a frame).
+
+### The harness without the S-trains (scripts/traffic-harness.mjs `loadCity`)
+
+Copenhagen's trams.json holds the S-train routes of the Boulevard tunnel, and main.js drops them: there are no trams in
+the street. The harness loaded them. Its Copenhagen had rails along Nørre Voldgade, so cars there kept 3.2 m to the
+right of their lane to be clear of a track, stood beside the cars that kept the lane, and Nørreport's figures were not
+the game's: 6 to 16 overlapping pairs in ten runs, every one at (-276,-377), which is how it was found (26 Dec, after
+a change to lane ends seemed to double them). `loadCity` now drops the paths and stops for Copenhagen as the game
+does; tests/traffic-flow.test.mjs holds the two to each other. Flow figures from before that day (Nørreport above
+all) are not comparable with later ones: on the same code Nørreport went from 54 stuck and 6 overlaps to 78 and 1.
 
 ### Pockets: a few lanes with no way on (src/mobility.js `pocket`)
 

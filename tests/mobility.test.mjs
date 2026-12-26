@@ -269,6 +269,34 @@ test('coaches held by the player standing in their way go round it where the str
   assert.ok(a.z>player.z+6&&!a.around&&a.hold==='follow','still queued behind the player');}
 });
 
+test('going round the player: on a bend the car goes on once it is across, and it waits for a car coming the other way',async()=>{
+ const {boxesOverlap,carBox}=await import('../src/lane-model.js');
+ // 1. A left bend, the player head-on in the lane 6 m past it. The car stopped before the bend moves 2.8 m to the left and
+ // then has the player 0.3 m off its own axis (the lane turns left too): "sideways first, on once clear" measured the gap
+ // across the car's heading, never found it, and the car stood the 12 s out, eased back and began again. The survey robot,
+ // standing at (-1737,-29) on 26 Dec, had the car behind it stand in the junction's mouth like that and three streets queue.
+ {const pts=[[0,0],[0,-30],[-30,-82]],len=30+Math.hypot(30,52),graph={nodes:[[0,0],[-30,-82]],edges:[{from:0,to:1,points:pts,length:len,lane:1.6,signal:-1},{from:1,to:0,points:pts.slice().reverse(),length:len,lane:1.6,signal:-1}]};
+  const m=new Mobility({roads:graph,walks:{nodes:[],edges:[]},signals:[]},{roads:{at:()=>true},buildings:{at:()=>undefined},water:[]},{cars:1,people:0});
+  m.time=10;m.visibilityTest=()=>true;m.spawn=a=>{a.edge=null;};const [a]=m.cars,there=m.roads.edges[0];Object.assign(a,{edge:there,s:5,plan:[],cruise:6,speed:4});Object.assign(a,m.position(a));
+  const player={x:-.5*6+1.6*.866,z:-30-.866*6-1.6*.5,heading:Math.PI/6+Math.PI,speed:0};let sideways=0,stood=0,went=null,touched=false;
+  for(let t=0;t<30;t+=1/30){m.step(1/30,player);if(a.edge!==there)break;if(a.hold==='round')sideways+=1/30;if(Math.abs(a.speed)<.3)stood+=1/30;if(a.around)went=a.around.k;touched||=boxesOverlap(carBox(a),carBox(player));}
+  assert.ok(went<0,'round it on the left');assert.ok(sideways<4,`held moving across for ${sideways.toFixed(1)} s`);assert.ok(stood<12,`stood ${stood.toFixed(1)} s in all (6 s before it pulls out)`);
+  assert.ok(a.edge!==there||a.s>45,'past the player and on');assert.ok(!touched);}
+ // 2. A straight street with room on the left only, the player head-on in the lane, and a car coming the other way that
+ // reaches the spot as the first is about to pull out. It pulled out regardless, the two met nose to nose (bodies in one
+ // another), and the oncoming car stood until the pass was given up. Now it looks ROUND_AHEAD down the other lane and waits.
+ const run=start=>{const graph={nodes:[[0,0],[0,-200]],edges:[{from:0,to:1,points:[[0,0],[0,-200]],length:200,lane:1.6,signal:-1},{from:1,to:0,points:[[0,-200],[0,0]],length:200,lane:1.6,signal:-1}]};
+  const m=new Mobility({roads:graph,walks:{nodes:[],edges:[]},signals:[]},{roads:{at:x=>Math.abs(x)<3.9},buildings:{at:()=>undefined},water:[]},{cars:2,people:0});
+  m.time=10;m.visibilityTest=()=>true;m.spawn=a=>{a.edge=null;};const [a,c]=m.cars,there=m.roads.edges[0],back=m.roads.edges[1];Object.assign(a,{edge:there,s:30,plan:[],cruise:6,speed:4});Object.assign(a,m.position(a));Object.assign(c,{edge:back,s:start,plan:[],cruise:6,speed:6});Object.assign(c,m.position(c));
+  const player={x:1.6,z:-60,heading:Math.PI,speed:0},r={stood:0,touched:false,near:99,out:null,other:null,past:null};
+  for(let t=0;t<45;t+=1/30){m.step(1/30,player);const coming=c.edge===back;if(coming&&Math.abs(c.speed)<.3)r.stood+=1/30;if(a.edge&&coming){r.touched||=boxesOverlap(carBox(a),carBox(c));r.near=Math.min(r.near,Math.hypot(a.x-c.x,a.z-c.z));}
+   if(a.around&&r.out===null){r.out=t;r.other=coming?c.z:null;r.k=a.around.k;}if(r.past===null&&a.edge===there&&a.z<-70)r.past=t;}
+  return r;};
+ for(const start of [34,48]){const r=run(start);assert.ok(r.k<0,'the left is the only way round');assert.ok(r.other===null||r.other>-56,`it pulled out once the other car was by (at z ${r.other?.toFixed(0)}), not at ${start}`);
+  assert.ok(r.stood<.5,`the oncoming car stood ${r.stood.toFixed(1)} s`);assert.ok(!r.touched&&r.near>2.8,`never nearer than ${r.near.toFixed(1)} m`);assert.ok(r.past!==null&&r.past<32,`and was past the player after ${r.past?.toFixed(0)} s`);}
+ {const r=run(0);assert.ok(r.out<13&&r.other<-110,'a car far down the street is no reason to wait');assert.ok(r.stood<.5&&!r.touched&&r.past<21);} // 70 m off: past and back in lane before it arrives
+});
+
 test('a jam near the player does not stay for good: a starved car squeezes through, a wedged one is taken off the street',()=>{
  const sim=new Mobility(structuredClone(network),world,{random:seeded(),cars:120,people:0}),player={...city.landmarks[0],speed:0,heading:0};
  sim.reset(player);for(let i=0;i<300;i++)sim.step(1/30,player);

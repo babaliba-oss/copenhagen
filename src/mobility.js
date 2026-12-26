@@ -160,7 +160,7 @@ export const STRAIGHTEN_TURN=.7,STRAIGHTEN_CREEP=.9,STRAIGHT_ENOUGH=.06; // rad/
 export const WRECK_IN_THE_WAY=20; // s a car the player knocked lies at rest with traffic held behind it before it drives on (stepKnocked)
 const AROUND=[-2,-2.4,-2.8,-3.4,1.3,2,2.4],AROUND_WRECK=[-2,-2.4,-2.8,-3.4,-4,-4.6,1.3,2,2.4,3]; // m to the side a car goes round what stands in its lane (left first); a wreck can lie across the lane, 5.4 m of it
 const SHOP_TURN=.14,SHOP_STAY=[5,9]; // how often a walker passing a shop's door goes in, and how long they stand at the counter (seconds, and as many more at most)
-const PLAYER_WAIT=6,BACK_HOLD=6,UNIT_WAIT=2,BEHIND_WAIT=25,ACROSS=.7; // s a car stands held by the player (in its way, head-on or across its lane) before it goes round or backs off; s it then keeps off; s held by a police unit standing in its lane (not in a queue) before it goes round that
+const PLAYER_WAIT=6,BACK_HOLD=6,UNIT_WAIT=2,BEHIND_WAIT=25,ACROSS=.7,ROUND_AHEAD=8,ROUND_GAP=.2; // s a car stands held by the player (in its way, head-on or across its lane) before it goes round or backs off; s it then keeps off; s held by a police unit standing in its lane (not in a queue) before it goes round that
 // How far ahead a car plans its route, and so how far it looks for junctions and tram tracks.
 const LOOKAHEAD=45;
 // Spawning: no walker placed with WALK_CROWD.max others already within WALK_CROWD.r metres. The per-edge limit (one per 8 m) let
@@ -611,7 +611,15 @@ export class Mobility {
  // at a junction mouth, and the 2 m beyond, on the route's turn, ruled out nearly every way round one.
  roomAround(a,plan,player,pad=2,margin=.35,also=null,shifts=AROUND){ // also: what stands beyond it, gone round in the same go (standingQueue)
   const all=also?[player,...also]:[player],boxes=all.map(b=>carBox(b,margin));let len=0;for(const b of all)len=Math.max(len,hypot(b.x-a.x,b.z-a.z)+(a.halfLength??CAR_HALF_LENGTH)+(b.halfLength??CAR_HALF_LENGTH)+pad);
-  for(const k of shifts){let ok=true;for(let t=0;t<=len&&ok;t+=1.5){let d=a.s+t,q=null;for(let i=-1;i<plan.length;i++){const e=i<0?a.edge:plan[i];if(d<=e.length){q=sized(routePoint(e,d,e.lane+k),a);break;}d-=e.length;}ok=!!q&&vehicleFitsRoad(q,this.world);if(ok){const qb=carBox(q);for(const pb of boxes)if(boxesOverlap(qb,pb)){ok=false;break;}}}if(ok)return k;}
+  // Oncoming cars: none may stand where the way round runs, or be coming along it (where it will be every half second of
+  // the next ROUND_AHEAD: sideways, past at 3 m/s and back takes about that long). A car that pulled out regardless met the oncoming one nose to nose on the centre line and both
+  // stood until the pass was given up. roundBusy: a shift failed for that only, so the car waits for the gap instead of
+  // backing off. Cars of its own direction are not looked at here: one queued ahead is followed as ever, and a queue held
+  // by the player still backs off from the rear (the car in front is no gap to wait for).
+  const others=[],reach=len+ROUND_AHEAD*14;this.roundBusy=false;
+  for(const b of this.cars){if(b===a||b.edge===null||all.includes(b))continue;const x=b.x-a.x,z=b.z-a.z;if(x>reach||x<-reach||z>reach||z<-reach||Math.cos(b.heading-a.heading)>=-.5)continue;others.push(carBox(b,ROUND_GAP));
+   if(b.speed>.5)for(let t=.5;t<=ROUND_AHEAD;t+=.5)others.push(carBox({x:b.x-Math.sin(b.heading)*b.speed*t,z:b.z-Math.cos(b.heading)*b.speed*t,heading:b.heading,halfLength:b.halfLength,halfWidth:b.halfWidth},ROUND_GAP));}
+  for(const k of shifts){let ok=true,busy=false;for(let t=0;t<=len&&ok;t+=1.5){let d=a.s+t,q=null;for(let i=-1;i<plan.length;i++){const e=i<0?a.edge:plan[i];if(d<=e.length){q=sized(routePoint(e,d,e.lane+k),a);break;}d-=e.length;}ok=!!q&&vehicleFitsRoad(q,this.world);if(ok){const qb=carBox(q);for(const pb of boxes)if(boxesOverlap(qb,pb)){ok=false;break;}if(ok)for(const ob of others)if(boxesOverlap(qb,ob)){ok=false;busy=true;break;}}}if(ok)return k;if(busy)this.roundBusy=true;}
   return null;
  }
  // Past a standing police unit it went round, another standing in its lane a few metres on (two parked with their officers
@@ -725,7 +733,12 @@ export class Mobility {
  // A hole between the carriageway's polygons on the lane (PINCH, a span with no shift): the step over it is taken as long as
  // the car's middle is on the carriageway and nothing of it is in a house or on an island.
  overHole(a,p){const l=a.edge.pinch;if(!l)return false;for(const q of l)if(!q[2]&&a.s>q[0]-1&&a.s<q[1]+1)return kerbSide(p,this.world)!==2;return false;}
- kerbCorner(a,p,oldEdge){if(!((a.stuck||0)>.5||this.time<(a.kerbUntil||0))||!(a.edge!==oldEdge||a.s<CORNER_BLEND+1||a.edge.length-a.s<CORNER_BLEND+1)||!this.world.roads.at(p.x,p.z)||this.world.trafficForbidden?.at(p.x,p.z))return false;a.kerbUntil=this.time+1.5;return true;} // then through the rest of the corner without stopping again
+ // A corner where the car's outline leaves the carriageway (a lane's end, or its first metres after a turn): taken once the
+ // car has stood there half a second, with its middle on the carriageway and off the islands. Where only one side of it
+ // is off (kerbSide: nothing in a house or on an island, middle, nose and tail on the carriageway) it is taken at once: 329
+ // lanes in Copenhagen's middle end like that, and every car on them stopped dead for that half second and set off again.
+ kerbCorner(a,p,oldEdge){if(!(a.edge!==oldEdge||a.s<CORNER_BLEND+1||a.edge.length-a.s<CORNER_BLEND+1)||!this.world.roads.at(p.x,p.z)||this.world.trafficForbidden?.at(p.x,p.z))return false;
+  if(!((a.stuck||0)>.5||this.time<(a.kerbUntil||0))&&Math.abs(kerbSide(p,this.world))!==1)return false;a.kerbUntil=this.time+1.5;return true;} // then through the rest of the corner without stopping again
  hitsBody(box){for(const body of this.externalBodies)if(boxesOverlap(box,body))return body;return null;}
  // Moving into a tram or bus body is refused; moving out of one (it drove into us) is allowed.
  bodyBlocking(a,p){
@@ -918,7 +931,7 @@ export class Mobility {
   if(hold==='keep clear'&&a.speed<.3){if((a.exitWait+=dt)>EXIT_PATIENCE){a.exitWait=0;if(this.otherWay(a,plan,tramList)){const z=this.zoneLimit(a,plan,tramList);hold=null;holdBy=null;if(z<desired){desired=z;hold=this.zoneWhy;holdBy=this.zoneBy;}}else this.zoneLimit(a,plan,tramList);}}else if(a.speed>1.5)a.exitWait=0;
   if(a.passing!=null&&!(this.cars[a.passing]?.edge&&trafficFootprintsOverlap(a,this.cars[a.passing])))a.passing=null;
   {const head=this._trafficHead,chain=this._trafficNext,gx=Math.floor(a.x/20),gz=Math.floor(a.z/20),boxNode=a.edge.junction&&a.edge.stopGap&&a.s>a.edge.length-(a.edge.stopGap-CAR_HALF_LENGTH)?a.edge.to:a.s<(a.edge.startGap||0)?a.edge.from:-1;for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=1;iz++)for(let ti=head[trafficCell(gx+ix,gz+iz)];ti>=0;ti=chain[ti]){const b=traffic[ti];if(b===a||b.edge===null)continue;const x=b.x-a.x,z=b.z-a.z;if(x>20||x<-20||z>20||z<-20)continue;
-   if(a.around&&(b===a.around.by||a.around.also?.includes(b.ref||b))){const f=x*dx+z*dz;if(f>0&&f<20&&Math.abs(x*dz-z*dx)<(a.halfWidth??1)+(b.halfWidth??1)+.3){desired=0;hold='round';}continue;} // going round the player (or a standing police unit): sideways first, on once clear of it
+   if(a.around&&(b===a.around.by||a.around.also?.includes(b.ref||b))){const f=x*dx+z*dz;if(f>0&&f<20&&Math.abs(x*dz-z*dx)<(a.halfWidth??1)+(b.halfWidth??1)+.3&&Math.abs((a.offset??a.edge.lane)-(a.edge.lane+a.around.k))>.05){desired=0;hold='round';}continue;} // going round the player (or a standing police unit): sideways first, on once clear of it
    if(b.ref?.parked||b.ref?.standing)continue; // standing buses: checked along the lane actually driven, below. The player on foot (player-travel.js: walking, no edge) counts as someone in the street
    if(boxNode>=0&&b.edge&&b.edge!==a.edge&&b.edge.to===boxNode&&b.edge.stopGap&&(b.speed||0)<1&&this.cars[b.id]===b&&b.s<=b.edge.length-(b.edge.stopGap-CAR_HALF_LENGTH)+.5)continue; // in a junction: a car waiting behind its line at another way in is not queued behind, though this car's nose points at it for a moment of the turn (it stood in the box for that car's whole red, and the ways behind it with it)
    const forward=x*dx+z*dz,street=b.walking&&!b.edge?.crossing;if(forward<=(street?(a.halfLength??CAR_HALF_LENGTH)-.3:0)||forward>=20||Math.abs(x*dz-z*dx)>=(street?(a.halfWidth??1)+.45:2.1)||this.passes(a,b)||oncomingPasses(a,b)&&!(Math.abs(x*dz-z*dx)<(a.halfWidth??1)+(b.halfWidth??.98)&&this.externalVehicles.includes(b)))continue; // a police unit coming the other way in this lane (overtaking): stop for it
@@ -940,7 +953,7 @@ export class Mobility {
   // 45 degrees off the car's own heading) it takes the wider shifts a wreck lying across the lane gets, where the
   // carriageway has the room. (Not the whole of "everyone just stands still": with the player's car in the middle of the
   // signalled junction at 247,-1788, 28 cars stand after 90 s with this as without it; gtc notes of 2026-12-25.)
-  if(a.playerWait>PLAYER_WAIT){a.playerWait=0;const across=Math.abs(Math.cos((player.heading||0)-a.heading))<ACROSS,k=this.roomAround(a,plan,player,2,.35,null,across?AROUND_WRECK:AROUND);if(k!==null)a.around={k,until:this.time+12,by:player,also:null};else{a.backUntil=this.time+3+BACK_HOLD;a.backQueued=false;a.backBy=null;}}
+  if(a.playerWait>PLAYER_WAIT){a.playerWait=0;const across=Math.abs(Math.cos((player.heading||0)-a.heading))<ACROSS,k=this.roomAround(a,plan,player,2,.35,null,across?AROUND_WRECK:AROUND);if(k!==null)a.around={k,until:this.time+12,by:player,also:null};else if(this.roundBusy)a.playerWait=PLAYER_WAIT-1; /* room, but a car in it or coming: look again in a second */else{a.backUntil=this.time+3+BACK_HOLD;a.backQueued=false;a.backBy=null;}}
   // Behind the player the same way a car waited its turn for good, as behind one at a red light, and so did every car behind
   // it: a player who stops in a lane to look about had thirty cars standing behind them after a few minutes (2026-12-24).
   // A red light lasts 19 s: after BEHIND_WAIT s behind a player who stands, the car goes round where the street leaves
@@ -950,7 +963,7 @@ export class Mobility {
   // wreck in them). A wreck that can pull back in has done so by then (WRECK_IN_THE_WAY).
   const wreck=holdBy&&holdBy!==player&&holdBy.knocked?.rest!=null?holdBy:null;
   a.behindWait=(wreck||holdBy===player&&Math.abs(player.speed||0)<.5&&Math.cos((player.heading||0)-a.heading)>=.5)&&!a.around&&a.speed<.5?(a.behindWait||0)+dt:0;
-  if(a.behindWait>BEHIND_WAIT){a.behindWait=0;const by=wreck||player,k=wreck?this.roomAround(a,plan,by,2,.35,null,AROUND_WRECK):this.roomAround(a,plan,by);if(k!==null)a.around={k,until:this.time+12,by,also:null};}
+  if(a.behindWait>BEHIND_WAIT){a.behindWait=0;const by=wreck||player,k=wreck?this.roomAround(a,plan,by,2,.35,null,AROUND_WRECK):this.roomAround(a,plan,by);if(k!==null)a.around={k,until:this.time+12,by,also:null};else if(this.roundBusy)a.behindWait=BEHIND_WAIT-1;}
   // A police unit standing in the lane (its officer out on foot, stopped by the player, wedged) is not a car in a queue that
   // will move on: the cars behind it stood there 40 s and more. After UNIT_WAIT s the car goes round it as round the player,
   // unless the unit itself stands at the back of a queue that moves (a stopped car just ahead of it waiting its turn: round
