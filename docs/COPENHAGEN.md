@@ -127,6 +127,7 @@ node scripts/station-structures.mjs copenhagen --write # station roofs, pavilion
 node scripts/shops.mjs copenhagen --write            # shops looked up in the street, under made-up names, set on the 3D model's wall (shops.json)
 node scripts/signal-posts.mjs copenhagen --write     # after the ground steps and traffic-rules.py: one signal post for each way into a signalled junction (signal-posts.json)
 node scripts/street-survey.mjs copenhagen --write     # streets set right from the orthophoto (street-survey.json, ground tiles): a cycle track painted, paving that is carriageway, kerb points not laid and rows laid instead, bicycles painted. Then bike-lines.py for the edges beside it
+node scripts/unpainted-roads.mjs copenhagen --write   # asphalt carriageways the ground has as paving (a car lane on slab paving): painted; before kerb-pads and kerb-level
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 node scripts/kerb-level.mjs copenhagen --write        # after every ground step, kerb-pads included: kerb rows cut to where the ground changes across them (kerb-level.json)
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
@@ -2002,7 +2003,7 @@ stone lies where carriageway (asphalt or setts) or cycle track meets something e
 - what is left of a row in pieces under 2 m.
 A row in paving with carriageway or track 0.9 to 1.5 m out on one side only is that pavement's own kerb, drawn a
 little inside it, and stays, unless another row lies on the edge beside it (two rows a metre apart on one pavement).
-12.35 km of 1,086 km is not laid; 5,109 rows are cut. Sheets of random stretches of each kind were looked at before it
+12.39 km of 1,086 km is not laid; 5,129 rows are cut. Sheets of random stretches of each kind were looked at before it
 went live, and the spots in Daniel's pictures in the game.
 
 `kerb-level.json` has, for each row not laid whole, its number in the pack and the stretches laid in centimetres along
@@ -2179,6 +2180,28 @@ carriageway by a few decimetres for 0.5 to 2.5 m.
   on the carriageway, nothing in a house or on an island) is taken at once; anything else still waits the half second.
 - The fit of a lane costs about five times the tests it did (the budget a step is the same: `FIT_WARM.samples`,
   `SPAWN_WORK.fitSamples`, so lanes near the player are known a little later, not at a higher cost a frame).
+
+### Carriageways the ground had as paving (scripts/unpainted-roads.mjs)
+
+The survey robot drove 150 m of Lindevej in Frederiksberg on pale paving, from house wall to house wall (26 Dec 2026).
+The pack has the street's carriageway (OpenStreetMap, 6.4 m wide, asphalt); the ground tiles had slab paving there and
+no carriageway at all. 10.6 km of the car lanes' points lay on slab paving in all (gtc-tools `lanepaving.mjs`): half of
+it in no carriageway polygon (yards, forecourts, the map's rim), and 1.3 km in asphalt carriageways of a few streets
+west of Sankt Thomas Plads that the surface bake had left out: Bülowsvej (366 m of its 492 m of lane), Allégade,
+Henrik Steffens Vej, Lindevej (all of it), Bianco Lunos Allé, Grundtvigsvej, Amicisvej, Hostrups Vænge.
+
+The rule goes by what is seen, a car on paving: an asphalt carriageway polygon of the pack with 10 m or more of car lane
+inside it on slab paving, that being 60% or more of the lane inside it, and no pedestrian street
+(pedestrian-streets.json). Its slab paving becomes carriageway, triangle by triangle of the polygon (`paintConvex`);
+setts, cycle tracks, islands, lawns and the yard ground of a block of houses in it are left. A polygon that lies beside
+its painted street (William Wains Gade's, 8 m off) has no lane in it and is left alone; so are car-park aisles without
+lanes (a car park by Vasbygade at (-930,2030) is still one paved plain with eleven unpainted aisles).
+
+12 polygons, 5,931 m2 in 8 tiles. kerb-pads then turned 1 m2 behind kerb rows back to paving, and kerb-level cut 20
+kerb rows that ran on a metre or two across the mouths of the newly painted streets. A second run finds nothing;
+tests/unpainted-roads.test.mjs holds that, and that every lane point on Lindevej is on carriageway with paving to both
+sides. Allégade and Henrik Steffens Vej lie beyond where the picture camera goes; Lindevej and Bülowsvej were looked
+at in the dev build before and after.
 
 ### The harness without the S-trains (scripts/traffic-harness.mjs `loadCity`)
 
