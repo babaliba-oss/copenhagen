@@ -297,6 +297,24 @@ test('going round the player: on a bend the car goes on once it is across, and i
  {const r=run(0);assert.ok(r.out<13&&r.other<-110,'a car far down the street is no reason to wait');assert.ok(r.stood<.5&&!r.touched&&r.past<21);} // 70 m off: past and back in lane before it arrives
 });
 
+test('behind the player standing at a junction\'s mouth a car takes another way out when its own turn leaves no room',()=>{
+ // The player's car 1.5 m before the junction, in the lane. The car behind means to turn right: the way round the player and
+ // on into the turn crosses the player's nose, so there was no room, and it stood for as long as the player did with the
+ // street queued behind it (the robot's jams at (-1284,856) and (-1660,800): 15 and 12 cars standing over 20 s in two runs).
+ // Straight on there is room: it takes that way instead. With no other way out it stands as before.
+ const run=straightOn=>{const nodes=[[0,0],[0,-60],[40,-60],[0,-120]],two=(f,t)=>[{from:f,to:t,points:[nodes[f],nodes[t]],length:Math.hypot(nodes[t][0]-nodes[f][0],nodes[t][1]-nodes[f][1]),lane:1.6,signal:-1},{from:t,to:f,points:[nodes[t],nodes[f]],length:Math.hypot(nodes[t][0]-nodes[f][0],nodes[t][1]-nodes[f][1]),lane:1.6,signal:-1}];
+  const graph={nodes:straightOn?nodes:nodes.slice(0,3),edges:[...two(0,1),...two(1,2),...(straightOn?two(1,3):[])]};
+  const m=new Mobility({roads:graph,walks:{nodes:[],edges:[]},signals:[]},{roads:{at:()=>true},buildings:{at:()=>undefined},water:[]},{cars:1,people:0});
+  m.time=10;m.visibilityTest=()=>true;m.spawn=a=>{a.edge=null;};const [a]=m.cars,E=m.roads.edges,up=E.find(e=>e.from===0&&e.to===1),right=E.find(e=>e.from===1&&e.to===2),on=E.find(e=>e.from===1&&e.to===3);
+  Object.assign(a,{edge:up,s:25,plan:[right],cruise:6,speed:4});Object.assign(a,m.position(a));
+  const player={x:1.6,z:-58.5,heading:0,speed:0};let went=null,touched=false;
+  let via=null;for(let t=0;t<50&&!via;t+=1/30){m.step(1/30,player);if(!a.edge)break;if(a.around&&went===null)went={t,k:a.around.k,next:m.plan(a)[0]};touched||=a.edge===up&&Math.abs(a.x-player.x)<1.9&&Math.abs(a.z-player.z)<4.6;if(a.edge!==up)via=a.edge;}
+  return {a,up,right,on,went,touched,via};};
+ {const {on,went,touched,via}=run(true);assert.ok(went,'it went round');assert.ok(went.t>24&&went.t<36,`after waiting its turn (${went.t.toFixed(0)} s)`);assert.ok(went.k<0,'on the left');assert.equal(went.next,on,'by the way straight on');
+  assert.equal(via,on,'and drove on that way');assert.ok(!touched);}
+ {const {a,up,went,via}=run(false);assert.equal(went,null,'no other way out: no room');assert.equal(via,null);assert.equal(a.edge,up);assert.ok(Math.abs(a.speed)<.1&&a.s<56,'still behind the player');}
+});
+
 test('a jam near the player does not stay for good: a starved car squeezes through, a wedged one is taken off the street',()=>{
  const sim=new Mobility(structuredClone(network),world,{random:seeded(),cars:120,people:0}),player={...city.landmarks[0],speed:0,heading:0};
  sim.reset(player);for(let i=0;i<300;i++)sim.step(1/30,player);

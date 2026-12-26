@@ -849,6 +849,15 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
     stood 4 to 6 s. It now takes no shift whose line an oncoming car stands in or will be in during the next
     `ROUND_AHEAD` 8 s (its place every half second at its speed), and looks again a second later (`roundBusy`) instead of
     backing off. Cars of its own direction are not counted: a queue held by the player still backs off from the rear.
+  - Standing at a junction's mouth, the player's car has the car behind find no room: the way round and on into its turn
+    crosses the player's nose. It stood for as long as the player did, the street queued behind it. `roomAroundOtherWay`
+    tries the junction's other ways out (as a car held by a standing police unit does) and changes the car's plan to
+    the first with room. With the player's car in a lane at four places where the robot met jams (gtc-tools
+    `roundtest.mjs`, two runs of 240 s each, cars standing over 20 s at the end): (-1279,854) 15 before, 10 after;
+    (-1666,796) 12 and 6; (759,79) 11 and 11; (1068,-1603) 5 and 5. Tried with it and left out: letting a car that
+    arrives behind a long-standing player go round after 3 s instead of 25 (the second place went to 0, the first to
+    23: more cars in the junction at once, and they lock it). Not solved: (759,79), where no way out has room, and
+    cars that touch other traffic while going round at (1068,-1603) (229 s of it in two runs, before and after).
 
 **Review round 18 (2026-12-25): Frederiksberg's houses.**
 - **The buildings outside the 3D model are not newer buildings** (scripts/unmodelled-buildings.mjs, new;
