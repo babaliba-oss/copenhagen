@@ -62,6 +62,44 @@ test('asphalt against stone that cars drive on is one carriageway; a scrap of pa
  const skipped=rowsOf(ground(rect('P',100,100,200,200),rect('R',140,100,160,200)),{skip:(x,z)=>x<150&&z>140&&z<160});assert.ok(!near(skipped,140,150,.5)&&near(skipped,140,120)&&near(skipped,140,180)&&near(skipped,160,150));
 });
 
+test('a long edge on a triangle a few millimetres high is read from the side its surface shows on',()=>{
+ // a roadway 40 m long with a cycle track along it. The roadway's outline has a corner 4 mm outside the straight edge, 30 m along: the triangulation
+ // then holds the 40 m edge as the base of a triangle 4 mm high lying on the track's side of it (Frederiksborggade by the covered walk: 60 m of
+ // roadway edge with no kerb to the cycle track, "kerb is not continuous in norreport", Daniel, 26 Dec 2026)
+ const tri=(k,...P)=>{const [y,r,gr,b]=KIND[k];return P.flatMap(([x,z])=>[x,y,z,r,gr,b]);},O=[100,100],at0=(x,z)=>[O[0]+x,O[1]+z],B=at0(30,10.004);
+ const road=[tri('R',at0(0,0),at0(40,0),at0(40,10)),tri('R',at0(0,0),at0(40,10),B),tri('R',at0(0,0),B,at0(0,10)),tri('R',at0(0,10),at0(40,10),B)];
+ const a=new Float32Array([...rect('P',90,90,150,130),...rect('T',100,110,140,112),...road.flat()]),get=k=>k==='0_0'?a:null,at=groundReader(get).at,g={tiles:[a],at,cls:(x,z)=>classAt(at,x,z)};
+ assert.equal(g.cls(120,109.9),'R');assert.equal(g.cls(120,110.1),'T');
+ const rows=rowsOf(g);assert.ok(near(rows,105,110,.05)&&near(rows,120,110,.05)&&near(rows,138,110,.05),'a kerb between the roadway and the track, end to end');
+ assert.ok(near(rows,120,112,.05),'and the track\'s kerb to the paving');assert.ok(near(rows,120,100,.05),'the roadway\'s other side as before');
+ const without=tidyRows(chainSegments(edgeSegments(g.tiles,g.at,SEA,{...EDGE,thin:0})),{inside:g.cls}).rows;assert.ok(!near(without,120,110,.05),'without the rule the edge is read as lying on the track: no kerb');
+ assert.ok(EDGE.thin>EDGE.in&&EDGE.thin<.2);
+});
+
+test('a hook at a row\'s end goes, and the row that goes on from the corner is joined',()=>{
+ // a row north along x = 0, then half a metre back to the south-west (the probe's overshoot at an acute corner); the row that goes on starts 0.3 m away
+ const rows=[[[0,20],[0,0],[-.33,.35]],[[.2,-.2],[10,-10]],[[30,0],[30,10],[30.4,10.3]],[[50,0],[50,10],[49,10]]];
+ const t=tidyRows(rows.map(r=>r.map(p=>[p[0],p[1]])),{});assert.equal(t.stats.hooks,1);
+ const joined=t.rows.find(r=>near([r],0,10,.05));assert.ok(joined&&near([joined],5,-5,.05),'one row round the corner');assert.ok(!near(t.rows,-.33,.35,.1),'the hook is gone');
+ assert.ok(near(t.rows,30.4,10.3,.05),'an end that bends 37 degrees is no hook');assert.ok(near(t.rows,49.5,10,.05),'nor is a square corner');
+ // a ring keeps its last piece however it turns
+ const ring=[[100,100],[104,100],[104,104],[100.3,104],[100,100.2],[100,100]],r2=tidyRows([ring.map(p=>[p[0],p[1]])],{inside:()=>'I'});assert.equal(r2.stats.hooks,0);
+ assert.ok(EDGE.hook>=100&&EDGE.hook<=130);
+});
+
+test('a small ring with a car lane through it gets no kerb; the same island with its lane beside it keeps its ring',()=>{
+ // a sett street 20 m wide with an island-coloured patch 2.4 m by 2 m in it (Israels Plads, the robot's picture on ship183)
+ const g=ground(rect('P',100,100,200,200),rect('S',140,100,160,200),rect('I',149,149,151.4,151)),segs=()=>chainSegments(edgeSegments(g.tiles,g.at,SEA));
+ const beside=tidyRows(segs(),{lanes:[[[146,100],[146,200]]],inside:g.cls});assert.equal(beside.stats.driven,0);assert.ok(near(beside.rows,149,150,.05)&&near(beside.rows,151.4,150,.05)&&near(beside.rows,150.2,149,.05)&&near(beside.rows,150.2,151,.05),'a refuge beside the lane: kerbed all round');
+ const through=tidyRows(segs(),{lanes:[[[150.2,100],[150.2,200]]],inside:g.cls});assert.equal(through.stats.driven,1);
+ for(const [x,z] of [[149,150],[151.4,150],[150.2,149],[150.2,151]])assert.ok(!near(through.rows,x,z,.3),`no kerb at ${x},${z}`);
+ assert.ok(near(through.rows,140,150,.05)&&near(through.rows,160,150,.05),'the street\'s own kerbs stay');
+ // a block with a lane through it is no scrap: its kerb stays and is lowered at the lane
+ const b=ground(rect('R',100,100,200,200),rect('I',140,140,160,160)),big=tidyRows(chainSegments(edgeSegments(b.tiles,b.at,SEA)),{lanes:[[[150,120],[150,180]]],inside:b.cls});
+ assert.equal(big.stats.driven,0);assert.ok(near(big.rows,140,150,.05)&&near(big.rows,160,150,.05)&&!near(big.rows,150,140,1)&&!near(big.rows,150,160,1));
+ assert.ok(EDGE.through>12&&EDGE.through<60);
+});
+
 test('the kerb is lowered where a car lane crosses it; of two rows side by side the one laid already stays',()=>{
  const g=ground(rect('P',100,100,200,200),rect('R',140,100,160,200)),segs=chainSegments(edgeSegments(g.tiles,g.at,SEA));
  const {rows,stats}=tidyRows(segs,{lanes:[[[130,150],[150,150]]],inside:g.cls});assert.equal(stats.lowered,1);

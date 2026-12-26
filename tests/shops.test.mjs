@@ -44,6 +44,20 @@ test('a shop\'s own awning colour is the cloth over a grocer\'s stands, a café\
  assert.deepEqual(cloth([{...base,name:'C',kind:'gadgets',awning:'#7a1f26'}]),['#7a1f26']);assert.deepEqual(cloth([{...base,name:'D',kind:'gadgets'}]),[]);
  assert.deepEqual(cloth([{...base,name:'E',kind:'grocer'}]),['#'+new THREE.Color(SHOP.looks.grocer.awning).getHexString()],'the kind\'s own cloth when the shop names none');
  assert.match(fs.readFileSync('src/facade-renderer.js','utf8'),/if\(taken\.length&&g\.type!=='solid'&&!bays\(a,b,g\.pitch,\.4\)\.some\(fits\)\)continue;/,'no sign band of the house\'s own where none of its bays is on the wall');
+ {const src=fs.readFileSync('src/facade-renderer.js','utf8');assert.match(src,/const inRun=\(s,w\)=>!taken\.length\|\|s-w\/2>=a-\.02&&s\+w\/2<=b\+\.02;/,'beside a shop front a bay stays inside what the front leaves of the wall');assert.match(src,/return inRun\(s,w\)&&F\.rect\(/);assert.match(src,/if\(!inRun\(s,w\)\|\|!F\.rect\(/,'and the window itself: a third of one stood behind no. 92\'s gate');}
+});
+
+test('a gate and a house door are fronts with no shop in them: bars or timber, the number over them, no band, no way in',()=>{
+ const gate=createShops({shops:[{name:'Port 1',kind:'gate',plate:'80',a:[0,0],b:[3,0],out:[0,-1],door:.5}]},()=>0),names=gate.group.children.map(m=>m.name);
+ for(const part of ['Shop bars','Shop dark','Shop frame'])assert.ok(names.includes(part),part); // the number's board is drawn on a canvas: in the browser onlyfor(const part of ['Shop band','Shop window','Shop awning'])assert.ok(!names.includes(part),'no '+part);
+ assert.equal(gate.doors.length,0,'nobody goes in');assert.equal(gate.people.length,0);assert.equal(gate.obstacles.length,0);
+ const bars=gate.group.children.find(m=>m.name==='Shop bars').geometry.attributes.position.array;let top=-Infinity,x0=Infinity,x1=-Infinity;for(let i=0;i<bars.length;i+=3){top=Math.max(top,bars[i+1]);x0=Math.min(x0,bars[i]);x1=Math.max(x1,bars[i]);}
+ assert.ok(top>2.4&&top<SHOP.gate.h,'bars to just under the lintel');assert.ok(x0>=SHOP.gate.post-.02&&x1<=3-SHOP.gate.post+.02,'between the posts');
+ const door=createShops({shops:[{name:'Dør 1',kind:'door',a:[0,0],b:[4,0],out:[0,-1],door:.5}]},()=>0),dn=door.group.children.map(m=>m.name);
+ for(const part of ['Shop timber','Shop stone','Shop dark'])assert.ok(dn.includes(part),part);assert.ok(!dn.includes('Shop name')&&!dn.includes('Shop band'),'no number given, none shown');assert.equal(door.doors.length,0);
+ const leaf=door.group.children.filter(m=>m.name==='Shop timber').flatMap(m=>[...m.geometry.attributes.position.array]),xs=leaf.filter((v,i)=>i%3===0);assert.ok(Math.min(...xs)>=2-SHOP.housedoor.w/2-.01&&Math.max(...xs)<=2+SHOP.housedoor.w/2+.01,'the door in the front\'s middle');
+ for(const s of SHOPS.filter(q=>q.kind==='gate'||q.kind==='door')){assert.ok(!s.band&&!s.awning,s.name+': no shop\'s colours');assert.ok(file.shops.some(q=>q.name===s.name&&q.kind===s.kind&&(q.plate||null)===(s.plate||null)),s.name+' is in the file with its number');}
+ assert.ok(SHOPS.filter(q=>q.kind==='gate'||q.kind==='door').length>=4);
 });
 
 test('a shop front: band, door, windows, what stands outside, people, a way in',()=>{

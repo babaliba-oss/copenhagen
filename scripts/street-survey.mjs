@@ -5,7 +5,7 @@
 //           each s. Only carriageway is turned (never an island, a pavement, a lawn); between the two s of `mouth`,
 //           slab paving too.
 //   road    paving that is carriageway: the paving's true edge [s, t] in rising s, the wrongly paved ground on its left
-//           (the -t side), `reach` metres out. Only slab paving is turned.
+//           (the -t side), `reach` metres out. Only slab paving is turned; with `raised`, the raised pavement too.
 //   noKerb  kerb points that are not laid: [s, t] of each, the row's own point nearest it (within SNAP, or the run fails)
 //   kerbs   rows laid instead. A point within SNAP of a row's own point is that point, to the centimetre: rows are one
 //           run by shared ends (street-furniture.js keepLongKerbs). Dropped points go first, so a new row may use one.
@@ -20,7 +20,7 @@ import fs from 'node:fs';import zlib from 'node:zlib';import {fileURLToPath} fro
 import {paintConvex,groundReader,TILE} from './ground-paint.mjs';
 
 export const SNAP=.35;
-export const TRACK=[.05195,.578,.479,.376],ROAD=[.0701,.283,.337,.314],SLABS=[.044,.051]; // a class of ground is a height and a colour (kk-surfaces.py; station-structures.mjs PLAZA.track, PAVED)
+export const TRACK=[.05195,.578,.479,.376],ROAD=[.0701,.283,.337,.314],SLABS=[.044,.051],RAISED=[.084,.086]; // a class of ground is a height and a colour (kk-surfaces.py; station-structures.mjs PLAZA.track, PAVED)
 export const STREETS=[{
  name:'Nørre Voldgade by the bus layover',at:[-381,-246],along:[.541,-.841],
  // the cycle track in front of the bays, pale with white bicycles on the photograph, between the track that ends behind
@@ -41,6 +41,14 @@ export const STREETS=[{
   [[-13.47,-.33],[-13.26,.07],[-13.38,1.55],[-14.76,2.37]], // the pavement's end beside the track
   [[-14.27,4.42],[-13.6,4.9],[-13.86,11.22]], // the layover's west kerb, from the track's other side
   [[42.3,-.8],[64.9,.9]]], // the kerbed track's street side
+},{
+ // "street looks bad there" (Daniel at the junction of Nørre Voldgade and Nørregade, 26 Dec 2026): the square's corner at Nørregade's mouth. The
+ // city's ground has a tongue of paving there, 5 m out into the junction and back along Nørregade to a point, with a notch of asphalt beside it;
+ // the kerb followed it and a signal post stood in the notch. On the photograph the kerb runs straight from the stop of Nørregade's lanes to the
+ // square's north-west edge (a thin line 0.3 m east of the lanes' white edge line, an arc at its north end), and what lies west of it is the
+ // junction: people cross there. The frame runs north along that kerb from the stop line's end.
+ name:'Nørregade\'s mouth at Nørreport',at:[-327.6,-309.5],along:[.0848,-.9964],
+ road:{edge:[[-1.6,0],[11.8,0]],reach:6,raised:true}, // raised: the band of pavement along the square's side too (8.5 cm in the tiles), or half a metre of it stays as a hook at the corner
 }];
 
 const frame=st=>{const l=Math.hypot(...st.along),ux=st.along[0]/l,uz=st.along[1]/l;return {ux,uz,nx:-uz,nz:ux};};
@@ -51,7 +59,7 @@ const convex=p=>{let sign=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p
 const normals=pts=>pts.map((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l];});
 // The track as quads that share their ends (a trapezoid between two cuts across it): [[x,z] x 4, ...]
 export function trackQuads(st){
- const out=[];for(let i=0;i+1<st.track.length;i++){const [s0,a0,b0]=st.track[i],[s1,a1,b1]=st.track[i+1];if(!(s1>s0&&b0>a0&&b1>a1))throw new Error(`${st.name}: the track's cut ${i} is out of order`);out.push([toXZ(st,s0,a0),toXZ(st,s1,a1),toXZ(st,s1,b1),toXZ(st,s0,b0)]);}
+ const out=[],T=st.track||[];for(let i=0;i+1<T.length;i++){const [s0,a0,b0]=T[i],[s1,a1,b1]=T[i+1];if(!(s1>s0&&b0>a0&&b1>a1))throw new Error(`${st.name}: the track's cut ${i} is out of order`);out.push([toXZ(st,s0,a0),toXZ(st,s1,a1),toXZ(st,s1,b1),toXZ(st,s0,b0)]);}
  return out;
 }
 // The wrongly paved ground beside the paving's true edge, as quads that share their ends
@@ -71,7 +79,7 @@ export function paintStreet(st,get,set,keys){
  const done={track:0,road:0},isRoad=(y,r)=>y>=.0675&&y<=.0755&&!(y>.0705&&y<.0712)&&r<.35,isSlab=y=>y>=SLABS[0]&&y<=SLABS[1];
  for(const k of keys){let a=get(k);if(!a)continue;let changed=false;
   const run=(shape,pick,what)=>{const r=paintConvex(a,shape,pick);if(r.painted){a=r.array;changed=true;done[what]+=r.m2;}};
-  for(const q of roadQuads(st))run(q,(t,i)=>isSlab(t[i+1])?ROAD:null,'road'); // first: what the track crosses is carriageway by then
+  for(const q of roadQuads(st))run(q,(t,i)=>isSlab(t[i+1])||st.road.raised&&t[i+1]>=RAISED[0]&&t[i+1]<=RAISED[1]?ROAD:null,'road'); // first: what the track crosses is carriageway by then
   trackQuads(st).forEach((q,j)=>{const mouth=st.mouth&&st.track[j][0]>=st.mouth[0]-1e-9&&st.track[j+1][0]<=st.mouth[1]+1e-9;run(q,(t,i)=>isRoad(t[i+1],t[i+3])||mouth&&isSlab(t[i+1])?TRACK:null,'track');});
   if(changed)set(k,a);}
  return done;

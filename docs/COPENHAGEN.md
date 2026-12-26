@@ -2017,9 +2017,29 @@ change. `laidKerbs` (src/kerb-join.js) lays kerb-edges.json's rows in place of t
 beside it, 125 km a lane only (Meldahlsgade's pavements, most sett streets, islands' other sides), 121 km a surveyed
 row only (car parks, yards). 1.5 breaks a kilometre, 0.85 of them the lowered kerbs at lane crossings (gtc-tools
 kerbgaps.mjs). The file is 2.3 MB. kerb-level.json and kerb-joins.json are still fetched and are what is laid if
-kerb-edges.json is missing. Known: where the ground has a cycle track as asphalt (Frederiksborggade by the covered
-walk) there is no kerb between roadway and track now, and where the ground's edge is ragged (the station square's
-side of Nørre Voldgade) the kerb follows the rags: both want the ground set right, not the kerb.
+kerb-edges.json is missing.
+
+Two rules added on 26 Dec, later the same day (32,046 rows, 1,237.9 km):
+
+- **An edge on a triangle a few millimetres high** (`EDGE.thin`, 6 cm). Frederiksborggade by the covered walk had no
+  kerb between its roadway and its cycle track ("kerb is not continuous in norreport"). It was taken for a track
+  drawn as asphalt; the ground has the track. The roadway's 60 m edge there is the base of a triangle 4 mm high (a
+  corner of the outline lies almost on the line and beyond it), so the triangle's middle lies on the track's side of
+  its own edge: step 1 looked 2 cm "into" the triangle, found track, and did not read the edge. For such a triangle
+  the surface's side is the one it shows on. 987 more edge pieces, 2.5 km more kerb, all of it on long straight edges
+  (76 m by the Nordhavn basin, 68 m on Rantzausgade, 45 m by the covered walk).
+- **A small ring with a car lane through it** (`EDGE.through`, 25 m2) gets no kerb: nothing a car drives over is
+  kerbed all round. One ring in the city. The pale scrap in the sett lane over Israels Plads that the robot's helper
+  reported is not one: its ring is open and the lane passes 1.4 m beside it, as beside a small refuge.
+
+- **A hook at a row's end** (`EDGE.hook`, 110 degrees; `tidyRows`): a last piece under 0.8 m that turns back on its
+  row. The probe 30 cm beside an edge reaches over the far side of an acute corner and reads half a metre of kerb
+  along the wrong edge; strung onto the row's end, it left the row pointing back the way it came, and the row that
+  goes on from the corner was not joined to it (the robot's "hooked stubs" and "short spurs turned back"). The hook
+  goes and the ends are joined again: 1,322 hooks, 526 fewer rows (31,518 rows, 1,237.6 km).
+
+Known: where the ground's edge is ragged the kerb follows the rags (a jog at a ground sliver by Torvehallerne,
+(-432,-478); a wavy edge beside a cycle track at (356,1643)): those want the ground set right, not the kerb.
 
 ### Kerbstones only where the ground changes (scripts/kerb-level.mjs)
 
@@ -2136,6 +2156,21 @@ the lines of the edges beside the street are taken from it (the whole city's lin
 the ground changed after 23 Dec: 420 edges, 101 of them by a metre or more; not taken yet, they want looking at).
 Tests: tests/street-survey.test.mjs.
 
+**The square's corner at Nørregade's mouth** (second entry of `STREETS`, 26 Dec 2026; "street looks bad there", Daniel
+at the junction of Nørre Voldgade and Nørregade). The city's ground had a tongue of paving at the square's corner, 5 m
+out into the junction and back along Nørregade to a point, with a notch of asphalt beside it; the kerb followed it,
+and a signal post stood in the notch. On the photograph (50 px to the metre round (-327.5,-315)) the kerb is a thin
+line that runs straight north from the end of Nørregade's stop line, 0.3 m east of the lanes' white edge line, and
+turns into the square's north-west edge in an arc; people stand and cross west of it. `road` turns the 41 m2 of slab
+paving west of that line to carriageway (the arc is left as a corner: 3 m2 more paving than the photograph shows). An
+entry needs no `track`; `raised` turns the raised pavement (8.5 cm in the tiles) as well as the slabs. Afterwards:
+station-structures.mjs (the square's outline and its pale lines), kerb-pads, kerb-level, kerb-edges, signal-posts
+(the post that stood in the notch stands on the square's paving beside the stop now).
+
+The square's pale lines stop where the paving does, to a quarter of a metre (station-structures.mjs `onPaving`): the
+square is known in cells of a metre, and a line laid by the cells ran up to half a metre out over the kerb onto the
+asphalt. 233 lines, 4,885 m (235 and 4,939 m before).
+
 ### Riders and the player's standing car (src/copenhagen/city-cyclists.js)
 
 A rider waits behind the player's car while it moves. Once the car has stood three seconds (`PASS.wait`) the riders go
@@ -2160,6 +2195,18 @@ moment its bay was free, in front of the camera ("a bus spawned out of thin air 
 Both ask the view test with a bus's reach now (9 m: with a car's 4 m a bus's end stood in the picture as it
 appeared); main.js `trafficInView(a,r)` takes the reach. At the start of a game the bays are filled wherever the
 camera looks. Test: tests/buses.test.mjs.
+
+### Fronts that are no shops: a gate, a house door (src/copenhagen/shops.js kinds `gate`, `door`)
+
+Between the shops of a street stand gates and house doors; left out, the house's wall is blank there ("in norreport
+avoid blank bases", Daniel, 25 Dec 2026, about a wall that in reality is a gate and a stone house with a door). They
+are entries of scripts/shops.mjs `SHOPS` like a shop (house, two points, what is there in reality, where it was seen)
+with `kind:'gate'` or `'door'` and, where the house shows it, `plate`: its number. A gate is the opening over the whole
+front, dark behind upright steel bars between two posts under a lintel. A door is a timber door of two leaves in a
+stone frame with a pane over it, in the front's middle. No band, no name, nothing outside, and no way in for the
+walkers. The house's guessed ground storey leaves the stretch alone as at a shop. Four so far, all on Nørreport's
+south-east side: the gates of no. 80, no. 92 and no. 96, the door of no. 76. A front takes 3 m of one wall
+(`WALL.front`), so a house door between two shops with less room than that is not set (no. 92's, no. 94's).
 
 ### Houses in the wall colour they were seen in (house-colours.json, src/main-parts.js `seenColours`)
 

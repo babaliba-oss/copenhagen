@@ -266,8 +266,12 @@ const pts=cells.flatMap(m=>{const i=m%W,j=(m-i)/W;return [xz(s0+i*C,t0+j*C),xz(s
  const beds=(sv.beds||[]).map(b=>{const h=hull(b),n=h.length,round=[];for(let i=0;i<n;i++){const a=h[i],c=h[(i+1)%n];round.push([a[0]*.78+c[0]*.22,a[1]*.78+c[1]*.22],[a[0]*.22+c[0]*.78,a[1]*.22+c[1]*.78]);}return {ring:hull(round).map(q=>[+q[0].toFixed(2),+q[1].toFixed(2)])};});
  const inBed=(x,z)=>beds.some(b=>inside(b.ring,x,z)),holes=wells.map(w=>wellRing(w,.3)),inWell=(x,z)=>holes.some(h=>inside(h,x,z));
  // the pale lines: one family along the axis every lineA, one turned turnB from it every lineB; laid where the plaza's paving is, not across a bed
- const lines=[],lay=(ox,oz,dx,dz,from,to)=>{let run=null;const step=.5,flush=()=>{if(run&&run[1]-run[0]>=PLAZA.least)lines.push([ox+dx*run[0],oz+dz*run[0],ox+dx*run[1],oz+dz*run[1]].map(v=>+v.toFixed(2)));run=null;};
-  for(let d=from;d<=to;d+=step){const x=ox+dx*(d+step/2),z=oz+dz*(d+step/2);if(isIn(x,z)&&!inBed(x,z)&&!inWell(x,z)){if(run)run[1]=d+step;else run=[d,d+step];}else flush();}flush();};
+ // A line stops where the paving does, to a quarter of a metre: the plaza is known in cells of PLAZA.cell, and a line laid by the cells ran up to
+ // half a metre out over the kerb onto the asphalt (the square's corner at Nørregade's mouth, 26 Dec 2026). Ground the map leaves out counts (it is paved).
+ const turned=new Uint8Array(W*H);for(const o of orphans)for(const m of o.cells)turned[m]=1; // asphalt no lane reaches is paving once the plaza is painted: a line runs over it on the first run as on the second
+ const onPaving=(x,z)=>{const g=at(x,z);if(!g||g[0]==='paving')return true;const k=cell(x,z);return k>=0&&turned[k]===1;};
+ const lines=[],lay=(ox,oz,dx,dz,from,to)=>{let run=null;const step=.25,flush=()=>{if(run&&run[1]-run[0]>=PLAZA.least)lines.push([ox+dx*run[0],oz+dz*run[0],ox+dx*run[1],oz+dz*run[1]].map(v=>+v.toFixed(2)));run=null;};
+  for(let d=from;d<=to;d+=step){const x=ox+dx*(d+step/2),z=oz+dz*(d+step/2);if(isIn(x,z)&&!inBed(x,z)&&!inWell(x,z)&&onPaving(x,z)){if(run)run[1]=d+step;else run=[d,d+step];}else flush();}flush();};
  for(let tv=Math.ceil(t0/PLAZA.lineA)*PLAZA.lineA;tv<=t1;tv+=PLAZA.lineA){const o=xz(0,tv+.5);lay(o[0],o[1],ux,uz,s0,s1);}
  {const a=PLAZA.turnB*Math.PI/180,dx=ux*Math.cos(a)-uz*Math.sin(a),dz=ux*Math.sin(a)+uz*Math.cos(a),gap=PLAZA.lineB/Math.sin(a),reach=(t1-t0)/Math.sin(a)+4;for(let sv2=s0-(t1-t0);sv2<=s1+(t1-t0);sv2+=gap){const o=xz(sv2,0);lay(o[0],o[1],dx,dz,-reach,reach);}}
  return {in:isIn,inBed,inWell,onStreet,streetCut:cut,corridor,beds,lines,orphans,noKerb,gaps,m2};

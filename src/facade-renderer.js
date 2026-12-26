@@ -155,7 +155,8 @@ function groundStorey(F,G,B,band,g,c){
  if(glassTop-base<1.2)return 0;
  const taken=shopSpans(F);
  for(const [a,b] of cutRuns(runs(F,band.y0+1.2,[F.s0,F.s1]),taken)){
-  const fits=s=>{const w=g.pitch-(g.type==='glass'?.12:.7);return F.rect(s-w/2,s+w/2,base-(g.type==='glass'?0:.2),glassTop);}; // the test each bay must pass below
+  const inRun=(s,w)=>!taken.length||s-w/2>=a-.02&&s+w/2<=b+.02; // beside a shop front a bay stays inside what the front leaves of the wall: in 0.9 m of brick between a gate and the house's end stood a window 1.3 m wide, a third of it behind the gate's bars (no. 92's carriage gate, Nørreport, 26 Dec 2026)
+  const fits=s=>{const w=g.pitch-(g.type==='glass'?.12:.7);return inRun(s,w)&&F.rect(s-w/2,s+w/2,base-(g.type==='glass'?0:.2),glassTop);}; // the test each bay must pass below
   if(taken.length&&g.type!=='solid'&&!bays(a,b,g.pitch,.4).some(fits))continue; // what a shop leaves of the run holds no bay: no sign band of the house's own over bare wall (a black board between two shops, Nørre Voldgade, 25 Dec 2026); nor where it holds bays and none of them is on the wall (14 m of black board over a blank wall beside BOBLE TE, a sign BOGHANDEL over bare brick beside FAD & GAFFEL, 26 Dec 2026)
   if(g.type!=='solid'&&fascia)slab(F,B,(a+b)/2,top-fascia/2-.15,.02,b-a,fascia,.14,c.band);
   // A shop sign on the fascia: one per run, a name from the shared atlas.
@@ -166,7 +167,7 @@ function groundStorey(F,G,B,band,g,c){
   if(g.type==='solid')continue;
   for(const s of bays(a,b,g.pitch,.4)){
    const w=g.pitch-(g.type==='glass'?.12:.7),h=glassTop-base,y=base+h/2;
-   if(!F.rect(s-w/2,s+w/2,base-(g.type==='glass'?0:.2),glassTop))continue; // the whole shop front on wall: the run is tested at one height, and a bay wider than a short run (or one at a stepped corner) hung past the wall's end
+   if(!inRun(s,w)||!F.rect(s-w/2,s+w/2,base-(g.type==='glass'?0:.2),glassTop))continue; // the whole shop front on wall: the run is tested at one height, and a bay wider than a short run (or one at a stepped corner) hung past the wall's end
    pane(F,G,s,y,w,h,c.shop,g.type==='arcade',shopTone);display(F,G,s,base,w,g.type==='arcade'?h-w/2:h,y); // an arched window: under the arch's spring
    if(g.type!=='arcade'&&w>1.4)slab(F,B,s,base+h*.62,.03,w,.06,.06,c.groundFrame); // transom bar
    for(const dx of [-w/2,w/2])slab(F,B,s+dx,y-(g.type==='arcade'?w/4:0),.03,.12,h-(g.type==='arcade'?w/2:0),.09,c.groundFrame);

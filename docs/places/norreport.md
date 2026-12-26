@@ -63,8 +63,8 @@ the opening's long sides steel bars or a low wall as surveyed.
 |---|---|---|
 | Under roofs 3 and 4 | 7-Eleven kiosks | DØGNEREN, teal and yellow |
 | The Fiolstræde corner | the coffee tower | TÅRNBAREN |
-| Nørre Voldgade 76, south-east side | a grey rusticated stone house: a round-arched timber door, small-paned arched windows, no shop (street view of Sep 2024) | The house's plain wall. A green supermarket stood here for one ship (ship 182): Daniel pointed at this wall, and the shop he meant is the next one but one |
-| Nørre Voldgade 80, south-east side | a steel-barred gate with the number over it, then a bubble tea shop: a teal sign, menu boards, folding tables | BOBLE TE: a counter seen through the window, two small tables. The gate is not built |
+| Nørre Voldgade 76, south-east side | a grey rusticated stone house: a round-arched timber door, small-paned arched windows, no shop (street view of Sep 2024) | The door of no. 76 in a stone frame with its number (the arched windows and the rustication are not drawn: the wall is plain round it). A green supermarket stood here for one ship (ship 182): Daniel pointed at this wall, and the shop he meant is the next one but one |
+| Nørre Voldgade 80, south-east side | a steel-barred gate with the number over it, then a bubble tea shop: a teal sign, menu boards, folding tables | BOBLE TE: a counter seen through the window, two small tables. The gate beside it: steel bars, "80" over it |
 | the same house, north-east of the tea shop | a discount supermarket with a green front: a green sign on a bracket, green panels by the door, fruit stands along the front under an awning, open 7 to 22; dentists upstairs ("theres a supermarket there in reality, please add. Green like 365 discount", Daniel, 26 Dec 2026) | ALLE DAGE (HVERDAG with an orange band until 26 Dec): a green band with white letters, shelves seen inside, stands of fruit under a pale awning, customers at them and someone working there |
 | The next house north-east | a burger chain, its sign on a bracket | BØFHUSET: a counter and tables seen inside, tables outside with guests, a sign on a bracket |
 | Frederiksborggade 11, the red-brick corner house | a computer and phone shop: a tall shop window, a door with steps | SKÆRM & LYD: tables of devices seen inside |
@@ -72,8 +72,8 @@ the opening's long sides steel bars or a low wall as surveyed.
 | Frederiksborggade 9 | a juice bar with a pink patterned front | SAFT & KRAFT: pink band, a counter seen inside, a bench outside |
 | The corner house across Frederiksborggade | a café, a pale awning over each arched window | VOLDENS KAFFE: an awning over each bay, tables outside with guests |
 | the same house on Nørre Voldgade | the café's other front: green awnings, wicker chairs at small tables, a poster of its party rooms in one window. Cream sandstone | VOLDENS KAFFE's second front, 14.3 m; the house in cream |
-| Nørre Voldgade 92, a red-brick house with white window frames and a balcony, 35 m of front; from south-west | a carriage gate with an iron grille; a restaurant with a front of dark marble and red script letters (patterned film in its windows in Sep 2024); a pizza and kebab bar (red and green signs, an open counter, a board on the pavement); a money exchange (a long yellow fascia); a jeweller (a dark red awning, show windows); the house door under a carved stone; a family bakery (a white sign, bread in the window, planters and café chairs) | FAD & GAFFEL (tables inside and out), SPYD & DEJ (a counter, two tables), MØNT & SEDDEL (yellow band), GULD & STEN (dark red band), BRØD & KAGE (pale band, awning, tables). The house in red brick. Not built: the gate, the house door |
-| Nørre Voldgade 94-96, a pale grey office house with a dark band over the ground floor, 25 m | a discount supermarket (yellow letters on the dark band, "7-23" on the glass, fruit stands under green awnings, wide windows with leaf pictures); a narrow passport photo shop (an open door, an upright sign); the house door; a steel-barred gate | KURVEN (the chain's second shop: dark band, yellow letters, fruit stands under green awnings) and KLIK FOTO (3 m, the least a front takes). The house in pale grey. Not built: the door, the gate |
+| Nørre Voldgade 92, a red-brick house with white window frames and a balcony, 35 m of front; from south-west | a carriage gate with an iron grille; a restaurant with a front of dark marble and red script letters (patterned film in its windows in Sep 2024); a pizza and kebab bar (red and green signs, an open counter, a board on the pavement); a money exchange (a long yellow fascia); a jeweller (a dark red awning, show windows); the house door under a carved stone; a family bakery (a white sign, bread in the window, planters and café chairs) | FAD & GAFFEL (tables inside and out), SPYD & DEJ (a counter, two tables), MØNT & SEDDEL (yellow band), GULD & STEN (dark red band), BRØD & KAGE (pale band, awning, tables). The house in red brick. The carriage gate as a barred gate (no arch). Not built: the house door (1.6 m between two shops; a front takes 3 m) |
+| Nørre Voldgade 94-96, a pale grey office house with a dark band over the ground floor, 25 m | a discount supermarket (yellow letters on the dark band, "7-23" on the glass, fruit stands under green awnings, wide windows with leaf pictures); a narrow passport photo shop (an open door, an upright sign); the house door; a steel-barred gate | KURVEN (the chain's second shop: dark band, yellow letters, fruit stands under green awnings) and KLIK FOTO (3 m, the least a front takes). The house in pale grey. The gate of no. 96 with its number. Not built: the two house doors |
 | Nørre Voldgade 102, a pale yellow house with ochre window surrounds | a café and cocktail bar: a dark awning with pale letters along the whole front, some thirty bistro chairs at round tables, planter boxes | VOLDBAREN: dark awnings, tables outside with guests. The house in pale yellow |
 | Nørre Voldgade 104, pale grey | an empty shop, "to let" in two windows | No shop. The house in pale grey |
 | Nørre Voldgade 106, across a side street | an office house, posters about office space in its windows | No shop |
@@ -173,6 +173,15 @@ game's ground, kerb rows and mapped outlines drawn over it; scripts/street-surve
 - Not changed: on the photograph the layover's floor and the track are paler than the roadway (concrete, by the look
   of it); in the game both are asphalt, the track a shade lighter as every track is.
 
+**The square's corner at Nørregade's mouth, read on 26 Dec 2026** (the same orthophoto, 50 px to the metre round
+(-327.5,-315); "street looks bad there", Daniel): Nørregade comes into Nørre Voldgade between the south-west roof and
+the second roof, three lanes wide, its stop line slanting from about (-332.6,-306) to (-328.3,-310.5). From the stop
+line's east end a thin kerb line runs straight north along x -327.3 to z -316.5 and turns north-east in an arc to
+(-324.9,-319.7), where the second roof's shadow takes over. West of it people stand and cross: it is the junction. The
+game's ground had a tongue of paving there, out to (-332.6,-314.4) and back to a point at (-330,-308.5), with a notch
+of asphalt beside it. Built: the tongue is carriageway (41 m2), the square's edge one line from its north-west side
+down to Nørregade's kerb; the arc is a corner in the game.
+
 **Nørre Voldgade south-west of the station** (street view of Apr 2026): yellow city buses stand resting in the middle
 of the street, two or three in a row; on the south-east side a narrow pavement, then a cycle track painted green at
 the junction; a convenience kiosk in the corner house and a tall red-brick house beside it.
@@ -180,9 +189,9 @@ the junction; a convenience kiosk in the corner house and a tall red-brick house
 ## Not done, or not checked
 
 
-- The south-east side's gates and doors: the steel-barred gates of no. 80 and no. 96, the carriage gate and the house
-  door of no. 92, the doors of no. 94 and no. 96; no. 76's front of rusticated stone with its arched door (a plain
-  wall in the game); the empty shop in no. 104. The shop kinds are the game's eight: the restaurant is drawn as a
+- On the south-east side: the house doors of no. 92, no. 94 and no. 96 (no room for a front between the shops);
+  no. 76's rusticated stone and arched windows (its door is there, the wall round it plain); the arch of no. 92's
+  carriage gate; the empty shop in no. 104. The shop kinds are the game's eight: the restaurant is drawn as a
   burger bar's room, the exchange, the jeweller and the photo shop as a shop with tables of things.
 - The south-west block (no. 76, no. 80, the burger house and the red-brick corner house) is one part of the city
   model and has one wall colour; its houses cannot be painted one by one yet.

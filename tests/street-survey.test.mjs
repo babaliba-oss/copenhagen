@@ -16,13 +16,27 @@ test('a surveyed street: its track is cut across in rising order, its bicycles l
  assert.deepEqual(TRACK,PLAZA.track,'a cycle track is one height and colour everywhere');assert.deepEqual(SLABS,PAVED);assert.ok(ROAD[0]>TRACK[0]&&ROAD[0]>SLABS[1],'carriageway is drawn over what lies under it');
  for(const s of STREETS){
   assert.ok(Math.abs(Math.hypot(...s.along)-1)<.01,'the street\'s direction is a unit');
-  const q=trackQuads(s);assert.equal(q.length,s.track.length-1);
+  const q=trackQuads(s);assert.equal(q.length,s.track?s.track.length-1:0);assert.ok(s.track||s.road,'a street has a track or a road edge to set right');
   for(let i=0;i+1<q.length;i++){assert.deepEqual(q[i][1],q[i+1][0],'pieces share their ends: no gap, no overlap');assert.deepEqual(q[i][2],q[i+1][3]);}
-  for(const [at,a,b] of s.track)assert.ok(b-a>=1.9&&b-a<=5,`the track is ${(b-a).toFixed(2)} m wide at s ${at}`);
-  for(const [at,t] of s.marks){const [x,z,yaw]=onTrack(s,at,t),ride=[-Math.sin(yaw),-Math.cos(yaw)],l=Math.hypot(...s.along);assert.ok((ride[0]*s.along[0]+ride[1]*s.along[1])/l>.95,'read by those riding along the street, on its right side');assert.deepEqual([x,z],toXZ(s,at,t));}
-  assert.throws(()=>onTrack(s,s.marks[0][0],s.marks[0][1]+4),/no track under/);
-  assert.ok(roadQuads(s).length===s.road.edge.length-1);}
+  for(const [at,a,b] of s.track||[])assert.ok(b-a>=1.9&&b-a<=5,`the track is ${(b-a).toFixed(2)} m wide at s ${at}`);
+  for(const [at,t] of s.marks||[]){const [x,z,yaw]=onTrack(s,at,t),ride=[-Math.sin(yaw),-Math.cos(yaw)],l=Math.hypot(...s.along);assert.ok((ride[0]*s.along[0]+ride[1]*s.along[1])/l>.95,'read by those riding along the street, on its right side');assert.deepEqual([x,z],toXZ(s,at,t));}
+  if(s.marks)assert.throws(()=>onTrack(s,s.marks[0][0],s.marks[0][1]+4),/no track under/);
+  assert.ok(roadQuads(s).length===(s.road?s.road.edge.length-1:0));}
  assert.throws(()=>trackQuads({name:'x',at:[0,0],along:[1,0],track:[[0,0,2],[0,0,2]]}),/out of order/);
+});
+
+test('the square\'s corner at Nørregade\'s mouth: carriageway west of the kerb line on the photograph, one kerb round the corner, the signal post on the paving',()=>{
+ const c=STREETS.find(s=>/Nørregade/.test(s.name)),at=groundReader(load).at,kind=(s,t)=>{const g=at(...toXZ(c,s,t));return g?g[0]:null;};assert.ok(c&&!c.track&&c.road.raised);
+ // "street looks bad there" (Daniel, 26 Dec 2026): the tongue of paving out into the junction is carriageway, the square east of the line is paving
+ for(const [s,t] of [[0,-1],[2,-2],[5,-1],[5,-4],[8,-3],[10,-1.5],[11,-.6]])assert.equal(kind(s,t),'road',`s ${s}, t ${t}`);
+ for(const [s,t] of [[2.2,.6],[3,.6],[6,.6],[9,.6],[11,.8],[6,4]])assert.equal(kind(s,t),'paving',`s ${s}, t ${t}`); // south of s 1.5 the square's edge is Nørregade's own kerb, which leaves the line to the south-east
+ assert.equal(at(-332,-314.6)?.[0],'road','the tongue\'s tip');assert.equal(at(-329.5,-309.5)?.[0],'road','its point along Nørregade');
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ const near=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;};
+ const one=rows.filter(r=>near(r,...toXZ(c,5,0),.3));assert.equal(one.length,1);assert.ok(near(one[0],-322.3,-303.9,.5)&&near(one[0],-321.4,-326.8,.5),'the same row comes up Nørregade\'s kerb, turns the corner and runs on along the square\'s north-west side');
+ assert.ok(!rows.some(r=>near(r,-331,-311.5,1.5)||near(r,-332.5,-314.5,1)),'no kerb left where the tongue was');
+ const posts=JSON.parse(fs.readFileSync(`${root}/signal-posts.json`,'utf8')).posts.filter(p=>Math.hypot(p[0]+329,p[1]+314)<12);assert.ok(posts.length>=1);for(const p of posts)assert.equal(at(p[0],p[1])?.[0],'paving',`the post at ${p[0]},${p[1]} stands on paving`);
+ const lines=JSON.parse(fs.readFileSync(`${root}/stations.json`,'utf8')).lines;for(const l of lines){const len=Math.hypot(l[2]-l[0],l[3]-l[1]);for(let d=.3;d<=len-.3;d+=.25){const x=l[0]+(l[2]-l[0])*d/len,z=l[1]+(l[3]-l[1])*d/len;if(Math.hypot(x+330,z+314)<6)assert.notEqual(at(x,z)?.[0],'road',`no pale line of the square on the junction's asphalt (${x.toFixed(1)},${z.toFixed(1)}; a line's end may stand a hand's breadth over the kerb)`);}}
 });
 
 test('Nørre Voldgade by the bus layover: the cycle track runs in front of the bays, the island is no wider than on the photograph',()=>{
