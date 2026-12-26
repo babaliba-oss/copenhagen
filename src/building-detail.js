@@ -11,7 +11,7 @@ import {isPalaceRestaurantFront,createPalaceRestaurantFront} from './palace-rest
 import {isMarketHallSide,createMarketHallSides} from './market-hall-sides.js';
 import {corridorBuilding,corridorFront,createCorridorFacade,hexRGB} from './aleksanterinkatu-facades.js';
 import {createFacade,facadeMaterials} from './facade-renderer.js';
-import {creasedShellNormals} from './shell-colors.js';
+import {creasedShellNormals,leanWall,partFoot} from './shell-colors.js';
 
  // Photo-assisted interpretation, not surveyed LOD3. Measured shells retain their
 // photographic materials; physical reveals supplement them, never erase them.
@@ -53,12 +53,12 @@ export function analyseBuilding(array,part,pixels){
  // outward by the sign of the part's volume, or windows end up inside the wall and roofs read as walls.
  let cx=0,cy=0,cz=0;const nv=part.count||1;for(let i=part.start;i<part.start+part.count;i++){cx+=array[i*5];cy+=array[i*5+1];cz+=array[i*5+2];}cx/=nv;cy/=nv;cz/=nv;
  let vol=0;for(let i=part.start;i<part.start+part.count;i+=3){const o=i*5,ax=array[o]-cx,ay=array[o+1]-cy,az=array[o+2]-cz,bx=array[o+5]-cx,by=array[o+6]-cy,bz=array[o+7]-cz,qx=array[o+10]-cx,qy=array[o+11]-cy,qz=array[o+12]-cz;vol+=ax*(by*qz-bz*qy)-ay*(bx*qz-bz*qx)+az*(bx*qy-by*qx);}
- const flip=vol<0?-1:1;
+ const flip=vol<0?-1:1,foot=part.leanWalls?partFoot(array,part):null; // leanWalls: a house seen to have walls that lean back (shell-colors.js leanWall)
  for(let i=part.start;i<part.start+part.count;i+=3){
   const v=[0,1,2].map(j=>Array.from(array.slice((i+j)*5,(i+j)*5+5))),a=new THREE.Vector3(...v[0]),b=new THREE.Vector3(...v[1]),c=new THREE.Vector3(...v[2]),n=b.clone().sub(a).cross(c.clone().sub(a)).multiplyScalar(flip);
   const area=n.length()/2;if(area<.005)continue;n.normalize();
   const triangle={v,n,area,samples:[sample(pixels,(v[0][3]+v[1][3]+v[2][3])/3,(v[0][4]+v[1][4]+v[2][4])/3)]};triangle.tint=part.recolour?.get((i-part.start)/3);triangles.push(triangle);
-  if(Math.abs(n.y)>.12){roof.push(triangle);continue;}
+  if(Math.abs(n.y)>.12){if(foot!==null&&leanWall(n.y,Math.min(a.y,b.y,c.y),Math.max(a.y,b.y,c.y),foot))triangle.lean=true;roof.push(triangle);continue;}
   const d=n.x*a.x+n.z*a.z,key=`${Math.round(n.x*40)},${Math.round(n.z*40)},${Math.round(d*5)}${triangle.tint?'|'+triangle.tint.join(','):''}`;
   if(!faces.has(key))faces.set(key,{tint:triangle.tint,normal:n,triangles:[],samples:[],s0:Infinity,s1:-Infinity,y0:Infinity,y1:-Infinity,windows:[]});
   const face=faces.get(key);face.triangles.push(triangle);face.samples.push(...triangle.samples);
@@ -161,7 +161,7 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
   for(const t of f.triangles)for(let i=0;i<3;i++){const a=t.local[i],b=t.local[(i+1)%3];if(Math.abs(a[1]-b[1])>.03||Math.abs(a[0]-b[0])<1)continue;const key=[a[0],b[0]].sort((a,b)=>a-b).map(x=>x.toFixed(2)).join(':')+':'+a[1].toFixed(2);if(edges.has(key))edges.delete(key);else edges.set(key,[a,b]);}
   for(const [a,b] of edges.values())if(a[1]>f.y0+3&&!front&&!described){box(f,(a[0]+b[0])/2,a[1]-.10,Math.abs(a[0]-b[0]),.20,.28,.08,trim);}
  }
- for(const t of analysis.roof)triangles([t],!pixels&&!described&&!corridor&&!clean&&part.roofColor?(t.n.y>.25?part.roofColor:part.color):described?hexRGB(Math.abs(t.n.y)>.25?described.roof:described.wall):corridor?(t.n.y>.25?hexRGB(corridor.roof):hexRGB(corridor.wall)):clean?(t.n.y>.25?clean.roofRGB:clean.wallRGB):part.ratu===405?(t.n.y>.25?[.35,.34,.30]:[.64,.63,.59]):part.ratu===324?(t.n.y>.25?[.28,.39,.35]:[.65,.55,.47]):part.ratu===23?(t.n.y>.12&&t.v.every(v=>v[1]>6)?[.29,.34,.33]:[.83,.8,.71]):provisional&&t.n.y>.12?[.30,.34,.35]:colour(t.samples,false),roofs,roofColours);
+ for(const t of analysis.roof)triangles([t],!pixels&&!described&&!corridor&&!clean&&part.roofColor?(t.n.y>.25&&!t.lean?part.roofColor:part.color):described?hexRGB(Math.abs(t.n.y)>.25&&!t.lean?described.roof:described.wall):corridor?(t.n.y>.25?hexRGB(corridor.roof):hexRGB(corridor.wall)):clean?(t.n.y>.25?clean.roofRGB:clean.wallRGB):part.ratu===405?(t.n.y>.25?[.35,.34,.30]:[.64,.63,.59]):part.ratu===324?(t.n.y>.25?[.28,.39,.35]:[.65,.55,.47]):part.ratu===23?(t.n.y>.12&&t.v.every(v=>v[1]>6)?[.29,.34,.33]:[.83,.8,.71]):provisional&&t.n.y>.12?[.30,.34,.35]:colour(t.samples,false),roofs,roofColours);
  // Mesh-space roof seams accent the genuine pitches and ridgelines.
  const edgeMap=new Map();
  for(const t of analysis.roof)for(let i=0;i<3;i++){const a=t.v[i].slice(0,3),b=t.v[(i+1)%3].slice(0,3),key=[a.map(v=>v.toFixed(2)).join(','),b.map(v=>v.toFixed(2)).join(',')].sort().join('|');const prev=edgeMap.get(key);if(prev){if(Math.abs(prev.normal.dot(t.n))<.92)prev.ridge=true;}else edgeMap.set(key,{a,b,normal:t.n,ridge:false});}
@@ -178,7 +178,7 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
  const dormerWalls=[],dormerRoofs=[],dormerGlass=[],dormerFrames=[];
  if(!texture&&part.roofColor&&part.height>8&&part.height<32&&!part.modern&&!(part.year>1935)&&!earthwork){
   const planes=new Map();
-  for(const t of analysis.roof){if(t.n.y<.4||t.n.y>.9)continue;const hx=t.n.x,hz=t.n.z,hl=Math.hypot(hx,hz);if(hl<.2)continue;const v0=t.v[0],d=t.n.x*v0[0]+t.n.y*v0[1]+t.n.z*v0[2];
+  for(const t of analysis.roof){if(t.lean||t.n.y<.4||t.n.y>.9)continue;const hx=t.n.x,hz=t.n.z,hl=Math.hypot(hx,hz);if(hl<.2)continue;const v0=t.v[0],d=t.n.x*v0[0]+t.n.y*v0[1]+t.n.z*v0[2];
    const key=`${Math.round(Math.atan2(hx,hz)*20)}:${Math.round(t.n.y*20)}:${Math.round(d)}`;if(!planes.has(key))planes.set(key,{n:t.n,h:[hx/hl,hz/hl],tris:[]});planes.get(key).tris.push(t);}
   let count=0;
   for(const pl of planes.values()){

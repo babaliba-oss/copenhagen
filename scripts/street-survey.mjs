@@ -104,6 +104,14 @@ export const STREETS=[{
  // row followed it in. A street view of Linnésgade (Jul 2018) has the pavement's edge straight. The triangle is paving.
  name:'Linnésgade\'s pavement corner at Frederiksborggade',at:[-395.2,-356],along:[.351,-.936],stone:true,
  paved:[[[-.4,0],[3.8,0],[3.1,3.3],[2.4,3.3]]],
+},{
+ // Refshalevej at number 14, by Christiania (one of six bare paving edges looked at from above, 26 Dec 2026). The
+ // pavement's edge jogs 3.5 m here, and at the jog a notch of asphalt 3 m wide and 2.5 m deep was cut into the paving
+ // behind a spike of paving, kerbed on one side only. In a street view (Apr 2026) a gravel drive to Christiania's
+ // houses leaves the road here; the game has no drive there and the notch led nowhere. It is paving: the edge steps
+ // square and the kerb goes round the step. Frame: s east, t south.
+ name:'Refshalevej at number 14: the notch in the pavement',at:[2005,343],along:[1,0],
+ paved:[[[-2,-1.4],[2.2,-1.4],[2.2,1.8],[1,1.8]]],
 }];
 
 const frame=st=>{const l=Math.hypot(...st.along),ux=st.along[0]/l,uz=st.along[1]/l;return {ux,uz,nx:-uz,nz:ux};};

@@ -35,17 +35,27 @@ export function ensurePartColours(part,era=null){
  part.color=hex(MODERN_WALLS[h%MODERN_WALLS.length]);part.roofColor=hex(MODERN_ROOFS[(h>>>8)%MODERN_ROOFS.length]);part.modern=true;return part;
 }
 
+// A wall that leans back is not a roof. The split by slope (a face tilted more than 20 degrees off upright: roof) painted
+// the board-clad fronts of the stage school and the film school on Kanonbådsvej in their roofs' near-black: flat dark faces
+// of 150 m² along the pavement (the robot helper's pictures, 26 Dec 2026; street views, Apr 2026: boards on walls that lean
+// back from the ground). On a house seen to have such walls (house-colours.json `lean`, part.leanWalls) a face up to
+// LEAN.slope that rises LEAN.rise metres or more and starts within LEAN.foot of the part's lowest point is a wall. Not for
+// every house: the same test takes the low roofs over a yard for walls (the yard at -48,-202, looked at).
+export const LEAN={slope:.55,rise:3,foot:2.5};
+export const leanWall=(ny,y0,y1,lo)=>Math.abs(ny)<=LEAN.slope&&y1-y0>=LEAN.rise&&y0<=lo+LEAN.foot;
+export function partFoot(array,part){let lo=Infinity;for(let v=part.start;v<part.start+part.count;v++){const y=array[v*5+1];if(y<lo)lo=y;}return lo;}
 // array: tile Float32Array (stride 5); parts: the parts covering vertices [start, end).
 export function shellColourAttribute(array,parts,start,end){
  const n=end-start,out=new Float32Array(n*3);
  for(const p of parts){
   const a=Math.max(start,p.start),b=Math.min(end,p.start+p.count);if(b<=a)continue;
-  const {wall,roof}=partColours(p);
+  const {wall,roof}=partColours(p),lo=p.leanWalls?partFoot(array,p):null;
   for(let v=a;v+2<b;v+=3){
    const i=v*5,ax=array[i],ay=array[i+1],az=array[i+2],bx=array[i+5],by=array[i+6],bz=array[i+7],cx=array[i+10],cy=array[i+11],cz=array[i+12];
    const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
-   const tint=Math.abs(ny/l)>.35?null:p.recolour?.get((v-p.start)/3); // block wall completing a named building (recolour.json)
-   const c=Math.abs(ny/l)>.35?roof:tint?linArr(tint):wall; // same split as the shader's wall grain and window grid (facade-grain.js): a slightly twisted wall quad stays one colour
+   const pitched=Math.abs(ny/l)>.35&&!(lo!==null&&leanWall(ny/l,Math.min(ay,by,cy),Math.max(ay,by,cy),lo)); // a leaning wall of a house seen to have them is no roof
+   const tint=pitched?null:p.recolour?.get((v-p.start)/3); // block wall completing a named building (recolour.json)
+   const c=pitched?roof:tint?linArr(tint):wall; // same split as the shader's wall grain and window grid (facade-grain.js): a slightly twisted wall quad stays one colour
    for(let k=0;k<3;k++)out.set(c,(v-start+k)*3);
   }
  }

@@ -1,5 +1,5 @@
 {
- "note": "Wall colours of houses that were looked at, by part id of buildings3d-index.json (src/main-parts.js seenColours). The city model's blocks got their colours from a palette by id; these are picked by eye for the brick, render or stone seen in a street view, never sampled from a photograph. Edit as text.",
+ "note": "Wall colours of houses that were looked at, by part id of buildings3d-index.json (src/main-parts.js seenColours). The city model's blocks got their colours from a palette by id; these are picked by eye for the brick, render or stone seen in a street view, never sampled from a photograph. `ground`: \"windows\": seen to have no shop on its ground floor. `lean`: true: seen to have walls that lean back from the ground (src/shell-colors.js leanWall), which the split by slope took for roofs. Edit as text.",
  "houses": {
   "kk-osm-way-47119800": {
    "wall": "#d8cdb4",
@@ -43,6 +43,37 @@
    "roof": "#4f5357",
    "ground": "windows",
    "what": "The Botanical Garden's gardener's house at the Øster Farimagsgade gate: a brown-red brick villa with a dark roof; a dwelling, no shop on its ground floor",
+   "seen": "street view, Apr 2026"
+  },
+  "kk-osm-way-28476594": {
+   "wall": "#2b2a29",
+   "ground": "windows",
+   "what": "The gunboat sheds on Kanonbådsvej, the row by number 12: black-tarred boards, white window frames, red tile roofs; no shops",
+   "seen": "street views, Apr 2026"
+  },
+  "kk-osm-way-28476579": {
+   "wall": "#2b2a29",
+   "roof": "#7a3626",
+   "ground": "windows",
+   "what": "The gunboat sheds on Kanonbådsvej, the row south of number 12: black-tarred boards, white window frames, red tile roofs; no shops",
+   "seen": "street views, Apr 2026"
+  },
+  "kk-osm-way-28476565": {
+   "wall": "#2b2a29",
+   "ground": "windows",
+   "what": "The gunboat sheds on Kanonbådsvej, the row at number 8: black-tarred boards, white window frames, red tile roofs; no shops",
+   "seen": "street view, Apr 2026"
+  },
+  "kk-osm-way-29416139": {
+   "wall": "#8a7f6c",
+   "lean": true,
+   "what": "The stage school (Den Danske Scenekunstskole) on Kanonbådsvej: weathered grey-brown boards on walls that lean back from the ground",
+   "seen": "street views, Apr 2026"
+  },
+  "kk-osm-way-104484751": {
+   "wall": "#8a7f6c",
+   "lean": true,
+   "what": "The film school's hall on Kanonbådsvej: the same weathered boards on a wall that leans back from the ground",
    "seen": "street view, Apr 2026"
   }
  }

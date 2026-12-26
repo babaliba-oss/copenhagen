@@ -1,7 +1,9 @@
 // Houses in the wall colour they were seen in (house-colours.json, src/main-parts.js seenColours).
-import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import zlib from 'node:zlib';
 import {seenColours} from '../src/main-parts.js';
 import {estimatedFacade} from '../src/facade-data.js';
+import {LEAN,leanWall,partFoot,shellColourAttribute} from '../src/shell-colors.js';
+import {analyseBuilding} from '../src/building-detail.js';
 const root='public/cities/copenhagen';
 
 test('a part named in the file takes the wall colour seen; the rest, a doubled copy and a bad colour stay',()=>{
@@ -33,4 +35,29 @@ test('a house seen to have no shop keeps windows on its ground floor',()=>{
  const plain={id:'x',color:[.5,.5,.5]};assert.equal(seenColours([plain],{houses:{x:{ground:'windows'}}}),1,'the ground floor alone counts');assert.equal(plain.noShops,true);
  const other={id:'y',color:[.5,.5,.5]};seenColours([other],{houses:{y:{wall:'#102030'}}});assert.equal(other.noShops,undefined);
  const main=fs.readFileSync('src/main.js','utf8'),a=main.indexOf('await prepareParts('),b=main.indexOf('estimateFacades(roofIndex');assert.ok(a>0&&b>a,'the colours and what was seen are set before the fronts are guessed');
+});
+
+// The stage school's board-clad front on Kanonbådsvej leans back 22 degrees from the ground. The split by slope painted it as roof: a flat
+// near-black face of 300 m² along the pavement (the robot helper's pictures of 26 Dec 2026; street views of Apr 2026).
+test('a house seen to have leaning walls: a steep face standing on its foot is wall, a roof of the same tilt higher up and other houses stay',()=>{
+ assert.ok(leanWall(.38,-2.8,4.3,-4.6)&&leanWall(-.5,0,3,0),'the school\'s face; either winding');assert.ok(!leanWall(.6,-2.8,4.3,-4.6),'too flat: a roof');assert.ok(!leanWall(.38,0,2.5,0),'too low a rise');assert.ok(!leanWall(.38,3,9,0),'starts above the foot: a roof on walls');assert.deepEqual(LEAN,{slope:.55,rise:3,foot:2.5});
+ // a leaning face from the foot up (two triangles), a roof of the same tilt from 6 m up, an upright wall
+ const tri=(...p)=>p.flatMap(([x,y,z])=>[x,y,z,0,0]),array=new Float32Array([...tri([0,0,0],[10,0,0],[10,6,2.5]),...tri([0,0,0],[10,6,2.5],[0,6,2.5]),...tri([0,6,2.5],[10,6,2.5],[10,12,5]),...tri([0,0,10],[10,0,10],[10,8,10])]);
+ const part=more=>({id:'a',bbox:[0,0,10,10],height:12,start:0,count:12,texture:null,color:[1,0,0],roofColor:[0,0,1],...more}),cols=p=>{const a=shellColourAttribute(array,[p],0,12);return [0,3,6,9].map(v=>a.getX(v)>.5?'wall':'roof');};
+ assert.equal(partFoot(array,part()),0);assert.deepEqual(cols(part()),['roof','roof','roof','wall'],'as before on any other house');assert.deepEqual(cols(part({leanWalls:true})),['wall','wall','roof','wall']);
+ const lean=p=>analyseBuilding(array,p,null).roof.map(t=>!!t.lean);assert.deepEqual(lean(part()),[false,false,false]);assert.deepEqual(lean(part({leanWalls:true})),[true,true,false],'the detailed house marks the same two');
+ const bd=fs.readFileSync('src/building-detail.js','utf8');assert.match(bd,/t\.n\.y>\.25&&!t\.lean\?part\.roofColor:part\.color/,'and paints them as wall');assert.match(bd,/Math\.abs\(t\.n\.y\)>\.25&&!t\.lean\?described\.roof:described\.wall/,'also where the front is a described one (every Copenhagen house)');assert.match(bd,/if\(t\.lean\|\|t\.n\.y<\.4\|\|t\.n\.y>\.9\)continue;/,'no dormers on them');
+});
+test('Kanonbådsvej: the two schools\' walls lean and are weathered boards, the gunboat sheds opposite are black under red roofs',()=>{
+ const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),parts=index.tiles.flatMap(t=>t.parts.map(p=>({...p,file:t.file})));
+ const copy=parts.map(p=>({...p}));seenColours(copy,file);const by=id=>copy.find(p=>p.id===id);
+ for(const id of ['kk-osm-way-29416139','kk-osm-way-104484751']){const p=by(id);assert.equal(file.houses[id].lean,true);assert.equal(p.leanWalls,true,id);assert.ok(Math.min(...p.color)>.35&&Math.max(...p.color)<.6,'grey-brown boards, not black');}
+ assert.equal(copy.filter(p=>p.leanWalls).length,2,'only houses that were looked at');
+ for(const id of ['kk-osm-way-28476594','kk-osm-way-28476579','kk-osm-way-28476565']){const p=by(id);assert.ok(Math.max(...p.color)<.2,id+' black boards');assert.ok(p.roofColor[0]>p.roofColor[1]+.15&&p.roofColor[0]>p.roofColor[2]+.15,id+' red tiles');assert.equal(p.noShops,true);const f=estimatedFacade(p);assert.notEqual(f.material,'glass','sheds of 1827, not a black glass house');assert.equal(f.ground.type,'solid');}
+ // the stage school's street face: 300 m² that were roof-coloured are wall now
+ const gz=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+Math.floor(b.byteLength/4)*4));};
+ const p=by('kk-osm-way-29416139'),a=gz(`${root}/${p.file}`),col=shellColourAttribute(a,[p],p.start,p.start+p.count);let turned=0;const foot=partFoot(a,p);
+ const before=shellColourAttribute(a,[{...p,leanWalls:false}],p.start,p.start+p.count);
+ for(let v=p.start;v+2<p.start+p.count;v+=3){const k=v-p.start;if(before.getX(k)===col.getX(k)&&before.getY(k)===col.getY(k)&&before.getZ(k)===col.getZ(k))continue;const i=v*5,P=[0,1,2].map(j=>[a[i+j*5],a[i+j*5+1],a[i+j*5+2]]),u=P[1].map((q,j)=>q-P[0][j]),w=P[2].map((q,j)=>q-P[0][j]);turned+=Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;assert.ok(Math.min(...P.map(q=>q[1]))<=foot+LEAN.foot);}
+ assert.ok(turned>280&&turned<340,`the leaning front, ${turned.toFixed(0)} m2`);
 });

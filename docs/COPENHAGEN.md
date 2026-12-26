@@ -2121,12 +2121,12 @@ Two rules added on 26 Dec, later the same day (32,046 rows, 1,237.9 km):
   them asphalt against paving). Rule 2b lays no kerb on an edge that faces along its street: the lanes run beside it,
   not across from it. Six of the asphalt-against-paving ones from above in the game (gtc-out/r58/bare): the end of a
   parking bay on the water road (2005,343), where a kerb belongs (a spike of paving with a sliver of asphalt behind
-  it: the ground wants setting right there first); an alley's end at a house (-892,161) and a drive's last metres
+  it: set right in round 38, the street survey's eighth entry, Refshalevej at number 14); an alley's end at a house (-892,161) and a drive's last metres
   before a gate (-449,-1575), an inlet between two paved areas by the kiosks at (791,907), a road's end at a garage
   forecourt (-89,-2195), a pavement corner among small houses (-2091,-612): none of the five looks wrong without a
   kerb, and a kerb across a drive's mouth would. Left as they are.
 
-After all of these: 21,369 rows, 1,227.5 km (ship192: 21,374; ship190: 22,570 rows, 1,229.9 km; ship188: 23,670 rows, 1,230.0 km; before it 31,518 and 1,237.6 km).
+After all of these: 21,368 rows, 1,227.5 km (ship193: 21,369; ship192: 21,374; ship190: 22,570 rows, 1,229.9 km; ship188: 23,670 rows, 1,230.0 km; before it 31,518 and 1,237.6 km).
 Against ship188's rows: 0.94 km of them has no row within 0.6 m now (1,116 places, none over 10 m: the turned ends),
 1.22 km is new (839 places, none over 10 m: the closed breaks).
 
@@ -2318,6 +2318,14 @@ and the kerb row followed it in and stopped: a wedge of setts in the pavement an
 (seen in round 36's pictures of the corner). A street view of Linnésgade (Jul 2018) has the edge straight. 3.7 m2 of
 setts in tile -2_-2 are paving; the kerb is one row past the corner to Frederiksborggade's.
 
+An eighth, **Refshalevej at number 14: the notch in the pavement** ((2005,343), `paved`; frame s east, t south). One
+of the six bare paving edges of round 37, seen from above. The pavement's edge jogs 3.5 m there, and at the jog a
+notch of asphalt 3 m wide and 2.5 m deep was cut into the paving behind a spike of paving, kerbed on one side only.
+In a street view (Apr 2026) a gravel drive to Christiania's houses leaves the road there; the game has no drive and
+the notch led nowhere. 5.5 m2 of asphalt in tiles 6_0 and 6_1 are paving, the edge steps square and one kerb row goes
+round the step (it was two rows ending in the notch). Refshalevej itself has gravel verges and no kerbs at all in
+reality: the game's slab pavements along it are the city's surface map, left as they are.
+
 ### Riders and the player's standing car (src/copenhagen/city-cyclists.js)
 
 A rider waits behind the player's car while it moves. Once the car has stood three seconds (`PASS.wait`) the riders go
@@ -2443,6 +2451,23 @@ height it took podiums and garage roofs a lane is mapped across south of the Cen
 between the lanes and the model, not junk on the road. Run it again after the lanes or the terrain change:
 `node scripts/lane-stubs.mjs copenhagen --write`.
 
+### White crosses in open junctions: the city's own paint
+
+The robot's helper flagged white crosses on the asphalt in the middle of junctions, at (530,307), (545,483),
+(1151,850) and (568,1766), as centre-line dashes of two edges lying across each other. They are not: a street view
+of the junction of Bremerholm and Havnegade (Oct 2024) has the same crosses painted on the road, and the city's
+marking register holds each as a shape of its own (scripts/kk-markings.py paints the register into the ground). The
+game's own generated centre-line dashes (street-life.js, only where the register has no paint) never cross: of
+61,138 dash places on 12,002 edges none meets a dash of another edge (gtc-tools/dashcross.mjs, 26 Dec 2026). Left as
+they are.
+
+### A shed on the cycle track at Værftsbroen: as in reality
+
+The robot's helper flagged the low brick shed kk-osm-way-104481606 at (1622,337): it stands on the cycle track, the
+track stops for 6 m and its wall is at the car lane's edge. A street view of Værftsbroen (Apr 2026) has the old low
+buildings standing right at the roadway there with no pavement or track between. Left as it is. (Theirs are yellow
+plaster; the game's is brick.)
+
 ### Houses in the wall colour they were seen in (house-colours.json, src/main-parts.js `seenColours`)
 
 The city model's blocks have no colours of their own: each got a wall and a roof from a palette by its id
@@ -2460,6 +2485,26 @@ fronts are guessed (facade-data.js `estimatedFacade`), and two houses of three s
 gardener's house at the Botanical Garden's Farimagsgade gate, a brick villa, stood with a row of them and lit shop
 rooms behind (seen in the check picture of the gate's leaves, 26 Dec 2026). `seenColours` marks the part `noShops`
 before the fronts are guessed, and the guess then gives it a wall with windows.
+
+And `"lean": true`: it was looked at and has walls that lean back from the ground. The model's faces are split into
+wall and roof by slope (a face tilted more than 20 degrees off upright is roof: shell-colors.js, the same split as
+the wall shader's). The stage school and the film school on Kanonbådsvej (Holmen) have board-clad fronts that lean
+back 22 degrees, so each stood with a flat face in its roof's near-black along the pavement, 300 m² on the stage
+school (the robot helper's pictures of 26 Dec 2026 at (1965,-200); street views of Apr 2026). On a part marked
+`leanWalls`, a face up to `LEAN.slope` (.55) that rises `LEAN.rise` (3 m) or more and starts within `LEAN.foot`
+(2.5 m) of the part's lowest point is a wall: `leanWall` in shell-colors.js, used by the shell's colours and by the
+detailed house (building-detail.js marks the triangle `lean`: wall colour, no dormers). The wall shader still lays its
+roof courses on such a face (it reads the slope only): on boards they pass for the boards' joints. Not a rule for
+every house: 25 parts of 20,547 have 20 m² or more of such faces, and from above two of them are something else (a
+glazed slope inside a block at (571,-202), low roofs over a yard at (-48,-202)), so only houses that were looked at
+get it. Known and not done: the hotel on Torvegade (kk-osm-way-25658909, (760,673)) has its whole street wall as one
+face of 1,290 m² sloping 15 m back in the model; in a street view (Oct 2024) the wall is upright, a stone base, a
+glazed ground floor and five rows of windows. That wants a rebuilt wall, not a colour.
+
+The same round set the three rows of gunboat sheds across the street (kk-osm-way-28476594, -28476579, -28476565)
+in what they are: black-tarred boards under red tile roofs, no shops (they stood in brick, red-brown and pale green,
+one under a green roof). A wall this dark on a house older than 1950 stays an ordinary front with pale frames;
+only a black house of our own time is glass (facade-data.js `BLACK`).
 
 ### Shop windows show something (src/facade-renderer.js `display`)
 

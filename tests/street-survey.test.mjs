@@ -188,3 +188,15 @@ test('the low concrete box beside the south-west roof lies along the street behi
  assert.ok(inStationBox([{at:[0,0],yaw:Math.PI/2,half:[5,1]}],.5,4.5)&&!inStationBox([{at:[0,0],yaw:Math.PI/2,half:[5,1]}],1.5,0)&&inStationBox([{at:[0,0],yaw:Math.PI/2,half:[5,1]}],1.5,0,.6)&&!inStationBox(null,0,0));
  assert.match(fs.readFileSync('src/main.js','utf8'),/it\.k==='bike-rack'&&\(beds\.some\(b=>pointInPolygon\(it\.x,it\.z,b\)\)\|\|inStationBox\(data\.stations\.boxes,it\.x,it\.z,\.95\)\)/);
 });
+
+// One of six bare paving edges looked at from above, 26 Dec 2026: a notch of asphalt cut into the pavement where its edge jogs, kerbed on one side only.
+test('Refshalevej at number 14: the notch of asphalt in the pavement is paving, one kerb goes round the step',()=>{
+ const c=STREETS.find(s=>/Refshalevej/.test(s.name)),at=groundReader(load).at,kind=(s,t)=>{const g=at(...toXZ(c,s,t));return g?g[0]:null;};assert.ok(c&&!c.stone&&c.paved.length===1);
+ for(const [s,t] of [[0,-.5],[1,0],[1.5,.8],[1.7,-1],[-1,-1.1]])assert.equal(kind(s,t),'paving',`the notch at s ${s}, t ${t}`);
+ for(const [s,t] of [[0,-2.2],[1.5,-2.5],[-4,0],[-3,-1]])assert.equal(kind(s,t),'road',`the carriageway at s ${s}, t ${t}`);
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ const near=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;};
+ const one=rows.find(r=>near(r,2005,341.6,.35));assert.ok(one,'a kerb along the step');assert.equal(rows.find(r=>near(r,2006.9,340,.35)),one,'the same row as up the road');assert.equal(rows.find(r=>near(r,2002.3,344.2,.35)),one,'and as down it');
+ for(const [x,z] of [[2006.7,343.5],[2005.5,343.2]])assert.ok(!rows.find(r=>near(r,x,z,.35)),`no kerb left in the notch at ${x},${z}`);
+ assert.equal(paintStreet(c,load,()=>{throw new Error('painted twice');},['6_0','6_1']).paved,0,'a second run paints nothing');
+});
