@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {groundReader} from '../scripts/ground-paint.mjs';
 import {classAt,settLanes} from '../scripts/kerb-level.mjs';
-import {EDGE,worthy,edgeSegments,chainSegments,tidyRows,simplify,joinRows,standRows} from '../scripts/kerb-edges.mjs';
+import {EDGE,worthy,edgeSegments,chainSegments,tidyRows,simplify,joinRows,standRows,structureRects} from '../scripts/kerb-edges.mjs';
 import {unpackRow,laidKerbs,packRow} from '../src/kerb-join.js';
 
 // "kerb is not continuous in norreport", "again, kerbs. Can we find a much smarter system for these? So we avoid this
@@ -194,6 +194,14 @@ test('rows whose ends face each other a step apart are one row; rows that stop s
  const ring=joinRows([[[0,0],[4,0],[4,4],[0,4],[0,.2]]]);assert.equal(ring.length,1);assert.deepEqual(ring[0][ring[0].length-1],ring[0][0],'a row whose own ends meet is closed');
 });
 
+test('no kerb inside a station\'s hall or stair well (grown by the wall\'s reach); along a box only what is inside it',()=>{
+ const st={halls:[{at:[0,0],yaw:0,half:[20,2.3]}],wells:[{at:[100,0],yaw:Math.PI/2,half:[5,2]},{id:'no-rectangle'}],boxes:[{at:[200,0],yaw:0,half:[2,2]}]},inside=structureRects(st);
+ assert.ok(inside(0,0)&&inside(19,2.2)&&inside(0,2.3+EDGE.wall-.01)&&!inside(0,2.3+EDGE.wall+.05)&&!inside(21,0),'the hall');
+ assert.ok(inside(100,4.9)&&inside(101.9+EDGE.wall,0)&&!inside(100,5.5)&&!inside(103,0),'the well, turned a quarter');
+ assert.ok(inside(200,1.9)&&!inside(200,2.1),'the box is not grown: the kerb runs along its wall');assert.equal(structureRects(null)(0,0),false);assert.equal(structureRects({})(0,0),false);
+ const src=fs.readFileSync(new URL('../scripts/kerb-edges.mjs',import.meta.url),'utf8');assert.match(src,/const walled=structureRects\(stations\),skip=\(x,z\)=>\{if\(walled\(x,z\)\)return true;/);
+});
+
 // 26 Dec 2026, the robot's helper at (-394,-365) by Torvehallerne: "both corners bare for 2.7 m and 7 m", the rows in the file.
 // The game told a run of kerb by points shared to the decimetre and left runs under 5 m out; rows read off the ground meet
 // 0.1 to 0.3 m apart, so 4,024 rows (11.9 km) of the file were never laid. The file now holds what is laid (rule 9).
@@ -252,7 +260,7 @@ test('Copenhagen: kerb-edges.json is what the script reads off the ground; Melda
  // Meldahlsgade: no surveyed row lay along its pavements; now a kerb on each side of the carriageway, and none between the lanes and the parking down its middle
  assert.ok(kerb(-897.6,601.5,.3)&&kerb(-912.9,605.1,.3),'Meldahlsgade\'s pavements are kerbed');assert.ok(!kerb(-903.9,603,1.2),'no kerb round its parking strip');
  // Nørreport: the island in Frederiksborggade is kerbed; so are both sides of Nørre Voldgade's roadway beside the station
- assert.ok(kerb(-305,-428,.3));
+ assert.ok(kerb(-282,-408,.45),'the metro\'s island past the stairs, its south-west side');assert.ok(!kerb(-305,-428,.3),'and no row inside the metro\'s hall, where the ground\'s island edge runs under the glass roof');
  // rule 9: the corners by Torvehallerne are closed (rows that were in the file and never laid), and the painted side of the track before the bus bays on Nørre Voldgade has no stones (seven lone pieces between the buses' lanes)
  assert.ok(kerb(-397.7,-362.6,.3)&&kerb(-397.1,-363.5,.3)&&kerb(-393.2,-360.3,.3),'Torvehallerne\'s corners');assert.ok(!kerb(-379.3,-254,1.5)&&!kerb(-371.5,-265,1.5),'no kerb along the painted track before the bus bays');
  // the read is the script's: one tile and its neighbours read again give the file's rows there

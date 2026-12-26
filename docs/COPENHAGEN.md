@@ -2106,7 +2106,27 @@ Two rules added on 26 Dec, later the same day (32,046 rows, 1,237.9 km):
   stones along its edge across the pavement.
   The lists and plots of this step: gtc-out/r57 (kerbdrop.json, the contact sheets on the photograph).
 
-After all of these: 21,374 rows, 1,227.5 km (ship190: 22,570 rows, 1,229.9 km; ship188: 23,670 rows, 1,230.0 km; before it 31,518 and 1,237.6 km).
+- **No kerb inside a station's structures** (rule 2, `structureRects`, `EDGE.wall`). The metro's hall, stairs and box in
+  Frederiksborggade stand on an island the city's ground has 3 m wide; the hall is 4.6 m. Until round 37 every register kerb
+  point within 2.8 m of the hall's line was listed in stations.json `noKerb` (23 points), and each broke the rows read
+  off the ground for a metre to either side: the open stretch of island between the stairs and the box was left with
+  four lone pieces, which rule 9 takes out, so the island had no kerb at all there (Daniel: "kerb is not continuous in
+  norreport"). Now nothing is listed along the metro, and an edge inside a hall or a stair well (stations.json `halls`,
+  `wells`: {at, yaw, half}, grown by 0.3 m) or inside a box (not grown: the kerb passes along a box's wall) is no kerb.
+  That took the two rows out that ran inside the hall under its glass roof (18.5 m and 12 m) and gave the island's
+  south-west side one row of 12 m from the stairs to the box.
+
+- **Bare edges between two rows' ends: looked at, no rule** (round 37). The robot's helper listed 996 stretches of 2.5 to
+  8 m where the ground's edge runs on bare between two kerb rows' ends (gtc-out/robot/bare-ends-ship190.json; 353 of
+  them asphalt against paving). Rule 2b lays no kerb on an edge that faces along its street: the lanes run beside it,
+  not across from it. Six of the asphalt-against-paving ones from above in the game (gtc-out/r58/bare): the end of a
+  parking bay on the water road (2005,343), where a kerb belongs (a spike of paving with a sliver of asphalt behind
+  it: the ground wants setting right there first); an alley's end at a house (-892,161) and a drive's last metres
+  before a gate (-449,-1575), an inlet between two paved areas by the kiosks at (791,907), a road's end at a garage
+  forecourt (-89,-2195), a pavement corner among small houses (-2091,-612): none of the five looks wrong without a
+  kerb, and a kerb across a drive's mouth would. Left as they are.
+
+After all of these: 21,369 rows, 1,227.5 km (ship192: 21,374; ship190: 22,570 rows, 1,229.9 km; ship188: 23,670 rows, 1,230.0 km; before it 31,518 and 1,237.6 km).
 Against ship188's rows: 0.94 km of them has no row within 0.6 m now (1,116 places, none over 10 m: the turned ends),
 1.22 km is new (839 places, none over 10 m: the closed breaks).
 
@@ -2276,6 +2296,27 @@ On the photograph (a new one of this spot, 8 px to the metre) the island ends in
 first parked car. `road` turns the torn end, 11.8 m2, to carriageway along a straight cut across the island between
 its two kerbs; `kerbs` lays the nose's own row, because no car lane lies square to that edge and the ground's rule
 (a street's edge) lays none there. The taper and its hatching are not drawn.
+
+A sixth, **the metro's island in Frederiksborggade, from the stairs to its nose** (`paved`, new: carriageway that is
+paving, convex rings in the street's frame; only asphalt is turned, with `stone` setts too). The frame is the metro's
+own (station-structures.mjs `metro`: s along from the hall's middle, t to the south-west). The city's ground has the
+island at t -0.8 to +2.2; the stair is 4 m wide and the box reaches t -1.8, so both stood out over the roadway. Three
+things agree on where the north-east edge is. The photograph: the dark roof beside the lift reaches t -2.9. The street
+views (Oct 2018 from Frederiksborggade's side, May 2026 from the south-east; looked at, nothing copied): setts as wide
+as the structures, a low granite kerb down both sides and round the nose. And the city's own paint, which is in the
+ground tiles: the north-east zebra's first stripe begins at t -2.9 (gtc tool stripes.mjs: asphalt from -0.5 to -2.9,
+paint from -2.9 to -3.35, then every half metre). So the island is set out to t -2.75 from the stairs' mouth (s 31)
+to the nose (s 49.4): 34.4 m2 of asphalt to paving in tile -1_-2, and a surveyed kerb row along it (no car lane runs
+there, only buses at t -5 to -6, so the ground's rule 2b lays none). The south-west side is the ground's own (paving
+to t +2.55; the first stripe there at +3.55, a metre out: the kerb may lie further out than drawn, not changed).
+Beside the hall and the stairs the walls stand at the roadway (street view from the arcade of Frederiksborggade 13):
+nothing is set out there. Not built: the island's setts (it is slab paving), the dark roof beside the lift.
+
+A seventh, **Linnésgade's pavement corner at Frederiksborggade**, by Torvehallerne ((-395.2,-356.0), `paved` with
+`stone`). The sett street's polygon lay over the pavement's corner in a triangle 3.4 m along the kerb and 2.8 m deep,
+and the kerb row followed it in and stopped: a wedge of setts in the pavement and a bar of stones across the pavement
+(seen in round 36's pictures of the corner). A street view of Linnésgade (Jul 2018) has the edge straight. 3.7 m2 of
+setts in tile -2_-2 are paving; the kerb is one row past the corner to Frederiksborggade's.
 
 ### Riders and the player's standing car (src/copenhagen/city-cyclists.js)
 

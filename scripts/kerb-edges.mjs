@@ -23,6 +23,8 @@
 //   2. not across a cycle track's end (kerb-level's rule: the track runs on square to the line, and is no wider than a
 //      track along it), not between asphalt and stone that cars drive on (kerb-level's `settLanes`: parking bays in
 //      sett streets are level with their lane), not against water (the quays have their coping) or a house wall;
+//      and not inside a station's hall, stair well or box (stations.json `halls`, `wells`, each grown by EDGE.wall,
+//      and `boxes`: the metro's island in Frederiksborggade has its walls standing on the ground's kerb line);
 //   2b. only where it is a street's edge or the city has a kerb: from the edge across the driven ground (asphalt, setts,
 //      track; a strip of anything else up to EDGE.strip is stepped over) a car lane is met within EDGE.street metres,
 //      or one of the pack's surveyed kerb rows lies within EDGE.near of the edge. Without this every sett path in a
@@ -60,7 +62,7 @@ import {groundReader,kind} from './ground-paint.mjs';
 import {classAt,settLanes,LEVEL} from './kerb-level.mjs';
 import {packRow,unpackRow} from '../src/kerb-join.js';
 
-export const EDGE={step:.5,in:.02,look:.3,snap:.02,stub:.8,simplify:.1,twin:.35,join:.6,least:1.5,loop:3,end:3,wide:5,lane:1.6,off:1,street:14,strip:1.5,reach:1.8,near:1.2,through:25,thin:.06,hook:110,fair:.2,tip:.6,tipTurn:35,hair:.1,jog:.8,ease:1.5,par:20,bridge:2.5,bridgeTo:40,bridgeOpp:130,beside:.4,tipLong:1.5,tipLongTurn:50,meet:.5,meetEnd:1,run:5,spur:3,spurTurn:50,corner:1.5};
+export const EDGE={step:.5,in:.02,look:.3,snap:.02,stub:.8,simplify:.1,twin:.35,join:.6,least:1.5,loop:3,end:3,wide:5,lane:1.6,off:1,street:14,strip:1.5,reach:1.8,near:1.2,through:25,thin:.06,hook:110,fair:.2,tip:.6,tipTurn:35,hair:.1,jog:.8,ease:1.5,par:20,bridge:2.5,bridgeTo:40,bridgeOpp:130,beside:.4,tipLong:1.5,tipLongTurn:50,meet:.5,meetEnd:1,run:5,spur:3,spurTurn:50,corner:1.5,wall:.3};
 const DRIVEN={R:1,S:1,T:1};
 // a kerb between these two? one side driven, the other not the same; W water, B a house: none against those
 export const worthy=(a,b)=>a!==b&&!!(DRIVEN[a]||DRIVEN[b])&&a!=='W'&&b!=='W'&&a!=='B'&&b!=='B';
@@ -149,6 +151,12 @@ export function joinRows(rows,E=EDGE,clear=null){const C=Math.max(1,E.join),opp=
 // The rows tidied: wiggles out, a ring round a scrap out (inside(x,z): the class in it; an island stays), of two rows side
 // by side the longer stays (seed: rows that are laid anyway, a surveyed street's), then cut where a lane crosses (lanes:
 // [[x,z],...] polylines), and what is left under E.least goes. -> {rows, stats}
+// A station's halls, stair wells and boxes (stations.json: {at, yaw, half}) -> (x,z) => inside one, grown by `grow`
+export function structureRects(stations,grow=EDGE.wall){
+ // a box is a low walled enclosure standing on its island: the kerb passes along it, so only what is inside it goes
+ const rects=[...(stations?.halls||[]).map(r=>[r,grow]),...(stations?.wells||[]).map(r=>[r,grow]),...(stations?.boxes||[]).map(r=>[r,0])].filter(([r])=>r?.at&&r.half).map(([r,g])=>({x:r.at[0],z:r.at[1],c:Math.cos(r.yaw||0),s:Math.sin(r.yaw||0),a:r.half[0]+g,b:r.half[1]+g}));
+ return (x,z)=>{for(const r of rects){const dx=x-r.x,dz=z-r.z;if(Math.abs(dx*r.c+dz*r.s)<=r.a&&Math.abs(-dx*r.s+dz*r.c)<=r.b)return true;}return false;};
+}
 // Rule 9: rows and seed are lists of [x,z]. -> the rows that stand (new lists; seed rows are not returned), ends set on each other.
 export function standRows(rows,seed=[],E=EDGE,stats={}){
  const all=rows.map(r=>r.map(q=>q.slice())).concat(seed),n=rows.length,S=4,segs=new Map(),len=all.map(lengthOf),gone=new Uint8Array(all.length);
@@ -284,7 +292,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  const edges=prepareGraph(expandMobility(J('mobility.json')).roads).edges.filter(e=>!e.crossing),lanePoints=[],lanes=[];
  for(const e of edges)for(const off of new Set([e.lane,...(e.laneOffsets||[])])){const l=[];for(let d=0;d<e.length;d+=1){const p=routePoint(e,d,off);l.push([p.x,p.z]);}const p=routePoint(e,e.length,off);l.push([p.x,p.z]);lanes.push(l);for(let d=.5;d<e.length;d+=1){const q=routePoint(e,d,off);lanePoints.push([q.x,q.z]);}}
  const stations=J('stations.json'),survey=J('street-survey.json'),off=[...(stations?.noKerb||[]),...(survey?.noKerb||[])],offGrid=new Map();for(const p of off){const k=Math.floor(p[0]/2)+','+Math.floor(p[1]/2);let l=offGrid.get(k);if(!l)offGrid.set(k,l=[]);l.push(p);}
- const skip=(x,z)=>{const gx=Math.floor(x/2),gz=Math.floor(z/2);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const p of offGrid.get((gx+i)+','+(gz+j))||[])if(Math.hypot(p[0]-x,p[1]-z)<EDGE.off)return true;return false;};
+ const walled=structureRects(stations),skip=(x,z)=>{if(walled(x,z))return true;const gx=Math.floor(x/2),gz=Math.floor(z/2);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const p of offGrid.get((gx+i)+','+(gz+j))||[])if(Math.hypot(p[0]-x,p[1]-z)<EDGE.off)return true;return false;};
  // Memory: a ground reader keeps a grid for every tile it has looked into, and one reader over the whole city with the
  // pieces on top went past 2.6 GB. The lanes on stone are found first with a reader of their own; then each tile is read
  // with a new one, which holds that tile's grid and its neighbours' only.

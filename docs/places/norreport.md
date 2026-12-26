@@ -42,6 +42,13 @@ the opening's long sides steel bars or a low wall as surveyed.
   sitting on some, three made-up event posters a tower away from the door (station.js `EVENTS`: no place, no name),
   and a poster sleeve round every third roof column.
 - The metro's stair and its glass lift stand on the island in Frederiksborggade (open to the sky, glass rail).
+  The island itself, looked at on 26 Dec (round 37): beside the hall and the stairs the concrete walls stand at the
+  roadway, no paving outside them (street view from the arcade of no. 13). Past the stairs' mouth, where the two zebras
+  land, it is setts as wide as the structures and a little more, with a low granite kerb down both sides and round the
+  nose with the box (street views of Oct 2018 and May 2026). The city's ground had it 3 m wide and 0.7 m off to the
+  south-west; the city's zebra paint begins 2 m further out on the north-east side. Built: the north-east side set out
+  to where the paint begins, a kerb down both sides from the stairs to the nose (lowered at the zebras by the game's
+  crossing rule), no kerb rows inside the hall. Not built: setts on the island, the dark roof beside the lift.
 - Bicycle beds: pale concrete, sunk about 40 cm with sloping rims, full of bicycles from edge to edge in rows,
   between round steel posts with a pale cap and a wire hook each (Daniel's photograph, 25 Dec). In the game: sunk
   40 cm with sloping rims, 309 racks in rows 2.4 m apart, a steel post between the bicycles (no hooks).

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import zlib from 'node:zlib';
-import {STREETS,TRACK,ROAD,SLABS,SNAP,toXZ,trackQuads,roadQuads,onTrack,paintStreet,streetFile} from '../scripts/street-survey.mjs';
+import {STREETS,TRACK,ROAD,SLABS,SNAP,PAVING,toXZ,trackQuads,roadQuads,pavedRings,onTrack,paintStreet,streetFile} from '../scripts/street-survey.mjs';
 import {groundReader,TILE} from '../scripts/ground-paint.mjs';
 import {PLAZA,PAVED} from '../scripts/station-structures.mjs';
 import {unpackRow,packRow,dropKerbPoints,applyKerbJoins,applyStreetSurvey} from '../src/kerb-join.js';
@@ -16,7 +16,7 @@ test('a surveyed street: its track is cut across in rising order, its bicycles l
  assert.deepEqual(TRACK,PLAZA.track,'a cycle track is one height and colour everywhere');assert.deepEqual(SLABS,PAVED);assert.ok(ROAD[0]>TRACK[0]&&ROAD[0]>SLABS[1],'carriageway is drawn over what lies under it');
  for(const s of STREETS){
   assert.ok(Math.abs(Math.hypot(...s.along)-1)<.01,'the street\'s direction is a unit');
-  const q=trackQuads(s);assert.equal(q.length,s.track?s.track.length-1:0);assert.ok(s.track||s.road,'a street has a track or a road edge to set right');
+  const q=trackQuads(s);assert.equal(q.length,s.track?s.track.length-1:0);assert.ok(s.track||s.road||s.paved,'a street has a track, a road edge or a piece of paving to set right');
   for(let i=0;i+1<q.length;i++){assert.deepEqual(q[i][1],q[i+1][0],'pieces share their ends: no gap, no overlap');assert.deepEqual(q[i][2],q[i+1][3]);}
   for(const [at,a,b] of s.track||[])assert.ok(b-a>=1.9&&b-a<=5,`the track is ${(b-a).toFixed(2)} m wide at s ${at}`);
   for(const [at,t] of s.marks||[]){const [x,z,yaw]=onTrack(s,at,t),ride=[-Math.sin(yaw),-Math.cos(yaw)],l=Math.hypot(...s.along);assert.ok((ride[0]*s.along[0]+ride[1]*s.along[1])/l>.95,'read by those riding along the street, on its right side');assert.deepEqual([x,z],toXZ(s,at,t));}
@@ -79,6 +79,37 @@ test('the island\'s nose by Ørstedsparken: a straight end between its two kerbs
  const near=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;};
  assert.ok(rows.some(r=>near(r,nose[0][0],nose[0][1],.5)),'the track\'s kerb passes the nose\'s west corner');assert.ok(rows.some(r=>near(r,nose.at(-1)[0],nose.at(-1)[1],.5)),'the carriageway\'s kerb begins at its east corner');
  assert.equal(paintStreet(c,load,()=>{throw new Error('painted twice');},['-2_-1']).road,0,'a second run paints nothing');
+});
+
+// "kerb is not continuous in norreport" (Daniel, 26 Dec 2026): the island with the metro's stairs had no kerb down its sides past
+// the stairs (gtc-out/r57/before/v5). The ground had it 3 m wide; the city's own zebra paint begins 2 m further out.
+test('the metro\'s island past the stairs: as wide as the structures on it, a kerb down both sides, none inside the hall',()=>{
+ const c=STREETS.find(s=>/metro\'s island/.test(s.name)),at=groundReader(load).at,kind=(s,t)=>{const g=at(...toXZ(c,s,t));return g?g[0]:null;};assert.ok(c&&c.paved.length===1&&c.kerbs.length===1&&!c.track&&!c.road);
+ for(const s of [32,35,38,41,44,47]){for(const t of [-.9,-1.8,-2.6])assert.equal(kind(s,t),'paving',`the island at s ${s}, t ${t}`);assert.equal(kind(s,-3.0),'road',`the roadway (and the zebra's first stripe) at s ${s}, t -3`);}
+ assert.equal(kind(29,-2.5),'road','beside the stairs the wall stands at the roadway: nothing set out there');
+ const laid=file.kerbs.map(unpackRow),[x0,z0]=toXZ(c,31,-2.05),ne=laid.find(r=>Math.hypot(r[0][0]-x0,r[0][1]-z0)<.1);assert.ok(ne,'the north-east kerb is in street-survey.json');assert.equal(ne.length,5);
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ const near=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;},kerbAt=(s,t,d)=>{const [x,z]=toXZ(c,s,t);return rows.some(r=>near(r,x,z,d));};
+ for(const s of [33,36,39,42])assert.ok(kerbAt(s,2.5,.45),`the south-west side has its kerb at s ${s} (read off the ground: the station's 23 no-kerb points broke it into four lone pieces)`);
+ assert.ok(rows.some(r=>near(r,ne.at(-1)[0],ne.at(-1)[1],.6)),'the nose\'s own kerb takes over where the surveyed row ends');
+ for(const s of [-15,-5,5,15,24,28])for(const t of [-.8,2.2])assert.ok(!kerbAt(s,t,.35),`no kerb inside the hall or the stair well at s ${s}, t ${t}`);
+ const st=JSON.parse(fs.readFileSync(`${root}/stations.json`,'utf8'));assert.ok(st.noKerb.every(q=>{const dx=q[0]-c.at[0],dz=q[1]-c.at[1],t=-dx*.57+dz*.823,s2=dx*.823+dz*.57;return !(s2>-27&&s2<49&&Math.abs(t)<2.9);}),'the station lists no kerb points along the metro any more');
+ assert.equal(paintStreet(c,load,()=>{throw new Error('painted twice');},['-1_-2','-2_-2']).paved,0,'a second run paints nothing');
+});
+
+// Seen in the check pictures of Torvehallerne's corner, 26 Dec 2026: a wedge of setts in the pavement and a bar of stones across the pavement.
+test('Linnésgade\'s pavement corner at Frederiksborggade: the triangle of setts over the pavement is paving, the kerb runs straight past it',()=>{
+ const c=STREETS.find(s=>/Linnésgade/.test(s.name)),at=groundReader(load).at,kind=(s,t)=>{const g=at(...toXZ(c,s,t));return g?g[0]:null;};assert.ok(c&&c.stone&&c.paved.length===1);
+ for(const [s,t] of [[1,.5],[2,1],[2.6,2.2],[3,.4]])assert.equal(kind(s,t),'paving',`the pavement at s ${s}, t ${t}`);for(const [s,t] of [[.5,-.6],[2,-.6],[3.2,-.6]])assert.equal(kind(s,t),'stone',`the street's setts at s ${s}, t ${t}`);
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ const near=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;},kerbAt=(s,t,d)=>{const [x,z]=toXZ(c,s,t);return rows.find(r=>near(r,x,z,d));};
+ const one=kerbAt(1.7,0,.3);assert.ok(one,'a kerb along the straight edge');assert.equal(rows.find(r=>near(r,-397.55,-352.9,.4)),one,'the same row as before the corner, up Linnésgade');assert.equal(rows.find(r=>near(r,-393.05,-360.65,.4)),one,'and as beyond it, to Frederiksborggade\'s kerb');
+ assert.ok(!kerbAt(2,1.9,.7),'no bar of stones across the pavement');
+ assert.equal(paintStreet(c,load,()=>{throw new Error('painted twice');},['-2_-2']).paved,0,'a second run paints nothing');
+ // only asphalt and, where asked, setts are turned: a ring over a lawn or a track turns nothing
+ const tile=k=>k==='0_0'?new Float32Array([0,.03,0,.4,.6,.3, 10,.03,0,.4,.6,.3, 10,.03,10,.4,.6,.3, 0,.07,20,.402,.397,.342, 10,.07,20,.402,.397,.342, 10,.07,30,.402,.397,.342]):null;
+ let set=0;const made={name:'made',at:[0,0],along:[1,0],paved:[[[0,0],[10,0],[10,30],[0,30]]]};assert.equal(paintStreet(made,tile,()=>{set++;},['0_0']).paved,0,'a lawn and setts: nothing without `stone`');assert.equal(set,0);
+ assert.ok(paintStreet({...made,stone:true},tile,()=>{set++;},['0_0']).paved>40,'with it the setts are paving');assert.equal(set,1);
 });
 
 test('Nørre Voldgade by the bus layover: the cycle track runs in front of the bays, the island is no wider than on the photograph',()=>{
