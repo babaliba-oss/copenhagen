@@ -130,6 +130,7 @@ node scripts/street-survey.mjs copenhagen --write     # streets set right from t
 node scripts/unpainted-roads.mjs copenhagen --write   # asphalt carriageways the ground has as paving (a car lane on slab paving): painted; before kerb-pads and kerb-level
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 node scripts/kerb-level.mjs copenhagen --write        # after every ground step, kerb-pads included: kerb rows cut to where the ground changes across them (kerb-level.json)
+node --max-old-space-size=2600 scripts/kerb-edges.mjs copenhagen --write   # last: the kerbs the game lays, read off the ground itself (kerb-edges.json); after anything that changes the ground tiles, the lanes or street-survey.json
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
 node scripts/road-walls.mjs copenhagen
 python3 scripts/kk-shelters.py <kk data dir>/wfs copenhagen && python3 scripts/kk-water-toilets.py <kk data dir>/wfs copenhagen
@@ -1973,6 +1974,45 @@ Notes:
 - File names must not contain commas (Cloudflare's asset server redirect-loops on them).
 - Data requests carry `?v=<build id>` (src/cache-bust.js), so a deploy never mixes with cached city files.
 
+### Kerbstones read off the ground (scripts/kerb-edges.mjs, kerb-edges.json)
+
+Until 26 Dec 2026 the kerbstones followed the city's surveyed kerb lines (city.pack `kerbs`, 19,400 rows, 1,086 km)
+laid on ground that comes from another map. Where the two disagreed the rows were cut (kerb-level.mjs, below), joined
+(kerb-join.mjs) or had ground painted under them (kerb-pads.mjs), and what was left stood in pieces: 3.2 breaks a
+kilometre (a row's end with another row's end up to 4 m ahead of it), a bar of stones alone in a junction, an island
+kerbed on two of its sides, and no kerb at all along streets the survey has no line for. Daniel at Nørreport: "kerb is
+not continuous", "again, kerbs. Can we find a much smarter system for these? So we avoid this fragmented shit?"
+
+Now a kerb is where the drawn ground itself changes level: carriageway (asphalt, setts) | cycle track | everything
+raised (paving, an island, a lawn, land nothing is drawn on). The line is the edge of the surface that shows, read
+from the tiles' own triangles: on the edge to the centimetre, as long as the edge, and nowhere the ground does not
+change. `laidKerbs` (src/kerb-join.js) lays kerb-edges.json's rows in place of the pack's when the file is there
+(`edges`), and a surveyed street's own rows (street-survey.json) as before. The steps:
+
+1. Every edge of every triangle that shows on its own side with lower ground, or none, beyond it (an edge is read
+   once, from the surface on top; an edge two triangles of one surface share is inside that surface). Sampled every
+   0.5 m: the classes 30 cm to each side must be a pair a kerb belongs between (`worthy`; none against water or a house
+   wall). Looking 30 cm out, a sliver of paving between a carriageway and its track gives one kerb, not two.
+2. Not across a cycle track's end, not between asphalt and stone that cars drive on (the two rules of kerb-level.mjs).
+3. Only along a street or where the city has a kerb: across the driven ground from the edge a car lane is met within
+   14 m (a strip of anything else up to 1.5 m is stepped over: a track's kerb has the lane beyond the track), or a
+   surveyed row lies within 1.2 m. Without this every sett path in a park and every asphalt yard got stones (99 km).
+4. The pieces strung into rows (ends that meet to 2 cm; the stubs a thin triangle's inner edge leaves at a corner go
+   first), wiggles under 10 cm taken out.
+5. Of two rows side by side within 35 cm the longer stays; a ring round less than 3 m2 of anything but a mapped
+   island is a scrap of ground and gets none.
+6. Rows whose ends face each other within 0.6 m are one row: two pavement polygons that meet with a step of 20 or
+   30 cm left the kerb open 10,000 times.
+7. Where a car lane crosses a row the kerb is lowered, 1.6 m to each side (2,133 places); pieces under 1.5 m go.
+
+32,060 rows, 1,235 km (the surveyed rows as laid: 20,446 rows, 1,066 km). 989 km has both a lane and a surveyed row
+beside it, 125 km a lane only (Meldahlsgade's pavements, most sett streets, islands' other sides), 121 km a surveyed
+row only (car parks, yards). 1.5 breaks a kilometre, 0.85 of them the lowered kerbs at lane crossings (gtc-tools
+kerbgaps.mjs). The file is 2.3 MB. kerb-level.json and kerb-joins.json are still fetched and are what is laid if
+kerb-edges.json is missing. Known: where the ground has a cycle track as asphalt (Frederiksborggade by the covered
+walk) there is no kerb between roadway and track now, and where the ground's edge is ragged (the station square's
+side of Nørre Voldgade) the kerb follows the rags: both want the ground set right, not the kerb.
+
 ### Kerbstones only where the ground changes (scripts/kerb-level.mjs)
 
 "weird curbs are killing me... super out of place" (Daniel, 25 Dec 2026, four times in one walk round Nørreport): a
@@ -2153,6 +2193,14 @@ all round (the bin's 0.3 m, half a kerb stone, half a metre in from the kerb), a
 moved, half a metre at the median; 40 on driven ground with no such spot are left out (`rd`). The spot is written to
 furniture.json as `st:[x,z]` and the game takes it before any other furniture rule (main-furniture.js). Run
 furniture-ground.mjs again after the ground tiles change (it needs `--max-old-space-size=5200`).
+
+Bicycle racks the same way (`RACK`): the city's register has 1,791 of its 9,962 racks on the pavement within a metre
+of driven ground, and a rack's bicycles stand across it, 0.9 m to each side, so their back wheels stood in the kerb
+stones with a third of each wheel hidden ("bikes still sync in the pavement", Daniel on Linnésgade by Torvehallerne,
+26 Dec 2026; the model's wheels are on the ground, the stones are 12 cm over it). A rack on paving or an island is
+set where it has 1.1 m to driven ground and 0.9 m to anything not drawn (a house wall), at most 2.5 m away: 1,768
+racks, 0.75 m at the median. A rack on the carriageway is a corral in an old parking bay and stays; one in a pavement
+too narrow for both distances stays where the register has it.
 
 ### Lamp wire masts are solid (src/mapped-furniture.js)
 

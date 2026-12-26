@@ -116,7 +116,12 @@ export function applyKerbLevel(packed,file){
 // The kerb rows as the game lays them, from the city pack's: the joins (their row numbers are the pack's), the rows cut to
 // where the ground changes (the pack's numbers too), the points a station's plaza has no kerb at, a surveyed street's rows.
 // One order for the game, scripts/kerb-pads.mjs and the tests.
-export function laidKerbs(packed,{joins=null,level=null,noKerb=null,survey=null}={}){
+// edges (kerb-edges.json, scripts/kerb-edges.mjs): the rows read off the ground itself, a row along every edge where the
+// drawn ground changes level. Where that file is there its rows are the kerbs, and the pack's surveyed rows with their
+// joins, cuts and dropped points are not used; a surveyed street's own rows (street-survey.json) are laid as before, and
+// the file was made with those in place (no second row beside them).
+export function laidKerbs(packed,{joins=null,level=null,noKerb=null,survey=null,edges=null}={}){
+ if(edges?.rows?.length)return edges.rows.concat(survey?.kerbs||[]);
  return packed?applyStreetSurvey(dropKerbPoints(applyKerbLevel(applyKerbJoins(packed,joins),level),noKerb),survey):packed;
 }
 // A surveyed street's kerbs over the city's (street-survey.json, scripts/street-survey.mjs): the points the photograph

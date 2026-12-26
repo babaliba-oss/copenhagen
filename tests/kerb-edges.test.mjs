@@ -1,0 +1,141 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {groundReader} from '../scripts/ground-paint.mjs';
+import {classAt,settLanes} from '../scripts/kerb-level.mjs';
+import {EDGE,worthy,edgeSegments,chainSegments,tidyRows,simplify,joinRows} from '../scripts/kerb-edges.mjs';
+import {unpackRow,laidKerbs,packRow} from '../src/kerb-join.js';
+
+// "kerb is not continuous in norreport", "again, kerbs. Can we find a much smarter system for these? So we avoid this
+// fragmented shit?" (Daniel, 26 Dec 2026). The kerbs are read off the ground itself: a row along every edge where the
+// drawn ground changes level, and nowhere else.
+
+// A ground of rectangles, as the tiles hold it: 18 floats a triangle (x, y, z, r, g, b for each corner); what lies higher shows.
+const KIND={P:[.045,.74,.72,.64],R:[.0701,.283,.337,.314],B:[.068,.283,.337,.314] /* base asphalt */,S:[.07,.402,.397,.342],T:[.052,.578,.479,.376],I:[.0709,.58,.55,.49],G:[.03,.4,.6,.3]};
+const rect=(k,x0,z0,x1,z1)=>{const [y,r,g,b]=KIND[k],v=(x,z)=>[x,y,z,r,g,b];return [...v(x0,z0),...v(x1,z0),...v(x1,z1),...v(x0,z0),...v(x1,z1),...v(x0,z1)];};
+const ground=(...rects)=>{const a=new Float32Array(rects.flat()),get=k=>k==='0_0'?a:null,at=groundReader(get).at;return {tiles:[a],at,cls:(x,z)=>classAt(at,x,z)};};
+const len=r=>{let m=0;for(let i=0;i+1<r.length;i++)m+=Math.hypot(r[i+1][0]-r[i][0],r[i+1][1]-r[i][1]);return m;},total=rows=>rows.reduce((q,r)=>q+len(r),0);
+const SEA={none:()=>'W'}; // the models are islands of ground in water: no kerb at their rim
+const rowsOf=(g,opts={},tidy={})=>tidyRows(chainSegments(edgeSegments(g.tiles,g.at,{...SEA,...opts})),{inside:g.cls,...tidy}).rows;
+const alongX=(rows,x,tol=.03)=>rows.filter(r=>r.every(p=>Math.abs(p[0]-x)<tol)),near=(rows,x,z,d=.1)=>rows.some(r=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,t=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*t-x,a[1]+(b[1]-a[1])*t-z)<d)return true;}return false;});
+
+test('which ground a kerb belongs between',()=>{
+ for(const [a,b] of [['R','P'],['R','T'],['T','P'],['S','P'],['R','I'],['R','G'],['R','N'],['R','S']])assert.ok(worthy(a,b)&&worthy(b,a),`${a}|${b}`);
+ for(const [a,b] of [['R','R'],['P','P'],['P','G'],['P','I'],['P','N'],['R','W'],['R','B'],['T','W']])assert.ok(!worthy(a,b)&&!worthy(b,a),`${a}|${b}: none`);
+});
+
+test('a street: one unbroken row along each edge of the carriageway, nothing anywhere else',()=>{
+ const g=ground(rect('P',100,100,200,200),rect('R',140,100,160,200)),rows=rowsOf(g);
+ assert.equal(rows.length,2,JSON.stringify(rows));for(const x of [140,160]){const r=alongX(rows,x);assert.equal(r.length,1,`one row along x = ${x}`);assert.ok(Math.abs(len(r[0])-100)<.01,'as long as the edge');assert.equal(r[0].length,2,'a straight edge is two points, whatever triangles it was read from');}
+ // the same street drawn as base asphalt (no carriageway polygon) is kerbed the same; the pavement's own outer edge, against nothing drawn, is not
+ assert.equal(rowsOf(ground(rect('P',100,100,200,200),rect('B',140,100,160,200))).length,2);
+ // a carriageway on land nothing is drawn on is kerbed along its edge; against water or a house wall it is not
+ const bare=ground(rect('R',140,100,160,200));assert.ok(near(rowsOf(bare,{none:()=>'N'}),140,150,.02)&&near(rowsOf(bare,{none:()=>'N'}),160,150,.02));
+ assert.equal(rowsOf(bare,{none:(x,z)=>x<150?'W':'B'}).length,0);
+ {const q=rowsOf(bare,{none:(x,z)=>x<150?'W':'N'});assert.ok(!near(q,140,150,1)&&near(q,160,150,.02),'the quay side has none, the land side has its row');}
+});
+
+test('a cycle track: a kerb to the carriageway and one to the pavement, none across its end; an island is kerbed all round',()=>{
+ const g=ground(rect('P',100,100,200,200),rect('R',140,100,160,200),rect('T',160,100,162.2,170),rect('I',148,140,152,150)),rows=rowsOf(g);
+ assert.ok(near(rows,160,120)&&near(rows,162.2,120),'both sides of the track');assert.ok(!near(rows,161.1,170,.6),'not across its end');
+ assert.ok(near(rows,160,185),'and the carriageway\'s own kerb goes on past the track\'s end');
+ const island=rows.filter(r=>r.every(p=>p[0]>147.9&&p[0]<152.1&&p[1]>139.9&&p[1]<150.1));assert.ok(Math.abs(total(island)-28)<.05,`the island's whole outline, ${total(island)} m`);
+ // a wide track (a track's width or more along the line) keeps the kerb at its end: that is a side, not an end
+ const wide=ground(rect('P',100,100,200,200),rect('R',100,100,200,150),rect('T',120,150,180,160));assert.ok(near(rowsOf(wide),150,150)&&near(rowsOf(wide),150,160));
+});
+
+test('a sliver of paving between a carriageway and its track is looked over: one kerb there, not two',()=>{
+ const g=ground(rect('P',100,100,200,200),rect('R',140,100,160,200),rect('T',160.2,100,162.4,200)),rows=rowsOf(g);
+ const at=x=>rows.filter(r=>r.some(p=>Math.abs(p[0]-x)<.03)&&len(r)>50).length;assert.equal(at(160)+at(160.2),1,'one row for the two edges 20 cm apart');assert.equal(at(162.4),1);assert.equal(at(140),1);
+ // a strip wide enough to stand on (a separating island, half a metre) has a kerb on each side
+ const strip=rowsOf(ground(rect('P',100,100,200,200),rect('R',140,100,160,200),rect('T',160.5,100,162.7,200)));assert.equal(alongX(strip,160).length+alongX(strip,160.5).length,2);
+});
+
+test('asphalt against stone that cars drive on is one carriageway; a scrap of paving in the road is not kerbed, a small island is',()=>{
+ const g=ground(rect('P',100,100,200,200),rect('S',140,100,150,200),rect('B',150,100,155,200)),lane=[];for(let z=100.5;z<200;z+=1)lane.push([145,z]);
+ const plain=rowsOf(g);assert.ok(near(plain,150,150),'nobody asked about lanes: stone against asphalt is an edge');
+ const driven=rowsOf(g,{settLane:settLanes(lane,g.at)});assert.ok(!near(driven,150,150,.5),'a lane on the stone: the asphalt beside it is a parking bay, level with it');
+ assert.ok(near(driven,140,150)&&near(driven,155,150),'the stone\'s kerb to its pavement and the bay\'s back stay');
+ const scraps=ground(rect('P',100,100,200,200),rect('R',120,100,180,200),rect('P',150,150,151.2,151.2),rect('I',160,150,161.2,151.2)),rows=rowsOf(scraps);
+ assert.ok(!near(rows,150.6,150,.3),'1.4 m2 of paving alone in the asphalt: a scrap of ground');assert.ok(near(rows,160.6,150,.05)&&near(rows,160,150.6,.05),'a mapped island of the same size keeps its kerb');
+ // a point no kerb is wanted at (a station's level plaza)
+ const skipped=rowsOf(ground(rect('P',100,100,200,200),rect('R',140,100,160,200)),{skip:(x,z)=>x<150&&z>140&&z<160});assert.ok(!near(skipped,140,150,.5)&&near(skipped,140,120)&&near(skipped,140,180)&&near(skipped,160,150));
+});
+
+test('the kerb is lowered where a car lane crosses it; of two rows side by side the one laid already stays',()=>{
+ const g=ground(rect('P',100,100,200,200),rect('R',140,100,160,200)),segs=chainSegments(edgeSegments(g.tiles,g.at,SEA));
+ const {rows,stats}=tidyRows(segs,{lanes:[[[130,150],[150,150]]],inside:g.cls});assert.equal(stats.lowered,1);
+ assert.ok(!near(rows,140,150,EDGE.lane-.1),'open where the lane runs');assert.ok(near(rows,140,150-EDGE.lane-.2)&&near(rows,140,150+EDGE.lane+.2),'and for no more than the lane\'s width and a little');
+ assert.ok(Math.abs(total(rows)-(200-2*EDGE.lane))<.05);assert.equal(alongX(rows,160).length,1,'the far kerb is whole');
+ // two lanes side by side make one opening; a lane along the kerb makes none
+ const two=tidyRows(segs,{lanes:[[[130,150],[150,150]],[[130,152.5],[150,152.5]]],inside:g.cls});assert.equal(two.stats.lowered,1);assert.ok(Math.abs(total(two.rows)-(200-2*EDGE.lane-2.5))<.05);
+ assert.equal(tidyRows(segs,{lanes:[[[141,100],[141,200]]],inside:g.cls}).stats.lowered,0);
+ // a surveyed street's own kerb lies 20 cm beside the edge: the game lays that one, so the edge's row is left out along it
+ const seeded=tidyRows(segs,{seed:[[[140.2,120],[140.2,180]]],inside:g.cls}).rows;assert.ok(!near(seeded,140,150,.15));assert.ok(near(seeded,140,110,.05)&&near(seeded,140,190,.05));
+ // wiggles of a few centimetres are taken out; a real corner stays
+ assert.deepEqual(simplify([[0,0],[1,.03],[2,-.02],[3,0],[3,4]],.1),[[0,0],[3,0],[3,4]]);
+});
+
+test('a kerb only along a street or where the city has one: a sett path in a park and an asphalt yard get none',()=>{
+ // a street with its lane, and 40 m away a sett path across a lawn and an asphalt yard: nobody drives there
+ const g=ground(rect('G',100,100,300,200),rect('P',130,100,170,200),rect('R',140,100,160,200),rect('S',220,100,223,200),rect('B',250,120,280,180));
+ const lanePts=[];for(let z=100.5;z<200;z+=1)lanePts.push([146,z],[154,z]);const grid=pts=>(x,z,r)=>pts.some(p=>Math.hypot(p[0]-x,p[1]-z)<r);
+ const all=rowsOf(g);assert.ok(near(all,220,150)&&near(all,250,150),'with no lanes and no register given, every edge of driven ground is taken');
+ const rows=rowsOf(g,{lane:grid(lanePts),surveyed:()=>false});assert.ok(near(rows,140,150,.05)&&near(rows,160,150,.05),'the street keeps its kerbs');
+ assert.ok(!near(rows,220,150,1)&&!near(rows,223,150,1),'the path in the lawn has none');assert.ok(!near(rows,250,150,1)&&!near(rows,265,120,1),'nor the yard');
+ // the city has a kerb round the yard (its register's row lies within a metre of the edge): then it is laid, on the ground's edge
+ const yardRow=[];for(let z=120;z<=180;z+=.5)yardRow.push([250.4,z]);const withRow=rowsOf(g,{lane:grid(lanePts),surveyed:grid(yardRow)});
+ assert.ok(near(withRow,250,150,.05),'laid on the edge itself, not 40 cm off it');assert.ok(!near(withRow,280,150,1),'the yard\'s other sides, where the register has nothing, stay bare');
+ // a cycle track behind a strip of paving is still the street's: the strip is stepped over
+ const tr=ground(rect('P',100,100,200,200),rect('R',140,100,160,200),rect('T',161,100,163.2,200));const trRows=rowsOf(tr,{lane:grid(lanePts),surveyed:()=>false});
+ assert.ok(near(trRows,163.2,150,.05)&&near(trRows,161,150,.05)&&near(trRows,160,150,.05));
+});
+
+test('rows whose ends face each other a step apart are one row; rows that stop side by side are not joined',()=>{
+ // two pavement polygons meet with a step of 30 cm between their edges: the kerb goes on over it
+ const one=joinRows([[[0,0],[10,0]],[[10.05,.3],[20,.3]],[[30,.3],[20.2,.3]]]);assert.equal(one.length,1);assert.deepEqual(one[0],[[0,0],[10,0],[10.05,.3],[20,.3],[20.2,.3],[30,.3]]);
+ assert.equal(joinRows([[[0,0],[10,0]],[[10.9,0],[20,0]]]).length,2,'90 cm is a gap, not a step');
+ assert.equal(joinRows([[[0,0],[10,0]],[[0,.5],[10,.5]]]).length,2,'the two sides of a strip half a metre wide stay two rows');
+ assert.equal(joinRows([[[0,0],[10,0]],[[10,0],[10,8]]]).length,1,'round a corner');
+ const ring=joinRows([[[0,0],[4,0],[4,4],[0,4],[0,.2]]]);assert.equal(ring.length,1);assert.deepEqual(ring[0][ring[0].length-1],ring[0][0],'a row whose own ends meet is closed');
+});
+
+test('the game lays the ground\'s rows in place of the pack\'s, and a surveyed street\'s rows as before',()=>{
+ const pack=[packRow([[0,0],[10,0]])],edges={rows:[packRow([[0,5],[10,5]]),packRow([[0,9],[4,9]])]},survey={noKerb:[],kerbs:[packRow([[20,0],[30,0]])]};
+ const rows=laidKerbs(pack,{edges,joins:{drop:[],add:[packRow([[50,50],[60,50]])]},level:{rows:[[0]]},survey}).map(unpackRow);
+ assert.deepEqual(rows,[[[0,5],[10,5]],[[0,9],[4,9]],[[20,0],[30,0]]],'the pack\'s row, its joins and its cuts are not used');
+ assert.deepEqual(laidKerbs(pack,{joins:null,level:null}).map(unpackRow),[[[0,0],[10,0]]],'without the file, the pack\'s rows as before');
+ const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/kerb-edges\.json/);assert.match(main,/edges:kerbEdgeData&&await kerbEdgeData/);
+});
+
+test('Copenhagen: kerb-edges.json is what the script reads off the ground; Meldahlsgade, Nørreport, the lane crossings',async()=>{
+ const zlib=await import('node:zlib'),root='public/cities/copenhagen',gz=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return b;};
+ const file=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')),rows=file.rows.map(unpackRow),km=total(rows)/1000;
+ assert.ok(rows.length>20000&&rows.length<50000,`${rows.length} rows`);assert.ok(km>1100&&km<1400,`${km.toFixed(0)} km`);
+ for(const r of file.rows)assert.ok(r.length>=4&&r.length%2===0&&r.every(Number.isInteger));assert.ok(rows.every(r=>len(r)>=EDGE.least-.03),'no piece under the least length');
+ // a 16 m grid of the rows' pieces, for the place checks
+ const C=16,grid=new Map();rows.forEach(r=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1];for(let gx=Math.floor((Math.min(a[0],b[0])-1)/C);gx<=Math.floor((Math.max(a[0],b[0])+1)/C);gx++)for(let gz=Math.floor((Math.min(a[1],b[1])-1)/C);gz<=Math.floor((Math.max(a[1],b[1])+1)/C);gz++){const k=gx+','+gz;let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push([a,b]);}}});
+ const kerb=(x,z,d)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [a,b] of grid.get((Math.floor(x/C)+i)+','+(Math.floor(z/C)+j))||[]){const l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,t=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*t-x,a[1]+(b[1]-a[1])*t-z)<d)return true;}return false;};
+ // Meldahlsgade: no surveyed row lay along its pavements; now a kerb on each side of the carriageway, and none between the lanes and the parking down its middle
+ assert.ok(kerb(-897.6,601.5,.3)&&kerb(-912.9,605.1,.3),'Meldahlsgade\'s pavements are kerbed');assert.ok(!kerb(-903.9,603,1.2),'no kerb round its parking strip');
+ // Nørreport: the island in Frederiksborggade is kerbed; so are both sides of Nørre Voldgade's roadway beside the station
+ assert.ok(kerb(-305,-428,.3));
+ // the read is the script's: one tile and its neighbours read again give the file's rows there
+ const cache=new Map(),get=k=>{if(!cache.has(k)){const f=`${root}/surfaces/${k}.bin.pack`;let a=null;if(fs.existsSync(f)){const b=gz(f);a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));}cache.set(k,a);}return cache.get(k);},at=groundReader(get).at;
+ const {expandCity}=await import('../src/city-pack.js'),{SpatialIndex,inWaterPolygons}=await import('../src/geo.js'),{expandMobility}=await import('../src/mobility-pack.js'),{prepareGraph,routePoint}=await import('../src/mobility.js');
+ const data=expandCity(JSON.parse(gz(`${root}/city.pack`))),houses=new SpatialIndex(data.buildings),none=(x,z)=>inWaterPolygons(data.water||[],x,z)?'W':houses.at(x,z)?'B':'N';
+ const box=[-600,-600,-300,-300],inBox=(x,z,m)=>x>box[0]+m&&x<box[2]-m&&z>box[1]+m&&z<box[3]-m,lanePoints=[],lanes=[];
+ for(const e of prepareGraph(expandMobility(JSON.parse(fs.readFileSync(`${root}/mobility.json`,'utf8'))).roads).edges){if(e.crossing||!e.points.some(p=>inBox(p[0],p[1],-80)))continue;for(const off of new Set([e.lane,...(e.laneOffsets||[])])){const l=[];for(let d=0;d<e.length;d+=1){const p=routePoint(e,d,off);l.push([p.x,p.z]);}const p=routePoint(e,e.length,off);l.push([p.x,p.z]);lanes.push(l);for(let d=.5;d<e.length;d+=1){const q=routePoint(e,d,off);lanePoints.push([q.x,q.z]);}}}
+ const tiles=[];for(let i=-3;i<=-1;i++)for(let j=-3;j<=-1;j++)tiles.push(get(i+'_'+j));
+ const pointGrid=(pts,C=4)=>{const g=new Map();for(const [x,z] of pts){const k=Math.floor(x/C)+','+Math.floor(z/C);let l=g.get(k);if(!l)g.set(k,l=[]);l.push(x,z);}return (x,z,r)=>{const n=Math.ceil(r/C);for(let a=-n;a<=n;a++)for(let b=-n;b<=n;b++){const l=g.get((Math.floor(x/C)+a)+','+(Math.floor(z/C)+b));if(l)for(let i=0;i<l.length;i+=2)if(Math.hypot(l[i]-x,l[i+1]-z)<r)return true;}return false;};};
+ const rowPoints=[];for(const row of data.kerbs.map(unpackRow)){if(!row.some(p=>inBox(p[0],p[1],-80)))continue;for(let i=0;i+1<row.length;i++){const a=row[i],b=row[i+1],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.6));for(let k=0;k<=n;k++)rowPoints.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}}
+ const again=tidyRows(chainSegments(edgeSegments(tiles,at,{none,settLane:settLanes(lanePoints,at),lane:pointGrid(lanePoints),surveyed:pointGrid(rowPoints,2)})),{lanes,inside:(x,z)=>classAt(at,x,z)}).rows;
+ let seen=0,missed=0;for(const r of again)for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));for(let k=0;k<=n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if(!inBox(x,z,25))continue;seen++;if(!kerb(x,z,.4))missed++;}}
+ assert.ok(seen>2000,`${seen} points of the tile read again`);assert.ok(missed<seen*.01,`${missed} of ${seen} points read again are not in the file: run scripts/kerb-edges.mjs --write after the ground steps`);
+ // lowered where lanes cross: of the lanes' points in the box, next to none lies on a kerb
+ let on=0,all=0;for(const l of lanes)for(const p of l){if(!inBox(p[0],p[1],25))continue;all++;if(kerb(p[0],p[1],.25))on++;}assert.ok(all>1000&&on<all*.004,`${on} of ${all} lane points on a kerb`);
+ // nothing in the water, nothing through a house
+ let wet=0;for(const r of rows)for(const p of r)if(inBox(p[0],p[1],0)&&(inWaterPolygons(data.water||[],p[0],p[1])))wet++;assert.equal(wet,0);
+ // the game: these rows and the surveyed street's own
+ const survey=JSON.parse(fs.readFileSync(`${root}/street-survey.json`,'utf8')),laid=laidKerbs(data.kerbs,{edges:file,survey});assert.equal(laid.length,file.rows.length+survey.kerbs.length);
+});

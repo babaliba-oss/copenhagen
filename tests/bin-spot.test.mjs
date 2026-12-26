@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {BIN,binSpot} from '../scripts/bin-spot.mjs';
+import {BIN,RACK,binSpot} from '../scripts/bin-spot.mjs';
 
 // "bin in the middle of the bike path", "bins are going into the texture and the line is going through them" (Daniel at
 // Nørreport, 26 Dec 2026): bins placed from street photographs stood on cycle tracks, on asphalt no carriageway polygon
@@ -21,9 +21,22 @@ test('a bin on driven ground or on its edge is set on the nearest paving clear o
  assert.deepEqual(binSpot(.2,0,(x,z)=>x<0?'R':'G'),{stay:true},'a verge: no paving to stand on, and it is not on driven ground');
 });
 
+test('a bicycle rack at the kerb is set back so its bicycles clear the stones; a corral on the carriageway and a rack in a narrow pavement stay',()=>{
+ const street=(x,z)=>x<0?'R':x<12?'P':null; // asphalt, a pavement 12 m wide, a house
+ let r=binSpot(.3,0,street,RACK);assert.ok(r.to&&r.to[0]>=RACK.clear-.05&&r.to[0]<1.7,`from 30 cm inside the kerb to ${r.to}`);
+ assert.deepEqual(binSpot(1.3,0,street,RACK),{stay:true},'a bicycle\'s length and a little in: stays');
+ r=binSpot(11.6,0,(x,z)=>x<0?'R':x<12?'P':x<13?'R':null,RACK);assert.ok(r.to&&r.to[0]<=12-RACK.clear+.05,'the same from the pavement\'s other kerb');
+ assert.deepEqual(binSpot(.3,0,(x,z)=>x<0?'R':x<1.6?'P':null,RACK),{stay:true},'a pavement 1.6 m wide: no spot clear of both the kerb and the wall, the rack stays where the register has it');
+ r=binSpot(.3,0,(x,z)=>x<0?'R':x<3?'P':null,RACK);assert.ok(r.to&&r.to[0]>=RACK.clear-.05&&r.to[0]<=3-RACK.wall+.05,'3 m wide: between the two');
+ // the script moves only racks that stand on paving or an island
+ const src=fs.readFileSync(new URL('../scripts/furniture-ground.mjs',import.meta.url),'utf8');assert.match(src,/if\(it\.k!=='bike-rack'\|\|it\.rd\)continue;const c=cls\(it\.x,it\.z\);if\(c!=='P'&&c!=='I'\)continue;/);
+});
+
 test('Copenhagen: the bins of furniture.json stand clear, and the game takes their new places',()=>{
  const items=JSON.parse(fs.readFileSync(new URL('../public/cities/copenhagen/furniture.json',import.meta.url),'utf8')).items,bins=items.filter(i=>i.k==='bin'),moved=bins.filter(i=>i.st);
- assert.ok(bins.length>3000);assert.ok(moved.length>500&&moved.length<1000,`${moved.length} bins moved`);assert.ok(items.every(i=>i.k==='bin'||!i.st),'only bins');
+ assert.ok(bins.length>3000);assert.ok(moved.length>500&&moved.length<1000,`${moved.length} bins moved`);assert.ok(items.every(i=>i.k==='bin'||i.k==='bike-rack'||!i.st),'only bins and bicycle racks');
+ const racks=items.filter(i=>i.k==='bike-rack'),set=racks.filter(i=>i.st);assert.ok(set.length>1200&&set.length<2400,`${set.length} of ${racks.length} racks set back from the kerb`);for(const r of set){const d=Math.hypot(r.st[0]-r.x,r.st[1]-r.z);assert.ok(d>.2&&d<=RACK.reach+.02);}
+ const linne=racks.find(r=>Math.hypot(r.x+398.78,r.z+350.44)<.2);assert.ok(linne?.st&&Math.hypot(linne.st[0]-linne.x,linne.st[1]-linne.z)>.5,'the racks along Linnésgade by Torvehallerne stood in the kerb');
  for(const b of moved){const d=Math.hypot(b.st[0]-b.x,b.st[1]-b.z);assert.ok(d>.2&&d<=BIN.reach+.02,`${d}`);assert.ok(!b.rd);}
  const at=(x,z)=>bins.find(b=>Math.hypot(b.x-x,b.z-z)<.3);
  const track=at(-284.4,-384.8),kerb=at(-268.5,-376.8);assert.ok(track?.st&&Math.hypot(track.st[0]-track.x,track.st[1]-track.z)>1,'the bin on the asphalt of Nørre Voldgade, a metre and more onto the pavement');
