@@ -71,5 +71,5 @@ test('the game loads the fences, draws them in today\'s city and makes them soli
  const main=fs.readFileSync('src/main.js','utf8'),parts=fs.readFileSync('src/main-parts.js','utf8');
  assert.match(parts,/data\.fences=city\.id==='copenhagen'\?await json\(dataUrl\('fences\.json'\)\)\.catch\(\(\)=>null\):null;/);
  assert.match(main,/if\(data\.fences\?\.rows\?\.length\)\{const f=createFences\(data\.fences,groundAt\);cityModel\.add\(f\.group\);addSolids\(f\.obstacles\);/);
- assert.match(main,/'house-colours\.json','fences\.json'\]/,'fetched early with the other files, at the end of the list');
+ assert.match(main,/'house-colours\.json','fences\.json'[,\]]/,'fetched early with the other files');
 });

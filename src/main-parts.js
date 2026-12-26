@@ -2,6 +2,7 @@
 // (Copenhagen: duplicates, skyways, recolours, houseboats, default heights; 1760: newer buildings out, period heights).
 // Scripts read GONE from this file.
 import {dataUrl} from './cities.js';
+import {markSunk} from './model-sunk.js';
 import {notchRing} from './arcade-cut.js';
 import polygonClipping from 'polygon-clipping';
 
@@ -85,6 +86,7 @@ export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWA
   // had colours picked by its own id: the Black Diamond's middle a cream slab against its black walls, Rigshospitalet's
   // tower in another stone than its base (pieces.json, scripts/building-pieces.mjs). Before the annexes: a lean-to follows.
   if(city.id==='copenhagen'){const st=await json(dataUrl('stations.json')).catch(()=>null),n=markStations(roofIndex.tiles,st,data.buildings);data.stations=st;if(st?.roofs?.length&&data.parks){const roofs=new Set(st.roofs.map(r=>r.id));data.parks=data.parks.filter(p=>!roofs.has(p.id));} /* a station roof is mapped as a lawn (its top is planted): it is no lawn on the ground (it was drawn under the paving and showed in the stair wells; steps under the roof sounded of grass) */if(n)console.info('Station roofs, pavilions, stair heads and towers drawn as such: parts of the 3D model left out',n);}
+  if(city.id==='copenhagen'){const n=markSunk(roofIndex.tiles,await json(dataUrl('model-sunk.json')).catch(()=>null));if(n)console.info('Model tiles with low pieces on a car lane sunk',n);} // model-sunk.js: before any tile is loaded
   data.fences=city.id==='copenhagen'?await json(dataUrl('fences.json')).catch(()=>null):null; // railings, hedges and gates along the edges of parks (scripts/fences.mjs; copenhagen/fences.js draws them, main.js)
   const shopFile=city.id==='copenhagen'?await json(dataUrl('shops.json')).catch(()=>null):null;data.shops=shopFile?.shops||null;data.arcades=city.id==='copenhagen'?shopFile?.arcades||null:null;if(data.shops){const n=shopParts(roofIndex.tiles,data.shops,{arcades:data.arcades});console.info('Shops in house fronts',data.shops.length,'on',n,'parts of the 3D model; covered walks',notchArcades(data.buildings,data.arcades));} // copenhagen/shops.js draws them; the house's guessed shop bays give way (facade-renderer.js)
   if(city.id==='copenhagen'){const n=paintPieces(roofIndex.tiles,await json(dataUrl('pieces.json')).catch(()=>null));if(n)console.info('Pieces of a named building the model holds apart, in its colours',n);}

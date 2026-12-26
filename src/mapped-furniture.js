@@ -1,3 +1,4 @@
+import {createNearRideSources} from './ride-sources.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createBreakableSigns} from './breakable-signs.js';
@@ -269,6 +270,8 @@ function plateGeometry(size,rect){
 }
 
 // rangeScale: phones draw the knockable sets nearer (0.55: bins, racks, benches, bikes cost ~150k triangles at full range)
+// The frame colours of the bicycles in the racks: main.js bakes the scanned bicycle in each, and one taken from a rack is ridden in its own.
+export const RACK_BIKE_COLOURS=['#1d1f22','#2d4f7a','#7a2a20','#3f5d45','#c9c4b8','#e8e4da','#5b6d3a'];
 export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobility=()=>null,canvas=globalThis.document,poleAllowed=()=>true,wallAt=null,rackBikes=null,models={}}={}){
  const group=new THREE.Group();group.name='Mapped street furniture';group.visible=false; // until the first update: the pooled batches (bins, seven kinds of parked bicycle, ...) are created at full count, and every frame drawn while the game loaded drew all of them, 14.7 million triangles ("worst 208 ms" in a phone's ?fps line on the loading card)
  const items=layer?.items||[],obstacles=[],chunks=new Map(),lights=[];
@@ -405,7 +408,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  }
 
  // Knockable light items and solid boxes.
- const knock=[];
+ const knock=[],bikeSets=[]; // bikeSets: the bicycles in the racks, by colour, for the walker to take one (rideSourcesNear)
  const binParts=()=>[cyl(.028,.028,.55,.275,'#5b615f',6),cyl(.215,.2,.68,.86,'#3a4541',10),cyl(.23,.215,.06,1.22,'#2f3836',10)];
  const barrierParts=()=>[box(1.2,.05,.4,0,.03,0,'#2b2f30'),box(.05,1,.05,-.55,.5,0,'#c9ccc8'),box(.05,1,.05,.55,.5,0,'#c9ccc8'),box(1.2,.2,.03,0,.85,0,'#df4732'),box(1.2,.2,.03,0,.55,0,'#f5f5ef')];
  const coneParts=()=>[box(.34,.04,.34,0,.02,0,'#1d2022'),cyl(.03,.15,.68,.36,'#f06a2a',10),cyl(.075,.105,.12,.42,'#f5f5ef',10)];
@@ -451,13 +454,13 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  {const racks=items.filter(i=>i.k==='bike-rack');if(racks.length){
   const T=(r,x,z,c)=>{const g=new THREE.TorusGeometry(r,.025,3,8);g.rotateY(Math.PI/2);g.translate(x,r,z);return paint(g,c);};
   const bar=(a,b,c,r=.02)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),g=new THREE.CylinderGeometry(r,r,d.length(),4);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));g.translate((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2);return paint(g,c);};
-  const bikes=rackBikes?.length?rackBikes:['#1d1f22','#2d4f7a','#7a2a20','#3f5d45','#c9c4b8'].map(c=>mergeGeometries([T(.33,0,-.55,'#1a1a1a'),T(.33,0,.55,'#1a1a1a'),bar([0,.36,.55],[0,.82,.22],c),bar([0,.36,.55],[0,.38,.05],c),bar([0,.82,.22],[0,.38,.05],c),bar([0,.38,.05],[0,.92,-.42],c),bar([0,.82,.22],[0,.92,-.42],c),bar([0,.92,-.42],[0,.36,-.55],c),bar([-.26,1.05,-.45],[.26,1.05,-.45],'#2a2a2a'),bar([0,.92,-.42],[0,1.05,-.45],'#555'),paint(new THREE.BoxGeometry(.12,.05,.26).translate(0,.92,.24),'#222')]));
+  const bikes=rackBikes?.length?rackBikes:RACK_BIKE_COLOURS.slice(0,5).map(c=>mergeGeometries([T(.33,0,-.55,'#1a1a1a'),T(.33,0,.55,'#1a1a1a'),bar([0,.36,.55],[0,.82,.22],c),bar([0,.36,.55],[0,.38,.05],c),bar([0,.82,.22],[0,.38,.05],c),bar([0,.38,.05],[0,.92,-.42],c),bar([0,.82,.22],[0,.92,-.42],c),bar([0,.92,-.42],[0,.36,-.55],c),bar([-.26,1.05,-.45],[.26,1.05,-.45],'#2a2a2a'),bar([0,.92,-.42],[0,1.05,-.45],'#555'),paint(new THREE.BoxGeometry(.12,.05,.26).translate(0,.92,.24),'#222')]));
   const lists=bikes.map(()=>[]),cargo=[];let n=0;
   // A rack left without bikes has a cargo bike beside it one time in three (Daniel's Babboe scan, CC BY alban).
   racks.forEach((it,i)=>{if((i*7919)%10<1){if(models['cargo-bike']&&i%3===0)cargo.push([it.x,it.z,(it.yaw||0)+(i%2?Math.PI:0),it.drop]);return;}const c=Math.cos(it.yaw||0),sn=Math.sin(it.yaw||0);const slots=[-.9,-.3,.3,.9].filter((_,j)=>((i*13+j*7)%9)>2||j===1);for(const off of slots){const k=(i*31+n++)%bikes.length;lists[k].push([it.x+c*off,it.z-sn*off,(it.yaw||0)+(off>0?Math.PI:0)+((i%3)-1)*.06,it.drop]);}});
   // Knockable too: with the racks knocked flying, bikes left standing in the air looked broken. Drawn to 230 m (small, many).
-  const bikeSet=(l,g,name)=>{const k=createKnockables(l.map(([x,z,yaw,drop],i)=>({id:`${name}-${i}`,x,z,yaw,drop})),[{geometry:g,material:painted}],{radius:.35,height:1,range:230*rangeScale,footprint:[.2,.85],shadow:false /* hundreds of bicycles in a bed, every tube thinner than a texel of the shadow map: their shadows crawled and flashed as the view moved ("bikes shadows are glitching", Daniel at Nørreport, 25 Dec 2026). They stand in the racks' and the roofs' shadow as before */});k.group.name=name;group.add(k.group);knock.push(k);};
-  lists.forEach((l,k)=>{if(l.length)bikeSet(l,bikes[k],`Parked bicycles ${k}`);});
+  const bikeSet=(l,g,name,colour=null)=>{const k=createKnockables(l.map(([x,z,yaw,drop],i)=>({id:`${name}-${i}`,x,z,yaw,drop})),[{geometry:g,material:painted}],{radius:.35,height:1,range:230*rangeScale,footprint:[.2,.85],shadow:false /* hundreds of bicycles in a bed, every tube thinner than a texel of the shadow map: their shadows crawled and flashed as the view moved ("bikes shadows are glitching", Daniel at Nørreport, 25 Dec 2026). They stand in the racks' and the roofs' shadow as before */});k.group.name=name;group.add(k.group);knock.push(k);if(colour)bikeSets.push({set:k,colour,kind:'bicycle',prefix:name});};
+  lists.forEach((l,k)=>{if(l.length)bikeSet(l,bikes[k],`Parked bicycles ${k}`,RACK_BIKE_COLOURS[k%RACK_BIKE_COLOURS.length]);}); // a cargo bike is not taken: the player's own is one
   if(cargo.length)bikeSet(cargo,models['cargo-bike'],'Parked cargo bikes');
  }}
  for(const [kind,size] of Object.entries(SOLIDS)){
@@ -519,5 +522,6 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
   resetAll(){for(const k of knock)k.resetAll();}, // posts reset with every other breakable sign set
   snapshot(){const s=knock.map(k=>k.snapshot()),posts=[...chunks.values()].map(c=>c.signs.snapshot()),sum=(l,k)=>l.reduce((n,x)=>n+x[k],0);
    return {count:sum(s,'count'),knocked:sum(s,'knocked'),hits:sum(s,'hits'),posts:{count:sum(posts,'count'),knocked:sum(posts,'knocked'),bent:sum(posts,'bent'),broken:sum(posts,'broken')}};}};
- return {group,obstacles,knockables,update,lights,chunks,wireLamps};
+ const rackRides=createNearRideSources(bikeSets);
+ return {group,obstacles,knockables,update,lights,chunks,wireLamps,rideSourcesNear:rackRides.near,rackBikes:rackRides.count};
 }

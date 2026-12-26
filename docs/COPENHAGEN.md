@@ -2234,6 +2234,23 @@ the Geological Museum's forecourt and along Sølvgade, 215 m of low railing betw
 the corner gate with its pillars, the gate at Øster Farimagsgade 2B; four openings at the game's own footways).
 To add a park: look at it from every side, write its page, add its entry, `node scripts/fences.mjs copenhagen --write`.
 
+### Low pieces of the model on a car lane (scripts/lane-stubs.mjs, model-sunk.json, src/model-sunk.js)
+
+The city model holds more than houses: quay walls, the walls of a bridge's ramp, the top of an abutment. Where such a
+piece crosses a carriageway its top stood a hand above the asphalt: a red-brick line across every lane of Langebro's
+Amager end, which the car drove through (the robot's picture 246, 26 Dec 2026; parts kk-269-1196 and
+kk-osm-way-653218014, both of which also hold real houses, so neither can be hidden whole). scripts/road-walls.mjs
+makes the model's walls on a road solid from 1.5 m up. This is the other half: a triangle of the model with a point
+within 0.5 m of a car lane's middle (across the lane, not beside it), on a mapped carriageway that is no bridge and
+not over water, inside the city's radius, whose highest corner is under 0.5 m over the road at that point and over it
+at all, is listed in model-sunk.json (tile by tile, runs of vertices). main-parts.js puts the runs on the tiles
+(`markSunk`), and the tile loader sinks them 6 m right after the parts are set on the ground (`sinkModelStubs` after
+`liftBuildings`; the script measures heights the same way). 36 triangles of 5 parts in 4 tiles. Tried wider and
+dropped: at 1.4 m from the lane's middle it took the door steps of a warehouse on a narrow quay street; at 1.5 m of
+height it took podiums and garage roofs a lane is mapped across south of the Central Station, which are a conflict
+between the lanes and the model, not junk on the road. Run it again after the lanes or the terrain change:
+`node scripts/lane-stubs.mjs copenhagen --write`.
+
 ### Houses in the wall colour they were seen in (house-colours.json, src/main-parts.js `seenColours`)
 
 The city model's blocks have no colours of their own: each got a wall and a roof from a palette by its id
@@ -2475,6 +2492,18 @@ when first asked for, as the station's taxis are: parked-car-sources.js). Taken,
 and the player drives it in its own body type and paint. It is back at its kerb spot when it is given up: left 300 m
 behind once another car has been taken (`forgetFar`), or at a new start. The car's own box is among the walker's
 obstacles, so the source says which one is its own (`covers`) and the way to its door is not blocked by it.
+
+### Taking a bicycle from a rack (src/ride-sources.js `createNearRideSources`, mapped-furniture.js `rideSourcesNear`)
+
+"make it so you can steal bikes and busses and boats as well" (Daniel, 26 Dec 2026). On foot the player could take a
+stopped cyclist's bicycle or a scooter; the bicycles in the racks, the ones everybody sees, were scenery. They are
+knockable sets, one per frame colour (`bikeSet`, "Parked bicycles k"), tens of thousands of bodies. A flat list of
+sources would be walked by the travel system every frame on foot, so a source is made only for the bicycles round the
+walker: the bodies are sorted once into 8 m cells by where they stand, a cell's sources are made when the walker first
+comes by, and they are kept (the travel system holds on to the one it claimed). main.js adds them to the rides it
+offers while the player is on foot. Taken, the bicycle leaves its rack and is ridden in its own frame colour
+(`RACK_BIKE_COLOURS`, the list main.js bakes the scanned bicycle in); it is back in its rack when it is given up, as a
+parked car is. A cargo bike beside a rack is not taken (the player's own is one). Buses and boats: not yet.
 
 ## Game layer (src/copenhagen)
 
