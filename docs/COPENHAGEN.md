@@ -2208,6 +2208,32 @@ walkers. The house's guessed ground storey leaves the stretch alone as at a shop
 south-east side: the gates of no. 80, no. 92 and no. 96, the door of no. 76. A front takes 3 m of one wall
 (`WALL.front`), so a house door between two shops with less room than that is not set (no. 92's, no. 94's).
 
+### Fences along the edges of parks (scripts/fences.mjs, fences.json, src/copenhagen/fences.js)
+
+The pack has no fences: every park was open lawn to the kerb ("there's like a fence there in reality, at the entrance
+to botanical garden. And fences in general do them more accurate where they should be", Daniel, 26 Dec 2026). A fence
+is not guessed from the map. Each is an entry of `FENCES` in scripts/fences.mjs, written after the place was walked
+round in street views and written down in docs/places/<place>.md: the park's id in the pack, the runs (a kind, two
+points of the park's outline, what was seen), the gates (a kind, a point of the outline, the gateway's width). The
+positions are the pack's own: the park's outline and the footways that cross it.
+
+A run follows the outline between its two points, the shorter way round. It is left open at a gate, where one of the
+game's footways crosses the outline (`FENCE.gap`, 2.4 m: a walker does not go through bars; the script lists these
+crossings, so a way in that reality does not have can be seen), and where a house stands on the line (`FENCE.house`,
+1 m; a run's own `clear` where houses stand back a little with no fence before them). What is left under 1.5 m is
+dropped. The file holds rows `{place, kind, pts}` and gates `{place, kind, posts, piers}`.
+
+Kinds (`FENCE_LOOK`): `railing` (upright iron bars between two rails, a post every 2.5 m, weathered grey, 1.5 m),
+`low-railing` (the same, dark, 1.15 m), `hedge` (clipped, 1.3 m high, 0.8 m through). Gates: `pillars` (two stone
+pillars 3.2 m high with an urn each, and a lower pier further out on either side with a way through on foot), `piers`
+(two short piers), `gap`. Everything stands on the ground where it is, post by post. Each stretch and each pillar is
+solid for the car and the player on foot (`addSolids`).
+
+So far: the Botanical Garden (13 stretches: 560 m of railing on Gothersgade and Øster Voldgade, 289 m of hedge round
+the Geological Museum's forecourt and along Sølvgade, 215 m of low railing between the houses on Øster Farimagsgade;
+the corner gate with its pillars, the gate at Øster Farimagsgade 2B; four openings at the game's own footways).
+To add a park: look at it from every side, write its page, add its entry, `node scripts/fences.mjs copenhagen --write`.
+
 ### Houses in the wall colour they were seen in (house-colours.json, src/main-parts.js `seenColours`)
 
 The city model's blocks have no colours of their own: each got a wall and a roof from a palette by its id

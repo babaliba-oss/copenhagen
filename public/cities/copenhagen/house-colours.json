@@ -25,6 +25,24 @@
    "wall": "#d9d9d6",
    "what": "Nørre Voldgade 104: pale grey render",
    "seen": "street view, Sep 2024"
+  },
+  "kk-osm-way-25524570": {
+   "wall": "#9c5946",
+   "roof": "#565a5f",
+   "what": "The Botanical Museum, Gothersgade 130: red-brown brick with stone corners, a grey slate roof",
+   "seen": "street view, Oct 2024; a visitor's panorama inside the garden, Sep 2019"
+  },
+  "kk-osm-way-41908108": {
+   "wall": "#8f4c3a",
+   "roof": "#4d5156",
+   "what": "The Botanical Garden's gatehouse at the corner gate (the garden's shop): brown-red patterned brick, a hipped roof of dark grey slate",
+   "seen": "a visitor's panorama inside the garden, Sep 2019; street view, May 2026"
+  },
+  "kk-osm-way-264570195": {
+   "wall": "#8e5544",
+   "roof": "#4f5357",
+   "what": "The Botanical Garden's gardener's house at the Øster Farimagsgade gate: a brown-red brick villa with a dark roof",
+   "seen": "street view, Apr 2026"
   }
  }
 }

@@ -13,6 +13,7 @@ import {createBigMap} from './copenhagen/big-map.js';
 import {createSoundscape} from './copenhagen/soundscape.js';
 import {createPeriodLife,createSquareCrowds} from './copenhagen/period-life.js';
 import {createShops} from './copenhagen/shops.js';
+import {createFences} from './copenhagen/fences.js';
 import {createLoadingScreen} from './loading-screen.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -776,6 +777,7 @@ async function ensureCityModel(){
  if(!cityModelPromise)cityModelPromise=(async()=>{
   initSurfaceStreamer();await surfaceStreamer.ensure(car,{radius:SURFACE_ENSURE}).catch(handleTileError); /* a ground chunk that fails three times is left out (the streamer tries it again later), not the whole game */
   await createTrees();createFallbackBuildings();if(data.stations){const st=createStationStructures(data.stations,data.buildings,groundAt);cityModel.add(st.group);addSolids(st.obstacles);setPits(st.wells);data.stationSolids=st.obstacles.filter(o=>o.part!=='column');if(st.people.length){const sp=st.people,cx=sp.reduce((t,q)=>t+q.x,0)/sp.length,cz=sp.reduce((t,q)=>t+q.z,0)/sp.length;stationPeople=createInstancedPeople(sp,{name:'Station kiosk staff and customers',center:{x:cx,z:cz},seed:907});cityModel.add(stationPeople.group);}data.stationDoors=st.doors; /* behind the counter and at the shelves of the stations' kiosks */}else setPits([]);
+  if(data.fences?.rows?.length){const f=createFences(data.fences,groundAt);cityModel.add(f.group);addSolids(f.obstacles);console.info('Fences',data.fences.rows.length,'stretches,',f.count.bars,'bars,',f.count.pillars,'gate pillars');} // the edges of parks as they were seen: railings, hedges, gates (fences.json); solid for the car and for feet
   if(data.shops?.length){const sh=createShops({shops:data.shops,arcades:data.arcades},groundAt);cityModel.add(sh.group);addSolids(sh.obstacles);data.stationDoors=[...(data.stationDoors||[]),...sh.doors];if(sh.people.length){const sp=sh.people,cx=sp.reduce((t,q)=>t+q.x,0)/sp.length,cz=sp.reduce((t,q)=>t+q.z,0)/sp.length;shopPeople=createInstancedPeople(sp,{name:'Shop staff and customers outside',center:{x:cx,z:cz},seed:1319});cityModel.add(shopPeople.group);}} /* shops in house fronts: a name band, a door walkers use, lit windows, stands and tables outside (copenhagen/shops.js; Daniel, 25 Dec: "also the shops there, like in real life") */ // station roofs on their columns, glass pavilions, stair heads, towers (station.js)
  })();
  return cityModelPromise;
@@ -1001,7 +1003,7 @@ async function prefetchOtherEra(){
  const net=navigator.connection;if(net&&(net.saveData||net.type==='cellular'||/2g|3g/.test(net.effectiveType||'')))return; // 15-20 MB for a switch the player may never make: not on Data Saver, mobile data or a slow link (browsers that report it)
  const other=CITIES[city.id==='copenhagen'?'copenhagen-1760':'copenhagen'];if(!other?.dataRoot)return;
  const get=f=>fetch(`${other.dataRoot}/${f}`,{priority:'low'}).then(r=>r.ok?r:null).catch(()=>null);
- const files=['city.pack','mobility.json','surface-index.json','landcover.json','trams.json','terrain.pack','anchors.json','boats.json','furniture.json','bus-corridors.json','duplicates.json','insets.json','recolour.json',...(other.era===1760?['era.json','stalls.json']:['stations.json','kerb-joins.json','lane-ground.json','pedestrian-streets.json','parked.json','unmodelled.json','cafes.json','pieces.json','facades.json','quay-shores.json','rails.json','annexes.json','signal-posts.json','shops.json','street-survey.json','kerb-level.json','kerb-edges.json','house-colours.json'])]; // only what that era has (no 404s)
+ const files=['city.pack','mobility.json','surface-index.json','landcover.json','trams.json','terrain.pack','anchors.json','boats.json','furniture.json','bus-corridors.json','duplicates.json','insets.json','recolour.json',...(other.era===1760?['era.json','stalls.json']:['stations.json','kerb-joins.json','lane-ground.json','pedestrian-streets.json','parked.json','unmodelled.json','cafes.json','pieces.json','facades.json','quay-shores.json','rails.json','annexes.json','signal-posts.json','shops.json','street-survey.json','kerb-level.json','kerb-edges.json','house-colours.json','fences.json'])]; // only what that era has (no 404s)
  for(const f of files)await get(f);
  const idx=await get('buildings3d-index.json').then(r=>r?.json()).catch(()=>null);
  const near=(idx?.tiles||[]).filter(t=>hypot((t.bbox[0]+t.bbox[2])/2-car.x,(t.bbox[1]+t.bbox[3])/2-car.z)<500);
