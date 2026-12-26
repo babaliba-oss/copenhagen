@@ -155,7 +155,8 @@ function groundStorey(F,G,B,band,g,c){
  if(glassTop-base<1.2)return 0;
  const taken=shopSpans(F);
  for(const [a,b] of cutRuns(runs(F,band.y0+1.2,[F.s0,F.s1]),taken)){
-  if(taken.length&&g.type!=='solid'&&!bays(a,b,g.pitch,.4).length)continue; // what a shop leaves of the run holds no bay: no sign band of the house's own over bare wall (a black board between two shops, Nørre Voldgade, 25 Dec 2026)
+  const fits=s=>{const w=g.pitch-(g.type==='glass'?.12:.7);return F.rect(s-w/2,s+w/2,base-(g.type==='glass'?0:.2),glassTop);}; // the test each bay must pass below
+  if(taken.length&&g.type!=='solid'&&!bays(a,b,g.pitch,.4).some(fits))continue; // what a shop leaves of the run holds no bay: no sign band of the house's own over bare wall (a black board between two shops, Nørre Voldgade, 25 Dec 2026); nor where it holds bays and none of them is on the wall (14 m of black board over a blank wall beside BOBLE TE, a sign BOGHANDEL over bare brick beside FAD & GAFFEL, 26 Dec 2026)
   if(g.type!=='solid'&&fascia)slab(F,B,(a+b)/2,top-fascia/2-.15,.02,b-a,fascia,.14,c.band);
   // A shop sign on the fascia: one per run, a name from the shared atlas.
   if(g.type==='shops'&&fascia>.35&&b-a>2.6&&c.signs&&!F.signed&&c.signs.length<3&&F.s1-F.s0>8&&hash(F.d,a)<.75){F.signed=true;const k=Math.floor(hash(F.s0+a,F.d)*SHOP_NAMES.length),sw=Math.min(b-a-.5,2.4+hash(a,b)*1.4),sh=Math.min(fascia*.78,sw/4),[u0,v0,u1,v1]=signCell(k);

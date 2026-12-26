@@ -1,4 +1,5 @@
 import test from 'node:test';
+import * as THREE from 'three';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {SHOPS,ARCADES,SNAP,shopFront,wallOffset,onWall,WALL,behindWall} from '../scripts/shops.mjs';
@@ -20,7 +21,7 @@ test('every shop is a looked-up place under a made-up name',()=>{
  const real=/mcdonald|7.?eleven|365|netto|joe|juice|burger king|starbucks|humac|apple|emmerys|normal|matas/i;
  for(const s of SHOPS){assert.ok(!real.test(s.name),s.name+' is no real shop\'s name');assert.ok(s.real&&s.seen&&s.place&&s.house,s.name+': what is there in reality, where it was seen, which house');assert.ok(SHOP.looks[s.kind],s.name+': a kind the game draws');}
  const inWalks=ARCADES.flatMap(a=>a.shops);for(const s of inWalks){assert.ok(!real.test(s.name),s.name);assert.ok(s.real&&SHOP.looks[s.kind]&&s.span[1]-s.span[0]>=4);}for(const a of ARCADES)assert.ok(a.real&&a.seen&&a.house);
- {const firsts=[...SHOPS,...inWalks].filter(s=>!s.second),seconds=SHOPS.filter(s=>s.second);assert.equal(new Set(firsts.map(s=>s.name)).size,firsts.length,'every shop its own name');
+ {const firsts=[...SHOPS,...inWalks].filter(s=>!s.second&&!s.branch),seconds=SHOPS.filter(s=>s.second);for(const s of SHOPS.filter(q=>q.branch))assert.ok(firsts.some(q=>q.name===s.name)&&!s.second,s.name+': a branch is another shop of a chain that has one here already');assert.equal(new Set(firsts.map(s=>s.name)).size,firsts.length,'every shop its own name');
   for(const s of seconds)assert.ok(SHOPS.some(q=>!q.second&&q.name===s.name&&q.house===s.house&&q.kind===s.kind),s.name+': a second front is the same shop round the corner of its house');assert.ok(seconds.length>=1);}
  {const hud=file.shops.filter(s=>s.name==='HUD & HELSE');assert.equal(hud.length,2,'the chemist has a front on each street of its corner');assert.ok(hud.some(s=>s.awning==='#2f5fa8'),'the long blue awning on Frederiksborggade (Daniel\'s screenshot, 25 Dec 2026)');
   const krumme=file.shops.find(s=>s.name==='KRUMME'),stuen=file.shops.find(s=>s.name==='STUEN');assert.ok(krumme&&krumme.kind==='coffee');assert.ok(Math.hypot(krumme.b[0]-stuen.a[0],krumme.b[1]-stuen.a[1])<1.5,'the coffee bar stands next to the interior shop');
@@ -34,6 +35,15 @@ test('a front is set on the house\'s outline and looks out of it',()=>{
  const f=shopFront({name:'A',kind:'grocer',from:[4,-.4],to:[14,.3],door:.5},ring);assert.deepEqual(f.a,[4,0]);assert.deepEqual(f.b,[14,0]);assert.deepEqual(f.out,[0,-1]);
  assert.equal(shopFront({name:'A',kind:'grocer',from:[4,-SNAP-1],to:[14,0],door:.5},ring),null,'a point off the house: left out');
  assert.equal(shopFront({name:'A',kind:'grocer',from:[4,0],to:[5,0],door:.5},ring),null,'a metre of front is no shop');
+});
+
+test('a shop\'s own awning colour is the cloth over a grocer\'s stands, a café\'s bays and any other shop\'s front',()=>{
+ const cloth=shops=>createShops({shops},()=>0).group.children.filter(m=>m.name==='Shop awning').map(m=>'#'+m.material.color.getHexString());
+ const base={a:[0,0],b:[12,0],out:[0,-1],door:.5};
+ assert.deepEqual(cloth([{...base,name:'A',kind:'grocer',awning:'#3f8f58'}]),['#3f8f58']);assert.deepEqual(cloth([{...base,name:'B',kind:'cafe',awning:'#2b2d31'}]),['#2b2d31']);
+ assert.deepEqual(cloth([{...base,name:'C',kind:'gadgets',awning:'#7a1f26'}]),['#7a1f26']);assert.deepEqual(cloth([{...base,name:'D',kind:'gadgets'}]),[]);
+ assert.deepEqual(cloth([{...base,name:'E',kind:'grocer'}]),['#'+new THREE.Color(SHOP.looks.grocer.awning).getHexString()],'the kind\'s own cloth when the shop names none');
+ assert.match(fs.readFileSync('src/facade-renderer.js','utf8'),/if\(taken\.length&&g\.type!=='solid'&&!bays\(a,b,g\.pitch,\.4\)\.some\(fits\)\)continue;/,'no sign band of the house\'s own where none of its bays is on the wall');
 });
 
 test('a shop front: band, door, windows, what stands outside, people, a way in',()=>{
@@ -71,7 +81,7 @@ test('the house\'s guessed shop bays give way to a shop with a front of its own'
  assert.deepEqual(cutRuns([[0,30]],[[3.75,14.25]]),[[0,3.75],[14.25,30]]);assert.deepEqual(cutRuns([[0,4.2],[5,9]],[[3.75,14.25]]),[[0,3.75]],'what is left of a run under 0.8 m goes');assert.deepEqual(cutRuns([[0,30]],[]),[[0,30]]);
  // the parts of the 3D model carry their shops: the houses are built in a worker, and the part is what reaches it
  const index=JSON.parse(fs.readFileSync('public/cities/copenhagen/buildings3d-index.json','utf8')),n=shopParts(index.tiles,file.shops),with_=index.tiles.flatMap(t=>t.parts.filter(p=>p.shops).map(p=>({t,p})));
- assert.equal(n,with_.length);assert.ok(n>=2&&n<=5,n+' parts');for(const sp of file.shops)assert.ok(with_.some(({p})=>p.shops.some(q=>q.a[0]===sp.a[0]&&q.a[1]===sp.a[1])),sp.name+' is on a part (a part takes every front within its box; only a wall on the front\'s plane is cut)');for(const {p} of with_)for(const q of p.shops)assert.deepEqual(Object.keys(q),['a','b','out','top']);
+ assert.equal(n,with_.length);assert.ok(n>=6&&n<=10,n+' parts');for(const sp of file.shops)assert.ok(with_.some(({p})=>p.shops.some(q=>q.a[0]===sp.a[0]&&q.a[1]===sp.a[1])),sp.name+' is on a part (a part takes every front within its box; only a wall on the front\'s plane is cut)');for(const {p} of with_)for(const q of p.shops)assert.deepEqual(Object.keys(q),['a','b','out','top']);
  assert.equal(shopParts(index.tiles,null),0);assert.ok(!index.tiles.some(t=>t.parts.some(p=>p.shops)),'and off again');shopParts(index.tiles,file.shops);
  const detail=fs.readFileSync('src/building-detail.js','utf8');assert.match(detail,/createFacade\(analysis\.faces,described,part\.shops,part\.arcades\)/);
  const parts=fs.readFileSync('src/main-parts.js','utf8');assert.match(parts,/const shopFile=city\.id==='copenhagen'\?await json\(dataUrl\('shops\.json'\)\)\.catch\(\(\)=>null\):null;data\.shops=shopFile\?\.shops\|\|null;/,'before the houses are drawn');

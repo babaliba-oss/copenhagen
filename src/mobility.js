@@ -386,7 +386,7 @@ export class Mobility {
   const w=this.world;if(this._kindOf!==w.buildings||this._kindRoads!==w.roads||this._kindPave!==w.pavement){this._kindV=(this._kindV||new Int8Array(KIND_CELLS)).fill(-1);this._kindX??=new Int32Array(KIND_CELLS);this._kindZ??=new Int32Array(KIND_CELLS);this._kindOf=w.buildings;this._kindRoads=w.roads;this._kindPave=w.pavement;}
   const X=Math.round(x*4),Z=Math.round(z*4),h=(Math.imul(X,73856093)^Math.imul(Z,19349663))&(KIND_CELLS-1);
   if(this._kindV[h]>=0&&this._kindX[h]===X&&this._kindZ[h]===Z)return this._kindV[h];
-  const px=X/4,pz=Z/4,v=w.buildings.at(px,pz)?0:w.roads.at(px,pz)?1:w.pavement?.at(px,pz)?2:this.streetWalking&&inWaterPolygons(w.water,px,pz)?4:3;this._kindV[h]=v;this._kindX[h]=X;this._kindZ[h]=Z;
+  const px=X/4,pz=Z/4,v=w.buildings.at(px,pz)||w.noWalk?.(px,pz)?0 /* a station's bicycle bed is no place to walk either (main.js noWalk) */:w.roads.at(px,pz)?1:w.pavement?.at(px,pz)?2:this.streetWalking&&inWaterPolygons(w.water,px,pz)?4:3;this._kindV[h]=v;this._kindX[h]=X;this._kindZ[h]=Z;
   return v;
  }
  // Today walkers keep to the pavement and use the carriageway only on a crossing. In 1760 there were no pavements: the

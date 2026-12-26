@@ -215,6 +215,43 @@ const pointAlong=(P,c,s)=>{let i=1;while(i<P.length-1&&c[i]<s)i++;const l=c[i]-c
 const ptsKey=P=>P.map(p=>p[0]+','+p[1]).join(';');
 function walkTwins(E){const map=new Map();for(const e of E)if(!e.crossing)map.set(e.from+'>'+e.to+':'+ptsKey(e.points),e);
  const done=new Set(),pairs=[];E.forEach((e,i)=>{if(e.crossing||done.has(e))return;done.add(e);const b=map.get(e.to+'>'+e.from+':'+ptsKey([...e.points].reverse()));if(b)done.add(b);pairs.push([i,e,b]);});return pairs;} /* each footway once, with its way back */
+// Footways mapped straight through something people walk round (Nørreport's sunken bicycle beds and bicycle roofs, stations.json): the stretch
+// inside goes round the outline instead, `clear` metres out, the shorter way ("people are walking through the bikes", Daniel, 26 Dec 2026). The
+// outlines are convex (hulls). A footway that starts or ends inside is left as mapped, and so is a crossing. Both ways of a footway get the same
+// line. -> how many footways were bent
+export function walksRound(walks,rings,{clear=.9,least=.5}={}){
+ const E=walks?.edges;if(!E?.length||!rings?.length)return 0;const fx=v=>+v.toFixed(2);let bent=0;
+ const inside=(r,x,z)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],q=r[j];if((a[1]>z)!==(q[1]>z)&&x<a[0]+(q[0]-a[0])*(z-a[1])/(q[1]-a[1]))c=!c;}return c;};
+ const pairs=walkTwins(E);
+ for(const r0 of rings){
+  const r=r0.map(p=>[p[0],p[1]]);if(r.length>3&&Math.hypot(r[0][0]-r.at(-1)[0],r[0][1]-r.at(-1)[1])<.01)r.pop();const n=r.length;if(n<3)continue;
+  const cx=r.reduce((s,p)=>s+p[0],0)/n,cz=r.reduce((s,p)=>s+p[1],0)/n;
+  const out=(a,b)=>{let nx=b[1]-a[1],nz=a[0]-b[0];const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;return nx*((a[0]+b[0])/2-cx)+nz*((a[1]+b[1])/2-cz)<0?[-nx,-nz]:[nx,nz];}; // a side's normal, away from the middle
+  const R=r.map((p,i)=>{const n1=out(r[(i+n-1)%n],p),n2=out(p,r[(i+1)%n]),mx=n1[0]+n2[0],mz=n1[1]+n2[1],m=Math.hypot(mx,mz)||1,k=Math.min(2*clear,clear/Math.max(.2,m/2));return [fx(p[0]+mx/m*k),fx(p[1]+mz/m*k)];}); // the outline, `clear` out
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of R){if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z;}
+  // footways that meet inside (Nørreport has one such meeting place, 3 m inside a bed): the meeting place moves out to the nearest point of the line round
+  {const moved=new Map(),at=p=>{let best=null,bd=Infinity;for(let j=0;j<n;j++){const q=R[j],w=R[(j+1)%n],ex=w[0]-q[0],ez=w[1]-q[1],t=Math.max(0,Math.min(1,((p[0]-q[0])*ex+(p[1]-q[1])*ez)/(ex*ex+ez*ez||1))),x=q[0]+ex*t,z=q[1]+ez*t,d=Math.hypot(p[0]-x,p[1]-z);if(d<bd){bd=d;const o=out(q,w);best=[fx(x+o[0]*.1),fx(z+o[1]*.1)];}}return best;};
+   const end=(e,k,i)=>{const p=e.points?.[i<0?e.points.length-1:0];if(!p||p[0]<x0||p[0]>x1||p[1]<z0||p[1]>z1||!inside(R,p[0],p[1]))return;const key=k!==undefined?'n'+k:p[0]+','+p[1];if(!moved.has(key))moved.set(key,at(p));};
+   for(const e of E){end(e,e.from,0);end(e,e.to,-1);}
+   if(moved.size)for(const e of E){const P=e.points;if(!P)continue;const a=moved.get(e.from!==undefined?'n'+e.from:P[0][0]+','+P[0][1]),b=moved.get(e.to!==undefined?'n'+e.to:P.at(-1)[0]+','+P.at(-1)[1]);if(!a&&!b)continue;
+    e.points=P.map(p=>[p[0],p[1]]);if(a)e.points[0]=[a[0],a[1]];if(b)e.points[e.points.length-1]=[b[0],b[1]];e.length=fx(cumLen(e.points).at(-1));}
+   if(walks.nodes)for(const [key,p] of moved)if(key[0]==='n'&&walks.nodes[+key.slice(1)])walks.nodes[+key.slice(1)]=[p[0],p[1]];}
+  for(const [,e,back] of pairs){const P=e.points;if(!P||P.length<2)continue;
+   if(!P.some((p,i)=>i&&Math.max(p[0],P[i-1][0])>=x0&&Math.min(p[0],P[i-1][0])<=x1&&Math.max(p[1],P[i-1][1])>=z0&&Math.min(p[1],P[i-1][1])<=z1))continue;
+   if(inside(R,P[0][0],P[0][1])||inside(R,P.at(-1)[0],P.at(-1)[1]))continue;
+   const hits=[];for(let i=0;i+1<P.length;i++){const ax=P[i][0],az=P[i][1],dx=P[i+1][0]-ax,dz=P[i+1][1]-az;
+    for(let j=0;j<n;j++){const q=R[j],w=R[(j+1)%n],ex=w[0]-q[0],ez=w[1]-q[1],den=dx*ez-dz*ex;if(Math.abs(den)<1e-9)continue;const t=((q[0]-ax)*ez-(q[1]-az)*ex)/den,u=((q[0]-ax)*dz-(q[1]-az)*dx)/den;if(t>=0&&t<=1&&u>=0&&u<1)hits.push({i,t,j,u,p:[fx(ax+dx*t),fx(az+dz*t)]});}}
+   if(hits.length<2)continue;hits.sort((a,b)=>a.i-b.i||a.t-b.t);const first=hits[0],last=hits.at(-1);
+   {let l=0;for(let i=first.i;i<=last.i;i++){const a=i===first.i?first.p:P[i],b=i===last.i?last.p:P[i+1];l+=Math.hypot(b[0]-a[0],b[1]-a[1]);}if(l<least)continue;} // a corner clipped: left
+   let fw=[],bw=[];
+   if(first.j===last.j){if(last.u<first.u)for(let k=1;k<=n;k++)fw.push(R[(first.j+k)%n]);else for(let k=0;k<n;k++)bw.push(R[(first.j-k+n)%n]);}
+   else{for(let k=first.j;k!==last.j;){k=(k+1)%n;fw.push(R[k]);}for(let k=first.j;;k=(k-1+n)%n){bw.push(R[k]);if(k===(last.j+1)%n)break;}}
+   const len=l=>{let s=0,a=first.p;for(const b of [...l,last.p]){s+=Math.hypot(b[0]-a[0],b[1]-a[1]);a=b;}return s;},way=len(fw)<=len(bw)?fw:bw;
+   const pts=[...P.slice(0,first.i+1),first.p,...way,last.p,...P.slice(last.i+1)].filter((p,i,l)=>!i||Math.hypot(p[0]-l[i-1][0],p[1]-l[i-1][1])>.01).map(p=>[p[0],p[1]]);
+   pts[0]=[P[0][0],P[0][1]];pts[pts.length-1]=[P.at(-1)[0],P.at(-1)[1]];const length=fx(cumLen(pts).at(-1));
+   e.points=pts;e.length=length;if(back){back.points=pts.map(p=>[p[0],p[1]]).reverse();back.length=length;}bent++;}}
+ return bent;
+}
 export function kerbPieces(walks,walkable,{step=.25,margin=.3,min=1}={}){
  const E=walks?.edges||[],out={n:E.length,e:[],p:[]};
  for(const [i,e] of walkTwins(E)){const P=e.points,c=cumLen(P),L=c.at(-1),n=Math.max(1,Math.ceil(L/step)),ok=[];for(let k=0;k<=n;k++){const q=pointAlong(P,c,L*k/n),j=q[2],l=c[j]-c[j-1]||1;ok.push(walkable(q[0],q[1],(P[j][0]-P[j-1][0])/l,(P[j][1]-P[j-1][1])/l));} /* the way the footway runs there, for a rule that depends on it (kerb-walks.mjs: along a cyclists' line, not across it) */

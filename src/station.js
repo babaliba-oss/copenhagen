@@ -107,6 +107,19 @@ function letters(text){
 // file: stations.json; buildings: the city pack's (the footprints named in it); groundAt(x,z). -> {group, obstacles, wells (for the ground: setPits)}
 // Is the point in one of a station's boxes (stations.json boxes: at, yaw, half), `grow` metres out from its walls?
 export const inStationBox=(boxes,x,z,grow=0)=>(boxes||[]).some(b=>{const c=Math.cos(b.yaw),sn=Math.sin(b.yaw),dx=x-b.at[0],dz=z-b.at[1];return Math.abs(dx*c+dz*sn)<b.half[0]+grow&&Math.abs(-dx*sn+dz*c)<b.half[1]+grow;});
+// A station's bicycle beds and the roofs that only shelter bicycles (stations.json beds, shelters), each with its box: nobody walks through them, and
+// the register's racks that stand round them go (Daniel on Nørreport, 26 Dec 2026: "people are walking through the bikes, and bikes and bike racks
+// should only be inside the gray circles, not outside. That's how it is in reality"). The register has 49 racks within ten metres of a bed or bicycle
+// roof and outside it: the ends of its lines, which overshoot the surveyed outlines by up to 6.5 m, and one seen in a street photograph.
+export const BED_ROUND=10;
+export function bedRings(file){return [...(file?.beds||[]),...(file?.shelters||[])].filter(r=>r?.length>2).map(ring=>{let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of ring){if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z;}return {ring,box:[x0,z0,x1,z1]};});}
+// Is the point in a bed, or within `reach` metres of its outline?
+export function inBeds(beds,x,z,reach=0){
+ for(const {ring,box} of beds||[]){if(x<box[0]-reach||x>box[2]+reach||z<box[1]-reach||z>box[3]+reach)continue;let c=false,near=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],q=ring[j];if((a[1]>z)!==(q[1]>z)&&x<a[0]+(q[0]-a[0])*(z-a[1])/(q[1]-a[1]))c=!c;
+   if(reach&&!near){const dx=q[0]-a[0],dz=q[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));near=Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<reach;}}
+  if(c||near)return true;}
+ return false;}
 export function createStationStructures(file,buildings,groundAt){
  const group=new THREE.Group();group.name='Station roofs, pavilions, stair heads and towers';const obstacles=[],P=pile(),L=LOOK,byId=new Map(buildings.map(b=>[b.id,b]));const eventPosters=[],stoneFaces=[];
  const solid=(id,x,z,r,height,part)=>{const ring=[];for(let i=0;i<8;i++){const a=i/8*Math.PI*2;ring.push([x+Math.cos(a)*r,z+Math.sin(a)*r]);}obstacles.push({id,kind:'station',part,rings:[ring],bbox:[x-r,z-r,x+r,z+r],height});};

@@ -65,12 +65,21 @@ export function paintPieces(tiles,file){
  for(const [k,o] of Object.entries(file.paint)){const p=at.get(k),q=at.get(o);if(!p||!q?.color||p.duplicate)continue;p.color=[...q.color];if(q.roofColor)p.roofColor=[...q.roofColor];n++;}
  return n;
 }
+// The city model's blocks have no colours of their own: each got a wall and a roof from a palette by its id (scripts/kk-buildings.py), so on Nørreport's
+// south-east side a red-brick house stood white, the pale grey office house beside it tan and the ochre house next to that red brick (Daniel's
+// picture of 26 Dec 2026 against the street views). house-colours.json: {houses:{<part id>:{wall:'#rrggbb', roof?:'#rrggbb', what, seen}}}: a colour
+// picked by eye for the brick, render or stone that was seen, never sampled from a photograph. -> the number of parts repainted
+export function seenColours(parts,file){const H=file?.houses;if(!H)return 0;const rgb=h=>/^#[0-9a-f]{6}$/i.test(h||'')?[1,3,5].map(i=>+(parseInt(h.slice(i,i+2),16)/255).toFixed(3)):null;let n=0;
+ for(const p of parts||[]){const h=H[p.id];if(!h||p.duplicate)continue;const w=rgb(h.wall),r=rgb(h.roof);if(w)p.color=w;if(r)p.roofColor=r;if(w||r)n++;}return n;}
 export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWAY_CLEAR,json){
    if(city.id.startsWith('copenhagen')){const dup=new Set(await json(dataUrl('duplicates.json')).catch(()=>[]));const ins=new Set(await json(dataUrl('insets.json')).catch(()=>[]));const late=new Set((eraData&&(await eraData)?.anachronisms)||[]);let n=0;for(const t of roofIndex.tiles)for(const p of t.parts){const k=t.file+':'+p.start;if(dup.has(k)||late.has(p.id)){p.duplicate=true;n++;if(late.has(p.id))placeHidden.add(p.id);}else if(ins.has(k))p.inset=true;} /* anachronisms (era.json): models from today left in 1760, Knippelsbro's 1937 tower */
   {const kk=new Map();for(const t of roofIndex.tiles)for(const p of t.parts)if(p.id.startsWith('kk-osm-'))kk.set(p.id.slice(3),p.bbox);let n=0; // the OpenStreetMap box of a building the municipal model also has (kk-<same id>) stood inside it, two houses built into each other (10 m box through a 16 m model): the box goes when the model covers most of it
    if(city.era!==1760){const kind=new Map(data.buildings.map(b=>[b.id,b.kind])),lanes=new SpatialIndex(data.roads.filter(r=>/^Ajorata/.test(r.kind||'')));let n=0;for(const t of roofIndex.tiles)for(const p of t.parts){if(p.duplicate||kind.get(p.id.replace(/^kk-/,''))!=='bridge'||!(p.height>SKYWAY_CLEAR+3))continue;const [a,b,c,d]=p.bbox,st=Math.max(.5,Math.min(c-a,d-b)/6);let s=0,r=0;for(let x=a+st/2;x<c;x+=st)for(let z=b+st/2;z<d;z+=st){s++;if(lanes.at(x,z))r++;}if(s&&r/s>=.85){p.skyway=true;n++;}}if(n)console.info('Skyways over the street lifted off the carriageway',n);} /* today's skyways (Gutenberghus over Vognmagergade, the Black Diamond's two over Christians Brygge) are modelled as solid blocks from the ground up: cars drove through them (their footprints are kind bridge, no collision). 1760 removes them (below) */
    for(const t of roofIndex.tiles)for(const p of t.parts){const b=kk.get(p.id),a=p.bbox;if(!b||p.duplicate)continue;const share=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]))/Math.max(1e-6,(a[2]-a[0])*(a[3]-a[1]));if(share>=.5){p.duplicate=true;n++;}}
    if(n)console.info('OpenStreetMap boxes standing inside the model\'s own building, dropped',n);}
+  // Houses whose walls were looked at (house-colours.json, by part id, each with where it was seen). Before the campus and the annex steps: what takes a
+  // house's colour takes the one it was seen in.
+  if(city.id==='copenhagen'){const n=seenColours(roofIndex.tiles.flatMap(t=>t.parts),await json(dataUrl('house-colours.json')).catch(()=>null));if(n)console.info('Houses in the wall colour they were seen in',n);}
   if(city.id==='copenhagen'){const n=campusPalette(roofIndex.tiles.flatMap(t=>t.parts));if(n)console.info('Numbered buildings of one campus, in its main building\'s wall colour',n);} // before the annexes: a piece built onto one of them follows it
   // A piece of a named building that the model holds as a part of its own (a wing, a tower, the block over the street)
   // had colours picked by its own id: the Black Diamond's middle a cream slab against its black walls, Rigshospitalet's

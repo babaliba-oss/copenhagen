@@ -11,6 +11,8 @@ test('Nørreport and the Central Station are places on today\'s map, each in a c
   assert.ok(best&&best.d<.3,`${l.name} is ${best?.d.toFixed(2)} m from a lane`);const n=Math.hypot(...best.dir),f=[-Math.sin(l.heading),-Math.cos(l.heading)];assert.ok((f[0]*best.dir[0]+f[1]*best.dir[1])/n>.99,`${l.name} heads along its lane`);
   assert.equal(l.district,'Copenhagen');}
  // the pack's own landmarks keep their names: no second Nørreport or station among them
+ {const {squares}=await import('../src/copenhagen/landmarks.js'),all=[{name:'Nyhavn',x:0,z:0},...STATION_STARTS];assert.deepEqual(squares(all).map(l=>l.name),['Nyhavn'],'a station\'s start is no square: no crowd, no decorations round a point in a car lane');assert.deepEqual(squares(null),[]);
+  const src=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(src,/createSquareCrowds\(\{world,water:data\.water,places:squares\(data\.landmarks\)/);assert.match(src,/createSeasonalDecor\(name,\{avoid:hotdogItems\(\),buildings:data\.buildings,world,places:squares\(data\.landmarks\),/);}
  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/if\(city\.id==='copenhagen'\)data\.landmarks\.push\(\.\.\.STATION_STARTS\.map\(l=>\(\{\.\.\.l\}\)\)\);/,'today\'s map only: 1760 has its own Nørreport, the gate');
  const da=fs.readFileSync(new URL('../src/i18n-da.js',import.meta.url),'utf8');assert.match(da,/'Central Station':'Hovedbanegården'/);
 });

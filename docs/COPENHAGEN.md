@@ -697,8 +697,16 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   `groundStorey`: bays, band, awnings, a sign from the shared atlas) leaves those stretches alone (`setShopFronts`,
   `shopSpans`, `cutRuns`; main-parts.js reads shops.json before the houses are drawn). Walkers go in: the door is a
   spur of the walk graph as at the station kiosks, marked `through` so the way passes the house wall (mobility.js
-  `walkable` and the step's house test), which hides whoever is inside. Six shops round Nørreport: BOBLE TE,
-  HVERDAG, BØFHUSET, SKÆRM & LYD, SAFT & KRAFT, VOLDENS KAFFE. In the dev server a module edited after start can
+  `walkable` and the step's house test), which hides whoever is inside. The first six shops round Nørreport: BOBLE TE,
+  HVERDAG (ALLE DAGE with a green band since 26 Dec 2026), BØFHUSET, SKÆRM & LYD, SAFT & KRAFT, VOLDENS KAFFE; the
+  rest of the square's south-east side on 26 Dec (docs/places/norreport.md has every front). A chain with two shops
+  has one made-up name (`branch`), a shop round its house's corner a second front (`second`). A front in the middle
+  of a long plain wall found no wall at first: the model draws such a wall as two triangles with their corners at
+  the house's ends, and the script took only triangles with a corner near the front (`wallsNear` takes every
+  triangle that reaches into the front's box now; the shops set before did not move). A shop's own `awning`
+  colour is the cloth on a grocer's and a café's awnings too (they kept their kind's pale cloth). The house's own
+  sign band is left off a stretch where none of its guessed bays is on the wall (`groundStorey` `fits`): beside
+  BOBLE TE 14 m of black board hung over a blank wall, beside FAD & GAFFEL a guessed sign over bare brick. In the dev server a module edited after start can
   be loaded twice (the shop fronts were set in one copy of facade-renderer.js and read in the other): restart vite
   before judging a picture.
 - **Nørreport, the second look** (25 Dec): the south-west roof and the fifth one shelter bicycles only, so they
@@ -2153,6 +2161,18 @@ Both ask the view test with a bus's reach now (9 m: with a car's 4 m a bus's end
 appeared); main.js `trafficInView(a,r)` takes the reach. At the start of a game the bays are filled wherever the
 camera looks. Test: tests/buses.test.mjs.
 
+### Houses in the wall colour they were seen in (house-colours.json, src/main-parts.js `seenColours`)
+
+The city model's blocks have no colours of their own: each got a wall and a roof from a palette by its id
+(scripts/kk-buildings.py). On Nørreport's south-east side the red-brick house no. 92 stood white, the pale grey
+office house beside it tan and the pale yellow house next to that red brick (Daniel's picture of 26 Dec 2026 against
+street views of Sep 2024). `house-colours.json` names a part of the model and the wall it was seen with:
+`{houses:{<part id>:{wall:'#rrggbb', roof?, what, seen}}}`. The colour is picked by eye for the brick, render or
+stone (red brick, cream sandstone, pale grey render), never sampled from a photograph. `seenColours` sets it on the
+part before the campus and annex steps, so whatever follows a house's colour follows the one seen. Five houses so
+far. Edit the file as text; a new house needs its part id (buildings3d-index.json), what was seen and where.
+tests/house-colours.test.mjs.
+
 ### Shop windows show something (src/facade-renderer.js `display`)
 
 A guessed shop window was dark glass with a warm glow at its foot, and a street of them read as shut shops ("in
@@ -2201,6 +2221,31 @@ stones with a third of each wheel hidden ("bikes still sync in the pavement", Da
 set where it has 1.1 m to driven ground and 0.9 m to anything not drawn (a house wall), at most 2.5 m away: 1,768
 racks, 0.75 m at the median. A rack on the carriageway is a corral in an old parking bay and stays; one in a pavement
 too narrow for both distances stays where the register has it.
+
+### Bicycles in the beds only, and nobody walks through them (src/station.js `bedRings`, `inBeds`; src/mobility-pack.js `walksRound`)
+
+Daniel on Nørreport's square, 26 Dec 2026: "people are walking through the bikes, and bikes and bike racks should only
+be inside the gray circles, not outside. That's how it is in reality". The grey circles are the sunken bicycle beds
+(stations.json `beds`, eight of them) and the two roofs that only shelter bicycles (`shelters`); the station fills
+them with its own rows of racks.
+
+- **Racks.** The city's rack register has single lines of racks through the beds, and their ends overshoot the
+  surveyed outlines by up to 6.5 m: 49 racks stood on the dark paving round the beds with their bicycles, one of them
+  bare in the gap between two beds. A register rack within `BED_ROUND` (10 m) of a bed or bicycle roof and outside it
+  is not drawn (main.js, before the station's own racks are added). The racks before the office house 23 m from the
+  north-east bed stay.
+- **Walkers' places.** `world.noWalk(x,z)` is true in a bed or under a bicycle roof, and `Mobility.groundKind` counts
+  such a place like a house (0): a walker spreading over the square's paving (`walkSpread`) or stepping aside is
+  halved back toward its footway until it stands on walkable ground, as at a wall.
+- **Footways.** Six mapped footways ran straight through a bed or under a bicycle roof (107 m of them inside), and
+  three met 3 m inside a bed. `walksRound(walks, rings)` takes the walkers' graph after it is cut at the kerbs: a
+  meeting place inside moves out to the nearest point of the line round the bed, and the stretch of a footway inside
+  goes round the outline 0.9 m out, the shorter way (both ways of a footway get the same line). The detours add 4 m in
+  all. It runs before the footways through houses are dropped, so a detour bent into a tower or the lift would go like
+  any other (none is within half a metre of one). The on-foot GPS keeps the mapped footways.
+
+Checked in the dev build: 185 people within 160 m of the station, none in a bed; the paving round the beds clear of
+racks and bicycles (pictures of beds 2 and 4 and the gap between beds 6 and 7). tests/bicycle-beds.test.mjs.
 
 ### Lamp wire masts are solid (src/mapped-furniture.js)
 
@@ -2342,6 +2387,11 @@ added in the game for today's map (`city.id==='copenhagen'`; the 1760 map has it
 in a car lane of Nørre Voldgade beside the station's bicycle beds, and one on Banegårdspladsen before the station's
 front, each heading along its lane. `?start=norreport` and `?start=central-station` work like the others; the
 Danish name of the second is Hovedbanegården.
+
+The two starts are points in a car lane, not squares: `place:false`. The crowds at the squares and the season's
+decorations take the list through `squares()` (landmarks.js), which leaves them out. For one ship (182, 183) they
+were in it, and a crowd stood within 44 m of the point on Nørre Voldgade, some of its people in the station's
+bicycle beds (seen in a check picture of the shops on 26 Dec 2026).
 
 ### Taking a car parked at the kerb (src/copenhagen/parked-cars.js `sources`)
 

@@ -151,6 +151,6 @@ test('Copenhagen: the file is what the script makes; no kerb across a track\'s e
 test('the game fetches and lays it; the kerb pads read the rows before the cut',()=>{
  const main=fs.readFileSync('src/main.js','utf8');
  assert.match(main,/kerbs:laidKerbs\(data\.kerbs,\{joins:kerbJoinData&&await kerbJoinData,level:kerbLevelData&&await kerbLevelData,noKerb:data\.stations\?\.noKerb,survey:streetSurveyData&&await streetSurveyData,edges:kerbEdgeData&&await kerbEdgeData\}\)\|\|null/); // edges: the rows read off the ground are laid in place of these when their file is there (scripts/kerb-edges.mjs)
- assert.match(main,/kerbLevelData=city\.id==='copenhagen'\?json\(dataUrl\('kerb-level\.json'\)\)\.catch\(\(\)=>null\):null;/);assert.match(main,/'street-survey\.json','kerb-level\.json','kerb-edges\.json'\]\)\];/);
+ assert.match(main,/kerbLevelData=city\.id==='copenhagen'\?json\(dataUrl\('kerb-level\.json'\)\)\.catch\(\(\)=>null\):null;/);assert.match(main,/'street-survey\.json','kerb-level\.json','kerb-edges\.json','house-colours\.json'\]\)\];/);
  const pads=fs.readFileSync('scripts/kerb-pads.mjs','utf8');assert.match(pads,/chainRows\(laidKerbs\([^;]*\{joins:file\('kerb-joins\.json'\),survey:file\('street-survey\.json'\)\}\)/);assert.ok(!/level:file\(/.test(pads),'the level file says which stones lie on the ground as drawn: it does not redraw the ground');
 });

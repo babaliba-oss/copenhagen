@@ -1,0 +1,30 @@
+{
+ "note": "Wall colours of houses that were looked at, by part id of buildings3d-index.json (src/main-parts.js seenColours). The city model's blocks got their colours from a palette by id; these are picked by eye for the brick, render or stone seen in a street view, never sampled from a photograph. Edit as text.",
+ "houses": {
+  "kk-osm-way-47119800": {
+   "wall": "#d8cdb4",
+   "what": "Nørre Voldgade, the corner café house at Frederiksborggade: cream sandstone",
+   "seen": "street view, Sep 2024"
+  },
+  "kk-osm-way-47119796": {
+   "wall": "#a85a45",
+   "what": "Nørre Voldgade 92: red brick, white window frames",
+   "seen": "street views, Sep 2024"
+  },
+  "kk-osm-way-1272169176": {
+   "wall": "#d6d5d0",
+   "what": "Nørre Voldgade 94-96: a pale grey office house",
+   "seen": "street views, Sep 2024"
+  },
+  "kk-osm-way-47119795": {
+   "wall": "#e6dcae",
+   "what": "Nørre Voldgade 102: pale yellow render with ochre window surrounds",
+   "seen": "street view, Sep 2024"
+  },
+  "kk-osm-way-47119794": {
+   "wall": "#d9d9d6",
+   "what": "Nørre Voldgade 104: pale grey render",
+   "seen": "street view, Sep 2024"
+  }
+ }
+}
