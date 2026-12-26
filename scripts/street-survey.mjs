@@ -5,7 +5,8 @@
 //           each s. Only carriageway is turned (never an island, a pavement, a lawn); between the two s of `mouth`,
 //           slab paving too.
 //   road    paving that is carriageway: the paving's true edge [s, t] in rising s, the wrongly paved ground on its left
-//           (the -t side), `reach` metres out. Only slab paving is turned; with `raised`, the raised pavement too.
+//           (the -t side), `reach` metres out. Only slab paving is turned; with `raised`, the raised pavement too; with
+//           `track`, cycle track too (a track drawn out past its kerb).
 //   noKerb  kerb points that are not laid: [s, t] of each, the row's own point nearest it (within SNAP, or the run fails)
 //   kerbs   rows laid instead. A point within SNAP of a row's own point is that point, to the centimetre: rows are one
 //           run by shared ends (street-furniture.js keepLongKerbs). Dropped points go first, so a new row may use one.
@@ -49,6 +50,26 @@ export const STREETS=[{
  // junction: people cross there. The frame runs north along that kerb from the stop line's end.
  name:'Nørregade\'s mouth at Nørreport',at:[-327.6,-309.5],along:[.0848,-.9964],
  road:{edge:[[-1.6,0],[11.8,0]],reach:6,raised:true}, // raised: the band of pavement along the square's side too (8.5 cm in the tiles), or half a metre of it stays as a hook at the corner
+},{
+ // "random curbs again, the bike path is closed by curbs" (Daniel on Nørre Voldgade by the station, 26 Dec 2026). The cycle track along the
+ // square runs under the overhang of the station's big roof there, so the city's ground, drawn from the air, stops it at the roof's edge: a
+ // metre of track beside the kerb for 20 m, then none for 8 m (paving out to the carriageway), and the kerbs of the two closed over it in a
+ // point with a bar of stones left alone in the asphalt. From the street (Street View, May 2026) the track runs through between two kerbs,
+ // as wide as before and after. The frame runs north-east along the carriageway's kerb from where that kerb turns 12 degrees toward the
+ // square. The street side is the kerb the city has south-west of the turn and the line on the photograph north-east of it (it is the
+ // kerb row's own line 10 m on); the square's side runs from the track's own edge where the roof begins (3.4 m) to the kerb the photograph
+ // shows where the roof ends (the row further on, drawn back to the turn).
+ name:'Nørre Voldgade under the station roof',at:[-216.13,-438.8],along:[.685,-.728],
+ track:[[-23.5,0,3.38],[0,0,2.15],[3.46,.76,2.88],[11.03,2.2,4.48],[12.5,2.47,4.79]],
+ mouth:[-23.5,12.5], // paved over in the city's ground all the way
+ road:{edge:[[0,0],[3.46,.76],[11.03,2.2]],reach:1.6,track:true}, // the paving's corner that reaches past the kerb's true line (0.8 m of it where the bar of stones stood), and the tip of the track further on, drawn a metre out into the carriageway
+},{
+ // The pavement's corner before the Botanical Garden's gate (Gothersgade and Øster Voldgade; Daniel's second picture of 26 Dec 2026, the
+ // kerb turning out into the junction by the crossing). The city's ground has a tongue of paving there, 2.2 m wide and 2.5 m out into
+ // the junction, with crumbs of paving at its root. From the street the corner is one round kerb (Street View, May 2026), and on the
+ // photograph the pavement's edge runs straight on from Gothersgade's kerb to Øster Voldgade's. The frame runs west along that edge.
+ name:'The corner before the Botanical Garden\'s gate',at:[-157.6,-523.4],along:[-.974,.229],
+ road:{edge:[[0,0],[3.5,0]],reach:4.2},
 }];
 
 const frame=st=>{const l=Math.hypot(...st.along),ux=st.along[0]/l,uz=st.along[1]/l;return {ux,uz,nx:-uz,nz:ux};};
@@ -76,10 +97,10 @@ export function onTrack(st,s,t){
 }
 // The street's ground painted onto the tiles. get/set: key => tile (Float32Array). -> {track, road} m2 turned
 export function paintStreet(st,get,set,keys){
- const done={track:0,road:0},isRoad=(y,r)=>y>=.0675&&y<=.0755&&!(y>.0705&&y<.0712)&&r<.35,isSlab=y=>y>=SLABS[0]&&y<=SLABS[1];
+ const done={track:0,road:0},isRoad=(y,r)=>y>=.0675&&y<=.0755&&!(y>.0705&&y<.0712)&&r<.35,isSlab=y=>y>=SLABS[0]&&y<=SLABS[1],isTrack=y=>Math.abs(y-TRACK[0])<.0006;
  for(const k of keys){let a=get(k);if(!a)continue;let changed=false;
   const run=(shape,pick,what)=>{const r=paintConvex(a,shape,pick);if(r.painted){a=r.array;changed=true;done[what]+=r.m2;}};
-  for(const q of roadQuads(st))run(q,(t,i)=>isSlab(t[i+1])||st.road.raised&&t[i+1]>=RAISED[0]&&t[i+1]<=RAISED[1]?ROAD:null,'road'); // first: what the track crosses is carriageway by then
+  for(const q of roadQuads(st))run(q,(t,i)=>isSlab(t[i+1])||st.road.raised&&t[i+1]>=RAISED[0]&&t[i+1]<=RAISED[1]||st.road.track&&isTrack(t[i+1])?ROAD:null,'road'); // first: what the track crosses is carriageway by then
   trackQuads(st).forEach((q,j)=>{const mouth=st.mouth&&st.track[j][0]>=st.mouth[0]-1e-9&&st.track[j+1][0]<=st.mouth[1]+1e-9;run(q,(t,i)=>isRoad(t[i+1],t[i+3])||mouth&&isSlab(t[i+1])?TRACK:null,'track');});
   if(changed)set(k,a);}
  return done;

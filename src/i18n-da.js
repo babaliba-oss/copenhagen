@@ -91,7 +91,7 @@ export default {
  ' or back on your coach':' eller op i kareten igen',', onto a bike or into a car':', op på en cykel eller ind i en bil','Blue':'Blå','Purple':'Lilla',
  'MOVE':'BEVÆGELSE','DO':'HANDLING','LOOK AND MENUS':'KAMERA OG MENUER',
  'Accelerate / reverse':'Gas / bak','<1> <2> or <3> <4>':'<1> <2> eller <3> <4>','Steer':'Styr',
- 'Handbrake / bike or scooter brake':'Håndbremse / bremse på cykel og løbehjul','Run on foot':'Løb til fods',
+ 'Handbrake / bike or scooter brake':'Håndbremse / bremse på cykel og løbehjul','Run on foot':'Løb til fods','Jump on foot':'Hop til fods',
  'Enter a nearby car / ride':'Tag en bil / cykel i nærheden','Talk to a nearby person':'Snak med en i nærheden',
  'Take a postcard':'Tag et postkort','Journal of sagas / treasure map':'Sagajournal / skattekort','Car horn':'Bilhorn',
  'Radio: next / previous station':'Radio: næste / forrige station','Quit a race':'Afbryd et løb',
@@ -136,7 +136,7 @@ export default {
 
  // ---- getting in and out, people ----
  'Get out':'Stig ud','Get off':'Stå af','Enter car':'Stig ind','Board the coach':'Stig op i kareten','Running':'Løber','Run':'Løb','On foot':'Til fods','Ride {}':'Tag {1}','bicycle':'cyklen','scooter':'løbehjulet',
- 'Left stick':'Venstre pind','hold A to run':'hold A for at løbe','Shift to run':'Shift for at løbe',
+ 'Left stick':'Venstre pind','hold A to run':'hold A for at løbe','Shift to run':'Shift for at løbe','Space to jump':'Mellemrum for at hoppe','L3 to jump':'L3 for at hoppe','Jump':'Hop',
  'Y to step down when stopped':'Y for at stige ned, når du holder stille','Y to get out when stopped':'Y for at stige ud, når du holder stille',
  'F to step down when stopped':'F for at stige ned, når du holder stille','F to get out when stopped':'F for at stige ud, når du holder stille',
  'RT to ride':'RT for at køre','A to brake':'A for at bremse','Y to get off':'Y for at stå af',

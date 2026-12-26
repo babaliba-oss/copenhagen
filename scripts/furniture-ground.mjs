@@ -18,7 +18,7 @@ import {SpatialIndex,inWaterPolygons,trunksNear} from '../src/geo.js';
 import {placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore} from '../src/mapped-furniture.js';
 import {kind} from './ground-paint.mjs';
 import {classAt} from './kerb-level.mjs';
-import {BIN,RACK,binSpot} from './bin-spot.mjs';
+import {BIN,RACK,BENCH,binSpot} from './bin-spot.mjs';
 
 const id=process.argv[2]||'copenhagen',dir=`public/cities/${id}`;
 const layer=JSON.parse(readFileSync(`${dir}/furniture.json`,'utf8')),index=JSON.parse(readFileSync(`${dir}/surface-index.json`,'utf8'));
@@ -50,10 +50,19 @@ for(const it of layer.items){delete it.rd;if(!NEVER.has(it.k)||it.src==='kk-road
 // the nearest paving or island that has BIN.clear metres to any driven ground all round (0.8: the bin's own 0.3 m, the
 // kerb stones' half width, and the half metre a bin stands in from the kerb), within BIN.reach; one on driven
 // ground with no such spot is left out (rd). The game takes `st` for the bin's place before anything else (main-furniture.js). The rule is scripts/bin-spot.mjs.
-let binsMoved=0,binsGone=0,racksMoved=0;{const at=(x,z)=>{let top=-1,r=0;for(const t of grid.get(cell(x,z))||[]){const y=t[6];if(y>top&&y<=.09&&inside(t,x,z)){top=y;r=t[7];}}return top<0?null:[kind(top,r),top,r];},cls=(x,z)=>classAt(at,x,z); // the top layer as scripts/ground-paint.mjs reads it
- for(const it of layer.items){delete it.st;if(it.k!=='bin'||it.rd)continue;const r=binSpot(it.x,it.z,cls);if(r.to){it.st=r.to;binsMoved++;}else if(r.gone){it.rd=1;binsGone++;}}
+let binsMoved=0,binsGone=0,racksMoved=0,benchesMoved=0,benchesGone=0;{const at=(x,z)=>{let top=-1,r=0;for(const t of grid.get(cell(x,z))||[]){const y=t[6];if(y>top&&y<=.09&&inside(t,x,z)){top=y;r=t[7];}}return top<0?null:[kind(top,r),top,r];},cls=(x,z)=>classAt(at,x,z); // the top layer as scripts/ground-paint.mjs reads it
+ // The pad drawn under a house (8.5 cm up) reads as paving: 18 bins and 23 bicycle racks were set on one, inside the house.
+ // For a bin or a rack it is a house ('H'): no place to stand, and not driven ground either. (Not null as for the benches
+ // below: null is also a wall to keep RACK.wall from, which would move 140 more racks; that is a question of its own.)
+ const offPads=(x,z)=>{const g=at(x,z);return g&&g[1]>.08?'H':classAt(at,x,z);};
+ for(const it of layer.items){delete it.st;if(it.k!=='bin'||it.rd)continue;const r=binSpot(it.x,it.z,offPads);if(r.to){it.st=r.to;binsMoved++;}else if(r.gone){it.rd=1;binsGone++;}}
  // and the bicycle racks at the kerb (bin-spot.mjs RACK): 1,791 of 9,962 stood on the pavement within a metre of driven ground
- for(const it of layer.items){if(it.k!=='bike-rack'||it.rd)continue;const c=cls(it.x,it.z);if(c!=='P'&&c!=='I')continue;const r=binSpot(it.x,it.z,cls,RACK);if(r.to){it.st=r.to;racksMoved++;}}}
+ for(const it of layer.items){if(it.k!=='bike-rack'||it.rd)continue;const c=cls(it.x,it.z);if(c!=='P'&&c!=='I')continue;const r=binSpot(it.x,it.z,offPads,RACK);if(r.to){it.st=r.to;racksMoved++;}}
+ // and the benches whose own spot is a cycle track or asphalt (bin-spot.mjs BENCH): set on the nearest clear paving; one on a
+ // cycle track with none in reach is left out (rd), one on asphalt with none stays where the photograph has it. The pad drawn
+ // under a house (8.5 cm up) reads as paving above; for a bench it is not ground (two of the first twelve were set inside a house).
+ const street=(x,z)=>{const g=at(x,z);return g&&g[1]>.08?null:classAt(at,x,z);};
+ for(const it of layer.items){if(it.k!=='bench'||it.rd)continue;const c=cls(it.x,it.z);if(c!=='T'&&c!=='R')continue;const r=binSpot(it.x,it.z,street,BENCH);if(r.to){it.st=r.to;benchesMoved++;}else if(c==='T'){it.rd=1;benchesGone++;}}}
 let bare=0;const kinds={};
 for(const it of layer.items){delete it.bare;delete it.mb;if(it.k==='wire-lamp')continue; /* hung over the carriageway */if(covered(...(it.st||[it.x,it.z])))continue;it.bare=1;bare++;kinds[it.k]=(kinds[it.k]||0)+1;}
 // Where the game moves items (main.js: lane items dropped, benches set along the kerb, items out on the water dropped, the quay edge brought ashore).
@@ -66,5 +75,5 @@ let moved=0,movedBare=0;{let c=readFileSync(`${dir}/city.pack`);if(c[0]===31&&c[
  for(const it of items){const [sx,sz]=it.src.st||[it.src.x,it.src.z];if(it.k==='wire-lamp'||it.x===sx&&it.z===sz)continue;moved++;if(!covered(it.x,it.z)){it.src.mb=1;movedBare++;}}}
 writeFileSync(`${dir}/furniture.json`,JSON.stringify(layer));
 console.log(`${id}: ${inRoad} items a metre and more inside the drawn carriageway`,roadKinds);
-console.log(`${id}: ${binsMoved} bins set off driven ground and its edge, ${binsGone} left out (no paving within ${BIN.reach} m); ${racksMoved} bicycle racks set back from the kerb`);
+console.log(`${id}: ${binsMoved} bins set off driven ground and its edge, ${binsGone} left out (no paving within ${BIN.reach} m); ${racksMoved} bicycle racks set back from the kerb; ${benchesMoved} benches set off a cycle track or asphalt, ${benchesGone} on a cycle track left out (no paving within ${BENCH.reach} m)`);
 console.log(`${id}: ${bare} of ${layer.items.length} items off the drawn street surfaces (${wanted.length} surface tiles); ${movedBare} of the ${moved} the game moves end up off them`,kinds);

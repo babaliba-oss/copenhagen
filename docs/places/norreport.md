@@ -201,3 +201,16 @@ the junction; a convenience kiosk in the corner house and a tall red-brick house
   in the game (the model's wall colour stays).
 - Which end each stair starts at (set at the north-east end under roofs 3 and 4).
 - The solar panels, skylights and hoods on the roofs; the trees in tubs; the oval benches; the ninth bed.
+
+## The cycle track along the square, under the roof (26 Dec 2026)
+
+"random curbs again, the bike path is closed by curbs" (Daniel, standing on Nørre Voldgade at about (-221,-434),
+looking north-east).
+
+| What | In reality | In the game |
+|---|---|---|
+| The cycle track between the carriageway and the square, (-232,-422) to (-207,-446) | Street View of May 2026 from the carriageway at (-224,-437): the double white line, a kerb, the track some 2.5 to 3 m wide with riders on it, a low kerb, a metre of paving, then the stair's railing and the roof's columns. The roof reaches out over the track nearly to the carriageway's kerb. A yellow bus stands at that kerb on the aerial photograph: a stop on the carriageway | The city's ground stopped the track at the roof's edge: 1 m wide for 20 m, then paving out to the carriageway for 8 m, the kerbs closed over it. Now a track all the way, 3.4 m where the roof begins to 2.2 m where it ends, a kerb along each side, none across (scripts/street-survey.mjs, "Nørre Voldgade under the station roof") |
+| The carriageway's kerb north-east of the roof | On the aerial photograph a straight thin line from (-214.6,-439.7) to (-203.7,-447.7), turned 12 degrees toward the square from the kerb further south-west | The ground's paving kept the old direction for 5 m and stood up to 0.8 m out into the carriageway, a bar of stones along it; the track's own tip reached a metre out too. Both are carriageway now and the kerb is one row on the photograph's line |
+
+Not known: the track's width under the roof (hidden from the air); the bus stop's own furniture.
+

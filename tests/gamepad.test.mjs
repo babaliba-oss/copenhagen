@@ -14,6 +14,7 @@ test('driving: right trigger accelerates, left trigger brakes, the left stick st
  assert.equal(padInput(pad({axes:[-1,0,0,0]})).tilt,1);assert.ok(Math.abs(padInput(pad({axes:[.59,0,0,0]})).tilt+.5)<1e-9,'analog');assert.equal(padInput(pad({axes:[.1,0,0,0]})).tilt,0);
  assert.deepEqual(padInput(pad({axes:[0,-1,0,0]})).held,[],'the stick does not drive a car: the triggers do');
  assert.deepEqual(padInput(pad({down:['A']})).held,['Space']);
+ assert.deepEqual(padInput(pad({down:['L3']}),{walk:true}).held,['Space'],'on foot the left stick pressed in is the jump');assert.deepEqual(padInput(pad({down:['L3']})).held,[],'in a vehicle it is nothing');
 });
 test('on foot: the left stick walks, A held runs; bumpers or the right stick look left and right',()=>{
  assert.deepEqual(padInput(pad({axes:[0,-1,0,0]}),{walk:true}).held,['KeyW']);assert.deepEqual(padInput(pad({axes:[0,1,0,0]}),{walk:true}).held,['KeyS']);
@@ -42,5 +43,5 @@ test('the help dialog is three groups, and every pad binding in it is one main.j
  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),grid=html.slice(html.indexOf('<div class="help-grid">'),html.indexOf('<p class="help-note">'));
  assert.deepEqual([...grid.matchAll(/class="eyebrow">([^<]+)</g)].map(m=>m[1]),['MOVE','DO','LOOK AND MENUS']);
  assert.equal((grid.match(/<(span|kbd)[ >]/g).length-grid.match(/<kbd>/g).length)%2,0,'label and value pairs: an odd child would flip the columns');
- for(const [,p] of grid.matchAll(/data-pad="([^"]+)"/g))for(const b of p.split(' '))assert.ok(['RT','LT','Left_stick','A','R3','Y','X','B','D-pad_←','D-pad_→','D-pad_↓','D-pad_↑','LB','RB','Back','Start','–'].includes(b),b); // –: no pad button (the horn's B and the race's X are other things on a pad)
+ for(const [,p] of grid.matchAll(/data-pad="([^"]+)"/g))for(const b of p.split(' '))assert.ok(['RT','LT','Left_stick','A','R3','L3','Y','X','B','D-pad_←','D-pad_→','D-pad_↓','D-pad_↑','LB','RB','Back','Start','–'].includes(b),b); // –: no pad button (the horn's B and the race's X are other things on a pad)
 });

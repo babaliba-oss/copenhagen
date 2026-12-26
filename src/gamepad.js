@@ -14,6 +14,7 @@ export function padInput(pad,{walk=false,dead=DEAD}={}){
  if(amount(pad,7)>.12||walk&&y<-.35)held.push('KeyW'); // the engine's throttle is on or off: the trigger past its first travel
  if(amount(pad,6)>.12||walk&&y>.35)held.push('KeyS');
  if(pressed.includes('A'))held.push(walk?'ShiftLeft':'Space'); // A: handbrake in a vehicle, run on foot
+ if(walk&&pressed.includes('L3'))held.push('Space'); // the left stick pressed in: jump
  if(pressed.includes('LB')||rx<-.4)held.push('KeyQ');
  if(pressed.includes('RB')||rx>.4)held.push('KeyE');
  return {held,tilt:x?-x:0,pressed,active:held.length>0||x!==0||y!==0||pressed.length>0};

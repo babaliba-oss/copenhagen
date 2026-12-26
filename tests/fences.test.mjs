@@ -1,6 +1,6 @@
 // Fences along the edges of parks (scripts/fences.mjs, src/copenhagen/fences.js, cities/copenhagen/fences.json).
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import zlib from 'node:zlib';
-import {FENCE,FENCES,ringLine,runSpan,cutSpan,crossings,placeFences} from '../scripts/fences.mjs';
+import {FENCE,FENCES,ringLine,runSpan,cutSpan,crossings,placeFences,inward} from '../scripts/fences.mjs';
 import {createFences,FENCE_LOOK} from '../src/copenhagen/fences.js';
 
 const square=[[0,0],[100,0],[100,100],[0,100],[0,0]],park={id:'p',rings:[square]};
@@ -49,6 +49,26 @@ test('a railing: posts, two rails and bars on the ground where they stand; a hed
  for(const o of solids){assert.equal(o.rings[0].length,4);assert.ok(o.height>1&&o.bbox[2]>=o.bbox[0]);}
  const hedge=solids.find(o=>o.bbox[0]>=19&&o.bbox[2]<=31);assert.ok(Math.abs((hedge.bbox[3]-hedge.bbox[1])-FENCE_LOOK.hedge.wide)<.01,'a hedge is as deep as it is');
  assert.equal(createFences(null,()=>0).group.children.length,0);assert.equal(createFences({rows:[{kind:'moat',pts:[[0,0],[5,0]]}]},()=>0).obstacles.length,0,'a kind the game does not know is not drawn');
+});
+
+// "you didnt add the gates to the botanical garden" (Daniel, 26 Dec 2026): the pillars stood there with nothing between them.
+test('a gate has its iron leaves, standing open into the park: two between the pillars, a wicket by each pier, boards on the pillars',()=>{
+ const square=[[0,0],[100,0],[100,100],[0,100],[0,0]];assert.deepEqual(inward([[58,0],[62,0]],square),[0,1],'in is toward the park');assert.deepEqual(inward([[62,0],[58,0]],square),[-0,1].map(v=>v+0),'whichever way the posts are listed');assert.deepEqual(inward([[100,40],[100,44]],square),[-1,0]);
+ const placed=placeFences({place:'P',park:'p',runs:[],gates:[{kind:'pillars',at:[60,0],width:4,side:2}]},{parks:[{id:'p',rings:[square]}]});assert.deepEqual(placed.gates[0].in,[0,1],'the script writes it into the file');
+ const gate={place:'P',kind:'pillars',posts:[[40,0],[44,0]],piers:[[38,0],[46,0]],in:[0,1]},small={place:'P',kind:'piers',posts:[[50,0],[53,0]],in:[0,1]};
+ const f=createFences({rows:[],gates:[gate,small,{place:'P',kind:'gap',posts:[[60,0],[62,0]],in:[0,1]}]},()=>0),L=FENCE_LOOK.leaf;
+ assert.equal(f.count.leaves,6,'two leaves and two wickets at the pillars, two leaves at the piers, none in a plain opening');assert.ok(f.count.bars>40);
+ const iron=f.group.children.find(m=>m.name==='Fence iron'&&'#'+m.material.color.getHexString()===L.colour);assert.ok(iron,'drawn in dark iron');iron.geometry.computeBoundingBox();const b=iron.geometry.boundingBox;
+ assert.ok(b.min.z>-.2,'nothing of a leaf stands out over the pavement: '+b.min.z.toFixed(2));assert.ok(b.max.z>1.2&&b.max.z<2,'they reach '+b.max.z.toFixed(2)+' m into the park');assert.ok(Math.abs(b.max.y-(L.h+.05))<.02,'the tall leaves are '+L.h+' m');
+ assert.ok(b.min.x>38&&b.max.x<53.3);assert.ok(L.h<FENCE_LOOK.pillars.h&&L.wicket<L.h&&L.open>60&&L.open<90,'lower than the pillars, open but not flat against the path');
+ // between the pillars the way stays open: no bar within 0.9 m of the middle of the gateway at the line itself
+ const pos=iron.geometry.getAttribute('position');for(let i=0;i<pos.count;i++)assert.ok(!(Math.abs(pos.getX(i)-42)<.9&&pos.getZ(i)<.3),'the middle of the gateway is clear');
+ assert.equal(f.obstacles.filter(o=>o.kind==='gate').length,6,'the pillars and piers are solid, the open leaves are not');
+ const board=f.group.children.find(m=>m.name==='Fence stone'&&'#'+m.material.color.getHexString()===FENCE_LOOK.board.colour);assert.ok(board,'a dark green board on each pillar');board.geometry.computeBoundingBox();assert.ok(board.geometry.boundingBox.max.z<0,'on the street face');assert.ok(board.geometry.boundingBox.min.y>=FENCE_LOOK.board.y[0]-1e-6);
+ // a gate whose inward side is not known (an old file) is drawn as before, without leaves
+ assert.equal(createFences({rows:[],gates:[{place:'P',kind:'pillars',posts:[[40,0],[44,0]],piers:[[38,0],[46,0]]}]},()=>0).count.leaves,0);
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/fences.json','utf8'));for(const g of file.gates.filter(g=>g.kind!=='gap')){assert.ok(Array.isArray(g.in)&&Math.abs(Math.hypot(...g.in)-1)<.01,'every gate with leaves says which way is in');}assert.equal(file.gates.filter(g=>g.kind!=='gap').length,2);
+ const corner=file.gates.find(g=>g.kind==='pillars');assert.ok(corner.in[1]<-.9,'at the corner gate the garden lies to the north');
 });
 
 test('the file: every stretch is a place of the table, off the houses, and no footway of the game runs through one',()=>{

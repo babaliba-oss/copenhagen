@@ -8,6 +8,9 @@
 //   hedge        a clipped hedge, 1.3 m high and 0.8 m through
 // and a gate is two posts (pillars: tall stone pillars with an urn each, and a lower pier further out on either
 // side; piers: two short piers; gap: an opening, where the row's own end posts stand).
+// A gate that knows which way is in (`in`, the unit normal into the park) has its iron leaves, standing open into the
+// park as they do by day: two between the pillars or piers, and a wicket between each pillar and its pier. They are
+// not solid: they stand along the sides of the way in.
 // Everything stands on the ground where it is (groundAt): a railing follows a slope post by post.
 // Solid for the car and the player on foot: each stretch and each pillar is an obstacle.
 import * as THREE from 'three';
@@ -19,11 +22,13 @@ export const FENCE_LOOK={
  pillars:{w:.75,h:3.2,cap:.14,stone:'#a9a294',urn:'#8f8a7e',pier:{w:.55,h:1.6}},
  piers:{w:.5,h:1.4,cap:.1,stone:'#5b4a40'},
  thick:{post:.07,rail:.04,bar:.026},
+ leaf:{h:2.1,wicket:1.55,low:1.2,bar:.13,open:78,colour:'#27302c'}, // open: degrees swung in from shut
+ board:{w:.52,y:[.75,2.25],colour:'#2c4a41',edge:'#c9c4b4'}, // the garden's notice boards on the pillars' street faces
 };
 
 // file: fences.json; groundAt(x,z). -> {group, obstacles, count:{bars, posts, pillars}}
 export function createFences(file,groundAt){
- const group=new THREE.Group();group.name='Fences';const lists=new Map(),get=k=>lists.get(k)||lists.set(k,[]).get(k),obstacles=[],count={bars:0,posts:0,pillars:0},K=FENCE_LOOK,g=(x,z)=>groundAt(x,z)||0;
+ const group=new THREE.Group();group.name='Fences';const lists=new Map(),get=k=>lists.get(k)||lists.set(k,[]).get(k),obstacles=[],count={bars:0,posts:0,pillars:0,leaves:0},K=FENCE_LOOK,g=(x,z)=>groundAt(x,z)||0;
  const quad=(k,a,b,c,d)=>get(k).push(...a,...b,...c,...a,...c,...d);
  // a box between two points of the line: w across, from y0 to y1 over the ground at each end
  const beam=(k,[ax,az],[bx,bz],w,y0,y1,ga=g(ax,az),gb=g(bx,bz))=>{const l=Math.hypot(bx-ax,bz-az)||1,nx=-(bz-az)/l*w/2,nz=(bx-ax)/l*w/2,
@@ -44,7 +49,20 @@ export function createFences(file,groundAt){
     for(const y of [.16,L.h-.14])beam(k,p,q,T.rail,y,y+.05,gp,gq);
     const m=Math.max(1,Math.round(span/L.bar));for(let b2=1;b2<m;b2++){const f=b2/m,c=at(len*j/n+span*f),gy=gp+(gq-gp)*f,h=T.bar/2;
      quad(k,[c[0]-ux*h,gy+.08,c[1]-uz*h],[c[0]+ux*h,gy+.08,c[1]+uz*h],[c[0]+ux*h,gy+L.h,c[1]+uz*h],[c[0]-ux*h,gy+L.h,c[1]-uz*h]);count.bars++;}}}}
- for(const gate of file?.gates||[]){const [a,b]=gate.posts||[];if(!a||!b||gate.kind==='gap')continue;const len=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len;
+ // a gate's leaf from its hinge to its free edge: a frame of two stiles and three rails, bars in it
+ const leaf=(k,p,q,h)=>{const T=K.thick,len=Math.hypot(q[0]-p[0],q[1]-p[1])||1,ux=(q[0]-p[0])/len,uz=(q[1]-p[1])/len,gp=g(...p),gq=g(...q);
+  block(k,p,ux,uz,T.post*.8,.06,h+.05,gp);block(k,q,ux,uz,T.post*.8,.06,h+.05,gq);for(const y of [.1,h*.42,h-.1])beam(k,p,q,T.rail,y,y+.05,gp,gq);
+  const m=Math.max(2,Math.round(len/K.leaf.bar));for(let i=1;i<m;i++){const f=i/m,c=[p[0]+ux*len*f,p[1]+uz*len*f],gy=gp+(gq-gp)*f,w=T.bar/2;quad(k,[c[0]-ux*w,gy+.1,c[1]-uz*w],[c[0]+ux*w,gy+.1,c[1]+uz*w],[c[0]+ux*w,gy+h,c[1]+uz*w],[c[0]-ux*w,gy+h,c[1]-uz*w]);count.bars++;}count.leaves++;};
+ // the leaf hinged at `hinge`, shut along (sx,sz), `len` long, swung in toward (nx,nz)
+ const swung=(hinge,sx,sz,nx,nz,len,h)=>{const o=K.leaf.open*Math.PI/180,dx=sx*Math.cos(o)+nx*Math.sin(o),dz=sz*Math.cos(o)+nz*Math.sin(o);leaf('iron:'+K.leaf.colour,hinge,[hinge[0]+dx*len,hinge[1]+dz*len],h);};
+ for(const gate of file?.gates||[]){const [a,b]=gate.posts||[];if(!a||!b||gate.kind==='gap')continue;const len=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len,[nx,nz]=gate.in||[0,0],inKnown=Math.hypot(nx,nz)>.5;
+  if(inKnown){const P=gate.kind==='pillars'?K.pillars:K.piers,w=P.w/2,half=(len-P.w)/2-.04,h=gate.kind==='pillars'?K.leaf.h:K.leaf.low; // the two leaves, each from its own pillar
+   if(half>.3){swung([a[0]+ux*w,a[1]+uz*w],ux,uz,nx,nz,half,h);swung([b[0]-ux*w,b[1]-uz*w],-ux,-uz,nx,nz,half,h);}
+   if(gate.kind==='pillars'){const [pa,pb]=gate.piers||[],pw=P.pier.w/2; // the wickets: hinged on the piers
+    for(const [pier,post,d] of [[pa,a,1],[pb,b,-1]]){if(!pier)continue;const gap=Math.hypot(post[0]-pier[0],post[1]-pier[1])-w-pw-.06;if(gap>.4)swung([pier[0]+ux*d*pw,pier[1]+uz*d*pw],ux*d,uz*d,nx,nz,gap,K.leaf.wicket);}
+    const B=K.board;for(const q of [a,b]){const f=[q[0]-nx*(P.w/2+.02),q[1]-nz*(P.w/2+.02)],gy=g(...q); // a board on each pillar's street face
+     const pl=(k,hw,y0,y1,out)=>{const c=[f[0]-nx*out,f[1]-nz*out];quad(k,[c[0]-ux*hw,gy+y0,c[1]-uz*hw],[c[0]+ux*hw,gy+y0,c[1]+uz*hw],[c[0]+ux*hw,gy+y1,c[1]+uz*hw],[c[0]-ux*hw,gy+y1,c[1]-uz*hw]);};
+     pl('stone:'+B.edge,B.w/2+.03,B.y[0]-.03,B.y[1]+.03,0);pl('stone:'+B.colour,B.w/2,B.y[0],B.y[1],.012);}}}
   if(gate.kind==='pillars'){const P=K.pillars;
    for(const p of [a,b]){block('stone:'+P.stone,p,ux,uz,P.w,-.1,P.h);block('stone:'+P.stone,p,ux,uz,P.w+.2,P.h,P.h+P.cap); // the pillar and its cap
     block('stone:'+P.urn,p,ux,uz,.26,P.h+P.cap,P.h+P.cap+.16);block('stone:'+P.urn,p,ux,uz,.5,P.h+P.cap+.16,P.h+P.cap+.5);block('stone:'+P.urn,p,ux,uz,.3,P.h+P.cap+.5,P.h+P.cap+.62); // the urn: a foot, a bowl, a lid

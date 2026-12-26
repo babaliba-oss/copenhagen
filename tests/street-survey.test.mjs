@@ -39,6 +39,37 @@ test('the square\'s corner at Nørregade\'s mouth: carriageway west of the kerb 
  const lines=JSON.parse(fs.readFileSync(`${root}/stations.json`,'utf8')).lines;for(const l of lines){const len=Math.hypot(l[2]-l[0],l[3]-l[1]);for(let d=.3;d<=len-.3;d+=.25){const x=l[0]+(l[2]-l[0])*d/len,z=l[1]+(l[3]-l[1])*d/len;if(Math.hypot(x+330,z+314)<6)assert.notEqual(at(x,z)?.[0],'road',`no pale line of the square on the junction's asphalt (${x.toFixed(1)},${z.toFixed(1)}; a line's end may stand a hand's breadth over the kerb)`);}}
 });
 
+test('Nørre Voldgade under the station roof: the cycle track runs through, a kerb along each side of it and none across it',()=>{
+ // "random curbs again, the bike path is closed by curbs" (Daniel, 26 Dec 2026): a metre of track for 20 m, none for 8 m, the two kerbs closed over it
+ const c=STREETS.find(s=>/under the station roof/.test(s.name)),at=groundReader(load).at,kind=(s,t)=>{const g=at(...toXZ(c,s,t));return g?g[0]:null;};assert.ok(c&&c.road.track);
+ const edges=s=>{const T=c.track;for(let i=0;i+1<T.length;i++)if(s>=T[i][0]&&s<=T[i+1][0]){const k=(s-T[i][0])/(T[i+1][0]-T[i][0]);return [T[i][1]+(T[i+1][1]-T[i][1])*k,T[i][2]+(T[i+1][2]-T[i][2])*k];}throw new Error('s '+s);};
+ let seams=0,read=0;const is=(s,t,want,what)=>{const k=kind(s,t);read++;if(k===null){seams++;return;}assert.equal(k,want,what);}; // a point exactly on the seam between two polygons reads as nothing (so it did before)
+ for(let s=-23;s<=12;s+=1){const [lo,hi]=edges(s);assert.ok(hi-lo>=2&&hi-lo<=3.5,`the track is ${(hi-lo).toFixed(1)} m wide at s ${s}`);
+  for(let t=lo+.15;t<hi-.1;t+=.25)is(s,t,'track',`s ${s}, t ${t.toFixed(2)}`);
+  for(const t of [lo-.4,lo-1.2])is(s,t,'road',`the carriageway beside it at s ${s}, t ${t.toFixed(2)}`);is(s,hi+.4,'paving',`the square beside it at s ${s}`);}
+ assert.ok(seams<read/40,`${seams} of ${read} points on a seam`);
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ const near=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;};
+ for(let s=-22;s<=11;s+=1.5){const [lo,hi]=edges(s);assert.ok(rows.some(r=>near(r,...toXZ(c,s,lo),.3)),`a kerb on the street side at s ${s}`);assert.ok(rows.some(r=>near(r,...toXZ(c,s,hi),.45)),`and on the square's side`);
+  for(let t=lo+.7;t<=hi-.7;t+=.35)assert.ok(!rows.some(r=>near(r,...toXZ(c,s,t),.25)),`no kerb in the track at s ${s}, t ${t.toFixed(2)}`);}
+ // the two bars of stones in the asphalt before it (the old paving's corner, a metre out from the kerb's true line) are gone
+ for(const [x,z] of [[-209.66,-444.36],[-208.64,-444.95],[-210.6,-443.4]])assert.ok(!rows.some(r=>near(r,x,z,.35)),`no kerb at ${x},${z}`);
+ // the street side is one row from the turn to well past the roof, with no piece under a metre turned off it
+ const street=rows.filter(r=>near(r,...toXZ(c,5,edges(5)[0]),.3));assert.equal(street.length,1);assert.ok(near(street[0],...toXZ(c,11,edges(11)[0]),.3)&&near(street[0],-200.1,-451.4,.5),'the same row runs on north-east');
+ assert.equal(paintStreet(c,load,()=>{throw new Error('painted twice');},['-1_-2']).track,0,'a second run paints nothing');
+});
+
+test('the corner before the Botanical Garden\'s gate: no tongue of paving out into the junction, one kerb round the corner',()=>{
+ const c=STREETS.find(s=>/Botanical Garden/.test(s.name)),at=groundReader(load).at;assert.ok(c&&!c.track);
+ for(const [x,z] of [[-159.3,-520.5],[-158.9,-519.9],[-159.6,-521.6],[-159.3,-522.2]])assert.equal(at(x,z)?.[0],'road',`the tongue at ${x},${z} is carriageway`);
+ for(const [x,z] of [[-159.3,-524.2],[-162,-523.6],[-156.5,-525]])assert.equal(at(x,z)?.[0],'paving',`the pavement at ${x},${z}`);
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ const near=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;};
+ const one=rows.filter(r=>near(r,-159.4,-522.9,.5));assert.equal(one.length,1);assert.ok(near(one[0],-168,-524.4,.5)&&near(one[0],-153,-527.5,.6),'the same row comes along Gothersgade, turns the corner and runs up Øster Voldgade');
+ assert.ok(!rows.some(r=>near(r,-159.2,-520.3,.8)),'no kerb where the tongue was');
+ const posts=JSON.parse(fs.readFileSync(`${root}/signal-posts.json`,'utf8')).posts.filter(p=>Math.hypot(p[0]+159,p[1]+522)<8);for(const p of posts)assert.equal(at(p[0],p[1])?.[0],'paving',`the signal post at ${p[0]},${p[1]} stands on the pavement`);
+});
+
 test('Nørre Voldgade by the bus layover: the cycle track runs in front of the bays, the island is no wider than on the photograph',()=>{
  const at=groundReader(load).at,kind=(s,t)=>{const g=at(...toXZ(st,s,t));return g?g[0]:null;};
  // the track, from behind the pavement to the kerbed piece before the crossing ("on the left there's a bike lane")

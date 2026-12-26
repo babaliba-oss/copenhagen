@@ -1,5 +1,6 @@
 // Split out of main.js: Copenhagen's mapped street furniture tidied before it is built
 // (items in traffic lanes or on the water, benches along the kerb, duplicate signs, signal heads and poles).
+import {marketPlan,inMarket} from './copenhagen/market-halls.js';
 import {SpatialIndex,inWaterPolygons,trunksNear} from './geo.js';
 import {datedNow,placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore,dropClashing} from './mapped-furniture.js';
 export function tidyFurniture(mapped,city,data,sea){
@@ -46,5 +47,7 @@ export function tidyFurniture(mapped,city,data,sea){
      const close=(x,z,r,test)=>{const gx=Math.floor(x/6),gz=Math.floor(z/6);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of grid.get((gx+i)+','+(gz+j))||[])if(test(q)&&Math.hypot(q.x-x,q.z-z)<r)return true;return false;};
      let dropped=0;mapped.items=mapped.items.filter(it=>{if(it.k!=='pole')return true;if(close(it.x,it.z,2.5,q=>q.k!=='steel-pole')||close(it.x,it.z,6,q=>q.k==='steel-pole')){dropped++;return false;}it.k='steel-pole';const k=cell(it.x,it.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(it);return true;});
      console.info(`Street furniture: ${dropped} duplicate poles dropped`);}
-    {const c=dropClashing(mapped.items,.35,face=>mapped.faces?.find(f=>f.face===face)?.code);mapped.items=c.items;console.info(`Street furniture: ${c.dropped} pieces standing in another dropped, ${c.shared} signal heads set on the post beside them, ${c.merged} sign posts' plates on the post beside them`,c.kinds);}} // a bin on a sign's post, a bench through a rack, a bollard listed twice (mapped-furniture.js)
+    {const c=dropClashing(mapped.items,.35,face=>mapped.faces?.find(f=>f.face===face)?.code);mapped.items=c.items;console.info(`Street furniture: ${c.dropped} pieces standing in another dropped, ${c.shared} signal heads set on the post beside them, ${c.merged} sign posts' plates on the post beside them`,c.kinds);} // a bin on a sign's post, a bench through a rack, a bollard listed twice (mapped-furniture.js)
+    // Torvehallerne's open market: a mapped bench, bin or rack where the stalls stand is left out (copenhagen/market-halls.js)
+    if(city.id==='copenhagen'&&data?.buildings){const plan=marketPlan(data.buildings);if(plan.stalls.length){const n=mapped.items.length;mapped.items=mapped.items.filter(it=>!/^(bench|bin|bike-rack)$/.test(it.k)||!inMarket(plan,it.x,it.z));if(n!==mapped.items.length)console.info('Street furniture:',n-mapped.items.length,'pieces where the market stalls stand left out');}}}
 }

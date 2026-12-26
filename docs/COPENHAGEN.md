@@ -2038,8 +2038,34 @@ Two rules added on 26 Dec, later the same day (32,046 rows, 1,237.9 km):
   goes on from the corner was not joined to it (the robot's "hooked stubs" and "short spurs turned back"). The hook
   goes and the ends are joined again: 1,322 hooks, 526 fewer rows (31,518 rows, 1,237.6 km).
 
-Known: where the ground's edge is ragged the kerb follows the rags (a jog at a ground sliver by Torvehallerne,
-(-432,-478); a wavy edge beside a cycle track at (356,1643)): those want the ground set right, not the kerb.
+- **Fair lines** (`EDGE.fair`, `tip`, `jog`, `ease`; `tidyRows`). "random curbs again, the bike path is closed by
+  curbs" (Daniel, 26 Dec 2026). The ground is polygons drawn one by one. Where two of them meet along a kerb, one
+  starts 15 to 80 cm beside where the other stopped, and the kerb read off their edges stepped sideways there: 15,400
+  such steps inside the rows, and 17,400 row ends with a last piece of half a metre turned off the row's line (the
+  next polygon's corner). On foot each one is a kink or a spur in the stones. So a kerb is true to 20 cm, not to the
+  centimetre: a point within `fair` (0.2 m) of the line through its neighbours goes (102,930 points); a last piece
+  under `tip` (0.6 m) that leaves the row's line by more than 35 degrees goes, three at most at an end (8,387); ends
+  that face each other afterwards are joined; and a bigger step sideways, a piece under `jog` (0.8 m) between two
+  pieces that run on the same way, is eased: the kerb leaves the first line `ease` (1.5 m) before the step and meets
+  the second 1.5 m after it, a third of either piece at most (6,065). A corner between two long pieces stays where it
+  is. Left: 2,554 turned ends of 47,340 (they are longer than 0.6 m) and the steps over 0.8 m.
+- **The ground changes at the edge itself** (`EDGE.in`, `EDGE.hair`; `edgeSegments`). The classes are read 30 cm to
+  either side of an edge, so that a sliver of paving is looked over. But where two polygons of carriageway lie one over
+  the other, the upper one's edge has carriageway on both sides, and with a pavement or a track within those 30 cm it
+  was read as that one's kerb: a second row a hand's width beside the true one, 110 km of them, which the twin rule
+  then had to tell apart (the spur in the asphalt beside Nørre Voldgade's track). Now the class 2 cm to either side
+  of the edge must differ, or the lower surface must be a hair (under 10 cm: its own edge lies under the upper polygon
+  and is never read; 33 m of kerb at (1318,-1782) hang on this). Rows beside another row: 179 km before, 98 km now.
+
+After both: 23,670 rows, 1,230.0 km (31,518 and 1,237.6 km before). Checked against the rows as they were
+(/tmp kerbdiff: every half metre of the old rows, the nearest new row): 0.74 km of the old rows has no new row within
+0.6 m, in 482 places, 464 of them under 4 m (the turned ends); two over 10 m, the track under Nørreport's roof (meant,
+below) and a sett street at (-1194,1252) that had two kerbs 1.4 m apart along one edge and has one. The other way
+round, 0.39 km of new row has no old one beside it, 29.5 m of that the track's new kerb.
+
+Known: where the ground's edge is ragged over more than 0.8 m the kerb follows the rags (a jog at a ground sliver by
+Torvehallerne, (-432,-478); a wavy edge beside a cycle track at (356,1643)): those want the ground set right, not the
+kerb.
 
 ### Kerbstones only where the ground changes (scripts/kerb-level.mjs)
 
@@ -2171,6 +2197,26 @@ The square's pale lines stop where the paving does, to a quarter of a metre (sta
 square is known in cells of a metre, and a line laid by the cells ran up to half a metre out over the kerb onto the
 asphalt. 233 lines, 4,885 m (235 and 4,939 m before).
 
+A third entry, **Nørre Voldgade under the station roof** ("random curbs again, the bike path is closed by curbs",
+Daniel, 26 Dec 2026, on the cycle track along the square at about (-213,-440)). The track runs under the overhang of
+the station's big roof there. The city's ground is drawn from the air, so it stops the track at the roof's edge: a
+metre of track beside the kerb for 20 m, then none for 8 m (paving out to the carriageway), the kerbs of the two
+closed over it in a point, and a bar of stones left alone in the asphalt. From the street (Street View, May 2026) the
+track runs through between two kerbs, a bus stop on the carriageway beside it. `track` (with `mouth` over its whole
+length: it is paving in the ground) is 68 m2: the street side is the kerb the city has south-west of where it turns
+12 degrees and the line on the photograph north-east of that (the kerb row's own line 10 m on, drawn back); the
+square's side runs from the track's own edge where the roof begins (3.4 m wide) to the kerb the photograph shows
+where the roof ends (2.2 m). `road` with `track: true` (new: a track drawn out past its kerb is turned too) takes the
+corner of paving and the tip of the track that reached a metre out over the true line, 3.2 m2. The square's pale
+lines are cut back again by station-structures (229 lines). Not known: the track's width under the roof itself (the
+photograph shows the roof); it is drawn straight between the two widths seen.
+
+A fourth, **the corner before the Botanical Garden's gate** (Gothersgade and Øster Voldgade; his second picture, the
+kerb turning out into the junction by the crossing). The ground had a tongue of paving 2.2 m wide and 2.5 m out into
+the junction, kerbed all round, with the signal post on it. From the street the corner is one round kerb. `road`
+turns its 6.3 m2 to carriageway along the line from Gothersgade's kerb to Øster Voldgade's; one kerb row runs round
+the corner now and the post stands on the pavement.
+
 ### Riders and the player's standing car (src/copenhagen/city-cyclists.js)
 
 A rider waits behind the player's car while it moves. Once the car has stood three seconds (`PASS.wait`) the riders go
@@ -2208,6 +2254,42 @@ walkers. The house's guessed ground storey leaves the stretch alone as at a shop
 south-east side: the gates of no. 80, no. 92 and no. 96, the door of no. 76. A front takes 3 m of one wall
 (`WALL.front`), so a house door between two shops with less room than that is not set (no. 92's, no. 94's).
 
+### Torvehallerne's market halls (src/copenhagen/market-halls.js, docs/places/torvehallerne.md)
+
+"Torvehallerne the same, inspect and build" (Daniel, 25 Dec 2026). The city model has each of the two halls as a plain
+block 8.9 m high, which the game dressed as a two-storey office with chimneys; the four small sales huts were brick
+houses with painted windows; the trees were park trees with crowns over the roofs. Looked at from all four streets
+and from between and inside the halls first (the place's page), then built:
+
+- A hall is drawn from its mapped outline (`MARKET_HALLS`, the pack's two buildings): `hallFrame` gives its long axis
+  and size. Posts every 5 m, glass to 2.7 m with a lit stall behind each bay (the shop windows' room pictures,
+  `room` of shops.js), a sign band with a made-up stall name a bay (`HALL.names`; `board` of shops.js), grey panels
+  to the eaves at 5 m, a glass door in the middle of each wall, a roof slab with three glazed lanterns. The model's
+  parts of the same ids are not drawn (`placeHidden`, set before any tile is loaded); the mapped footprints stay
+  solid: the halls are not walked into.
+- A pale parasol with a picnic table under it every 6.4 m along all eight walls; each table is solid.
+- The sign column at the open market's mouth on Vendersgade, square to the halls, a red disc on two faces.
+- The four huts (`MARKET_HUTS`): their mapped footprints are marked `gone` before the houses are built
+  (`hideMarketHuts`), and each is drawn as a dark kiosk with an open lit counter and a green awning on every side,
+  solid. They are the flower shops at the Israels Plads end ("at the israel plads end there's some flower shops",
+  Daniel, 26 Dec 2026): "BLOMSTER" over each long side, and two tiers of buckets before it, a bunch in each that opens
+  upward (`MARKET.flowers`, eight colours).
+- `hallTrees`: the unnamed mapped trees within 16 m of a hall get a plane's name and 5.4 m of height, a pollard's.
+- The fruit and vegetable market between the halls ("in the middle at torvehallerne there's a fruit and veggie market,
+  a huge one between the two halls"; `MARKET`, `marketPlan`). Two rows of stalls back to back down the middle of the
+  22 m, the sellers in the spine between them, each stall facing a hall across an aisle. The stalls stand side by
+  side (3 m wide every 3.14 m) from 5 m inside one end of the halls to 5 m inside the other, with one stall's place
+  left open in the middle as the way across: 24 places, 22 stalls (a stall with a mapped tree in it is left out). A
+  stall is a table of twelve crates sloping toward the buyer, three more crates on the ground before it, a cloth to
+  the ground, four posts and an awning with a valance, cream and green by turns; a seller at every stall and a buyer
+  at every other (the shop people's instanced figures). Each stall is solid. A mapped bench, bin or bicycle rack on
+  the island of stalls is left out (main-furniture.js, `inMarket`). Positions come from the halls' outlines alone.
+  Not seen: the market's real layout, stall by stall (the visitors' panorama between the halls is of January 2016,
+  with no stalls out).
+
+Not built yet: setts (the ground between the halls is slab paving), the planters, people at the tables, the halls'
+insides.
+
 ### Fences along the edges of parks (scripts/fences.mjs, fences.json, src/copenhagen/fences.js)
 
 The pack has no fences: every park was open lawn to the kerb ("there's like a fence there in reality, at the entrance
@@ -2228,6 +2310,15 @@ Kinds (`FENCE_LOOK`): `railing` (upright iron bars between two rails, a post eve
 pillars 3.2 m high with an urn each, and a lower pier further out on either side with a way through on foot), `piers`
 (two short piers), `gap`. Everything stands on the ground where it is, post by post. Each stretch and each pillar is
 solid for the car and the player on foot (`addSolids`).
+
+The gates' leaves ("you didnt add the gates to the botanical garden", Daniel, 26 Dec 2026: the pillars stood with
+nothing between them). fences.mjs writes which way is in for each gate (`in`, the unit normal into the park, by a
+point-in-outline test: `inward`). A gate that has it gets its iron leaves, standing open into the park as they do by
+day, swung 78 degrees from shut (`FENCE_LOOK.leaf`): two between the pillars, 2.1 m high, a wicket of 1.55 m between
+each pillar and its pier, hinged on the pier, and two of 1.2 m between short piers. A leaf is a frame of two stiles
+and three rails with bars every 13 cm. They are not solid: they stand along the sides of the way in. The pillars at
+the corner gate also carry the garden's dark green notice boards on their street faces (`FENCE_LOOK.board`; no text
+on them).
 
 So far: the Botanical Garden (13 stretches: 560 m of railing on Gothersgade and Øster Voldgade, 289 m of hedge round
 the Geological Museum's forecourt and along Sølvgade, 215 m of low railing between the houses on Øster Farimagsgade;
@@ -2262,6 +2353,12 @@ stone (red brick, cream sandstone, pale grey render), never sampled from a photo
 part before the campus and annex steps, so whatever follows a house's colour follows the one seen. Five houses so
 far. Edit the file as text; a new house needs its part id (buildings3d-index.json), what was seen and where.
 tests/house-colours.test.mjs.
+
+A house in the file can also say `"ground": "windows"`: it was looked at and has no shop on its ground floor. The
+fronts are guessed (facade-data.js `estimatedFacade`), and two houses of three storeys in three get shop windows; the
+gardener's house at the Botanical Garden's Farimagsgade gate, a brick villa, stood with a row of them and lit shop
+rooms behind (seen in the check picture of the gate's leaves, 26 Dec 2026). `seenColours` marks the part `noShops`
+before the fronts are guessed, and the guess then gives it a wall with windows.
 
 ### Shop windows show something (src/facade-renderer.js `display`)
 
@@ -2492,6 +2589,17 @@ when first asked for, as the station's taxis are: parked-car-sources.js). Taken,
 and the player drives it in its own body type and paint. It is back at its kerb spot when it is given up: left 300 m
 behind once another car has been taken (`forgetFar`), or at a new start. The car's own box is among the walker's
 obstacles, so the source says which one is its own (`covers`) and the way to its door is not blocked by it.
+
+### A jump on foot (src/player-travel.js `jump`, `JUMP`)
+
+"can you make it so the character can jump as well?" (Daniel, 26 Dec 2026). Space on foot (it was the brake there
+too, which a walker does not need: letting go of W stops). Up at 4.4 m/s, down by 13 m/s2: 0.74 m high, 0.68 s in the
+air, at the pace the walker had when the feet left the ground (no speeding up or stopping in the air; steering
+stays). One jump a press: `step` jumps when Space is down and was not the step before, so the keyboard, a pad (the
+left stick pressed in, L3) and the phone's Jump button (beside Run, player-travel-ui.js) all reach it. Not while
+stepping out of the car, knocked down, or already in the air. The figure is drawn `actor.air` over the ground
+(player-travel-renderer.js); the camera does not follow the hop. It is a hop, not a way over things: what stops a
+walker stops a jumping one (a fence, a bench, a wall). On a bicycle or scooter Space is the brake as before.
 
 ### Taking a bicycle from a rack (src/ride-sources.js `createNearRideSources`, mapped-furniture.js `rideSourcesNear`)
 

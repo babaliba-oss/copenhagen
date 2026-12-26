@@ -79,12 +79,47 @@ test('a long edge on a triangle a few millimetres high is read from the side its
 test('a hook at a row\'s end goes, and the row that goes on from the corner is joined',()=>{
  // a row north along x = 0, then half a metre back to the south-west (the probe's overshoot at an acute corner); the row that goes on starts 0.3 m away
  const rows=[[[0,20],[0,0],[-.33,.35]],[[.2,-.2],[10,-10]],[[30,0],[30,10],[30.4,10.3]],[[50,0],[50,10],[49,10]]];
- const t=tidyRows(rows.map(r=>r.map(p=>[p[0],p[1]])),{});assert.equal(t.stats.hooks,1);
+ const t=tidyRows(rows.map(r=>r.map(p=>[p[0],p[1]])),{},{...EDGE,fair:0});assert.equal(t.stats.hooks,1); // fair 0: this rule alone (the fair-line rule has its own test)
  const joined=t.rows.find(r=>near([r],0,10,.05));assert.ok(joined&&near([joined],5,-5,.05),'one row round the corner');assert.ok(!near(t.rows,-.33,.35,.1),'the hook is gone');
  assert.ok(near(t.rows,30.4,10.3,.05),'an end that bends 37 degrees is no hook');assert.ok(near(t.rows,49.5,10,.05),'nor is a square corner');
  // a ring keeps its last piece however it turns
  const ring=[[100,100],[104,100],[104,104],[100.3,104],[100,100.2],[100,100]],r2=tidyRows([ring.map(p=>[p[0],p[1]])],{inside:()=>'I'});assert.equal(r2.stats.hooks,0);
  assert.ok(EDGE.hook>=100&&EDGE.hook<=130);
+});
+
+// "random curbs again, the bike path is closed by curbs" (Daniel, 26 Dec 2026): 15,400 steps of 15 to 80 cm sideways inside the rows and
+// 17,400 row ends with a last piece turned off the line, where one polygon of ground stops and the next begins a little beside it.
+test('fair lines: a small step sideways goes, a bigger one is eased, a turned last piece goes; a real corner stays',()=>{
+ const rows=[[[0,0],[0,10],[.3,10.2],[.3,20]], // 30 cm sideways in the middle of a straight kerb
+  [[30,0],[30,10],[30.4,10.3]], // half a metre turned 53 degrees at the end
+  [[50,0],[50,10],[49,10]], // a square corner a metre long
+  [[60,0],[60,10],[60.6,10],[60.6,20]], // 60 cm sideways
+  [[80,0],[80,10],[90,10]]]; // a street corner
+ const t=tidyRows(rows.map(r=>r.map(p=>[p[0],p[1]])),{}),at=x=>t.rows.find(r=>Math.abs(r[0][0]-x)<1||Math.abs(r.at(-1)[0]-x)<1),turns=r=>{let m=0;for(let i=1;i+1<r.length;i++){const a=r[i-1],b=r[i],c=r[i+1],u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]];m=Math.max(m,Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)))))*180/Math.PI);}return m;};
+ assert.equal(at(0).length,2,'the 30 cm step is gone: one straight piece');assert.ok(Math.abs(len(at(0))-20)<.05);assert.ok(t.stats.faired>=2);
+ assert.equal(at(30).length,2);assert.ok(!near(t.rows,30.4,10.3,.1),'the turned last piece is gone');assert.ok(near(t.rows,30,9.9,.05));assert.ok(t.stats.tips>=1);
+ assert.ok(near(t.rows,49.5,10,.05),'a square corner a metre long is no tip');
+ const eased=at(60);assert.equal(t.stats.eased,1);assert.ok(turns(eased)<15,'no square turn left: '+turns(eased).toFixed(0)+' degrees');assert.ok(near([eased],60,5,.01)&&near([eased],60.6,15,.01),'on both lines away from the step');
+ assert.ok(Math.abs(eased[1][1]-(10-EDGE.ease))<.01&&Math.abs(eased[2][1]-(10+EDGE.ease))<.01,'eased over '+EDGE.ease+' m to either side');
+ const corner=at(80);assert.ok(corner.some(p=>Math.abs(p[0]-80)<.01&&Math.abs(p[1]-10)<.01),'a corner between two long pieces stays where it is');assert.ok(Math.abs(turns(corner)-90)<.5);
+ // two steps close together both fit: each takes a third of the piece between them at most
+ const two=tidyRows([[[0,0],[0,10],[.5,10],[.5,11.5],[0,11.5],[0,20]]],{}).rows[0];assert.ok(turns(two)<50);for(let i=0;i+1<two.length;i++)assert.ok(two[i+1][1]>=two[i][1]-1e-9,'the row never runs back');
+ // a ring keeps its pieces
+ const ring=[[100,100],[104,100],[104,104],[100.3,104],[100,103.6],[100,100]],r2=tidyRows([ring.map(p=>[p[0],p[1]])],{inside:()=>'I'});assert.equal(r2.stats.tips,0);assert.equal(r2.stats.eased,0);
+ assert.ok(EDGE.fair>=.15&&EDGE.fair<=.25&&EDGE.tip<=.8&&EDGE.jog<=1&&EDGE.ease>=1);
+});
+
+// Two polygons of carriageway, one over the other: the upper one's edge is no kerb, even with a pavement within the probe's reach.
+test('a kerb is where the ground changes at the edge itself: an edge between two layers of asphalt has none',()=>{
+ // asphalt to x = 160, the base asphalt under it shows 20 cm further, then the pavement
+ const g=ground(rect('P',100,100,200,200),rect('B',140,100,160.2,200),rect('R',140,100,160,200)),rows=rowsOf(g).filter(r=>len(r)>50);
+ assert.equal(alongX(rows,160.2).length,1,'the kerb is on the pavement\'s edge');assert.equal(alongX(rows,160).length,0,'none on the upper asphalt\'s edge 20 cm before it');assert.equal(alongX(rows,140).length,1);
+ // a hair of the lower one (under EDGE.hair) is the same edge: one kerb there
+ const hair=rowsOf(ground(rect('P',100,100,200,200),rect('B',140,100,160.05,200),rect('R',140,100,160,200))).filter(r=>len(r)>50);
+ assert.equal(hair.filter(r=>r.every(p=>p[0]>159.9&&p[0]<160.1)).length,1,'one row for a strip 5 cm wide');
+ const hairline=rowsOf(ground(rect('P',100,100,200,200),rect('B',140,100,160.01,200),rect('R',140,100,160,200))).filter(r=>len(r)>50);
+ assert.equal(hairline.filter(r=>r.every(p=>p[0]>159.9&&p[0]<160.1)).length,1,'and for one a centimetre wide (the 33 m of kerb at (1318,-1782))');
+ assert.ok(EDGE.hair>EDGE.in&&EDGE.hair<EDGE.look);
 });
 
 test('a small ring with a car lane through it gets no kerb; the same island with its lane beside it keeps its ring',()=>{

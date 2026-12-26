@@ -10,6 +10,10 @@ export const TRAVEL_MODES=Object.freeze({
  scooter:{label:'Scooter',speed:25/3.6,acceleration:2.8,braking:8,halfWidth:.3,halfLength:.62},
 });
 export const CRASH_SPEED=2.2; // m/s: slower bumps just stop the ride
+// A jump on foot ("can you make it so the character can jump as well?", Daniel, 26 Dec 2026): Space. Up at JUMP.speed, down by
+// JUMP.gravity: 0.74 m high, 0.68 s in the air, at the pace the walker had when the feet left the ground. It is a hop, not a way
+// over things: what stops a walker stops a jumping one.
+export const JUMP=Object.freeze({speed:4.4,gravity:13});
 // Impact kinds (impacts.js HITTER_MASS) of the player's own body, and the speeds below which people simply step aside.
 export const HIT_KIND={walk:'walker',bike:'bicycle',scooter:'scooter'},HIT_SPEED={walker:1,bicycle:1.2,scooter:1.2};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -198,6 +202,8 @@ export class PlayerTravel{
   return null;
  }
  startTransition(from){this.transition={from,elapsed:0,duration:.38};this.sprint=false;}
+ // On foot and on the ground: off it. -> true when the jump began. actor.air: metres over the ground; actor.rise: m/s upward.
+ jump(){const p=this.actor;if(this.mode!=='walk'||p.knockdown||this.transition||p.air>0)return false;p.air=1e-4;p.rise=JUMP.speed;return true;}
  advanceTransition(dt){if(this.transition){this.transition.elapsed+=Math.max(0,dt);if(this.transition.elapsed>=this.transition.duration)this.transition=null;}}
  viewActor(){
   if(!this.transition)return this.actor;
@@ -208,13 +214,15 @@ export class PlayerTravel{
   if(this.mode==='car')return {collision:null};
   const fall=this.actor.knockdown;if(fall){fall.elapsed+=Math.max(0,dt);this.actor.speed=0;if(fall.elapsed>=fall.duration)delete this.actor.knockdown;return {collision:null};}
   const p=this.actor,spec=TRAVEL_MODES[this.mode],walk=this.mode==='walk';
-  const up=keys.has('KeyW')||keys.has('ArrowUp'),down=keys.has('KeyS')||keys.has('ArrowDown'),brake=keys.has('Space');
+  const up=keys.has('KeyW')||keys.has('ArrowUp'),down=keys.has('KeyS')||keys.has('ArrowDown'),space=keys.has('Space'),brake=!walk&&space; // on foot Space is the jump
+  if(walk&&space&&!this.spaceHeld)this.jump();this.spaceHeld=space; // once a press, from any of keyboard, pad and touch
+  const flying=walk&&p.air>0;if(flying){p.air+=p.rise*dt;p.rise-=JUMP.gravity*dt;if(p.air<=0){p.air=0;p.rise=0;}}
   const steer=(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)-(keys.has('KeyD')||keys.has('ArrowRight')?1:0)||(keys.tilt||0);
   const sprint=walk&&(this.sprint||keys.has('ShiftLeft')||keys.has('ShiftRight'));
   const base=brake?0:up===down?0:up?(sprint?spec.run:spec.speed):walk?-1.4:p.speed>.15?0:-1.3;
   const target=base*slopeFactor(this.mode,gradeAhead(p,Math.sign(base)));
   const acceleration=target===0||target*p.speed<0||Math.abs(target)<Math.abs(p.speed)?spec.braking:spec.acceleration;
-  p.speed+=clamp(target-p.speed,-acceleration*dt,acceleration*dt);p.steer+=(steer-p.steer)*(1-Math.exp(-dt*(walk?14:keys.gentle&&steer*p.steer>=0&&Math.abs(steer)>Math.abs(p.steer)?3:8))); /* bike and scooter on a phone: a tapped steering button is a small correction, as in the car (physics.js) */
+  if(!flying)p.speed+=clamp(target-p.speed,-acceleration*dt,acceleration*dt);p.steer+=(steer-p.steer)*(1-Math.exp(-dt*(walk?14:keys.gentle&&steer*p.steer>=0&&Math.abs(steer)>Math.abs(p.steer)?3:8))); /* bike and scooter on a phone: a tapped steering button is a small correction, as in the car (physics.js) */
   const before={...p},turn=p.steer*(walk?2.8:1.6*clamp(Math.abs(p.speed)/2,.15,1))*dt*(p.speed<-.05?-1:1);
   const travel=p.speed*dt,n=Math.max(1,Math.ceil(Math.abs(travel)/.15),Math.ceil(Math.abs(turn)/.08));let collision=null;
   for(let i=0;i<n;i++){

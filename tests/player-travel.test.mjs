@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SpatialIndex,setPlayableRadius} from '../src/geo.js';
 import {makeCar} from '../src/physics.js';
-import {PlayerTravel,travelCollision,TRAVEL_MODES,exitPosition,slopeFactor} from '../src/player-travel.js';
+import {PlayerTravel,travelCollision,TRAVEL_MODES,exitPosition,slopeFactor,JUMP} from '../src/player-travel.js';
+import fs from 'node:fs';
 import {setTerrain} from '../src/terrain.js';
 import {trafficFootprintsOverlap,sweptContact} from '../src/contact-geometry.js';
 import {carBox} from '../src/lane-model.js';
@@ -161,4 +162,32 @@ test('on foot the player takes a car parked at the kerb: it leaves the kerb, is 
  assert.deepEqual(kerb.near(30,3,10).map(b=>b.z),[0],'the first, left far behind, is back at its kerb spot; the one being driven is not');assert.equal(kerb.obstacles[0].disabled,false);
  travel.reset(makeCar(0,0),world());assert.equal(kerb.near(30,3,10).length,2,'a new start: both back');
  travel.interact();Object.assign(travel.actor,{x:31.6,z:0});assert.equal(travel.nearest()?.id,'parked-car-0','and it can be taken again');
+});
+
+// "can you make it so the character can jump as well?" (Daniel, 26 Dec 2026)
+test('on foot Space is a jump: up and down again in under a second, at the pace the walker had; in a car and on a ride it is the brake',()=>{
+ const travel=new PlayerTravel(makeCar(0,0),world());assert.equal(travel.jump(),false,'not from the driver\'s seat');
+ travel.interact();assert.equal(travel.mode,'walk');assert.equal(travel.jump(),false,'nor in the moment of stepping out');travel.advanceTransition(1);Object.assign(travel.actor,{x:50,z:50,heading:0});
+ for(let i=0;i<60;i++)travel.step(press('KeyW'),1/60);const pace=travel.actor.speed;assert.ok(Math.abs(pace-TRAVEL_MODES.walk.speed)<1e-9);assert.ok(!(travel.actor.air>0));
+ // one press: the feet leave the ground, the walker keeps going, and lands
+ let top=0,frames=0,z0=travel.actor.z;travel.step(press('KeyW','Space'),1/60);assert.ok(travel.actor.air>0,'off the ground on the press');assert.equal(travel.jump(),false,'no second jump in the air');
+ while(travel.actor.air>0&&frames<200){travel.step(press('KeyW','Space'),1/60);top=Math.max(top,travel.actor.air);frames++;assert.ok(Math.abs(travel.actor.speed-pace)<1e-9,'the pace holds in the air');}
+ const high=JUMP.speed**2/(2*JUMP.gravity),long=2*JUMP.speed/JUMP.gravity;assert.ok(high>.5&&high<1.1,`${high.toFixed(2)} m high`);assert.ok(long>.5&&long<.9,`${long.toFixed(2)} s in the air`);
+ assert.ok(Math.abs(top-high)<.05,`rose ${top.toFixed(2)} m`);assert.ok(Math.abs(frames/60-long)<.06,`${(frames/60).toFixed(2)} s`);assert.equal(travel.actor.air,0);assert.equal(travel.actor.rise,0);assert.ok(z0-travel.actor.z>pace*long*.9,'carried forward while in the air');
+ // the key held does not jump again; let go and pressed again it does
+ for(let i=0;i<30;i++)travel.step(press('KeyW','Space'),1/60);assert.equal(travel.actor.air,0,'held: one jump');assert.ok(Math.abs(travel.actor.speed-pace)<1e-9,'Space does not stop a walker');
+ travel.step(press('KeyW'),1/60);travel.step(press('Space'),1/60);assert.ok(travel.actor.air>0,'pressed again: a second jump');for(let i=0;i<90;i++)travel.step(press(),1/60);assert.equal(travel.actor.air,0);assert.equal(travel.actor.speed,0);
+ // at any frame rate it comes down, and a wall stops a jumping walker as it stops a walking one
+ for(const fps of [20,30,144]){const t=new PlayerTravel(makeCar(0,0),world());t.interact();t.advanceTransition(1);Object.assign(t.actor,{x:50,z:50,heading:0});assert.equal(t.jump(),true);let n=0,m=0;while(t.actor.air>0&&n<1000){t.step(press(),1/fps);m=Math.max(m,t.actor.air);n++;}assert.ok(Math.abs(n/fps-long)<2.5/fps+.02,`${fps} fps: ${(n/fps).toFixed(2)} s`);assert.ok(Math.abs(m-high)<.12,`${fps} fps: ${m.toFixed(2)} m`);}
+ const walled=new PlayerTravel(makeCar(0,0),world({walls:[rect(-20,40,40,2)]}));walled.interact();walled.advanceTransition(1);Object.assign(walled.actor,{x:0,z:45,heading:0});walled.jump();for(let i=0;i<240;i++){if(i%50===0)walled.jump();walled.step(press('KeyW','ShiftLeft'),1/60);}assert.ok(walled.actor.z>42.2,'no jumping through or over a house');
+ // on a bicycle Space brakes as before and nothing leaves the ground
+ const rider=new PlayerTravel(makeCar(0,0),world());rider.interact();rider.advanceTransition(1);mount(rider,'bike');rider.advanceTransition(1);Object.assign(rider.actor,{x:30,z:30,heading:0});for(let i=0;i<120;i++)rider.step(press('KeyW'),1/60);assert.ok(rider.actor.speed>3);assert.equal(rider.jump(),false);
+ for(let i=0;i<120;i++)rider.step(press('KeyW','Space'),1/60);assert.equal(rider.actor.speed,0,'Space overrides the pedals');assert.ok(!(rider.actor.air>0));
+ // a walker knocked down does not jump
+ const down=new PlayerTravel(makeCar(0,0),world());down.interact();down.advanceTransition(1);down.actor.knockdown={elapsed:0,duration:1};assert.equal(down.jump(),false);
+ // drawn: the figure is lifted by the height in the air; the key, the pad and the phone reach it
+ const src=f=>fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
+ assert.match(src('player-travel-renderer.js'),/\+\(pose==='walk'\?p\.air\|\|0:0\)/,'the walker is drawn that high over the ground');
+ assert.match(src('gamepad.js'),/walk&&pressed\.includes\('L3'\)\)held\.push\('Space'\)/);assert.match(src('player-travel-ui.js'),/hop\.id='travel-jump'/);assert.match(src('main.js'),/jump:\(\)=>\{if\(started&&!paused&&!mapOpen&&!police\?\.busted\)travel\?\.jump\(\);\}/);
+ assert.match(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/<span>Jump on foot<\/span><kbd data-pad="L3">SPACE<\/kbd>/,'in the help');
 });

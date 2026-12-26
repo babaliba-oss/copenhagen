@@ -1,6 +1,7 @@
 // Houses in the wall colour they were seen in (house-colours.json, src/main-parts.js seenColours).
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {seenColours} from '../src/main-parts.js';
+import {estimatedFacade} from '../src/facade-data.js';
 const root='public/cities/copenhagen';
 
 test('a part named in the file takes the wall colour seen; the rest, a doubled copy and a bad colour stay',()=>{
@@ -20,4 +21,16 @@ test('Copenhagen: every house in the file is a part of the model, says what was 
  const main=fs.readFileSync('src/main.js','utf8'),mp=fs.readFileSync('src/main-parts.js','utf8');
  assert.match(main,/'kerb-edges\.json','house-colours\.json','fences\.json','model-sunk\.json'\]\)\];/,'fetched with the city, at the end of the list');
  assert.ok(mp.indexOf("seenColours(roofIndex.tiles.flatMap(t=>t.parts),await json(dataUrl('house-colours.json'))")<mp.indexOf('campusPalette(roofIndex.tiles.flatMap'),'before the steps that copy a house\'s colour');
+});
+
+// The gardener's house at the Botanical Garden's Farimagsgade gate stood with shop windows on its ground floor (seen in the check picture of the
+// gate, 26 Dec 2026): the fronts are guessed, and two houses of three storeys in three get shops.
+test('a house seen to have no shop keeps windows on its ground floor',()=>{
+ const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8'));
+ const id='kk-osm-way-264570195',part={...index.tiles.flatMap(t=>t.parts).find(p=>p.id===id)};assert.equal(file.houses[id].ground,'windows');
+ if(!part.color)part.color=[.5,.3,.3];assert.match(estimatedFacade(part).ground.type,/shops|glass/,'the guess for this house is a shop front');
+ assert.equal(seenColours([part],file),1);assert.equal(part.noShops,true);assert.equal(estimatedFacade(part).ground.type,'solid','with what was seen: a wall with windows');
+ const plain={id:'x',color:[.5,.5,.5]};assert.equal(seenColours([plain],{houses:{x:{ground:'windows'}}}),1,'the ground floor alone counts');assert.equal(plain.noShops,true);
+ const other={id:'y',color:[.5,.5,.5]};seenColours([other],{houses:{y:{wall:'#102030'}}});assert.equal(other.noShops,undefined);
+ const main=fs.readFileSync('src/main.js','utf8'),a=main.indexOf('await prepareParts('),b=main.indexOf('estimateFacades(roofIndex');assert.ok(a>0&&b>a,'the colours and what was seen are set before the fronts are guessed');
 });

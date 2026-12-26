@@ -26,9 +26,21 @@ outside the outline looking in.
 | Øster Farimagsgade 2B (-288,-793) | A gate between two short piers in the low railing, the brick villa behind, a bus shelter on the pavement | Two piers, an opening. The villa (the gardener's house) in brown-red brick; it was yellow. The game guesses shop windows on its ground floor: not put right yet |
 | The game's own footways across the line at (-348,-626), (-110,-1004), (-41,-981), (92,-852) | The first is a service yard of greenhouses behind a mesh fence, not a public way in. The last is the path to the Geological Museum's door. The two on Sølvgade: not seen as gates (hoarding and hedge) | An opening in the fence at each: the game's walkers use these ways, and a walker does not go through bars |
 
+## The gates' leaves and the corner's kerb (26 Dec 2026)
+
+"you didnt add the gates to the botanical garden" and, of the same picture, "random curbs again" (Daniel). Looked at
+again from the junction (Street View, May 2026): between the pillars dark iron leaves of bars, about two thirds of
+the pillars' height, standing open into the garden; a dark green board on each pillar's street face; iron between each
+pillar and its pier; the pavement's corner before the gate one round kerb, a crossing to either side of it.
+
+In the game now: two leaves between the pillars (2.1 m high) and a wicket by each pier (1.55 m), open into the garden,
+and two low leaves at the Farimagsgade gate; a plain green board on each pillar. The corner's kerb: the ground had a
+tongue of paving 2.5 m out into the junction with the signal post on it; it is carriageway now, and one kerb row
+runs round the corner (scripts/street-survey.mjs, "The corner before the Botanical Garden's gate").
+
 ## Not built
 
 - The fieldstone wall under the railing on Øster Voldgade's north-east half.
-- The gates' iron leaves (they stand open by day), the green boards on the pillars.
+- What is written on the pillars' boards (they are plain dark green).
 - Gravel inside the corner entrance; the greenhouses' yards on the Farimagsgade side.
 - The hoardings on Sølvgade and Øster Farimagsgade (building works).

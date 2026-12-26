@@ -70,12 +70,20 @@ export function crossings(line,paths){
  return out.sort((p,q)=>p-q);
 }
 
+// Which way is in: the unit normal of a gate's line that points into the park (its leaves stand open that way).
+export function inward([a,b],ring,reach=1.5){
+ const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,n=[-(b[1]-a[1])/l,(b[0]-a[0])/l],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+ const inside=(x,z)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,zi]=ring[i],[xj,zj]=ring[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c;}return c;};
+ const k=inside(m[0]+n[0]*reach,m[1]+n[1]*reach)?1:-1;return [+(n[0]*k).toFixed(3),+(n[1]*k).toFixed(3)];
+}
+
 // One place's fences. parks: the pack's parks; paths: the footways' point lists; blocked(x,z): a house stands there.
 export function placeFences(entry,{parks,paths=[],blocked=()=>false},F=FENCE){
  const park=parks.find(p=>p.id===entry.park);if(!park?.rings?.[0])return {rows:[],gates:[],ways:[],missing:entry.park};
  const line=ringLine(park.rings[0]),rows=[],gates=[],openings=[];
  for(const g of entry.gates||[]){const p=line.project(g.at);if(p.d>F.snap)continue;const half=g.width/2+(g.side||0);openings.push({s:p.s,half,gate:true});
-  gates.push({place:entry.place,kind:g.kind,posts:[line.at(p.s-g.width/2),line.at(p.s+g.width/2)],...(g.side?{piers:[line.at(p.s-half),line.at(p.s+half)]}:{})});}
+  const posts=[line.at(p.s-g.width/2),line.at(p.s+g.width/2)];
+  gates.push({place:entry.place,kind:g.kind,posts,in:inward(posts,park.rings[0]),...(g.side?{piers:[line.at(p.s-half),line.at(p.s+half)]}:{})});}
  // the footways across the outline: one opening for crossings close together (a footway and its twin), none where a gate is
  const ways=[];for(const s of crossings(line,paths)){if(openings.some(o=>o.gate&&Math.min(line.wrap(s-o.s),line.wrap(o.s-s))<o.half+F.merge))continue;if(ways.length&&s-ways.at(-1)<F.merge)continue;ways.push(s);}
  if(ways.length>1&&line.wrap(ways[0]-ways.at(-1))<F.merge)ways.pop();

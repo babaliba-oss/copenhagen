@@ -14,6 +14,7 @@ import {createSoundscape} from './copenhagen/soundscape.js';
 import {createPeriodLife,createSquareCrowds} from './copenhagen/period-life.js';
 import {createShops} from './copenhagen/shops.js';
 import {createFences} from './copenhagen/fences.js';
+import {createMarketHalls,MARKET_HALLS,hideMarketHuts,hallTrees} from './copenhagen/market-halls.js';
 import {sinkModelStubs} from './model-sunk.js';
 import {createLoadingScreen} from './loading-screen.js';
 import * as THREE from 'three';
@@ -379,7 +380,7 @@ const treeFocus={value:new THREE.Vector2(1e5,1e5)};
 const treeFade={value:0};
 const occlusionRay=new THREE.Raycaster(),playerCars=createPlayerCarRenderer(scene),carGroup=playerCars.group;carGroup.visible=false;carGroup.rotation.order='YXZ'; // heading, then rumble pitch/roll in the car's own frame
 const travelRenderer=createPlayerTravelRenderer(scene);
-const travelUI=createTravelUI({interact:interactTravel,toggleRun:()=>{if(travel?.mode==='walk')travel.sprint=!travel.sprint;},focusWorld:()=>$('world').focus()});
+const travelUI=createTravelUI({interact:interactTravel,toggleRun:()=>{if(travel?.mode==='walk')travel.sprint=!travel.sprint;},jump:()=>{if(started&&!paused&&!mapOpen&&!police?.busted)travel?.jump();},focusWorld:()=>$('world').focus()});
 const peopleUI=createPeopleInteractionUI({interact:talkToPerson,choose:replyToPerson,toggleVoice:()=>$('sound-btn').click(),focusWorld:()=>$('world').focus()});
 const marketUI=createMarketShopUI({action:marketAction,buy:buyAtStall,close:()=>{marketShop?.close();refreshMarketUI();},focusWorld:()=>$('world').focus()});
 const marker=new THREE.Mesh(new THREE.RingGeometry(3.3,3.55,48),new THREE.MeshBasicMaterial({color:'#d95e3b',transparent:true,opacity:.5,depthWrite:false}));marker.rotation.x=-Math.PI/2;marker.position.y=.15;scene.add(marker);marker.visible=false;marker.layers.set(1);
@@ -778,8 +779,9 @@ async function ensureCityModel(){
  if(!cityModelPromise)cityModelPromise=(async()=>{
   initSurfaceStreamer();await surfaceStreamer.ensure(car,{radius:SURFACE_ENSURE}).catch(handleTileError); /* a ground chunk that fails three times is left out (the streamer tries it again later), not the whole game */
   await createTrees();createFallbackBuildings();if(data.stations){const st=createStationStructures(data.stations,data.buildings,groundAt);cityModel.add(st.group);addSolids(st.obstacles);setPits(st.wells);data.stationSolids=st.obstacles.filter(o=>o.part!=='column');if(st.people.length){const sp=st.people,cx=sp.reduce((t,q)=>t+q.x,0)/sp.length,cz=sp.reduce((t,q)=>t+q.z,0)/sp.length;stationPeople=createInstancedPeople(sp,{name:'Station kiosk staff and customers',center:{x:cx,z:cz},seed:907});cityModel.add(stationPeople.group);}data.stationDoors=st.doors; /* behind the counter and at the shelves of the stations' kiosks */}else setPits([]);
+  const marketPeople=[];if(city.id==='copenhagen'){const h=createMarketHalls(data.buildings,groundAt,{trees:data.trees});if(h.halls.length){cityModel.add(h.group);addSolids(h.obstacles);marketPeople.push(...h.people);console.info('Market halls',h.halls.length,'with',h.count.bays,'bays,',h.count.parasols,'parasols,',h.count.stalls,'market stalls,',h.count.huts,'flower kiosks');}} // Torvehallerne (docs/places/torvehallerne.md)
   if(data.fences?.rows?.length){const f=createFences(data.fences,groundAt);cityModel.add(f.group);addSolids(f.obstacles);console.info('Fences',data.fences.rows.length,'stretches,',f.count.bars,'bars,',f.count.pillars,'gate pillars');} // the edges of parks as they were seen: railings, hedges, gates (fences.json); solid for the car and for feet
-  if(data.shops?.length){const sh=createShops({shops:data.shops,arcades:data.arcades},groundAt);cityModel.add(sh.group);addSolids(sh.obstacles);data.stationDoors=[...(data.stationDoors||[]),...sh.doors];if(sh.people.length){const sp=sh.people,cx=sp.reduce((t,q)=>t+q.x,0)/sp.length,cz=sp.reduce((t,q)=>t+q.z,0)/sp.length;shopPeople=createInstancedPeople(sp,{name:'Shop staff and customers outside',center:{x:cx,z:cz},seed:1319});cityModel.add(shopPeople.group);}} /* shops in house fronts: a name band, a door walkers use, lit windows, stands and tables outside (copenhagen/shops.js; Daniel, 25 Dec: "also the shops there, like in real life") */ // station roofs on their columns, glass pavilions, stair heads, towers (station.js)
+  if(data.shops?.length){const sh=createShops({shops:data.shops,arcades:data.arcades},groundAt);cityModel.add(sh.group);addSolids(sh.obstacles);data.stationDoors=[...(data.stationDoors||[]),...sh.doors];if(sh.people.length){const sp=[...sh.people,...marketPeople] /* and the sellers and buyers at Torvehallerne's stalls */,cx=sp.reduce((t,q)=>t+q.x,0)/sp.length,cz=sp.reduce((t,q)=>t+q.z,0)/sp.length;shopPeople=createInstancedPeople(sp,{name:'Shop staff and customers outside',center:{x:cx,z:cz},seed:1319});cityModel.add(shopPeople.group);}} /* shops in house fronts: a name band, a door walkers use, lit windows, stands and tables outside (copenhagen/shops.js; Daniel, 25 Dec: "also the shops there, like in real life") */ // station roofs on their columns, glass pavilions, stair heads, towers (station.js)
  })();
  return cityModelPromise;
 }
@@ -1655,6 +1657,7 @@ async function boot(){
    // Photo-matched places (squares with their tram stop, trees and landmarks; scripts/place-build.mjs): measured heights,
    // register trees with species heights, and the buildings their landmarks replace.
    places=(await Promise.all((city.places||[]).map(p=>json(dataUrl(`places/${p}.json`)).catch(()=>null)))).filter(Boolean);
+   if(city.id==='copenhagen'){for(const id of MARKET_HALLS)placeHidden.add('kk-'+id);hideMarketHuts(data.buildings);hallTrees(data.trees,data.buildings);} // Torvehallerne's two halls and four kiosks are drawn by copenhagen/market-halls.js, not as the model's plain blocks and brick boxes; its trees are pollarded planes
    for(const pl of places){const inPlace=t=>hypot(t.p[0]-pl.centre[0],t.p[1]-pl.centre[1])<pl.radius;
     data.trees=[...data.trees.filter(t=>!inPlace(t)),...pl.trees.filter(inPlace)];for(const id of pl.hideBuildings||[])placeHidden.add(id);
     for(const t of roofIndex.tiles)for(const part of t.parts)if(pl.heights?.[part.id]&&!part.facade?.height)part.measuredHeight=pl.heights[part.id];}

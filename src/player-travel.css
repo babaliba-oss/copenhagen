@@ -9,7 +9,7 @@
 @media(pointer:coarse){
  body.mobile-controls-ready #travel-controls{left:50%;right:auto;top:auto;bottom:calc(var(--mobile-bottom,16px) + 111px);transform:translateX(-50%);flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 28px);text-align:center;z-index:27}
  body.mobile-controls-ready #travel-controls button{min-height:44px;min-width:44px;padding:10px 14px;border-radius:9px;border:1px solid #fff9;background:#f8f5eeee;color:#30312e;font:600 12px 'DM Sans',sans-serif;box-shadow:0 3px 12px #18191329;touch-action:manipulation}
- body.mobile-controls-ready #travel-controls #travel-run{background:#30312ee8;color:#fff8ed;border-color:#fff4}
+ body.mobile-controls-ready #travel-controls #travel-run,body.mobile-controls-ready #travel-controls #travel-jump{background:#30312ee8;color:#fff8ed;border-color:#fff4}
  body.mobile-controls-ready #travel-controls #travel-run[aria-pressed=true]{background:#da5e38;border-color:#ecac92}
  body.mobile-controls-ready:has(#people-interaction:not([hidden]) #people-chat:not([hidden])) #travel-controls{visibility:hidden}
 }

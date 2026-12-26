@@ -9,6 +9,14 @@ export const BIN={clear:.8,reach:2.5,step:.25};
 // Daniel at Torvehallerne, 26 Dec 2026) and 0.9 m to anything not drawn (a house wall). Only racks that stand on the
 // pavement are moved: one on the carriageway is a corral in an old parking bay and stays.
 export const RACK={clear:1.1,reach:2.5,step:.25,wall:.9};
+// A bench on a cycle track or on asphalt (a bench on the cycle track of Øster Farimagsgade by the Botanical Garden's gate,
+// the coverage drive's picture 139 of 26 Dec 2026; 7 of 2,184 benches stood on a cycle track and 12 on asphalt that
+// furniture-ground.mjs had not left out): the nearest paving with 0.9 m to driven ground all round (where the game's
+// placeBenches sets a bench from a kerb) and 0.6 m to anything not drawn, within 4 m: a cycle track 3 m wide and the
+// clear ground beyond it. On a cycle track with no such spot the bench is left out (the cyclists ride there); on asphalt
+// with none it stays (a yard or a quay may be asphalt). furniture-ground.mjs gives this rule the ground without the pads
+// drawn under houses, which read as paving: a bench is not set inside a house.
+export const BENCH={clear:.9,reach:4,step:.25,wall:.6};
 export function binSpot(x,z,cls,B=BIN){const driven=c=>c==='R'||c==='S'||c==='T',clearOf=(px,pz,r)=>{for(let a=0;a<12;a++)if(driven(cls(px+Math.cos(a*Math.PI/6)*r,pz+Math.sin(a*Math.PI/6)*r)))return false;return true;};
  const here=cls(x,z);if(!driven(here)&&clearOf(x,z,B.clear-.1)&&clearOf(x,z,(B.clear-.1)/2))return {stay:true};
  const open=(px,pz)=>{if(!B.wall)return true;for(let a=0;a<8;a++)if(cls(px+Math.cos(a*Math.PI/4)*B.wall,pz+Math.sin(a*Math.PI/4)*B.wall)==null)return false;return true;};

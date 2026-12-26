@@ -41,7 +41,8 @@
   "kk-osm-way-264570195": {
    "wall": "#8e5544",
    "roof": "#4f5357",
-   "what": "The Botanical Garden's gardener's house at the Øster Farimagsgade gate: a brown-red brick villa with a dark roof",
+   "ground": "windows",
+   "what": "The Botanical Garden's gardener's house at the Øster Farimagsgade gate: a brown-red brick villa with a dark roof; a dwelling, no shop on its ground floor",
    "seen": "street view, Apr 2026"
   }
  }

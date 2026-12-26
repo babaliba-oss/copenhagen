@@ -22,12 +22,13 @@ export const SHOP={stands:.2,low:1.2,out:.07,sill:.5,head:2.6,band:[2.72,3.38],d
 const SEAT={hipY:.5,hipZ:.04,crank:0,crankR:0,crankY:0,crankZ:-.4,barX:.2,barY:.79,barZ:-.34,seated:true,lean:.1};
 
 // The lit room behind a shop window, drawn flat: by kind. Nothing here is any real shop's.
-function room(kind){
+export function room(kind){
  if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d'),W=c.width,H=c.height;
  const grad=g.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#f6e7c4');grad.addColorStop(1,'#caa873');g.fillStyle=grad;g.fillRect(0,0,W,H);g.fillStyle='#8c7350';g.fillRect(0,H*.82,W,H*.18); // warm wall, floor
  for(let i=0;i<5;i++){g.fillStyle='#fffbe6';g.beginPath();g.arc(50+i*103,22,9,0,7);g.fill();g.fillStyle='rgba(255,246,200,.35)';g.beginPath();g.moveTo(50+i*103,24);g.lineTo(20+i*103,H*.5);g.lineTo(80+i*103,H*.5);g.fill();} // lamps
  const goods=['#c8402f','#e9b93a','#3f8f58','#4a78b5','#e07c3a','#f0ead6'],person=(x,y,h,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y-h,h*.14,0,7);g.fill();g.fillRect(x-h*.16,y-h*.84,h*.32,h*.5);g.fillRect(x-h*.13,y-h*.36,h*.11,h*.36);g.fillRect(x+h*.02,y-h*.36,h*.11,h*.36);};
- if(kind==='grocer'||kind==='market'){for(let r=0;r<(kind==='market'?4:3);r++){const y=58+r*44;g.fillStyle='#6f5a3c';g.fillRect(24,y+30,W-48,6);for(let i=0;i<22;i++){g.fillStyle=goods[(i*7+r*3)%goods.length];g.fillRect(30+i*21,y+4+((i*5+r)%3)*3,17,26-((i*5+r)%3)*3);}}
+ if(kind==='flowers'){for(let r=0;r<3;r++){const y=64+r*50;g.fillStyle='#6f5a3c';g.fillRect(24,y+36,W-48,6);for(let i=0;i<14;i++){const x=46+i*32,col=['#d94f7a','#e8b53a','#f1ede4','#c8402f','#8a5fb5','#e58a3a'][(i*5+r*2)%6];g.fillStyle='#4a4f52';g.fillRect(x-9,y+16,18,20);g.fillStyle='#3f7d4a';g.fillRect(x-7,y+2,14,16);g.fillStyle=col;for(const [dx,dy] of [[-7,0],[7,0],[0,-7],[0,3]]){g.beginPath();g.arc(x+dx,y-2+dy,7,0,7);g.fill();}}}person(330,H*.93,112,'#2f5d46');} // a florist's: tiers of buckets with bunches in them
+ else if(kind==='grocer'||kind==='market'){for(let r=0;r<(kind==='market'?4:3);r++){const y=58+r*44;g.fillStyle='#6f5a3c';g.fillRect(24,y+30,W-48,6);for(let i=0;i<22;i++){g.fillStyle=goods[(i*7+r*3)%goods.length];g.fillRect(30+i*21,y+4+((i*5+r)%3)*3,17,26-((i*5+r)%3)*3);}}
   person(150,H*.93,118,'#3d4a5c');person(330,H*.93,110,'#7a3b38');if(kind==='market'){g.fillStyle='#d8d4c8';g.fillRect(400,H*.62,70,H*.22);person(440,H*.93,112,'#2f5d46');}}
  else if(kind==='gadgets'){g.fillStyle='#f3f1ec';g.fillRect(0,0,W,H*.82);for(let i=0;i<3;i++){const x=40+i*160;g.fillStyle='#d9c9a8';g.fillRect(x,H*.62,120,10);g.fillRect(x+8,H*.62,8,H*.22);g.fillRect(x+104,H*.62,8,H*.22);for(let k=0;k<4;k++){g.fillStyle='#22262b';g.fillRect(x+8+k*28,H*.62-22-(k%2)*8,20,22+(k%2)*8);g.fillStyle=['#6fb3e0','#e9b93a','#c8402f','#3f8f58'][(i+k)%4];g.fillRect(x+10+k*28,H*.62-20-(k%2)*8,16,14+(k%2)*8);}}
   for(let i=0;i<9;i++){g.fillStyle='#22262b';g.fillRect(30+i*52,46,34,22);}person(120,H*.93,104,'#2b2f36');person(400,H*.93,110,'#8a6a45');}
@@ -36,7 +37,7 @@ function room(kind){
   person(90,H*.72,96,'#1f2b33');for(let i=0;i<(kind==='burger'||kind==='cafe'||kind==='coffee'?3:2);i++){const x=270+i*82;g.fillStyle='#7b6248';g.fillRect(x-26,H*.7,52,6);g.fillRect(x-3,H*.7,6,H*.16);person(x-22,H*.9,82,goods[(i+3)%6]);person(x+22,H*.9,80,'#3d4a5c');}}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
-function board(text,bg,fg,wide=8){ // wide: the board's width over its height (a name band 8, a house number 2): the canvas in the board's own shape, or the figures are squeezed to a line
+export function board(text,bg,fg,wide=8){ // wide: the board's width over its height (a name band 8, a house number 2): the canvas in the board's own shape, or the figures are squeezed to a line
  if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=Math.max(64,Math.round(64*wide));c.height=64;const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);g.fillStyle=fg;g.textBaseline='middle';g.textAlign='center';g.font='700 44px Georgia,"Times New Roman",serif';g.fillText(text,c.width/2,c.height/2+2);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }
