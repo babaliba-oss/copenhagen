@@ -2656,6 +2656,48 @@ travel system holds on to the one it claimed. A bus under way cannot be taken (o
 Not built: passengers, doors that open for the player, the bus's own width in the physics (it is felt 2 m wide, the
 model is 2.55 m).
 
+### Taking a boat (src/boat-rides.js `createBoatRideSources`, src/player-travel.js mode `boat`)
+
+The third part of "make it so you can steal bikes and busses and boats as well". On foot on a quay within 3.5 m of a
+moored boat's hull (`BOAT.board`), the prompt says "Take the boat" and F takes it. The boat leaves its mooring
+(boats.js `take`: its instance is drawn with scale 0) and is the player's ride, a fourth travel mode beside walking,
+the bicycle and the scooter. Left more than 300 m behind it goes back to its mooring (`PlayerTravel.forgetFar` ->
+`release` -> boats.js `putBack`); so does every taken boat at a new start.
+
+- **Which boats.** The moored motor boats, sailing boats and wooden two-masters of boats.json (1,151 today, less the
+  ones thinned and the ones that do not float free; the wooden ones in 1760 too). Hull sizes are boats.js's hulls
+  times the mooring's scale (motor 6.5 x 2.2 m, sail 8 x 2.4 m, wooden 13 x 3.6 m; checked against the loaded models'
+  bounding boxes in the page: sail 8.0 x 2.5, wooden 13.1 x 3.7 without its bowsprit). Top speeds: 6.5, 4.2 and
+  3.6 m/s. The 1760 harbour's ships (26 m and more) and the tour boats and harbour buses are not for taking.
+- **Where a boat can be** (`boatCollision`): ten points round the hull, every one on mapped water with no road or
+  paving over it, inside the play area, in no house and in no other hull (the boats moored within 45 m, and the tour
+  boats and harbour buses where they are now: `bodies`). That is the walker's water rule turned round. A bridge is a
+  road or paving over the water, and the game's bridges are ground raised to the deck (terrain.js `raiseBridgeDecks`),
+  so no boat goes under one: a taken boat stays in the basin between two bridges. Not built: going under bridges.
+- **How it moves** (`PlayerTravel.step`): W to its top speed at 1.5 m/s2, no power and it loses its way at 1.6 m/s2,
+  Space the same, S backs at 1.3 m/s. It turns at up to 0.8 rad/s, less under 2.5 m/s and hardly at all standing. A
+  hull turns about its middle, so beside a quay its stern swings into the quay: the quay shoves it off, up to 10 cm a
+  step, to whichever side is clear (without this a boat alongside could not turn away at all: the first test in
+  tests/boat-rides.test.mjs sat at 1.7 m from the quay for six seconds). Head on, it stops; it never throws the
+  player off.
+- **Getting off** (`exitPosition` mode `boat`): F when it lies still, onto the nearest spot a walker can stand within
+  0.7 to 3.1 m of the hull (`BOAT.ashore`), beside it first, then off the bow and the stern, with no house between.
+  Mid-water: "No quay within reach. Bring the boat alongside one." The boat lies where it was left, to take again.
+- **How it is drawn**: the fleet's own geometry and material for that kind (boats.js `model`: the Blender model
+  where loaded), sunk and bobbing as at the mooring (player-ride-models.js `createRideVehicle`), at the water's
+  level under it (`floatBoat`: terrain.js `waterAt` less the 10 cm the sea is drawn under it; the actor's `afloat`,
+  read by the renderer and the camera where a raised deck's `deckY` is). The player stands at the helm, still
+  (`stand` per kind: the cockpit of the motor boat and the sailing boat; on the two-master the stern quarter beside
+  the mizzen boom, because amidships the furled sails hang at head height and the deckhouse hid the figure in the
+  first check picture). The camera stands back by 2.4 times the hull's half length and up by 0.75 times
+  (`travelCameraPose`). The gear box reads BOAT; the hint "W / up to sail, Space to brake, F to get off".
+- Checked in the dev page with the game's own keys (26 Dec): at Frederiksholms Kanal (619,488) the prompt read
+  "F · Take the boat", F took the motor boat, W and D took it off the quay and round; F mid-canal gave the message;
+  back alongside, F put the walker on the quay and the prompt offered the boat again. A sailing boat at (579,446)
+  and a two-master in Nyhavn (783,-53) were taken the same way.
+- Not built: a wake, an engine sound, sails that set, mooring lines, the R key bringing the boat, people aboard,
+  boats on the lakes (no boats are moored there).
+
 ## Game layer (src/copenhagen)
 
 - `game.js`: delivery jobs, sagas, journal (J), treasure map (K), hidden nisser, the morning paper, GPS line.

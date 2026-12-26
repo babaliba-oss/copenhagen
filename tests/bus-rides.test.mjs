@@ -49,5 +49,5 @@ test('the camera stands behind and above a bus, not inside it; the game offers b
  assert.match(src('player-car-renderer.js'),/if\(visual\.type==='bus'\)\{entries\.set\(car,plain\(createBusModel\(visual\.kind,\{line:visual\.line,destination:visual\.destination\}\)\)\);continue;\}/);
  assert.match(src('player-car-renderer.js'),/model\.userData\.wheels\?\?=\[\]/,'the car animation finds no wheels to turn, not nothing at all');
  assert.match(src('player-travel-ui.js'),/nearest\.label==='Bus'\?'Take the bus':'Enter car'/);assert.match(src('i18n-da.js'),/'Take the bus':'Tag bussen'/);
- assert.match(src('player-travel.js'),/choice\.mode==='car'\?choice\.source\.size:null/);
+ assert.match(src('player-travel.js'),/choice\.mode==='car'\|\|choice\.mode==='boat'\?choice\.source\.size:null/);
 });

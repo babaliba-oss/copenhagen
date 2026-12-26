@@ -62,7 +62,7 @@ export function createPlayerTravelRenderer(scene){
  function play(state){if(rig.state===state)return;const next=rig.actions[state],prev=rig.state&&rig.actions[rig.state];if(!next)return;next.reset().setEffectiveWeight(1).play();if(prev)prev.crossFadeTo(next,.2,false);rig.state=state;}
  return {group,look,hand:()=>hand,steps(){const n=step.count;step.count=0;return {count:n,running:step.running};},setRigged,rigged:()=>rig?.name||null,update(travel,dt,{visible=true,actorVisible=true,hold=null}={}){
   group.visible=visible;if(!travel)return;
-  const p=travel.viewActor();
+  let p=travel.viewActor();
   const current=new Set(travel.rides);
   for(const [id,m] of models)if(!current.has(m.ride)){m.dispose();models.delete(id);}
   for(const ride of travel.rides)if(!models.has(ride.id)){
@@ -71,18 +71,21 @@ export function createPlayerTravelRenderer(scene){
   for(const {root,ring,motion,ride,lift} of models.values()){
    root.visible=Math.hypot(ride.x-p.x,ride.z-p.z)<220;if(!root.visible)continue;
    const q=travel.riding===ride?p:ride;
-   root.position.set(q.x,lift+(q.deckY??groundAt(q.x,q.z)),q.z);root.rotation.y=q.heading; // deckY: on a raised deck (terrain.js rideDeck)
+   root.position.set(q.x,lift+(q.deckY??q.afloat??groundAt(q.x,q.z)),q.z);root.rotation.y=q.heading; // deckY: on a raised deck (terrain.js rideDeck); afloat: a boat on the water's level (player-travel.js floatBoat)
    const f=ride.fallen;if(f)f.elapsed=Math.min(1,(f.elapsed||0)+dt*3);root.rotation.z=f?f.side*(Math.PI/2-.12)*f.elapsed*f.elapsed:0; // tipped onto its side after a crash
    motion?.update(ride.distance||0);
-   ring.visible=actorVisible&&travel.mode==='walk'&&travel.riding!==ride&&Math.hypot(ride.x-p.x,ride.z-p.z)<3.2;
+   ring.visible=actorVisible&&travel.mode==='walk'&&travel.riding!==ride&&ride.mode!=='boat'&&Math.hypot(ride.x-p.x,ride.z-p.z)<3.2;
   }
   person.begin();hand=null;
   if(actorVisible&&travel.mode!=='car'){
-   const pose=travel.mode==='walk'?'walk':travel.mode==='bike'?'cycle':'scooter';
+   const afloat=travel.mode==='boat',pose=travel.mode==='walk'||afloat?'walk':travel.mode==='bike'?'cycle':'scooter';
    const model=models.get(travel.riding?.id),bike=model?.anchors||PLAYER_BIKE,lift=model?.lift??.12;
-   const actor={...p,speed:Math.abs(p.speed),pose,gaitDirection:pose==='walk'&&p.speed<0?-1:1,groundY:(pose==='scooter'?PLAYER_SCOOTER.groundY+lift-.12:pose==='cycle'?lift:.12)+(pose==='walk'?p.air||0:0)+(p.deckY!=null?p.deckY-groundAt(p.x,p.z):0) /* riding a raised deck: its height over the ground beneath */,running:Math.abs(p.speed)>2.5,grip:true,
+   // in a boat: standing at the helm (the model's `stand`: metres aft of the middle, the deck's height and metres to starboard in the hull's own frame), still
+   const p0=p,helm=afloat?model?.stand||[2.5,.7]:null;if(afloat){const s=Math.sin(p0.heading),c=Math.cos(p0.heading),r=helm[2]||0;p={...p0,x:p0.x+s*helm[0]+c*r,z:p0.z+c*helm[0]-s*r,speed:0,air:0};}
+   const base=afloat?(p0.afloat??0)+lift+helm[1]-.12:groundAt(p.x,p.z); // where the feet are, less the figure's own 12 cm
+   const actor={...p,speed:Math.abs(p.speed),pose,gaitDirection:pose==='walk'&&p.speed<0?-1:1,groundY:(pose==='scooter'?PLAYER_SCOOTER.groundY+lift-.12:pose==='cycle'?lift:.12)+(pose==='walk'?p.air||0:0)+(p.deckY!=null?p.deckY-groundAt(p.x,p.z):0) /* riding a raised deck: its height over the ground beneath */+(afloat?base-groundAt(p.x,p.z):0) /* in a boat: the deck over the sea bed (the figure is drawn from the ground up) */,running:Math.abs(p.speed)>2.5,grip:true,
     bike:{...bike,crank:p.distance*bike.crankPerMetre},scooter:PLAYER_SCOOTER};
-   if(pose==='walk'&&hold!==null&&!p.knockdown)actor.hold=hold;
+   if(pose==='walk'&&hold!==null&&!p.knockdown&&!afloat)actor.hold=hold;
    const rigged=rig&&pose==='walk'&&!p.knockdown&&hold===null,riding=rig?.bones&&pose!=='walk'&&!p.knockdown&&hold===null;if(rig)rig.root.visible=!!(rigged||riding);
    if(riding){ride(p,actor,pose,bike);gait.yaw=undefined;}
    else if(rigged){const k=(look.height||1.75)/rig.height,speed=Math.abs(p.speed||0),state=speed>2.5?'Run':speed>.15?'Walk':'Idle';
@@ -104,8 +107,9 @@ export function createPlayerTravelRenderer(scene){
 // 40% further, 0.6 m higher and 4 m ahead at aspect 0.5 and below; landscape and desktop are unchanged.
 export function travelCameraPose(actor,heading,zoom=150,look=0,buildings=null,aspect=0){
  const tall=aspect>0&&aspect<1?Math.min(1,(1-aspect)/.5):0;
- let distance=(2.7+Math.max(36,Math.min(240,zoom))/90)*(1+.4*tall);
+ const hull=actor.travelMode==='boat'?actor.halfLength||3.25:0; // behind a boat: back and up by its length, to see the whole hull and the water ahead
+ let distance=(2.7+Math.max(36,Math.min(240,zoom))/90)*(1+.4*tall)+hull*2.4;
  for(let d=.4;buildings&&d<=distance;d+=.2){if(buildings.at(actor.x+Math.sin(heading)*d,actor.z+Math.cos(heading)*d)){distance=Math.max(.35,d-.3);break;}}
- const y=actor.deckY??groundAt(actor.x,actor.z),px=actor.x+Math.sin(heading)*distance,pz=actor.z+Math.cos(heading)*distance;
- const ahead=2+2*tall;return {position:[px,Math.max(y,groundAt(px,pz))+2.5+.6*tall,pz],target:[actor.x-Math.sin(heading+look)*ahead,y+1.2,actor.z-Math.cos(heading+look)*ahead]};
+ const y=actor.deckY??actor.afloat??groundAt(actor.x,actor.z),px=actor.x+Math.sin(heading)*distance,pz=actor.z+Math.cos(heading)*distance;
+ const ahead=2+2*tall+hull;return {position:[px,Math.max(y,groundAt(px,pz))+2.5+.6*tall+hull*.75,pz],target:[actor.x-Math.sin(heading+look)*ahead,y+1.2,actor.z-Math.cos(heading+look)*ahead]};
 }

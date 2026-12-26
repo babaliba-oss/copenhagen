@@ -38,6 +38,13 @@ export function addBicycleMotion(root,anchors=PLAYER_BIKE){
 // The same city-bike frame, rental accent and attached parts remain visible
 // after a parked or NPC ride is taken over. Only owned rides need these meshes.
 export function createRideVehicle(visual={},mode='bike'){
+ if(mode==='boat'||visual.type==='boat'){ // a boat taken from its mooring (boat-rides.js): the fleet's own hull, sunk as it floats there, bobbing a little
+  const root=new THREE.Group();root.name=`Player boat (${visual.kind||'motor'})`;root.rotation.order='YXZ';root.userData={kind:visual.kind||'boat'};
+  const own=!visual.geometry,hull=new THREE.Mesh(visual.geometry||new THREE.BoxGeometry(2.2,1,6.5).translate(0,.2,0),visual.material||new THREE.MeshStandardMaterial({color:'#e9e6dc',roughness:.6}));hull.castShadow=true;hull.scale.setScalar(visual.scale||1);hull.rotation.order='YXZ';root.add(hull);
+  const clock=()=>typeof performance==='object'?performance.now()/1000:0;
+  return {root,frame:hull,anchors:null,stand:visual.stand||[2.5,.7],motion:{update(){const t=clock();hull.rotation.x=Math.sin(t*.9)*.025;hull.rotation.z=Math.sin(t*.7)*.035;hull.position.y=Math.sin(t*1.1)*.06;}},lift:-(visual.sink??.35),
+   dispose(){if(own){hull.geometry.dispose();hull.material.dispose();}root.removeFromParent();}};
+ }
  const kind=visual.kind||(mode==='scooter'?'scooter':'bicycle'),color=visual.color??visual.accent??(mode==='scooter'?'#399d91':'#edb844');
  const geometry=kind==='scooter'?scooterGeometry():kind==='citybike'?cityBikeGeometry({animated:true}):bicycleGeometry({animated:true});
  const paint=geometry.getAttribute('paint'),colors=geometry.getAttribute('color'),tint=new THREE.Color(color);

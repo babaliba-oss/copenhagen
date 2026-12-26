@@ -135,13 +135,14 @@ export default {
  'Motion data is unavailable. Button steering is on.':'Bevægelsessensoren svarer ikke. Der styres med knapper.',
 
  // ---- getting in and out, people ----
- 'Get out':'Stig ud','Get off':'Stå af','Enter car':'Stig ind','Take the bus':'Tag bussen','Board the coach':'Stig op i kareten','Running':'Løber','Run':'Løb','On foot':'Til fods','Ride {}':'Tag {1}','bicycle':'cyklen','scooter':'løbehjulet',
+ 'Get out':'Stig ud','Get off':'Stå af','Enter car':'Stig ind','Take the bus':'Tag bussen','Take the boat':'Tag båden','Board the coach':'Stig op i kareten','Running':'Løber','Run':'Løb','On foot':'Til fods','Ride {}':'Tag {1}','bicycle':'cyklen','scooter':'løbehjulet',
  'Left stick':'Venstre pind','hold A to run':'hold A for at løbe','Shift to run':'Shift for at løbe','Space to jump':'Mellemrum for at hoppe','L3 to jump':'L3 for at hoppe','Jump':'Hop',
  'Y to step down when stopped':'Y for at stige ned, når du holder stille','Y to get out when stopped':'Y for at stige ud, når du holder stille',
  'F to step down when stopped':'F for at stige ned, når du holder stille','F to get out when stopped':'F for at stige ud, når du holder stille',
+ 'RT to sail':'RT for at sejle','W / ↑ to sail':'W / ↑ for at sejle',
  'RT to ride':'RT for at køre','A to brake':'A for at bremse','Y to get off':'Y for at stå af',
  'W / ↑ to ride':'W / ↑ for at køre','Space to brake':'Mellemrum for at bremse','F to get off':'F for at stå af',
- 'Stop before getting off.':'Stands, før du står af.','There is no room to get off here. Move to a clear spot.':'Her er ikke plads til at stå af. Kør hen til et frit sted.',
+ 'Stop before getting off.':'Stands, før du står af.','There is no room to get off here. Move to a clear spot.':'Her er ikke plads til at stå af. Kør hen til et frit sted.','No quay within reach. Bring the boat alongside one.':'Ingen kaj inden for rækkevidde. Læg båden til ved en.',
  'Move beside a stopped car, bicycle or scooter.':'Stil dig ved siden af en bil, en cykel eller et løbehjul, der holder stille.','Wait for the ride to stop.':'Vent, til den holder stille.',
  'Say hello':'Sig hej','Step out and walk over to someone to say hello.':'Stig ud, og gå hen til nogen for at sige hej.','See you around!':'Vi ses!',
  'Walk a little closer to a passerby to talk.':'Gå lidt tættere på en forbipasserende for at snakke.','You: {}':'Dig: {1}',

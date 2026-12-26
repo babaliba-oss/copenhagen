@@ -2,13 +2,19 @@
 import {insidePlayable,pointInPolygon,inWaterPolygons} from './geo.js';
 import {makeCar} from './physics.js';
 import {sweptContact} from './contact-geometry.js';
-import {slopeAt,lakeAt,raisedDeckAt,rideDeck,deckBlocks} from './terrain.js';
+import {slopeAt,lakeAt,waterAt,raisedDeckAt,rideDeck,deckBlocks} from './terrain.js';
 
 export const TRAVEL_MODES=Object.freeze({
  walk:{label:'On foot',speed:2,run:4.8,acceleration:8,braking:12,halfWidth:.28,halfLength:.28},
  bike:{label:'Bicycle',speed:7,acceleration:2.4,braking:7,halfWidth:.34,halfLength:.9},
  scooter:{label:'Scooter',speed:25/3.6,acceleration:2.8,braking:8,halfWidth:.3,halfLength:.62},
+ boat:{label:'Boat',speed:6.5,acceleration:1.5,braking:1.6,turn:.8,halfWidth:1.1,halfLength:3.25}, // a moored boat taken from the quay (boat-rides.js): its own size and top speed ride on the actor
 });
+// Boats ("make it so you can steal bikes and busses and boats as well", Daniel, 26 Dec 2026). A boat is where a walker may not be:
+// every corner of its hull on mapped water with no road or paving over it (a quay, and a bridge: the game's bridges are ground
+// raised to the deck, terrain.js raiseBridgeDecks, so no boat goes under one). It is taken from the quay within `board` metres of
+// its hull, and left where a walker can stand within `ashore` of it.
+export const BOAT=Object.freeze({board:3.5,ashore:[.7,1.3,1.9,2.5,3.1],nudge:3});
 export const CRASH_SPEED=2.2; // m/s: slower bumps just stop the ride
 // A jump on foot ("can you make it so the character can jump as well?", Daniel, 26 Dec 2026): Space. Up at JUMP.speed, down by
 // JUMP.gravity: 0.74 m high, 0.68 s in the air, at the pace the walker had when the feet left the ground. It is a hop, not a way
@@ -32,11 +38,39 @@ export function gradeAhead(p,direction=1){if(p.deckY!=null){const s=Math.sin(p.h
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const offset=(p,x,z)=>({x:p.x+x*Math.cos(p.heading)+z*Math.sin(p.heading),z:p.z-x*Math.sin(p.heading)+z*Math.cos(p.heading),heading:p.heading});
 const bodySize=a=>({hw:a.halfWidth??a.hw??.98,hl:a.halfLength??a.hl??2.36});
+const onWater=(world,x,z)=>!world.roads.at(x,z)&&!world.pavement?.at(x,z)&&(inWaterPolygons(world.water,x,z)||lakeAt(x,z)!==null);
+const hullSize=p=>({hw:p.halfWidth??TRAVEL_MODES.boat.halfWidth,hl:p.halfLength??TRAVEL_MODES.boat.halfLength});
+// the hull's outline: the bow (local -z, the way it goes), shoulders, beam, quarters, stern corners, and the middle
+const hullSamples=(hw,hl)=>[[0,-hl],[-hw*.6,-hl*.6],[hw*.6,-hl*.6],[-hw,0],[hw,0],[-hw,hl*.6],[hw,hl*.6],[-hw*.8,hl],[hw*.8,hl],[0,0]];
+// The hull's height: the water's level under it (the sea is drawn 10 cm under waterAt, boats.js `level`), kept where the field has none.
+export function floatBoat(b){const w=waterAt(b.x,b.z);if(w!==null)b.afloat=w-.1;else if(b.afloat==null)b.afloat=0;return b;}
+function boatCollision(p,world,obstacles,ignore){
+ const {hw,hl}=hullSize(p),buildings=world.collisionBuildings||world.buildings;
+ for(const [sx,sz] of hullSamples(hw,hl)){
+  const q=offset(p,sx,sz);
+  if(!insidePlayable(q.x,q.z,.2))return 'boundary';
+  if(!onWater(world,q.x,q.z))return 'shore';
+  if(buildings.at(q.x,q.z))return 'building';
+  for(const b of obstacles)if(b!==p&&!b.disabled&&!b.playerTaken&&b.edge!==null&&!ignore.includes(b)&&bodyContains(b,q.x,q.z,.1))return 'vehicle'; // another hull
+ }
+ if(world.objects?.overlap(p,{halfWidth:hw,halfLength:hl,ignore}))return 'building';
+ return null;
+}
+// From the quay to a boat, and from a boat to the quay: over the water in between, but through no house.
+function stepAcross(a,b,world){const n=Math.max(1,Math.ceil(gap(a,b)/.5)),buildings=world.collisionBuildings||world.buildings;for(let i=1;i<n;i++)if(buildings.at(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;return true;}
+// Where a moored boat floats free: where it lies, else up to BOAT.nudge to either side (mooring points sit on the quay's edge).
+export function afloatSpot(boat,world,obstacles=[],ignore=[]){
+ const here={x:boat.x,z:boat.z,heading:boat.heading,halfWidth:boat.halfWidth,halfLength:boat.halfLength};
+ if(!boatCollision(here,world,obstacles,ignore))return {x:here.x,z:here.z,heading:here.heading};
+ for(let d=.5;d<=BOAT.nudge;d+=.5)for(const sg of [1,-1]){const q={...here,...offset(here,sg*d,0)};if(!boatCollision(q,world,obstacles,ignore))return {x:q.x,z:q.z,heading:q.heading};}
+ return null;
+}
 function bodyContains(body,x,z,margin=.3){
  const c=Math.cos(body.heading||0),s=Math.sin(body.heading||0),dx=x-body.x,dz=z-body.z,{hw,hl}=bodySize(body);
  return Math.abs(dx*c-dz*s)<hw+margin&&Math.abs(dx*s+dz*c)<hl+margin;
 }
 export function travelCollision(p,mode,world,obstacles=[],ignore=[],from=null){
+ if(mode==='boat')return boatCollision(p,world,obstacles,ignore);
  const spec=TRAVEL_MODES[mode],w=spec.halfWidth,l=spec.halfLength;
  const buildings=world.collisionBuildings||world.buildings,level=from||p; // level: the body before the step, on a raised deck or not (terrain.js)
  if(deckBlocks(level,p,mode==='walk'?'walk':'bike'))return 'building'; // a raised deck's railing, or its ramp in the way below
@@ -70,6 +104,14 @@ export function mountPosition(ride,mode,world,obstacles=[],ignore=[]){
  return null;
 }
 export function exitPosition(p,mode,world,obstacles=[]){
+ if(mode==='boat'){ // ashore: the nearest spot a walker can stand, beside the hull first, then off its bow and stern
+  const {hw,hl}=hullSize(p);
+  for(const d of BOAT.ashore)for(const [x,z] of [[-(hw+d),0],[hw+d,0],[-(hw+d),-hl*.5],[hw+d,-hl*.5],[-(hw+d),hl*.5],[hw+d,hl*.5],[-(hw+d),-hl],[hw+d,-hl],[-(hw+d),hl],[hw+d,hl],[0,-(hl+d)],[0,hl+d]]){
+   const q={...offset(p,x,z)};rideDeck(q);
+   if(!travelCollision(q,'walk',world,[p,...obstacles])&&stepAcross(p,q,world))return q;
+  }
+  return null;
+ }
  const car=mode==='car',side=car?1.7:.9,end=car?3:1.5;
  for(const [x,z] of [[-side,0],[side,0],[-side,1],[side,1],[0,end],[0,-end]]){
   const q={...offset(p,x,z),deckY:p.deckY};rideDeck(q); // off a ride on a raised deck: onto the deck beside it
@@ -133,15 +175,15 @@ export class PlayerTravel{
  parked(){return [...this.cars.filter(c=>c!==this.actor),...this.rides.filter(r=>r!==this.riding)];}
  parkedBodies(){return this.parked().map(p=>({...p,hw:p.halfWidth??.98,hl:p.halfLength??2.36,ref:{...p,parked:true}}));}
  choices(obstacles=this.obstacles()){
-  const sources=[...this.carSources().map(s=>({source:s,mode:'car'})),...this.rideSources().filter(s=>s.mode==='bike'||s.mode==='scooter').map(source=>({source,mode:source.mode}))].filter(({source:s})=>s.actor&&!s.actor.playerTaken&&s.actor.edge!==null&&gap(this.actor,s.actor)<14),parked=this.parked();
+  const sources=[...this.carSources().map(s=>({source:s,mode:'car'})),...this.rideSources().filter(s=>s.mode==='bike'||s.mode==='scooter'||s.mode==='boat').map(source=>({source,mode:source.mode}))].filter(({source:s})=>s.actor&&!s.actor.playerTaken&&s.actor.edge!==null&&gap(this.actor,s.actor)<14),parked=this.parked();
   const entries=[...this.cars.map(actor=>({id:actor.id,mode:'car',actor,label:actor.label||'Car'})),...this.rides.map(actor=>({id:actor.id,mode:actor.mode,actor,label:actor.label||TRAVEL_MODES[actor.mode].label})),...sources.map(({source,mode})=>({id:source.id,mode,actor:source.actor,label:source.label||(mode==='car'?'Car':TRAVEL_MODES[mode].label),source}))];
   return entries.map(r=>{
-   const distance=gap(this.actor,r.actor),near=r.mode==='car'?bodyContains(r.actor,this.actor.x,this.actor.z,1.4):distance<3;
+   const boat=r.mode==='boat',distance=gap(this.actor,r.actor),near=r.mode==='car'?bodyContains(r.actor,this.actor.x,this.actor.z,1.4):boat?bodyContains(r.actor,this.actor.x,this.actor.z,BOAT.board):distance<3; // a boat: from the quay beside its hull
    // The target vehicle's own collider is ignored only for reaching it;
    // real buildings and intervening vehicles still prevent entry.
    const ignore=r.source?.obstacle?[r.source.obstacle]:[],bodies=[...parked,...obstacles].filter(b=>b!==r.actor&&!r.source?.covers?.(b)),stopped=Math.abs(r.actor.speed||0)<=1.2;
-   const path=this.mode==='walk'&&near&&stopped&&r.source?.canClaim?.()!==false&&clearTravelPath(this.actor,r.actor,this.world,bodies,ignore);
-   const mount=path&&r.mode!=='car'?mountPosition(r.actor,r.mode,this.world,bodies,ignore):null;
+   const path=this.mode==='walk'&&near&&stopped&&r.source?.canClaim?.()!==false&&(boat?stepAcross(this.actor,r.actor,this.world):clearTravelPath(this.actor,r.actor,this.world,bodies,ignore));
+   const mount=path&&r.mode!=='car'?boat?afloatSpot(r.actor,this.world,bodies.filter(b=>b.afloat!=null||b.hull),ignore):mountPosition(r.actor,r.mode,this.world,bodies,ignore):null; // a boat is in the way of a boat only
    return {...r,distance,mount,available:!!path&&(r.mode==='car'||!!mount)};
   });
  }
@@ -150,7 +192,7 @@ export class PlayerTravel{
   if(this.mode!=='walk'){
    if(Math.abs(this.actor.speed)>1.2)return {ok:false,message:'Stop before getting off.'};
    const position=exitPosition(this.actor,this.mode,this.world,[...this.parked(),...obstacles]);
-   if(!position)return {ok:false,message:'There is no room to get off here. Move to a clear spot.'};
+   if(!position)return {ok:false,message:this.mode==='boat'?'No quay within reach. Bring the boat alongside one.':'There is no room to get off here. Move to a clear spot.'};
    this.actor.speed=0;this.actor.steer=0;if(this.riding){Object.assign(this.riding,this.actor);this.riding.parked=true;}
    const from={...this.actor};this.actor=makeActor(position,'walk',this.actor.distance);this.mode='walk';this.riding=null;this.startTransition(from);
    return {ok:true,message:'On foot'};
@@ -161,13 +203,13 @@ export class PlayerTravel{
   if(choice.source){
    const taken=choice.source.claim?.();if(taken===false)return {ok:false,message:'Wait for the ride to stop.'};
    target=choice.mode==='car'?{...makeCar(target.x,target.z,target.heading),travelMode:'car'}:{...makeActor(choice.mount,choice.mode),mode:choice.mode,parked:false};
-   Object.assign(target,{id:choice.id,label:choice.label,visual:choice.source.visual},choice.mode==='car'?choice.source.size:null); // size: a bus is 12 m (front, back, halfLength, halfWidth)
+   Object.assign(target,{id:choice.id,label:choice.label,visual:choice.source.visual},choice.mode==='car'||choice.mode==='boat'?choice.source.size:null); // size: a bus is 12 m (front, back, halfLength, halfWidth); a boat has its hull's and its top speed
    (choice.mode==='car'?this.cars:this.rides).push(target);this.claimedSources.push(choice.source);this.taken.set(target,choice.source);
   }else if(choice.mount){
    Object.assign(target,choice.mount);
   }
   const from={...this.actor};target.distance=this.actor.distance;target.speed=0;target.steer=0;this.actor=target;this.mode=choice.mode;if(choice.mode==='car')this.car=target;this.startTransition(from);
-  this.riding=choice.mode==='car'?null:target;if(this.riding){this.riding.parked=false;delete this.riding.fallen;}
+  this.riding=choice.mode==='car'?null:target;if(this.riding){this.riding.parked=false;delete this.riding.fallen;}if(choice.mode==='boat')floatBoat(target);
   return {ok:true,message:choice.label};
  }
  // A bike or scooter that hits something at speed falls over; the rider lands beside it and gets up after a moment.
@@ -213,21 +255,24 @@ export class PlayerTravel{
  step(keys,dt,obstacles=[]){
   if(this.mode==='car')return {collision:null};
   const fall=this.actor.knockdown;if(fall){fall.elapsed+=Math.max(0,dt);this.actor.speed=0;if(fall.elapsed>=fall.duration)delete this.actor.knockdown;return {collision:null};}
-  const p=this.actor,spec=TRAVEL_MODES[this.mode],walk=this.mode==='walk';
+  const p=this.actor,spec=TRAVEL_MODES[this.mode],walk=this.mode==='walk',boat=this.mode==='boat',settle=boat?floatBoat:rideDeck;
   const up=keys.has('KeyW')||keys.has('ArrowUp'),down=keys.has('KeyS')||keys.has('ArrowDown'),space=keys.has('Space'),brake=!walk&&space; // on foot Space is the jump
   if(walk&&space&&!this.spaceHeld)this.jump();this.spaceHeld=space; // once a press, from any of keyboard, pad and touch
   const flying=walk&&p.air>0;if(flying){p.air+=p.rise*dt;p.rise-=JUMP.gravity*dt;if(p.air<=0){p.air=0;p.rise=0;}}
   const steer=(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)-(keys.has('KeyD')||keys.has('ArrowRight')?1:0)||(keys.tilt||0);
   const sprint=walk&&(this.sprint||keys.has('ShiftLeft')||keys.has('ShiftRight'));
-  const base=brake?0:up===down?0:up?(sprint?spec.run:spec.speed):walk?-1.4:p.speed>.15?0:-1.3;
+  const base=brake?0:up===down?0:up?(sprint?spec.run:p.topSpeed??spec.speed):walk?-1.4:p.speed>.15?0:-1.3;
   const target=base*slopeFactor(this.mode,gradeAhead(p,Math.sign(base)));
   const acceleration=target===0||target*p.speed<0||Math.abs(target)<Math.abs(p.speed)?spec.braking:spec.acceleration;
   if(!flying)p.speed+=clamp(target-p.speed,-acceleration*dt,acceleration*dt);p.steer+=(steer-p.steer)*(1-Math.exp(-dt*(walk?14:keys.gentle&&steer*p.steer>=0&&Math.abs(steer)>Math.abs(p.steer)?3:8))); /* bike and scooter on a phone: a tapped steering button is a small correction, as in the car (physics.js) */
-  const before={...p},turn=p.steer*(walk?2.8:1.6*clamp(Math.abs(p.speed)/2,.15,1))*dt*(p.speed<-.05?-1:1);
+  const before={...p},turn=p.steer*(walk?2.8:boat?spec.turn*clamp(Math.abs(p.speed)/2.5,.12,1):1.6*clamp(Math.abs(p.speed)/2,.15,1))*dt*(p.speed<-.05?-1:1); // a boat comes round slowly, and hardly at all standing
   const travel=p.speed*dt,n=Math.max(1,Math.ceil(Math.abs(travel)/.15),Math.ceil(Math.abs(turn)/.08));let collision=null;
   for(let i=0;i<n;i++){
    const heading=p.heading+turn/n,q={...p,heading,x:p.x-Math.sin(heading)*travel/n,z:p.z-Math.cos(heading)*travel/n};
    collision=travelCollision(q,this.mode,this.world,[...this.parked(),...obstacles],[],p);
+   if(collision&&boat){ // a hull turning beside a quay: its stern swings into it (the hull turns about its middle). The quay shoves it off, up to 10 cm a step, to whichever side is clear
+    for(const d of [.03,.06,.1]){const c=[1,-1].map(sg=>({...q,...offset(q,sg*d,0)})).find(c=>!travelCollision(c,this.mode,this.world,[...this.parked(),...obstacles],[],p));if(c){Object.assign(q,{x:c.x,z:c.z});collision=null;break;}}
+   }
    if(collision){
     // Slide along what was hit (a wall, a bench, a parked bike) rather than stopping dead; a turn alone is always
     // tried, so someone pressed against a wall can still turn away. Head on, stop as before.
@@ -237,14 +282,14 @@ export class PlayerTravel{
     // one side is free and the other is not (a glancing push), never when both are (pushing straight at it)
     const back=Math.sign(step)*.025,at=(a,k)=>({...p,heading,x:p.x-Math.sin(heading+a)*step*Math.cos(a)*k+Math.sin(heading)*back*k,z:p.z-Math.cos(heading+a)*step*Math.cos(a)*k+Math.cos(heading)*back*k,f:Math.cos(a)});
     const free=a=>!blocked(at(a,.5))&&!blocked(at(a,1));
-    let alt=null;for(const [i,a] of (walk?[.25,.5,.75,1,1.2]:Math.abs(p.speed)<CRASH_SPEED?[.3,.6]:[.3]).entries()){const l=free(a),r=free(-a);if(l!==r){alt=at(l?a:-a,1);break;}if(l&&r){if(i===0&&(walk||Math.abs(p.speed)<CRASH_SPEED))alt=at(p.steer<-.05?-a:a,1);break;}} /* both sides open at once: something narrow (a post), go round it on the steered side */ // a rider at crash speed slides off only a glancing scrape; anything squarer is a crash
-    if(alt){const {f,...c}=alt;p.distance+=gap(p,c);Object.assign(p,{x:c.x,z:c.z,heading:c.heading});rideDeck(p);p.speed*=Math.max(.4,f);collision=null;continue;}
+    let alt=null;for(const [i,a] of (walk?[.25,.5,.75,1,1.2]:boat||Math.abs(p.speed)<CRASH_SPEED?[.3,.6]:[.3]).entries()){const l=free(a),r=free(-a);if(l!==r){alt=at(l?a:-a,1);break;}if(l&&r){if(i===0&&!boat&&(walk||Math.abs(p.speed)<CRASH_SPEED))alt=at(p.steer<-.05?-a:a,1);break;}} /* both sides open at once: something narrow (a post), go round it on the steered side */ // a rider at crash speed slides off only a glancing scrape; anything squarer is a crash
+    if(alt){const {f,...c}=alt;p.distance+=gap(p,c);Object.assign(p,{x:c.x,z:c.z,heading:c.heading});settle(p);p.speed*=Math.max(.4,f);collision=null;continue;}
     if(turn&&!travelCollision(turned,this.mode,this.world,[...this.parked(),...obstacles],[],p))p.heading=heading;
     p.speed=0;break;}
-   p.distance+=gap(p,q);Object.assign(p,{x:q.x,z:q.z,heading:q.heading});rideDeck(p); // on or off a raised deck (terrain.js)
+   p.distance+=gap(p,q);Object.assign(p,{x:q.x,z:q.z,heading:q.heading});settle(p); // on or off a raised deck (terrain.js); a boat on the water's level
   }
   if(this.riding)Object.assign(this.riding,p);
-  if(collision&&!walk&&Math.abs(before.speed)>=CRASH_SPEED){const v=Math.abs(before.speed);if(this.crash(v,obstacles)===false)return {collision,moved:gap(before,p)};return {collision,moved:gap(before,p),crashed:v};}
+  if(collision&&!walk&&!boat /* a boat that runs into the quay just stops */&&Math.abs(before.speed)>=CRASH_SPEED){const v=Math.abs(before.speed);if(this.crash(v,obstacles)===false)return {collision,moved:gap(before,p)};return {collision,moved:gap(before,p),crashed:v};}
   return {collision,moved:gap(before,p)};
  }
  snapshot(){const copy=({visual,...actor})=>({...actor});return {mode:this.mode,sprint:this.sprint,actor:copy(this.actor),car:copy(this.car),cars:this.cars.map(copy),rides:this.rides.map(copy),choices:this.choices().map(({id,mode,label,distance,available})=>({id,mode,label,distance,available}))};}
