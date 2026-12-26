@@ -8,7 +8,7 @@ const hypot=(x,z)=>Math.sqrt(x*x+z*z); // not Math.hypot: in optimised code it a
 // Every car and walker is made with all the fields step() and spawn() give it, in one order: they were added as each
 // first came up, in different orders, so the agents had dozens of shapes and step() was thrown back out of its
 // optimised code ('wrong map') every few seconds, running at half speed and twice the garbage until optimised again.
-const newAgent=(id,walking,cruise,side,stationOnly,corridorOnly)=>settleShape({id,stationOnly,corridorOnly,walking,edge:null,s:0,speed:0,cruise,side,dodge:0,yieldSide:undefined,yieldHeld:0,unpocket:false,x:0,z:0,heading:0,playerTaken:undefined,conversation:undefined,knocked:undefined,damage:undefined,plan:[],prevDir:undefined,ox:undefined,oz:undefined,gapBy:null,gapHeld:0,offset:undefined,waiting:0,passing:null,unjam:null,unjamUntil:0,squeezeUntil:0,gridlock:0,hold:null,holdBy:null,atSignal:false,deadlocked:false,hiddenFor:0,panicUntil:0,turnAfter:0,turnedAt:undefined,holdUntil:0,retryAt:0,running:false,stuck:0,progressPoint:null,waitFrom:null,kerbUntil:0,playerHeld:0,playerWait:0,unitWait:0,behindWait:0,around:null,backUntil:0,backQueued:false,backBy:null,spawnTrials:0,halfLength:undefined,halfWidth:undefined,knockdown:undefined,impactCooldown:undefined,pose:undefined,reaction:undefined}); // the last six: the 1760 coach's size (main.js), knock-downs (impacts.js), poses (crowd-reaction.js, people-interaction.js)
+const newAgent=(id,walking,cruise,side,stationOnly,corridorOnly)=>settleShape({id,stationOnly,corridorOnly,walking,edge:null,s:0,speed:0,cruise,side,dodge:0,yieldSide:undefined,yieldHeld:0,unpocket:false,x:0,z:0,heading:0,playerTaken:undefined,conversation:undefined,knocked:undefined,damage:undefined,plan:[],prevDir:undefined,ox:undefined,oz:undefined,gapBy:null,gapHeld:0,offset:undefined,waiting:0,passing:null,unjam:null,unjamUntil:0,squeezeUntil:0,gridlock:0,hold:null,holdBy:null,atSignal:false,deadlocked:false,hiddenFor:0,panicUntil:0,turnAfter:0,turnedAt:undefined,holdUntil:0,retryAt:0,running:false,stuck:0,progressPoint:null,waitFrom:null,kerbUntil:0,playerHeld:0,playerWait:0,unitWait:0,behindWait:0,around:null,backUntil:0,backQueued:false,backBy:null,spawnTrials:0,exitWait:0,cameBy:null,halfLength:undefined,halfWidth:undefined,knockdown:undefined,impactCooldown:undefined,pose:undefined,reaction:undefined}); // the last six: the 1760 coach's size (main.js), knock-downs (impacts.js), poses (crowd-reaction.js, people-interaction.js)
 // Each field is given, once, every kind of value it will ever hold, then set back: its first fraction where it started at 0, its first
 // number where it started null or undefined (or the reverse), or its first object of another shape each changed every agent's shape
 // mid-game (field representations: V8 deprecates the map), and all the optimised code that had seen agents was thrown out at once
@@ -20,7 +20,7 @@ function settleShape(a){
   if(typeof v==='number')a[k]=.5;else if(MIXED.has(k)){a[k]=.5;a[k]=null;}else{a[k]={};a[k]=[];a[k]='';a[k]=null;}a[k]=v;}
  return a;
 }
-const ROAD_EDGE_FIELDS=['_gi','fits','walled','zones','bounds','speed'],WALK_EDGE_FIELDS=['_gi','_room','_roomOf','wideRoom'],edgeFields=(e,keys)=>{for(const k of keys)if(!(k in e))e[k]=undefined;};
+const ROAD_EDGE_FIELDS=['_gi','fits','walled','zones','bounds','speed','pocket'],WALK_EDGE_FIELDS=['_gi','_room','_roomOf','wideRoom'],edgeFields=(e,keys)=>{for(const k of keys)if(!(k in e))e[k]=undefined;};
 const STANDING_PROBES=[3,6,10,15]; // metres ahead checked for a standing bus
 const NEXT_ONE=[null],NO_EDGES=[],REACH_P={x:0,z:0,heading:0}; // the next planned edge, passed to cornerSpeedLimit without a fresh array per car
 // Walker grid cells (mobility step): a 1024-slot hash of 1.5 m cells; collisions only cost a distance test.
@@ -133,6 +133,20 @@ const STALLED_AFTER=40;
 //     step refused by the player's standing car: it is taken off the street as a stalled car is elsewhere, in sight or
 //     not (wedged). A car waiting its turn behind the player waits as before.
 export const STARVED=45,SQUEEZE=6,WEDGED=120,WEDGED_BY_PLAYER=30,NEAR_PLAYER=60;
+// Rings of short streets (the triangle at Dag Hammarskjölds Allé in Østerbro: links of 30, 17 and 21 m round an island,
+// each ending at a junction of its own; Oslo Plads): every link full and each first car bound for the next link, each
+// waited for room that only its own moving would make. No loop of holds was ever seen, as one of them always stood at
+// red, so the ring stood for good beside the player and the streets into it filled (a flow run: 60 to 70 cars stuck in
+// four minutes; the survey robot met it twice). Two rules, as drivers have them:
+//   - a car does not drive round a block back to a corner it came by while another way leads on (the last TRAIL corners);
+//   - EXIT_PATIENCE seconds at its line with the way out full, it takes another way out of that junction, if one is free.
+export const EXIT_PATIENCE=8,TRAIL=6;
+// A few lanes with no way on (the lanes beyond do not fit the street: a wall, a kerb build-out, a shut lane), which a car
+// can drive into or be put on: it turned at the end, found no way out and turned again, for good. At Christianshavns Torv
+// seven cars stood on 29 m of such lanes (the survey robot: "standing queue"; a flow run: 11 to 22 cars stuck in 200 s).
+// No car is put on a lane from which fewer than POCKET metres of lanes can be reached, and none turns into one while
+// another way leads on (`pocket`, kept on the edge).
+export const POCKET=250;
 export const STRAIGHTEN_TURN=.7,STRAIGHTEN_CREEP=.9,STRAIGHT_ENOUGH=.06; // rad/s and m/s a wreck in the way is turned and edged back towards its lane; rad off the lane's heading at which it pulls in (straighten)
 export const WRECK_IN_THE_WAY=20; // s a car the player knocked lies at rest with traffic held behind it before it drives on (stepKnocked)
 const AROUND=[-2,-2.4,-2.8,-3.4,1.3,2,2.4],AROUND_WRECK=[-2,-2.4,-2.8,-3.4,-4,-4.6,1.3,2,2.4,3]; // m to the side a car goes round what stands in its lane (left first); a wreck can lie across the lane, 5.4 m of it
@@ -175,7 +189,7 @@ export class Mobility {
  // streamed region. Only derived junction and route lookup data is refreshed.
  appendRegion(data){
   const offset=this.signals.length,roads=this.roads.edges.length,walks=this.walks.edges.length;
-  this.signals.push(...data.signals);mergeGraph(this.roads,data.roads,offset);mergeGraph(this.walks,data.walks,offset);this.roads._grid=this.walks._grid=this.roads._long=null;this.parkedKey=null;
+  this.signals.push(...data.signals);for(const e of this.roads.edges)e.pocket=undefined; /* new lanes may open a pocket */mergeGraph(this.roads,data.roads,offset);mergeGraph(this.walks,data.walks,offset);this.roads._grid=this.walks._grid=this.roads._long=null;this.parkedKey=null;
   for(const e of this.roads.edges)if(e.mappedSignal!==undefined)e.signal=e.mappedSignal;
   this.signalControl=annotateJunctions(this.roads,this.signals);annotateCrossings(this.walks,this.signalControl);this.signalAxes=this.signalControl.axes;
   this.stationEdges=this.roads.edges.filter(e=>e.points.some(([x,z])=>inStationTrafficArea({x,z})));
@@ -198,9 +212,12 @@ export class Mobility {
  plan(a){
   const plan=a.plan||(a.plan=[]);let distance=a.edge.length-a.s,last=a.edge;
   for(const e of plan){distance+=e.length;last=e;}
-  while(distance<LOOKAHEAD&&plan.length<8){const next=this.pickNext(last);if(!next)break;plan.push(next);distance+=next.length;last=next;}
+  if(distance<LOOKAHEAD&&plan.length<8){const seen=this.trail(a,plan);
+   while(distance<LOOKAHEAD&&plan.length<8){const next=this.pickNext(last,seen);if(!next)break;plan.push(next);distance+=next.length;last=next;seen.add(next.to);}}
   return plan;
  }
+ // The corners a car has lately come by and those its plan passes (one set, reused: read at once).
+ trail(a,plan){const seen=this._seen||(this._seen=new Set());seen.clear();seen.add(a.edge.from);seen.add(a.edge.to);if(a.cameBy)for(const n of a.cameBy)seen.add(n);for(const e of plan)seen.add(e.to);return seen;}
  position(a){
   // Cars know their next edge a few metres early so the lane offset can blend across the junction.
   let nextDir,prevDir;
@@ -417,7 +434,7 @@ export class Mobility {
   if(a.corridorOnly&&!this.nearCorridor(player)){a.edge=null;a.speed=0;return;}
   const graph=a.walking?this.walks:this.roads;
   // Prefer nearby routes; edge midpoint avoids choosing a remote end of a long road.
-  const nearby=this.spawnCandidates(a,player,graph,()=>(a.stationOnly?this.stationEdges:a.corridorOnly?this.corridorEdges:this.edgesNear(graph,player,a.walking?this.walkSpawn:320)).filter(e=>{const p=e.points[Math.floor(e.points.length/2)],d=hypot(p[0]-player.x,p[1]-player.z);return (!a.walking||!e.crossing)&&d<(a.walking?200:a.corridorOnly?520:320)&&e.length>(a.walking?3:10)&&!(!a.walking&&(this.obstructed?.has(e)||this.trap(e,2,this.spawnWork!==Infinity)!==false));}));
+  const nearby=this.spawnCandidates(a,player,graph,()=>this.outOfPockets(a,(a.stationOnly?this.stationEdges:a.corridorOnly?this.corridorEdges:this.edgesNear(graph,player,a.walking?this.walkSpawn:320)).filter(e=>{const p=e.points[Math.floor(e.points.length/2)],d=hypot(p[0]-player.x,p[1]-player.z);return (!a.walking||!e.crossing)&&d<(a.walking?200:a.corridorOnly?520:320)&&e.length>(a.walking?3:10)&&!(!a.walking&&(this.obstructed?.has(e)||this.trap(e,2,this.spawnWork!==Infinity)!==false));})));
   let occupancy=null,crowd=null; // walkers per edge (and per WALK_CROWD.r cell), counted once per spawn rather than once per trial
   for(let trial=a.spawnTrials;trial<80&&nearby.length;trial++){if(this.spawnWork--<=0){a.spawnTrials=trial;a.edge=null;a.speed=0;return;} // out of this step's placement work: on from here next step
    a.edge=this.weighted&&!a.walking?this.spawnPick(nearby):nearby[Math.floor(this.random()*nearby.length)];a.s=this.random()*a.edge.length;a.plan=[];a.prevDir=undefined;a.ox=undefined;a.gapBy=null;a.gapHeld=0;
@@ -434,7 +451,7 @@ export class Mobility {
    if(distance<12||(this.visibilityTest?.(p)&&(a.walking?this.time>3&&!this.resetting&&distance<70:!(a.corridorOnly&&distance>300))))continue; // walkers too: people appeared on the pavement ahead
    if(!a.walking){const dx=p.x-player.x,dz=p.z-player.z,along=-dx*Math.sin(player.heading||0)-dz*Math.cos(player.heading||0),side=Math.abs(dx*Math.cos(player.heading||0)-dz*Math.sin(player.heading||0));if(along>-24&&along<(this.time<3?95:45)&&side<4.5)continue;} // a clear first 95 m when the drive starts
    if(!a.walking&&(this.cars.some(b=>b!==a&&b.edge&&hypot(p.x-b.x,p.z-b.z)<8)||this.externalObstacles.some(o=>o.edge!==null&&hypot(p.x-o.x,p.z-o.z)<8)))continue; // nor on a police unit, bus or tram (they blocked each other until one retired)
-   a.x=p.x;a.z=p.z;a.heading=p.heading;a.offset=undefined;a.prevDir=undefined;a.speed=edgeCruise(a.edge,a.cruise);a.waiting=0;a.passing=null;a.unjam=null;a.squeezeUntil=0;a.gridlock=0;a.hold=null;a.holdBy=null;a.around=null;a.backUntil=0;a.backQueued=false;a.backBy=null;a.playerWait=0;a.unitWait=0;a.deadlocked=false;a.hiddenFor=0;a.panicUntil=0;a.running=false;a.stuck=0;a.progressPoint={x:p.x,z:p.z};a.spawnTrials=0;return;
+   a.x=p.x;a.z=p.z;a.heading=p.heading;a.offset=undefined;a.prevDir=undefined;a.speed=edgeCruise(a.edge,a.cruise);a.waiting=0;a.passing=null;a.unjam=null;a.squeezeUntil=0;a.gridlock=0;a.hold=null;a.holdBy=null;a.around=null;a.backUntil=0;a.backQueued=false;a.backBy=null;a.playerWait=0;a.unitWait=0;a.deadlocked=false;a.hiddenFor=0;a.panicUntil=0;a.running=false;a.stuck=0;a.progressPoint={x:p.x,z:p.z};a.spawnTrials=0;a.exitWait=0;if(a.cameBy)a.cameBy.length=0;return;
   }
   a.edge=null;a.speed=0;a.spawnTrials=0;
  }
@@ -483,15 +500,54 @@ export class Mobility {
   let result=next.length>0;for(const o of next){const t=this.trap(o,depth-1,lazy);if(t===undefined){this.traps.delete(key);return undefined;}if(!t){result=false;break;}} // depth falls each call: this key is never read while open
   this.traps.set(key,result);return result;
  }
- pickNext(edge){
+ // The lanes a car may be put on, without the pockets among them. Where every lane is one (a network of a few streets),
+ // they all stay.
+ outOfPockets(a,lanes){
+  if(a.walking)return lanes;const lazy=this.spawnWork!==Infinity,open=lanes.filter(e=>this.pocket(e,lazy)===false);
+  return open.length||!lanes.every(e=>e.pocket===true)?open:lanes;
+ }
+ // Whether fewer than POCKET metres of lanes can be reached from e as a car drives on (not into a trap; back at a dead
+ // end), its own length counted. Kept on the edge. lazy: undefined where a lane's fit is still to be worked out and this
+ // step's fitWork is spent.
+ pocket(e,lazy=false){
+  if(e.pocket!==undefined)return e.pocket;
+  const seen=this._pocket||(this._pocket=new Set()),stack=[e],out=this.roads.outgoing;seen.clear();seen.add(e);let length=e.length;
+  while(stack.length&&length<POCKET){const a=stack.pop();let open=0;
+   for(const o of out[a.to]){if(o.to===a.from)continue;const t=this.trap(o,3,lazy);if(t===undefined)return undefined;if(t)continue;open++;if(!seen.has(o)){seen.add(o);length+=o.length;stack.push(o);}}
+   if(!open){const back=out[a.to].find(o=>o.to===a.from);if(back&&!seen.has(back)){const t=this.trap(back,1,lazy);if(t===undefined)return undefined;if(!t){seen.add(back);length+=back.length;stack.push(back);}}}}
+  return e.pocket=length<POCKET;
+ }
+ // The ways on from the end of an edge that a car may take.
+ ways(edge){
   let options=this.roads.outgoing[edge.to].filter(e=>e.to!==edge.from);
   if(this.obstructed?.size&&options.some(e=>!this.obstructed.has(e)))options=options.filter(e=>!this.obstructed.has(e));
   // Avoid lanes that leave the carriageway, and lanes that lead only into such lanes; turn back instead.
   const good=options.filter(e=>!this.trap(e,3));
   if(good.length)options=good;else{const back=this.roads.outgoing[edge.to].find(e=>e.to===edge.from);if(back&&!this.trap(back,1))options=[back];}
+  // Not into a pocket (a few lanes with no way on) while another way leads on.
+  if(options.length>1){const open=options.filter(e=>!this.pocket(e));if(open.length&&open.length<options.length)options=open;}
   // Dead end: a U-turn where the reverse direction exists.
   if(!options.length)options=this.roads.outgoing[edge.to];
+  return options;
+ }
+ // seen: corners not to come back to while another way leads on (trail).
+ pickNext(edge,seen=null){
+  let options=this.ways(edge);
+  if(seen&&options.length>1){const fresh=options.filter(e=>!seen.has(e.to));if(fresh.length)options=fresh;}
   return options.length?this.weighted?weightedPick(options,trafficWeight,this.random):options[Math.floor(this.random()*options.length)]:null;
+ }
+ // The way out of a junction has stayed full: another way out of that junction (or of the next one or two on the plan,
+ // within 40 m) whose exit is free, at random. The plan is changed in place; false, and the plan as it was, when there is none.
+ otherWay(a,plan,trams){
+  const was=plan.slice();let last=a.edge,ahead=a.edge.length-a.s;
+  for(let j=0;j<was.length&&j<3&&ahead<40;j++){
+   const options=this.ways(last).filter(e=>e!==was[j]);
+   for(let n=options.length;n>0;n--){const k=Math.floor(this.random()*n),c=options[k];options[k]=options[n-1];
+    plan.length=j;plan.push(c);this.plan(a);const z=this.zoneLimit(a,plan,trams);
+    if(!(z<1&&this.zoneWhy==='keep clear')){this.rerouted=(this.rerouted||0)+1;return true;}}
+   plan.length=0;for(const e of was)plan.push(e);
+   last=was[j];ahead+=last.length;}
+  return false;
  }
  nextEdge(a){
   if(!a.walking)return this.pickNext(a.edge);
@@ -730,7 +786,7 @@ export class Mobility {
   const oldS=a.s,oldEdge=a.edge,oldPrev=a.prevDir;a.s+=a.speed*dt;
   if(a.shopped&&!a.edge.shop)a.shopped=null;
   if(a.walking&&a.edge.shop==='in'&&a.s>=a.edge.length&&a.shopped!==a.edge){a.shopped=a.edge;a.s=a.edge.length-.01;a.speed=0;a.holdUntil=this.time+SHOP_STAY[0]+this.random()*SHOP_STAY[1];return;} // at the counter: a while there, then out again
-  if(a.s>=a.edge.length){const next=a.walking?this.nextEdge(a):a.plan.length?a.plan.shift():this.pickNext(a.edge);if(!a.walking)a.prevDir=edgeEndDirection(a.edge);if(!next){a.s=oldS;this.retire(a,player,!a.walking&&hypot(a.x-player.x,a.z-player.z)>40);return;}if(a.walking&&next.crossing&&!this.world.roads.at(a.x,a.z)&&!this.crossingClear(next,player)){a.s=oldS;a.speed=0;return;}a.s-=a.edge.length;a.edge=next;}
+  if(a.s>=a.edge.length){const next=a.walking?this.nextEdge(a):a.plan.length?a.plan.shift():this.pickNext(a.edge);if(!a.walking){a.prevDir=edgeEndDirection(a.edge);const t=a.cameBy||(a.cameBy=[]);t.push(a.edge.from);if(t.length>TRAIL)t.shift();}if(!next){a.s=oldS;this.retire(a,player,!a.walking&&hypot(a.x-player.x,a.z-player.z)>40);return;}if(a.walking&&next.crossing&&!this.world.roads.at(a.x,a.z)&&!this.crossingClear(next,player)){a.s=oldS;a.speed=0;return;}a.s-=a.edge.length;a.edge=next;}
   const p=this.position(a);
   // A step that cannot be taken is undone (undoStep); a car keeps its planned route.
   if(!a.walking){let by=sweptContact(a,p,player)?player:null;
@@ -833,10 +889,13 @@ export class Mobility {
   if(!this.squeezing(a)&&(a.waiting||0)>STARVED&&(a.hold==='give way'||a.hold==='contact')&&a.holdBy!==player&&!(this.time<(this._squeezeNext||0))&&hypot(a.x-player.x,a.z-player.z)<=NEAR_PLAYER){a.squeezeUntil=this.time+SQUEEZE;this._squeezeNext=this.time+SQUEEZE/2;}
   const zone=this.zoneLimit(a,plan,tramList);
   if(zone<desired&&!(this.squeezing(a)&&this.zoneWhy==='give way')){desired=zone;hold=this.zoneWhy;holdBy=this.zoneBy;} // squeezing: not held by the box's occupants (still by a red light, a tram, a full exit)
+  // At its line with the way out full for EXIT_PATIENCE seconds (red phases not counted): another way out, if one is free.
+  if(hold==='keep clear'&&a.speed<.3){if((a.exitWait+=dt)>EXIT_PATIENCE){a.exitWait=0;if(this.otherWay(a,plan,tramList)){const z=this.zoneLimit(a,plan,tramList);hold=null;holdBy=null;if(z<desired){desired=z;hold=this.zoneWhy;holdBy=this.zoneBy;}}else this.zoneLimit(a,plan,tramList);}}else if(a.speed>1.5)a.exitWait=0;
   if(a.passing!=null&&!(this.cars[a.passing]?.edge&&trafficFootprintsOverlap(a,this.cars[a.passing])))a.passing=null;
-  {const head=this._trafficHead,chain=this._trafficNext,gx=Math.floor(a.x/20),gz=Math.floor(a.z/20);for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=1;iz++)for(let ti=head[trafficCell(gx+ix,gz+iz)];ti>=0;ti=chain[ti]){const b=traffic[ti];if(b===a||b.edge===null)continue;const x=b.x-a.x,z=b.z-a.z;if(x>20||x<-20||z>20||z<-20)continue;
+  {const head=this._trafficHead,chain=this._trafficNext,gx=Math.floor(a.x/20),gz=Math.floor(a.z/20),boxNode=a.edge.junction&&a.edge.stopGap&&a.s>a.edge.length-(a.edge.stopGap-CAR_HALF_LENGTH)?a.edge.to:a.s<(a.edge.startGap||0)?a.edge.from:-1;for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=1;iz++)for(let ti=head[trafficCell(gx+ix,gz+iz)];ti>=0;ti=chain[ti]){const b=traffic[ti];if(b===a||b.edge===null)continue;const x=b.x-a.x,z=b.z-a.z;if(x>20||x<-20||z>20||z<-20)continue;
    if(a.around&&(b===a.around.by||a.around.also?.includes(b.ref||b))){const f=x*dx+z*dz;if(f>0&&f<20&&Math.abs(x*dz-z*dx)<(a.halfWidth??1)+(b.halfWidth??1)+.3){desired=0;hold='round';}continue;} // going round the player (or a standing police unit): sideways first, on once clear of it
    if(b.ref?.parked||b.ref?.standing)continue; // standing buses: checked along the lane actually driven, below. The player on foot (player-travel.js: walking, no edge) counts as someone in the street
+   if(boxNode>=0&&b.edge&&b.edge!==a.edge&&b.edge.to===boxNode&&b.edge.stopGap&&(b.speed||0)<1&&this.cars[b.id]===b&&b.s<=b.edge.length-(b.edge.stopGap-CAR_HALF_LENGTH)+.5)continue; // in a junction: a car waiting behind its line at another way in is not queued behind, though this car's nose points at it for a moment of the turn (it stood in the box for that car's whole red, and the ways behind it with it)
    const forward=x*dx+z*dz,street=b.walking&&!b.edge?.crossing;if(forward<=(street?(a.halfLength??CAR_HALF_LENGTH)-.3:0)||forward>=20||Math.abs(x*dz-z*dx)>=(street?(a.halfWidth??1)+.45:2.1)||this.passes(a,b)||oncomingPasses(a,b)&&!(Math.abs(x*dz-z*dx)<(a.halfWidth??1)+(b.halfWidth??.98)&&this.externalVehicles.includes(b)))continue; // a police unit coming the other way in this lane (overtaking): stop for it
    const v=Math.max(0,(forward-(a.halfLength??CAR_HALF_LENGTH)-(street?.5:b.halfLength??CAR_HALF_LENGTH)-1.3)*.85);if(v<desired){desired=v;hold='follow';holdBy=b.ref||b;} // stops ~1.3 m behind (6 m centres for two cars)
   }}

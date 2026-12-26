@@ -135,7 +135,7 @@ export class PlayerTravel{
    const distance=gap(this.actor,r.actor),near=r.mode==='car'?bodyContains(r.actor,this.actor.x,this.actor.z,1.4):distance<3;
    // The target vehicle's own collider is ignored only for reaching it;
    // real buildings and intervening vehicles still prevent entry.
-   const ignore=r.source?.obstacle?[r.source.obstacle]:[],bodies=[...parked,...obstacles].filter(b=>b!==r.actor),stopped=Math.abs(r.actor.speed||0)<=1.2;
+   const ignore=r.source?.obstacle?[r.source.obstacle]:[],bodies=[...parked,...obstacles].filter(b=>b!==r.actor&&!r.source?.covers?.(b)),stopped=Math.abs(r.actor.speed||0)<=1.2;
    const path=this.mode==='walk'&&near&&stopped&&r.source?.canClaim?.()!==false&&clearTravelPath(this.actor,r.actor,this.world,bodies,ignore);
    const mount=path&&r.mode!=='car'?mountPosition(r.actor,r.mode,this.world,bodies,ignore):null;
    return {...r,distance,mount,available:!!path&&(r.mode==='car'||!!mount)};

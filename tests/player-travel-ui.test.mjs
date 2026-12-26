@@ -10,4 +10,5 @@ test('parked at the start: one F prompt, not the button and the line both; movin
  ui.update(travel,{started:true});assert.equal(action.hidden,false);assert.match(action.textContent,/F · Get out/);assert.equal(hint.hidden,true,'no second F line');
  travel.actor.speed=5;t=1000;ui.update(travel,{started:true});assert.equal(action.hidden,true);assert.equal(hint.hidden,false);assert.match(hint.textContent,/F to get out when stopped/);
  travel.mode='walk';travel.actor.speed=0;travel.nearest=()=>({id:'c',mode:'car'});t=2000;ui.update(travel,{started:true});assert.equal(hint.hidden,false,'on foot: WASD · Shift to run stays');assert.equal(sec.hidden,false);
+ assert.equal(action.hidden,false);assert.equal(action.textContent,'F · Enter car','beside a car (a parked one too): the key that gets in, the same one that gets out');assert.equal(action.dataset.ride,'c');
 });

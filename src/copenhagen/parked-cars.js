@@ -3,12 +3,14 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {groundAt,waterAt} from '../terrain.js';
 import {flagInstances} from '../instance-upload.js';
 import {carShadowPool,CAR_SHADOWS} from '../car-shadows.js';
+import {createParkedCarSource} from '../parked-car-sources.js';
 const SHADE_MAX=200; // patches under the parked cars drawn in detail (60 m round a phone, 110 m elsewhere)
 
 // Parked cars along the kerbs (scripts/parked-cars.py → parked.json). Instanced meshes for the painted body
 // (per-car colour) and the fixed parts (glass, tyres, lights): the detailed Blender bodies near the player, a
 // simple low-poly car (~250 triangles instead of ~3,800) further out, nothing beyond view range. The batches are
 // city-wide pools refilled with the cars in range (CHUNK is the lookup grid). Each car is a box the player's car can push (step()); walkers get them as boxes (near()).
+// On foot the player can take any of them (sources(): player-travel.js): it leaves the kerb and is driven in its own body and paint.
 export const PARKED_REACH={scale:1}; // the draw range times this (main.js: the quality governor's last step)
 const CHUNK=150,PHONE=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches,NEAR=PHONE?60:110,RANGE=PHONE?320:420; /* the 3,800-triangle cars only this close: with the kerbs widened to the city's (kk-kerbs.py) there are 4x the cars, and within the old 90/170 m up to 113/277 detailed cars stood round one spot; at 60/110 m it is at most 62/142, about what the old radii drew before (71/144) */
 const paint=(g,hex)=>{const n=g.index?g.toNonIndexed():g;if(n!==g)g.dispose();n.deleteAttribute('uv');const c=new THREE.Color(hex),a=new Float32Array(n.attributes.position.count*3);for(let i=0;i<a.length;i+=3)a.set([c.r,c.g,c.b],i);n.setAttribute('color',new THREE.BufferAttribute(a,3));return n;};
@@ -42,8 +44,8 @@ function blenderCar(parts,spec){
 export function createParkedCars(data,{bodies=[],skip=null}={}){ // skip(x,z): leave a car out (on a bridge, over water)
  const group=new THREE.Group();group.name='Parked cars';
  const cars=(data?.cars||[]).filter(c=>!skip?.(c[0],c[1])),paints=(data?.paints||['#ccc']).map(h=>{const c=new THREE.Color(h),l=c.r*.3+c.g*.55+c.b*.15;return l<.035?c.lerp(new THREE.Color('#4a4e55'),.55):c;}); // black and navy read as holes in shadow
- if(!cars.length)return {group,obstacles:[],update(){},step:()=>0,near:(x,z,r,out=[])=>out,movedBodies:(out=[])=>out,hideAlong:()=>0,moved:()=>0,lastHit:()=>-1};
- const models=bodies.map(({parts,spec})=>blenderCar(parts,spec)).filter(Boolean),simple={body:bodyGeometry(),fixed:fixedGeometry()};
+ if(!cars.length)return {group,obstacles:[],update(){},step:()=>0,near:(x,z,r,out=[])=>out,sources:(x,z,out=[])=>out,movedBodies:(out=[])=>out,hideAlong:()=>0,moved:()=>0,lastHit:()=>-1};
+ const built=bodies.map(b=>({type:b.type,model:blenderCar(b.parts,b.spec)})).filter(b=>b.model),models=built.map(b=>b.model),types=built.map(b=>b.type||'sedan'),simple={body:bodyGeometry(),fixed:fixedGeometry()};
  const bodyMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.35,metalness:.15}),fixedMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.4,metalness:.2});
  // Every car's pose, paint and body style, once; the drawn batches are pools refilled with the cars in range as the
  // player moves: two batches per body style near, two for the low-poly cars further out (it was that many per
@@ -60,7 +62,7 @@ export function createParkedCars(data,{bodies=[],skip=null}={}){ // skip(x,z): l
  const near=(models.length?models:[simple]).map(model=>[pool(model.body,bodyMat,'Parked cars (detailed)',true),pool(model.fixed,fixedMat,'Parked cars (detailed)',false)]);
  const far=[pool(simple.body,bodyMat,'Parked cars (far)',true),pool(simple.fixed,fixedMat,'Parked cars (far)',false)];
  const shade=carShadowPool(SHADE_MAX);group.add(shade); // a soft dark patch under each car drawn in detail, where the sun casts no shadow (car-shadows.js)
- const batches=[...near.flat(),...far];let at=null,dirty=false;const hidden=new Set(); // ?cinematic hides the few parked where the trailer car's lane runs (hideAlong)
+ const batches=[...near.flat(),...far];let at=null,dirty=false;const hidden=new Set(),taken=new Set(); // ?cinematic hides the few parked where the trailer car's lane runs (hideAlong); taken: the ones the player drove off in
  function put(mesh,i,colour){const k=mesh.count++;mesh.instanceMatrix.array.set(poses.subarray(i*16,i*16+16),k*16);if(colour)colour.toArray(mesh.instanceColor.array,k*3);}
  // Pushable: each car is a box the player's car shoves (it slides on its tyres and stops against walls and the next car),
  // instead of a fixed obstacle you got wedged against. Back at its kerb spot a minute after it was left out of sight.
@@ -102,12 +104,25 @@ export function createParkedCars(data,{bodies=[],skip=null}={}){ // skip(x,z): l
  // Boxes for a walker or rider (they don't push cars): {x,z,heading,halfWidth,halfLength}.
  const nearBoxes=(x,z,r,out=[])=>{for(const i of nearby(x,z,list))if(Math.hypot(px[i]-x,pz[i]-z)<r)out.push({x:px[i],z:pz[i],heading:pyaw[i],halfWidth:HW,halfLength:HL,kerb:true});return out;};
  // points: [[x,z],...] along a route; every car within r of one is hidden (and no longer an obstacle). Without points, all come back.
- const hideAlong=(points=[],r=1.7)=>{for(const c of hidden)obstacles[c].disabled=false;hidden.clear();
+ const hideAlong=(points=[],r=1.7)=>{for(const c of hidden)if(!taken.has(c))obstacles[c].disabled=false;hidden.clear();for(const c of taken)hidden.add(c);
   for(const [x,z] of points){const i=Math.floor(x/CHUNK),j=Math.floor(z/CHUNK);for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++)for(const c of cells.get((i+di)*100000+j+dj)||[])if(!hidden.has(c)&&Math.hypot(poses[c*16+12]-x,poses[c*16+14]-z)<r+1.2){hidden.add(c);obstacles[c].disabled=true;}}
   at=null;return hidden.size;};
+ // The cars within reach of a walker at (x,z), each as something to get into (parked-car-sources.js: claim() when the
+ // player takes it, release() when it is given back). One object per car, made when first asked for. Taken, the car is
+ // gone from the kerb, with its box; given back (left 300 m behind, or a new start) it stands at its kerb spot again.
+ const sourceOf=new Map(),reach=[];
+ const sourceFor=i=>{let s=sourceOf.get(i);
+  if(!s){const actor={id:`parked-car-${i}`,x:px[i],z:pz[i],heading:pyaw[i],speed:0,edge:{},parked:true,halfWidth:HW,halfLength:HL};
+   s=createParkedCarSource({id:actor.id,label:'Parked car',actor,obstacle:obstacles[i],visual:{type:types[style[i]]||'sedan',paint:'#'+paints[cars[i][3]%paints.length].getHexString()},
+    setHidden:gone=>{if(gone){hidden.add(i);taken.add(i);moved.delete(i);vx[i]=vz[i]=vw[i]=0;}else{hidden.delete(i);taken.delete(i);px[i]=cars[i][0];pz[i]=cars[i][1];pyaw[i]=cars[i][2];pose(i);}at=null;dirty=true;}});
+   s.covers=b=>!!b.kerb&&Math.abs(b.x-actor.x)<.05&&Math.abs(b.z-actor.z)<.05; // its own box among a walker's obstacles (near()): not in the way to its door
+   sourceOf.set(i,s);}
+  else if(!taken.has(i)){s.actor.x=px[i];s.actor.z=pz[i];s.actor.heading=pyaw[i];} // pushed since it was last asked for
+  return s;};
+ const sources=(x,z,out=[])=>{out.length=0;for(const i of nearby(x,z,reach))out.push(sourceFor(i));return out;};
  // Pushed cars (off their kerb spot, maybe into a lane) for traffic and police: {x,z,heading,hl,hw,speed}. One object per car, reused.
  const bodyOf=[],movedBodies=(out=[])=>{for(const i of moved){const b=bodyOf[i]??={hl:HL,hw:HW,speed:0,pushedCar:true};b.x=px[i];b.z=pz[i];b.heading=pyaw[i];b.speed=Math.hypot(vx[i],vz[i]);out.push(b);}return out;};
- return {group,obstacles,hideAlong,step,near:nearBoxes,movedBodies,moved:()=>moved.size,lastHit:()=>lastHit,update(p){if(!p)return;lastFocus={x:p.x,z:p.z};if(!dirty&&at&&Math.hypot(at[0]-p.x,at[1]-p.z)<12)return;at=[p.x,p.z];dirty=false;
+ return {group,obstacles,hideAlong,step,near:nearBoxes,sources,movedBodies,moved:()=>moved.size,lastHit:()=>lastHit,update(p){if(!p)return;lastFocus={x:p.x,z:p.z};if(!dirty&&at&&Math.hypot(at[0]-p.x,at[1]-p.z)<12)return;at=[p.x,p.z];dirty=false;
   for(const b of batches)b.count=0;let shaded=0;const patches=CAR_SHADOWS.on;
   const R=RANGE*PARKED_REACH.scale,i0=Math.floor((p.x-R)/CHUNK),i1=Math.floor((p.x+R)/CHUNK),j0=Math.floor((p.z-R)/CHUNK),j1=Math.floor((p.z+R)/CHUNK);
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)for(const c of cells.get(i*100000+j)||[]){const dx=poses[c*16+12]-p.x,dz=poses[c*16+14]-p.z,d=Math.hypot(dx,dz);if(d>=R)continue;

@@ -138,3 +138,27 @@ test('walking into a wall at an angle slides along it; straight on stops',()=>{
  Object.assign(travel.actor,{x:0,z:0,heading:0,speed:2});for(let i=0;i<40;i++)travel.step(press('KeyW'),.1);
  assert.ok(Math.abs(travel.actor.x)<.3&&travel.actor.speed===0,'head on it stops');
 });
+
+// Copenhagen's kerbs are lined with parked cars (13,065 of them): on foot, the one the player stands beside can be
+// taken ("should we make it so you can steal other cars?", Daniel). Its own box is among the walker's obstacles.
+test('on foot the player takes a car parked at the kerb: it leaves the kerb, is driven, and is back when given up',async()=>{
+ const {createParkedCars}=await import('../src/copenhagen/parked-cars.js');
+ const kerb=createParkedCars({cars:[[30,0,0,3],[30,6,0,1],[80,0,0,0]],paints:['#111111','#336699','#aa3322','#d8d2c4']});
+ let travel=null;const car=makeCar(0,0),boxes=()=>kerb.near(travel.actor.x,travel.actor.z,20);
+ travel=new PlayerTravel(car,world(),{cars:()=>travel?.mode==='walk'?kerb.sources(travel.actor.x,travel.actor.z):[],obstacles:boxes});
+ assert.equal(travel.interact().ok,true);assert.equal(travel.mode,'walk');
+ Object.assign(travel.actor,{x:36,z:0});assert.equal(travel.nearest(),null,'five metres off: not in reach');assert.equal(travel.interact().ok,false);
+ Object.assign(travel.actor,{x:31.6,z:0});const offer=travel.nearest();
+ assert.ok(offer,'beside its door: offered, though its own box is among the obstacles');assert.equal(offer.id,'parked-car-0');assert.equal(offer.mode,'car');assert.equal(offer.label,'Parked car');
+ assert.equal(kerb.sources(31.6,0).length,2,'the two within reach');assert.equal(kerb.sources(31.6,0)[0],kerb.sources(31.6,0)[0],'one object a car');
+ assert.equal(travel.interact().ok,true);assert.equal(travel.mode,'car');
+ assert.ok(Math.hypot(travel.actor.x-30,travel.actor.z)<.01,'the player sits in it where it stood');assert.deepEqual(travel.actor.visual,{type:'sedan',paint:'#d8d2c4'},'in its own paint');
+ assert.equal(kerb.near(30,0,10).length,1,'gone from the kerb: only its neighbour is left as a box');assert.equal(kerb.obstacles[0].disabled,true);assert.equal(kerb.sources(31.6,0).length,1);
+ assert.equal(kerb.hideAlong([]),1,'still gone after the trailer route is cleared');assert.equal(kerb.near(30,0,10).length,1);
+ Object.assign(travel.actor,{x:60,z:20});assert.equal(travel.interact().ok,true,'out again');
+ Object.assign(travel.actor,{x:31.6,z:6});assert.equal(travel.nearest()?.id,'parked-car-1');assert.equal(travel.interact().ok,true,'the next one along the kerb');assert.equal(travel.actor.visual.paint,'#336699');
+ travel.forgetFar(2000,2000);
+ assert.deepEqual(kerb.near(30,3,10).map(b=>b.z),[0],'the first, left far behind, is back at its kerb spot; the one being driven is not');assert.equal(kerb.obstacles[0].disabled,false);
+ travel.reset(makeCar(0,0),world());assert.equal(kerb.near(30,3,10).length,2,'a new start: both back');
+ travel.interact();Object.assign(travel.actor,{x:31.6,z:0});assert.equal(travel.nearest()?.id,'parked-car-0','and it can be taken again');
+});

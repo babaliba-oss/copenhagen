@@ -2036,6 +2036,40 @@ placement only, with no body, since the day a 20 cm square among the houses' foo
 drive through poles with the car" (Daniel, 25 Dec). Sign posts, signals and lamp posts bend and snap as before
 (breakable-signs.js). Test: tests/world-objects.test.mjs.
 
+### Rings of short streets do not lock (src/mobility.js)
+
+Found by the survey robot and confirmed with the traffic alone (scripts/traffic-harness.mjs): the triangle at Dag
+Hammarskjölds Allé / Øster Farimagsgade in Østerbro (three one-way links of 30, 17 and 21 m round an island, each ending
+at a junction of its own, two of them at a signal) and Oslo Plads stood for good. Every link was full and each first car
+was bound for the next link, so each waited for room that only its own moving would make. The loop detection
+(`inGridlock`) never saw it, because one of the first cars always stood at red and a red light holds a car by no one.
+Three rules:
+
+- **Not round the block.** A car remembers the last `TRAIL` corners it came by (`cameBy`). When its plan is extended
+  (`plan`, `pickNext(edge, seen)`), a way that leads back to one of them, or to a corner already on the plan, is left out
+  while another way leads on. Cars no longer circle an island and queue up behind themselves.
+- **Another way out.** A car that has stood `EXIT_PATIENCE` seconds at its line because the way out is full (`hold`
+  "keep clear"; seconds at red are not counted) takes another way out of that junction whose exit is free (`otherWay`,
+  among `ways(edge)`: the same ways `pickNext` chooses from). If there is none it stays, and tries again.
+- **Not behind a car at another way in.** A car inside a junction is not queued behind a car waiting behind its line at
+  another approach of the same junction, though its nose points at it for a moment of the turn (the "follow" test looks
+  along the heading). It used to stand in the junction for that car's whole red.
+
+Stuck cars over eight places, five seeds and 200 s each (gtc tool `flowmany.mjs`, a car that makes no 2 m in 25 s):
+433 before, 290 with the first rule, 168 with the first two. tests/traffic-ring.test.mjs builds the full ring out of the
+real junction and fails without the second rule; it also holds a car turning in the junction beside one at red.
+
+### Pockets: a few lanes with no way on (src/mobility.js `pocket`)
+
+At Christianshavns Torv the robot met a "standing queue": seven cars on 29 m of lanes, turning back and forth. The lanes
+beyond did not fit the street (`fits`: a wall, a build-out of the kerb, a shut lane), on the way out only. A car could
+drive in, or be put there, and found no way on: it turned at the end (a dead end is no trap), came back, and turned
+again. `pocket(edge)` follows the lanes a car can drive on from an edge (not into a trap, back at a dead end) and
+says whether they add up to less than `POCKET` metres; the answer is kept on the edge and forgotten when an extension
+adds lanes. No car is put on a pocket's lanes (`outOfPockets` in the spawn filter; where every lane near is one, a
+network of a few streets, they all stay), and `ways(edge)` leaves a pocket's lane out while another way leads on. In the whole city about 300 lanes in 160 places are pockets, most of them at the rim of the map.
+At the square the flow run went from 11 to 22 stuck cars in 200 s to none.
+
 ## Engine entry (src/main.js and src/main-*.js)
 
 `src/main.js` holds boot, the frame loop, input, the HUD wiring and the state they share. Pieces that need little
@@ -2060,6 +2094,16 @@ brings the car: to the nearest clear lane spot within 45 m of the player, parked
 and a car that already stands nearer than that spot stays. Taking a stopped car, bicycle or scooter from traffic was
 there already (F beside it). On foot the speedometer card is hidden; a bicycle and a scooter keep it.
 Tests: tests/recover-car.test.mjs, tests/speedometer.test.mjs.
+
+### Taking a car parked at the kerb (src/copenhagen/parked-cars.js `sources`)
+
+On foot, any stopped car the player stands beside can be taken with F (player-travel.js `choices`); the prompt over the
+dashboard reads "F · Enter car". That covered traffic that had stopped and a few placed cars. The 13,065 cars parked along
+the kerbs were scenery. Now each of them within reach is offered too (`parkedCars.sources(x, z)`, one source a car, made
+when first asked for, as the station's taxis are: parked-car-sources.js). Taken, the car leaves the kerb with its box
+and the player drives it in its own body type and paint. It is back at its kerb spot when it is given up: left 300 m
+behind once another car has been taken (`forgetFar`), or at a new start. The car's own box is among the walker's
+obstacles, so the source says which one is its own (`covers`) and the way to its door is not blocked by it.
 
 ## Game layer (src/copenhagen)
 
