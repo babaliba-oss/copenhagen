@@ -2611,7 +2611,24 @@ walker: the bodies are sorted once into 8 m cells by where they stand, a cell's 
 comes by, and they are kept (the travel system holds on to the one it claimed). main.js adds them to the rides it
 offers while the player is on foot. Taken, the bicycle leaves its rack and is ridden in its own frame colour
 (`RACK_BIKE_COLOURS`, the list main.js bakes the scanned bicycle in); it is back in its rack when it is given up, as a
-parked car is. A cargo bike beside a rack is not taken (the player's own is one). Buses and boats: not yet.
+parked car is. A cargo bike beside a rack is not taken (the player's own is one). Buses: below. Boats: not yet.
+
+### Taking a bus (src/bus-rides.js `createBusRideSources`)
+
+The second part of "make it so you can steal bikes and busses and boats as well". On foot beside a bus that stands
+(at a stop, at a red light, in a queue, resting at the layover on Nørre Voldgade), the prompt says "Take the bus" and
+F takes it. The bus leaves the bus service: its source marks it `done`, the simulation drops it at its next step and
+sends another along the line later, out of sight (bus-simulation.js, the rule under "No bus appears in view"). From
+then on it is the player's car: `PlayerTravel.interact` gives the new car the source's `size` (front and back 6 m
+for a 12 m bus, 7.5 m for an articulated one: physics.js `carSamples` feels its nose and tail there, as with the 1760
+coach), and player-car-renderer.js draws it with the bus service's own model (`createBusModel`, its line number and
+destination on it) instead of a car body: no dents, no steered wheels. The camera stands further back and higher
+(driving-camera.js `BUS_RIG`: 14 m behind the bus's middle and 6 m up at the default zoom; the car's rig would sit
+inside the bus). It drives with the car's engine and brakes (not slowed down to a bus's). Left behind, it stands
+where it was left like any car the player took. A source is made once per bus and kept (a `WeakMap`), since the
+travel system holds on to the one it claimed. A bus under way cannot be taken (over 1.2 m/s, as for a car).
+Not built: passengers, doors that open for the player, the bus's own width in the physics (it is felt 2 m wide, the
+model is 2.55 m).
 
 ## Game layer (src/copenhagen)
 

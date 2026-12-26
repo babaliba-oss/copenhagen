@@ -161,7 +161,7 @@ export class PlayerTravel{
   if(choice.source){
    const taken=choice.source.claim?.();if(taken===false)return {ok:false,message:'Wait for the ride to stop.'};
    target=choice.mode==='car'?{...makeCar(target.x,target.z,target.heading),travelMode:'car'}:{...makeActor(choice.mount,choice.mode),mode:choice.mode,parked:false};
-   Object.assign(target,{id:choice.id,label:choice.label,visual:choice.source.visual});
+   Object.assign(target,{id:choice.id,label:choice.label,visual:choice.source.visual},choice.mode==='car'?choice.source.size:null); // size: a bus is 12 m (front, back, halfLength, halfWidth)
    (choice.mode==='car'?this.cars:this.rides).push(target);this.claimedSources.push(choice.source);this.taken.set(target,choice.source);
   }else if(choice.mount){
    Object.assign(target,choice.mount);

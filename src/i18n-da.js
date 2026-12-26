@@ -135,7 +135,7 @@ export default {
  'Motion data is unavailable. Button steering is on.':'Bevægelsessensoren svarer ikke. Der styres med knapper.',
 
  // ---- getting in and out, people ----
- 'Get out':'Stig ud','Get off':'Stå af','Enter car':'Stig ind','Board the coach':'Stig op i kareten','Running':'Løber','Run':'Løb','On foot':'Til fods','Ride {}':'Tag {1}','bicycle':'cyklen','scooter':'løbehjulet',
+ 'Get out':'Stig ud','Get off':'Stå af','Enter car':'Stig ind','Take the bus':'Tag bussen','Board the coach':'Stig op i kareten','Running':'Løber','Run':'Løb','On foot':'Til fods','Ride {}':'Tag {1}','bicycle':'cyklen','scooter':'løbehjulet',
  'Left stick':'Venstre pind','hold A to run':'hold A for at løbe','Shift to run':'Shift for at løbe','Space to jump':'Mellemrum for at hoppe','L3 to jump':'L3 for at hoppe','Jump':'Hop',
  'Y to step down when stopped':'Y for at stige ned, når du holder stille','Y to get out when stopped':'Y for at stige ud, når du holder stille',
  'F to step down when stopped':'F for at stige ned, når du holder stille','F to get out when stopped':'F for at stige ud, når du holder stille',

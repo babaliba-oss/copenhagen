@@ -21,6 +21,9 @@ export function cameraWallStrips(segs,half=.5){const out=[];for(let i=0;i+3<segs
 // LOW_RIG (Copenhagen today, 2026-12-22) rides lower and closer and aims further up the street: 6.8 m back, 2.75 m up,
 // aiming 7 m ahead at 1.4 m. The car sits in the lower half, a fifth larger, and the street and its houses fill the rest.
 export const DRIVE_RIG={back:4.5,perZoom:1/40,up:2.4,rise:.11,ahead:3,aim:1.15},LOW_RIG={back:3.8,perZoom:1/50,up:1.95,rise:.118,ahead:7,aim:1.4};
+// Behind a bus the player has taken (bus-rides.js): 12 m long and 3.3 m high, so the lens stands 14 m behind its middle and 6 m up at the
+// default zoom, where the car's rig would sit inside the bus.
+export const BUS_RIG={back:10.25,perZoom:1/40,up:3.9,rise:.15,ahead:6,aim:2};
 export function drivingCameraPose(car,heading,zoom=240,look=0,buildings=null,aspect=0,rig=DRIVE_RIG){
  // Close and low, more behind the car than above it, so the street ahead reads
  // on a phone screen (arcade-style: ~8.3 m back, 3.3 m up at the default zoom 150). Zoom (36–240) still pulls it back.

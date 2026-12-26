@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {createVehicle,animateVehicle} from './vehicles.js';
+import {createBusModel} from './bus-renderer.js';
 import {createVehicleDamage} from './vehicle-damage.js';
 import {groundPose} from './terrain.js';
 import {WEATHER_UNIFORMS} from './weather.js';
@@ -24,6 +25,8 @@ export function createPlayerCarRenderer(scene){
   {const sp=model.userData.spec||{w:1.8,l:4.4},shade=carShadowMesh(sp.w,sp.l);model.add(shade);privateGeometry.add(shade.geometry);} // the soft patch under the car where the sun casts no shadow (car-shadows.js): after the damage model is made, it is no body panel
   return {model,damage,dispose(){model.removeFromParent();for(const g of privateGeometry)g.dispose();if(owned)for(const m of materials){unregisterEnvMaterial(m);m.dispose();}}};
  };
+ // A model that is no car of vehicles.js (a bus): drawn as it is, with no dents and no wheels to steer.
+ const plain=model=>{model.userData.wheels??=[];return {model,damage:{update(){}},dispose(){model.removeFromParent();model.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(!o.material.userData?.shared){o.material.map?.dispose?.();o.material.dispose();}}});}};};
  const first=build(starter);active.add(starter);active.userData=starter.userData;
  // Headlights after dark: two warm lamp glows and a soft beam pool on the road ahead (no real light: a scene
  // light would recompile every material and cost every pixel). Forward is -Z in the car's frame.
@@ -44,7 +47,7 @@ export function createPlayerCarRenderer(scene){
 
  const api={headlights:true,group:active,sync(travel,dt=0){
   if(home!==travel.homeCar){for(const entry of entries.values())if(entry!==first)entry.dispose();entries.clear();home=travel.homeCar;entries.set(home,first);current=null;first.damage.update({damageVersion:-1});}
-  for(const car of travel.cars)if(!entries.has(car)){const visual=car.visual||{},model=createVehicle(0,false,visual.type||'sedan');if(visual.paint)model.traverse(m=>{if(m.isMesh&&m.material.name==='paint')m.material.color.set(visual.paint);});entries.set(car,build(model,true));}
+  for(const car of travel.cars)if(!entries.has(car)){const visual=car.visual||{};if(visual.type==='bus'){entries.set(car,plain(createBusModel(visual.kind,{line:visual.line,destination:visual.destination})));continue;} /* a bus taken from the bus service (bus-rides.js): the service's own model */const model=createVehicle(0,false,visual.type||'sedan');if(visual.paint)model.traverse(m=>{if(m.isMesh&&m.material.name==='paint')m.material.color.set(visual.paint);});entries.set(car,build(model,true));}
   for(const [car,entry]of entries)if(entry!==first&&!travel.cars.includes(car)){if(current===entry)current=null;entry.dispose();entries.delete(car);} // given back to traffic (PlayerTravel.forgetFar)
   const selected=entries.get(travel.car);
   if(current!==selected){if(current)parked.add(current.model);active.add(selected.model);active.children.splice(active.children.indexOf(selected.model),1);active.children.unshift(selected.model); /* the car model stays the first child (headlights after it) */selected.model.position.set(0,0,0);selected.model.rotation.set(0,0,0);active.userData=selected.model.userData;current=selected;}
