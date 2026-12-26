@@ -4,8 +4,9 @@ import {releaseAfterUpload} from './release-cpu.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {buildBridgeRailings,waterLocator,WATER_LEVEL,QUAY_FOOT,extractQuayEdges,buildQuayGeometry,fitEdgesToGround,createGroundGeometry,groundSizeForExtent,findRaisedDecks,buildRaisedDecks} from './quay.js';
 import {ALLAS} from './waterfront-landmarks.js';
+import {pointInPolygon} from './geo.js';
 import {drapeGeometry,createLakeGeometry,removeLegacyWater} from './terrain-mesh.js';
-import {hasTerrain,seaLevel,terrain,groundAt,setRaisedDecks,isRaisedDeck} from './terrain.js';
+import {hasTerrain,seaLevel,terrain,groundAt,setRaisedDecks,isRaisedDeck,dryDecks} from './terrain.js';
 
 export {WATER_LEVEL,removeLegacyWater};
 
@@ -177,7 +178,7 @@ export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,dec
  if(lakeGeometry){const lakes=new THREE.Mesh(lakeGeometry,material);lakes.name='Lake surfaces';lakes.onBeforeRender=followSky;group.add(lakes);}
  // Raised decks (quay.js findRaisedDecks: Cykelslangen) stand clear of the quay and the water: the quay walls, railings and plates
  // below are for the ground level, without them.
- const raised=findRaisedDecks(water,land,{ground:hasTerrain()?groundAt:()=>0});setRaisedDecks(raised);if(raised.length)land={...land,roads:(land.roads||[]).filter(p=>!isRaisedDeck(p)),pavement:(land.pavement||[]).filter(p=>!isRaisedDeck(p))};
+ const raised=[...findRaisedDecks(water,land,{ground:hasTerrain()?groundAt:()=>0}),...dryDecks()]; /* and the bridges over dry ground whose ridge was cut out of the ground (terrain.js cutDeckRidges: Langeliniebroen) */setRaisedDecks(raised);if(raised.length)land={...land,roads:(land.roads||[]).filter(p=>!isRaisedDeck(p)),pavement:(land.pavement||[]).filter(p=>!isRaisedDeck(p))};
  const edges=extractQuayEdges(water,land);
  // On terrain a bare bank gets the park bank's profile, its rim at street level. Its own stops half a metre lower,
  // where Helsinki's flat bare ground lies: here the ground comes to the water at street height, and since the paving
@@ -201,7 +202,8 @@ export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,dec
    /* the deck follows the street where there is street under it, and keeps its quay-end height over the water; 5 cm under the street's own paving, which now stays on bridges (surface-tiles.js): level with it, the two asphalts met in a saw-tooth seam. Over open water the ground is raised to 12 cm under the drawn height (raiseBridgeDecks), so the plate sits just under the paving there too */const p=deckGeo.attributes.position,b=deckGeo.attributes.deckBase,wet=waterLocator(water);for(let i=0;i<p.count;i++){const g=p.getY(i),base=b?b.getX(i):lvl+2.6;p.setY(i,wet(p.getX(i),p.getZ(i))?Math.max(base-.17,g-.05):g-.05);}
    /* only the part over the water: on land the street's own surface is already there (two asphalts and a seam) */{const keep=[],q=deckGeo.index?deckGeo.toNonIndexed():deckGeo,qp=q.attributes.position,uvA=q.attributes.uv;for(let t=0;t<qp.count;t+=3){const cx=(qp.getX(t)+qp.getX(t+1)+qp.getX(t+2))/3,cz=(qp.getZ(t)+qp.getZ(t+1)+qp.getZ(t+2))/3;if(wet(cx,cz)||[t,t+1,t+2].some(j=>wet(qp.getX(j),qp.getZ(j))))keep.push(t,t+1,t+2);}const g2=new THREE.BufferGeometry(),P=new Float32Array(keep.length*3),U=new Float32Array(keep.length*2);keep.forEach((j,k)=>{P.set([qp.getX(j),qp.getY(j),qp.getZ(j)],k*3);if(uvA)U.set([uvA.getX(j),uvA.getY(j)],k*2);});g2.setAttribute('position',new THREE.BufferAttribute(P,3));g2.setAttribute('uv',new THREE.BufferAttribute(U,2));deckGeo=g2;}p.needsUpdate=true;deckGeo.computeVertexNormals();}
   const d=new THREE.Mesh(deckGeo,(()=>{const m=new THREE.MeshStandardMaterial({color:deckColor,roughness:.9,side:THREE.DoubleSide});if(deckTexture&&typeof document!=='undefined'){const t=new THREE.TextureLoader().load(`/materials/${deckTexture}-color.jpg`);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;m.map=t;m.color.set('#ffffff').lerp(new THREE.Color(deckColor),.25);}return m;})() /* deck in the street's own surface: scanned asphalt today, setts in 1760 */);d.name='Bridge decks';d.receiveShadow=true;group.add(d);}console.info('Bridge railings',rails.userData.runs);}}
- if(raised.length){const g=buildRaisedDecks(raised,{ground:hasTerrain()?groundAt:()=>0});if(g){const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide}));m.name='Raised decks';m.castShadow=true;m.receiveShadow=true;group.add(m);}}
+ if(raised.length){const lanes=raised.some(d=>d.look?.pier)?(land.roads||[]).filter(p=>/^Ajorata/.test(p.kind||'')&&p.rings?.[0]?.length>2&&p.bbox&&raised.some(d=>d.look?.pier&&p.bbox[0]<d.bbox[2]+3&&p.bbox[2]>d.bbox[0]-3&&p.bbox[1]<d.bbox[3]+3&&p.bbox[3]>d.bbox[1]-3)):[];
+  const g=buildRaisedDecks(raised,{ground:hasTerrain()?groundAt:()=>0,clear:lanes.length?(x,z)=>![[0,0],[1.8,0],[-1.8,0],[0,1.8],[0,-1.8]].some(([a,b])=>lanes.some(p=>pointInPolygon(x+a,z+b,p.rings))):null}); /* a broad pier never on a carriageway (Folke Bernadottes Allé runs under Langeliniebroen) */if(g){const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide}));m.name='Raised decks';m.castShadow=true;m.receiveShadow=true;group.add(m);}}
  const groundGeometry=createGroundGeometry(water,groundSizeForExtent(groundExtent));
  const kinds={};for(const e of edges)kinds[e.kind]=(kinds[e.kind]||0)+1;
  // The railings and the wall shade were one city-wide mesh each (84k and 57k triangles), never frustum-culled: cut into 500 m cells.

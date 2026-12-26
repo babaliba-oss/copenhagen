@@ -1970,6 +1970,53 @@ as the pack does), the stations' points, a surveyed street's rows. kerb-pads.mjs
 file says which stones lie on the ground as drawn; it does not redraw the ground). Rows are not moved: where a row
 ran a metre out from a pavement in the asphalt, that edge has no kerb now. Tests: tests/kerb-level.test.mjs.
 
+### No café table in a lane's path (src/copenhagen/cafes.js `clearOfLanes`)
+
+The 46 tables of Nyhavn's north quay (scripts/cafes.py) are each solid as a 1.8 m square. The row's last but one, at the
+corner of Toldbodgade, stood 1.87 m from the southbound lane's line: its corner was in the path of every car on that lane,
+which stopped there for good ("road") with the street queued behind it (the survey robot: eleven cars, one over 60 s). A
+table within `CAFE_LANE` (2.4 m) of a lane line is not set out (main.js, once, on the loaded list, so its guests and the
+season's decorations go with it): that one table. Found by walking a car's outline along both lanes against what is
+solid in the dev build (gtc tools `lanesamples.mjs`, eval `d5-lanehits`).
+
+### No generated trees on railway land (src/copenhagen/rails.js `onTracks`)
+
+fill-greenery.py plants sparse tree groups on "large open ground that is not a park" (`fill: 2`, 660 trees) so the city has
+no bare fields. The largest such ground is the rail yards: 261 of the 660 stood within 8 m of a drawn track, 175 of them on
+the rails themselves, and four park trees (`fill: 1`) too. At load `createTrees` leaves out a generated tree within
+`TRACK_REACH` (2.5 m) of a track's centre line, and an open-ground one within `YARD_REACH` (8 m): 265 trees. Register
+trees are measured and stay (none is within 2.5 m of a track). The pack is not rewritten.
+
+### A bridge over dry ground: Langeliniebroen (src/quay.js `findDryDecks`, src/terrain.js `cutDeckRidges`)
+
+docs/places/langeliniebroen.md has what is there. The foot and cycle bridge over the Østerport rail yard is a 2.2 m strip
+of pavement in the map, and the elevation model holds it as a ridge: +1.8 on the line, the yard at -4 twelve metres to
+both sides. Drawn as ground it was a paved bank across the tracks (the survey robot's "pale crumpled lump").
+
+- `findDryDecks(data, {ground, wet})` finds pavement tagged a bridge (not a carriageway: cars cannot ride a raised deck),
+  60 m or longer, not over water (`findRaisedDecks` has those), where the ground on its centre line stands `RIDGE` (3 m)
+  over the ground `SIDE` (18 m) to both sides for 45% of its length, and lies within `FIT` (0.8 m, the median) of the
+  straight line between the ground at its two ends: a level deck from bank to bank. An arch or a ramp is left as it was.
+  Of the 317 bridge strips in the map 14 stand as ridges (gtc tool `bridgeprofile.mjs --all`); only this one is a level
+  foot or cycle deck. The others are carriageways (Tietgensgade's three, Vandværksviadukten, Vesterfælledvej, the
+  Langelinie road bridge) or short.
+- `cutDeckRidges` (terrain.js, a load step after the stations' beds) lowers the samples within `REACH` (14 m) of the line,
+  inside the span, to the side ground: in full to 60% of the reach, easing out to it, and easing in over `ABUT` (9 m)
+  from the span's ends so the ground climbs to the bridge's ends as banks. Ground that is no ridge (under 0.6 m over the
+  side ground: the service road and Folke Bernadottes Allé where they pass under) is not touched. 335 samples.
+- The deck is a raised deck like Cykelslangen's (`setRaisedDecks`, so the player walks and cycles onto it at its ends,
+  riders use it, cars meet it as a kerb and pass under it where there are 5.5 m of room), `WIDTH` 6 m wide round the
+  mapped centre line, drawn by `buildRaisedDecks` in its own look (`DRY_DECK.look`): red asphalt, rust-brown sides a
+  metre deep, broad concrete piers every 26 m that keep off the carriageways (`clear`). Where it lies on its banks it
+  stands `LIE` (0.1 m) over the ground, above the paving beside it.
+- Walkers stand on the ground (`groundAt`), so the footway along the bridge is left out of their graph (main.js
+  `offDecks`): they would cross the yard under it.
+- The city's 3D model has the bridge scanned in with the house under it: the white shed by the service road stood 6.6 m
+  tall, a fin of it up through the railing and its south side a wedge. `partsUnderDecks` finds a model part whose centre
+  is within `UNDER` (1 m) of the deck's edge, where the deck is 3 m or more over the ground, and which is taller than the
+  room under the deck. main.js `shedsUnderDecks` hides that part and draws the footprints it covered as plain sheds 3 m
+  high in the part's wall colour. A low shed under the bridge (the yellow one, 2.6 m) keeps its model.
+
 ### Streets read off the orthophoto (scripts/street-survey.mjs)
 
 Where the city's ground or kerb rows do not agree with what lies in the street, the street is surveyed in its own frame

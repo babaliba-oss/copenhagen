@@ -40,7 +40,7 @@ export function decodeTerrain(buffer){
 }
 
 let field=null;
-export function setTerrain(f){field=f||null;return field;}
+export function setTerrain(f){field=f||null;dryList=[];return field;}
 export const terrain=()=>field;
 export const hasTerrain=()=>field!==null;
 
@@ -287,6 +287,26 @@ export const surfaceAt=body=>body.deckY??groundAt(body.x,body.z);
 export function deckBlocks(from,to,mode='car'){if(!raisedList.length)return false;const h=raisedDeckAt(to.x,to.z);
  if(from.deckY!=null)return h===null&&from.deckY-groundAt(to.x,to.z)>MOUNT;
  if(h===null)return false;const c=h-groundAt(to.x,to.z);return mode==='car'?c<(HEADROOM.car):c>=MOUNT&&c<(HEADROOM[mode]??2.4);}
+// Dry decks (quay.js findDryDecks: Langeliniebroen): a bridge over dry ground which the elevation model holds as a ridge.
+// The ridge is cut out of the ground under the deck's span: every sample within `reach` of its centre line goes down to
+// the ground the finder read `SIDE` metres to both sides (d.base, before this), in full under the deck and easing out to
+// the ground as it is at `reach`; along the line it eases in over `abut` metres from the two ends of the span, so the
+// ground climbs to the deck's ends as a bank, not a cliff. The decks cut are kept (dryDecks) for the sea to draw them with
+// the raised decks. Returns the number of samples lowered.
+let dryList=[];const RIDGE_MIN=.6;
+export const dryDecks=()=>dryList;
+export function cutDeckRidges(decks,{reach=14,abut=9}={},f=field){
+ dryList=[];if(!f||!decks?.length)return 0;const n=f.size,g=f.ground,cell=f.cell,E=f.extent;let cut=0;
+ for(const d of decks){if(!d.dry||!d.line||!(d.span?.[1]>d.span?.[0]))continue;const set=[],[s0,s1]=d.span,[hA,hB]=d.level,L=d.cum.at(-1);
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of d.line){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
+  const i0=Math.max(0,Math.floor((x0-reach+E)/cell)),i1=Math.min(n-1,Math.ceil((x1+reach+E)/cell)),j0=Math.max(0,Math.floor((z0-reach+E)/cell)),j1=Math.min(n-1,Math.ceil((z1+reach+E)/cell));
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*n+i;if(Number.isNaN(g[k]))continue;const [s,lat]=d.along(-E+i*cell,-E+j*cell),a=Math.abs(lat);if(a>reach||s<s0||s>s1)continue;
+   let q=0;while(q<d.cum.length-2&&d.cum[q+1]<s)q++;const t=(s-d.cum[q])/((d.cum[q+1]-d.cum[q])||1),bl=d.base[q][0]+(d.base[q+1][0]-d.base[q][0])*t,br=d.base[q][1]+(d.base[q+1][1]-d.base[q][1])*t,side=d.side||reach+4;
+   const low=bl+(br-bl)*Math.max(0,Math.min(1,(side-lat)/(2*side))),deck=hA+(hB-hA)*s/L;if(deck-low<2||g[k]-low<RIDGE_MIN)continue; // base: [left, right] of the line, lat positive to its left; ground that is no ridge (a street under the bridge, the yard) stays as it is
+   const u=Math.min(1,(s-s0)/abut,(s1-s)/abut),e=a<=reach*.6?1:1-(a-reach*.6)/(reach*.4),w=u*u*(3-2*u)*e*e*(3-2*e);if(w<=0)continue;set.push(k,g[k]+(low-g[k])*w);}
+  for(let q=0;q<set.length;q+=2){g[set[q]]=set[q+1];cut++;}d.cut=set.length/2;if(d.cut)dryList.push(d);}
+ return cut;
+}
 export function flattenWaterBodies(f=field){
  if(!f?.water)return 0;const w=f.water,n=f.size,label=new Int32Array(n*n).fill(-1),stack=[];let regions=0;
  for(let s=0;s<n*n;s++){if(Number.isNaN(w[s])||label[s]>=0)continue;

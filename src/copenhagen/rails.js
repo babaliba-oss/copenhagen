@@ -13,6 +13,16 @@ function sleeperTexture(){
  g.fillStyle='#4a3c30';g.fillRect(6,20,52,22);g.fillStyle='#3b3027';g.fillRect(6,38,52,4);
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
+// Whether a point stands on a track: within `reach` metres of a drawn track's centre line (sleepers are 2.6 m wide, the
+// ballast a little more). The pack's generated trees are not planted on railway land (main.js createTrees): none of them
+// within TRACK_REACH of a track (on the rails), and none of the open-ground ones (fill 2: scripts/fill-greenery.py plants
+// "large open ground that is not a park", and the largest such ground is the rail yards) within YARD_REACH, between the
+// tracks: 265 trees, ten of them in the yard under Langeliniebroen. Register trees are measured: none is within 2.5 m.
+export const TRACK_REACH=2.5,YARD_REACH=8;
+export function onTracks(data,reach=TRACK_REACH){const C=12,grid=new Map(),key=(x,z)=>Math.floor(x/C)+','+Math.floor(z/C);
+ for(const t of data?.tracks||[]){const p=t.p||[];for(let i=1;i<p.length;i++){const kx0=Math.floor((Math.min(p[i][0],p[i-1][0])-reach)/C),kx1=Math.floor((Math.max(p[i][0],p[i-1][0])+reach)/C),kz0=Math.floor((Math.min(p[i][1],p[i-1][1])-reach)/C),kz1=Math.floor((Math.max(p[i][1],p[i-1][1])+reach)/C);
+   for(let a=kx0;a<=kx1;a++)for(let b=kz0;b<=kz1;b++){const q=a+','+b;let l=grid.get(q);if(!l)grid.set(q,l=[]);l.push(p[i-1],p[i]);}}}
+ return (x,z)=>{const l=grid.get(key(x,z));if(!l)return false;for(let i=0;i<l.length;i+=2){const a=l[i],b=l[i+1],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));if(Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<reach)return true;}return false;};}
 export function createRails(data){
  const group=new THREE.Group();group.name='Railway tracks';
  const tracks=data?.tracks||[];if(!tracks.length)return {group};

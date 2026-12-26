@@ -394,11 +394,64 @@ export function findRaisedDecks(water,land={},{ground=()=>0}={}){
 // The raised decks drawn: an orange-red riding surface on a pale slab half a metre deep, steel railings along both sides
 // where the deck stands clear of the ground, and slim piers every PIER metres along its centreline down to the ground (the
 // harbour bed over the water). Absolute heights: nothing is draped.
-export function buildRaisedDecks(list,{ground=()=>0,color='#c9522c',slab='#cfcac0',steel='#8e969b',depth=.5,pier=14}={}){
- const pos=[],col=[],push=(c,...v)=>{for(const p of v){pos.push(p[0],p[1],p[2]);col.push(...c);}},top=linear(color),under=linear(slab),side=shade(linear(slab),.85),rail=linear(steel),UP=new THREE.Vector3(0,1,0);
+// Dry decks: a foot or cycle bridge mapped over dry ground only, which the elevation model itself holds as a ridge:
+// Langeliniebroen, 204 m over the rail yard north-east of Østerport (docs/places/langeliniebroen.md). findRaisedDecks
+// leaves those out, and the game drew the ridge: 5.5 m of paving draped over a bank 20 m wide across the tracks, with the
+// houses at its foot standing crumpled on the slope ("a pale crumpled lump", the survey robot). A dry deck is a raised
+// deck too (the same object: heightAt, rings, centre), level between the ground at its two ends, and the ridge under it
+// is cut out of the ground (terrain.js cutDeckRidges, from `line`, `base` and `span`). Found by the ground alone: at
+// least LENGTH long, under WET of it over water, and for SHARE of its length RIDGE metres over the ground SIDE metres to
+// both sides, with those heights within FIT of the straight line between its ends. The mapped strip is a centre line a
+// couple of metres wide: the deck is WIDTH wide (a shared foot and cycle bridge). Its look (`look`, read by
+// buildRaisedDecks) is Langeliniebroen's, the one bridge this finds: a red deck, red-brown steel sides a metre deep, broad
+// concrete piers.
+export const DRY_DECK={LENGTH:60,WET:.1,SHARE:.45,RIDGE:3,SIDE:18,FIT:.8,WIDTH:6,REACH:14,ABUT:9,LIE:.1,UNDER:1,look:{color:'#9c4a3c',side:'#7c4034',under:'#9a9c9b',depth:1.1,pier:{every:26,w:3.4,t:1.2,color:'#b9b6ad'}}};
+export function findDryDecks(land={},{ground=()=>0,wet=()=>false}={}){
+ const out=[];
+ for(const d of land.pavement||[]){if(!(d.rings?.[0]?.length>3)||!BRIDGE.test(`${d.kind||''} ${d.name||''}`)||/Ajorata/.test(d.kind||''))continue;
+  const r=openRing(d.rings[0]);let A=0,B=0,far=0;
+  for(let i=0;i<r.length;i++)for(let j=i+1;j<r.length;j++){const q=(r[i][0]-r[j][0])**2+(r[i][1]-r[j][1])**2;if(q>far){far=q;A=i;B=j;}}
+  if(Math.sqrt(far)<DRY_DECK.LENGTH)continue;
+  // centre line: the two sides of the outline from end to end, each resampled by length, averaged (as findRaisedDecks)
+  const chain=(i,j)=>{const c=[];for(let k=i;;k=(k+1)%r.length){c.push(r[k]);if(k===j)break;}return c;},s1=chain(A,B),s2=chain(B,A).reverse(),len=c=>{let l=0;for(let i=1;i<c.length;i++)l+=Math.hypot(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]);return l;};
+  const at=(c,f)=>{let t=f*len(c);for(let i=1;i<c.length;i++){const l=Math.hypot(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]);if(t<=l||i===c.length-1){const u=l?Math.min(1,t/l):0;return [c[i-1][0]+(c[i][0]-c[i-1][0])*u,c[i-1][1]+(c[i][1]-c[i-1][1])*u];}t-=l;}return c[0];};
+  const m=Math.max(2,Math.ceil(Math.max(len(s1),len(s2))/2)),line=[];for(let k=0;k<=m;k++){const a=at(s1,k/m),b=at(s2,k/m);line.push([(a[0]+b[0])/2,(a[1]+b[1])/2]);}
+  const cum=[0];for(let i=1;i<line.length;i++)cum.push(cum[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]));const L=cum.at(-1);if(!(L>=DRY_DECK.LENGTH))continue;
+  const normal=i=>{const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l];};
+  // the ground as the elevation model has it: on the line, and SIDE metres to both sides (what the ridge is cut down to)
+  const g0=[],base=[];let wetN=0;for(let i=0;i<line.length;i++){const [x,z]=line[i],[nx,nz]=normal(i);if(wet(x,z))wetN++;g0.push(ground(x,z));base.push([ground(x+nx*DRY_DECK.SIDE,z+nz*DRY_DECK.SIDE),ground(x-nx*DRY_DECK.SIDE,z-nz*DRY_DECK.SIDE)]);}
+  if(wetN>DRY_DECK.WET*line.length||!g0.every(Number.isFinite)||!base.every(b=>b.every(Number.isFinite)))continue;
+  const hA=g0[0],hB=g0.at(-1),on=t=>hA+(hB-hA)*t/L,high=[];for(let i=0;i<line.length;i++)if(g0[i]-Math.max(...base[i])>=DRY_DECK.RIDGE)high.push(i);
+  if(high.length<DRY_DECK.SHARE*line.length)continue;
+  const off=high.map(i=>Math.abs(g0[i]-on(cum[i]))).sort((a,b)=>a-b);if(off[Math.floor(off.length/2)]>DRY_DECK.FIT)continue; // not a level deck between its ends (an arch, a ramp): left as it was
+  // where it stands over the ground: from the first to the last place the line between its ends is RIDGE over the ground beside it
+  let s0=-1,s1e=-1;for(let i=0;i<line.length;i++)if(on(cum[i])-Math.max(...base[i])>=DRY_DECK.RIDGE){if(s0<0)s0=cum[i];s1e=cum[i];}
+  // along the line: the distance from its start and the signed distance to its left, of the point nearest (x,z)
+  const along=(x,z)=>{let best=Infinity,sb=0,lat=0;for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l2)),px=a[0]+dx*t,pz=a[1]+dz*t,q=(x-px)**2+(z-pz)**2;if(q<best){best=q;sb=cum[i-1]+(cum[i]-cum[i-1])*t;lat=(-(dz)*(x-px)+dx*(z-pz))/Math.sqrt(l2);}}return [sb,lat];};
+  const heightAt=(x,z)=>{const h=on(along(x,z)[0]),g=ground(x,z);return Math.max(h,(Number.isFinite(g)?g:-Infinity)+DRY_DECK.LIE);}; /* on its banks it lies on the ground, over the paving beside it (drawn up to .085 over the ground) */
+  const w=DRY_DECK.WIDTH/2,left=line.map((p,i)=>{const [nx,nz]=normal(i);return [p[0]+nx*w,p[1]+nz*w];}),right=line.map((p,i)=>{const [nx,nz]=normal(i);return [p[0]-nx*w,p[1]-nz*w];}).reverse(),ring=[...left,...right];
+  const bbox=ring.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);
+  out.push({deck:d,dry:true,rings:[ring],bbox,heightAt,top:Math.max(hA,hB),caps:[[line[0][0],line[0][1],hA,0],[line.at(-1)[0],line.at(-1)[1],hB,1]],ramp:1e-3,centre:line,name:d.name||'',kind:d.kind||'',
+   line,cum,base,side:DRY_DECK.SIDE,span:[s0,s1e],level:[hA,hB],along,look:DRY_DECK.look});}
+ return out;
+}
+// City-model parts under a dry deck that reach its underside: [part, ceiling]. A part whose centre is within UNDER
+// metres of the deck's edge, where the deck stands 3 m or more over the ground, is under the bridge, and nothing under a
+// bridge is higher than its underside (ceiling: the underside less 0.3 m). A part that is (`height` over the ground at its
+// centre) has the bridge scanned in with it: under Langeliniebroen a white shed stood 6.6 m tall, a fin of it up through
+// the railing, its south side a wedge. main.js hides such a part and draws its footprints as plain sheds.
+export function partsUnderDecks(decks,parts,ground=()=>0){const out=[];
+ for(const d of decks||[]){if(!d.along||!d.span)continue;const reach=DRY_DECK.WIDTH/2+DRY_DECK.UNDER,depth=d.look?.depth??1;
+  for(const p of parts||[]){const bb=p.bbox;if(!bb||bb[2]<d.bbox[0]-reach||bb[0]>d.bbox[2]+reach||bb[3]<d.bbox[1]-reach||bb[1]>d.bbox[3]+reach)continue;
+   const x=(bb[0]+bb[2])/2,z=(bb[1]+bb[3])/2,[s,lat]=d.along(x,z);if(Math.abs(lat)>reach||s<d.span[0]||s>d.span[1])continue;
+   const g=ground(x,z),top=d.heightAt(x,z)-depth-.3;if(top-g<2.7||g+(p.height||0)<=top)continue;out.push([p,top]);}}
+ return out;}
+export function buildRaisedDecks(list,{ground=()=>0,color='#c9522c',slab='#cfcac0',steel='#8e969b',depth=.5,pier=14,clear=null}={}){ // clear(x,z): a pier may stand there (not on a carriageway)
+ const pos=[],col=[],push=(c,...v)=>{for(const p of v){pos.push(p[0],p[1],p[2]);col.push(...c);}},rail=linear(steel),UP=new THREE.Vector3(0,1,0),top0=linear(color),under0=linear(slab),side0=shade(linear(slab),.85),depth0=depth;
  const solid=(g,c)=>{const p=g.toNonIndexed().attributes.position;for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));col.push(...c);}g.dispose();};
  const beam=(a,b,w,h,c)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),l=A.distanceTo(B);if(l<.01)return;const g=new THREE.BoxGeometry(w,h,l),m=new THREE.Matrix4().lookAt(B,A,Math.abs(B.x-A.x)+Math.abs(B.z-A.z)<1e-3?new THREE.Vector3(1,0,0):UP);m.setPosition(A.add(B).multiplyScalar(.5));g.applyMatrix4(m);solid(g,c);};
  for(const d of list){const h=(x,z)=>d.heightAt(x,z);const r=openRing(d.rings[0]),flat=r.flat(),ids=earcut(flat);
+  const L=d.look||{},top=L.color?linear(L.color):top0,under=L.under?linear(L.under):under0,side=L.side?linear(L.side):side0,depth=L.depth??depth0; // a deck's own look (findDryDecks), else the cycle deck's
   const tri=(a,b,c)=>{const l=[[a,b],[b,c],[c,a]].map(([p,q])=>Math.hypot(p[0]-q[0],p[1]-q[1])),k=l.indexOf(Math.max(...l));
    if(l[k]>2.5){const [p,q,o]=[[a,b,c],[b,c,a],[c,a,b]][k],m=[(p[0]+q[0])/2,(p[1]+q[1])/2];tri(p,m,o);tri(m,q,o);return;}
    push(top,...[a,b,c].map(v=>[v[0],h(v[0],v[1]),v[1]]));push(under,...[a,c,b].map(v=>[v[0],h(v[0],v[1])-depth,v[1]]));};
@@ -408,7 +461,7 @@ export function buildRaisedDecks(list,{ground=()=>0,color='#c9522c',slab='#cfcac
     push(side,[p[0],hp,p[1]],[q[0],hq,q[1]],[q[0],hq-depth,q[1]],[p[0],hp,p[1]],[q[0],hq-depth,q[1]],[p[0],hp-depth,p[1]]); // the slab's edge
     if(hp-ground(...p)<.6||hq-ground(...q)<.6)continue; // its ends, where it comes down to the ground: open
     beam([p[0],hp+1.1,p[1]],[q[0],hq+1.1,q[1]],.06,.06,rail);beam([p[0],hp+.55,p[1]],[q[0],hq+.55,q[1]],.04,.04,rail);beam([p[0],hp,p[1]],[p[0],hp+1.1,p[1]],.05,.05,rail);}}
-  let run=pier/2;for(let i=1;i<d.centre.length;i++){const a=d.centre[i-1],b=d.centre[i];run+=Math.hypot(b[0]-a[0],b[1]-a[1]);if(run<pier)continue;const hh=h(...b)-depth,g=ground(...b);if(hh-g<1.6)continue;run=0;
-   const p=new THREE.BoxGeometry(.6,hh-g+.3,.6);p.translate(b[0],(hh+g-.3)/2,b[1]);solid(p,side);}}
+  const P=L.pier,every=P?.every??pier;let run=every/2;for(let i=1;i<d.centre.length;i++){const a=d.centre[i-1],b=d.centre[i];run+=Math.hypot(b[0]-a[0],b[1]-a[1]);if(run<every)continue;const hh=h(...b)-depth,g=ground(...b);if(hh-g<1.6||clear&&!clear(b[0],b[1]))continue;run=0;
+   const p=new THREE.BoxGeometry(P?.w??.6,hh-g+.3,P?.t??.6);if(P)p.rotateY(Math.atan2(-(b[1]-a[1]),b[0]-a[0])+Math.PI/2); /* a broad pier stands across the deck */p.translate(b[0],(hh+g-.3)/2,b[1]);solid(p,P?.color?linear(P.color):side);}}
  if(!pos.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g;
 }
