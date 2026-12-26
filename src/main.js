@@ -83,7 +83,7 @@ import {createParkedCars} from './copenhagen/parked-cars.js';
 import {createRails,onTracks,YARD_REACH} from './copenhagen/rails.js';
 import {createBoats} from './copenhagen/boats.js';
 import {createHarbourBath} from './copenhagen/harbour-bath.js';
-import {createLandmarks,HIDE_1760,cutParts1760,cutFootprints1760,cutRoadWalls1760} from './copenhagen/landmarks.js';
+import {createLandmarks,HIDE_1760,cutParts1760,cutFootprints1760,cutRoadWalls1760,STATION_STARTS} from './copenhagen/landmarks.js';
 import {HIDE_TODAY,operaFootprint} from './copenhagen/opera.js';
 import {isRampart,raiseRamparts,drapeRampart,RAMPART_DRAPE} from './ramparts.js';
 import {CityCyclists} from './copenhagen/city-cyclists.js';
@@ -1657,6 +1657,7 @@ async function boot(){
    // The catalog lists every destination; only the requested region blocks startup.
    if(helsinki)data.landmarks.push({...HARBOUR_START});
    for(const e of extensions)data.landmarks.push(...(e.starts||[]));
+   if(city.id==='copenhagen')data.landmarks.push(...STATION_STARTS.map(l=>({...l}))); // Nørreport and the Central Station: on the map and in the list of starts (copenhagen/landmarks.js)
    areaLabel=areaCaption(helsinki?[...HELSINKI_AREAS,...extensions.flatMap(e=>e.starts||[])]:data.landmarks,city.name);
    if(city.era===1760)renameStarts(data.landmarks,{'Little Mermaid':'Langelinie','Højbro Plads':'Højbro','Bispetorvet':'Bispegården','Frue Plads':'Vor Frue Kirkegård'}); // names of 1760 (?start= keys unchanged): the statue is from 1913, Højbro Plads from after the 1795 fire, Bispetorvet and Frue Plads from after 1807 (the bishop's house and Vor Frue's churchyard then)
    let eraArrival=null;try{eraArrival=JSON.parse(sessionStorage.getItem('era-jump')||'null');sessionStorage.removeItem('era-jump');}catch{} // Y in Copenhagen: same spot, other century (a spot without finite x and z, e.g. a NaN position stored as null, starts at the usual place: it threw in the HUD's location readout and the boot failed)

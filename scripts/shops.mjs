@@ -17,6 +17,7 @@ import fs from 'node:fs';import zlib from 'node:zlib';import {fileURLToPath} fro
 // awning over each bay, tables outside), market (a supermarket: shelves seen inside, baskets by the door). door: where
 // along the front the door is (0 to 1).
 export const SHOPS=[
+ {place:'Nørreport',name:'ALLE DAGE',kind:'market',band:'#3a9a48',ink:'#ffffff',real:'a discount supermarket with a green front in the same house, south-west of the bubble tea shop (Daniel on the square, 26 Dec 2026: "theres a supermarket there in reality, please add. Green like 365 discount")',house:'osm-relation-11231696',from:[-269.4,-316.1],to:[-260.3,-326.8],door:.5,seen:'Daniel\'s word and screenshot, 26 Dec 2026; its place along the front is the blank wall he pointed at, not read off a street view'},
  {place:'Nørreport',name:'BOBLE TE',kind:'tea',real:'a bubble tea shop beside the gate of no. 80',house:'osm-relation-11231696',from:[-259.9,-327.3],to:[-257.3,-330.4],door:.72,seen:'street view, Sep 2024'},
  {place:'Nørreport',name:'HVERDAG',kind:'grocer',real:'a discount grocer, fruit stands outside under an awning',house:'osm-relation-11231696',from:[-257.3,-330.4],to:[-249.7,-339.4],door:.28,seen:'street view, Sep 2024'},
  {place:'Nørreport',name:'BØFHUSET',kind:'burger',real:'a burger chain in the next house, its sign on a bracket',house:'osm-relation-11231696',from:[-248.8,-340.4],to:[-241.8,-348.8],door:.5,seen:'street view, Sep 2024 (the sign); the map\'s label'},

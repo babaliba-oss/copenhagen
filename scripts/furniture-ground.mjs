@@ -16,6 +16,9 @@ import {gunzipSync} from 'zlib';
 import {expandCity} from '../src/city-pack.js';
 import {SpatialIndex,inWaterPolygons,trunksNear} from '../src/geo.js';
 import {placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore} from '../src/mapped-furniture.js';
+import {kind} from './ground-paint.mjs';
+import {classAt} from './kerb-level.mjs';
+import {BIN,binSpot} from './bin-spot.mjs';
 
 const id=process.argv[2]||'copenhagen',dir=`public/cities/${id}`;
 const layer=JSON.parse(readFileSync(`${dir}/furniture.json`,'utf8')),index=JSON.parse(readFileSync(`${dir}/surface-index.json`,'utf8'));
@@ -40,16 +43,26 @@ const asphalt=(x,z)=>{let top=-1,dark=false;for(const t of grid.get(cell(x,z))||
 const NEVER=new Set(['traffic-light','crossing-light','sign','pole','lamp','mast-lamp','park-lamp','junction-box','bench','bin','hydrant','parking-meter','drinking-post','toilet','shelter','bike-rack']),RING=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[.7,-.7],[-.7,.7],[-.7,-.7]];
 let inRoad=0;const roadKinds={};
 for(const it of layer.items){delete it.rd;if(!NEVER.has(it.k)||it.src==='kk-roadworks')continue;if(RING.every(([a,b])=>asphalt(it.x+a,it.z+b))||it.k==='bike-rack'&&it.src==='mapillary'&&asphalt(it.x,it.z)){it.rd=1;inRoad++;roadKinds[it.k]=(roadKinds[it.k]||0)+1;}}
+// Fourth: `st:[x,z]`, where a litter bin stands instead of its mapped spot. Bins come from street photographs, a metre or
+// two off: 90 stood on driven ground (a cycle track, base asphalt no carriageway polygon covers, setts) and 338 on its
+// edge, in the kerb stones with the line of the paving running through them (Daniel at Nørreport, 26 Dec 2026: "bin in the
+// middle of the bike path", "bins are going into the texture and the line is going through them"). Such a bin is set on
+// the nearest paving or island that has BIN.clear metres to any driven ground all round (0.8: the bin's own 0.3 m, the
+// kerb stones' half width, and the half metre a bin stands in from the kerb), within BIN.reach; one on driven
+// ground with no such spot is left out (rd). The game takes `st` for the bin's place before anything else (main-furniture.js). The rule is scripts/bin-spot.mjs.
+let binsMoved=0,binsGone=0;{const at=(x,z)=>{let top=-1,r=0;for(const t of grid.get(cell(x,z))||[]){const y=t[6];if(y>top&&y<=.09&&inside(t,x,z)){top=y;r=t[7];}}return top<0?null:[kind(top,r),top,r];},cls=(x,z)=>classAt(at,x,z); // the top layer as scripts/ground-paint.mjs reads it
+ for(const it of layer.items){delete it.st;if(it.k!=='bin'||it.rd)continue;const r=binSpot(it.x,it.z,cls);if(r.to){it.st=r.to;binsMoved++;}else if(r.gone){it.rd=1;binsGone++;}}}
 let bare=0;const kinds={};
-for(const it of layer.items){delete it.bare;delete it.mb;if(it.k==='wire-lamp')continue; /* hung over the carriageway */if(covered(it.x,it.z))continue;it.bare=1;bare++;kinds[it.k]=(kinds[it.k]||0)+1;}
+for(const it of layer.items){delete it.bare;delete it.mb;if(it.k==='wire-lamp')continue; /* hung over the carriageway */if(covered(...(it.st||[it.x,it.z])))continue;it.bare=1;bare++;kinds[it.k]=(kinds[it.k]||0)+1;}
 // Where the game moves items (main.js: lane items dropped, benches set along the kerb, items out on the water dropped, the quay edge brought ashore).
 let moved=0,movedBare=0;{let c=readFileSync(`${dir}/city.pack`);if(c[0]===31&&c[1]===139)c=gunzipSync(c);const data=expandCity(JSON.parse(c.toString()));
  const lanes=new SpatialIndex(data.roads.filter(r=>/^Ajorata/.test(r.kind))),islands=new SpatialIndex(data.roads.filter(r=>/Koroke/.test(r.kind)||r.kind==='traffic_island'&&/^kk-helle-/.test(r.id||''))),walk=new SpatialIndex(data.pavement||[]),houses=new SpatialIndex(data.buildings||[]),wet=(x,z)=>inWaterPolygons(data.water||[],x,z);
- let items=layer.items.map(it=>({...it,src:it}));items=items.filter(it=>it.k==='wire-lamp'||!(lanes.at(it.x,it.z)&&!islands.at(it.x,it.z))&&!it.rd);
+ let items=layer.items.map(it=>({...it,...(it.st?{x:it.st[0],z:it.st[1]}:{}),src:it}));items=items.filter(it=>it.k==='wire-lamp'||!(lanes.at(it.x,it.z)&&!islands.at(it.x,it.z))&&!it.rd);
  {const wheels=new SpatialIndex(data.roads.filter(r=>!/Koroke/.test(r.kind))),trunk=trunksNear(data.trees);items=placeBenches(items,{houses,wheels,walk,trunk}).items;items=placeBoxes(items,{houses,wheels,trunk}).items;items=dropDoubledRacks(items).items;items=outOfTrunks(items,{trunk,houses,wheels}).items;}
  items=items.filter(it=>!([[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]].every(([a,b])=>wet(it.x+a,it.z+b))&&!lanes.at(it.x,it.z)&&!walk.at(it.x,it.z)));
  items=bringAshore(items,{wet,blocked:(x,z)=>!!houses.at(x,z)||lanes.at(x,z)&&!islands.at(x,z)}).items;
- for(const it of items){if(it.k==='wire-lamp'||it.x===it.src.x&&it.z===it.src.z)continue;moved++;if(!covered(it.x,it.z)){it.src.mb=1;movedBare++;}}}
+ for(const it of items){const [sx,sz]=it.src.st||[it.src.x,it.src.z];if(it.k==='wire-lamp'||it.x===sx&&it.z===sz)continue;moved++;if(!covered(it.x,it.z)){it.src.mb=1;movedBare++;}}}
 writeFileSync(`${dir}/furniture.json`,JSON.stringify(layer));
 console.log(`${id}: ${inRoad} items a metre and more inside the drawn carriageway`,roadKinds);
+console.log(`${id}: ${binsMoved} bins set off driven ground and its edge, ${binsGone} left out (no paving within ${BIN.reach} m)`);
 console.log(`${id}: ${bare} of ${layer.items.length} items off the drawn street surfaces (${wanted.length} surface tiles); ${movedBare} of the ${moved} the game moves end up off them`,kinds);

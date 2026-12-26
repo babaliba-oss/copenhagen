@@ -95,6 +95,23 @@ test('a lamp wire ends on a wall that is there and as high as the wire, not over
  const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/\.\.\.wireEnds\(new SpatialIndex\(data\.buildings\|\|\[\]\),mapped\.poleAllowed\)/,'the game asks the rule, not "any footprint"');
 });
 
+test('a wire lamp mapped with a pole at both ends is turned to hang between the houses of its street; on a square it keeps its poles',async()=>{
+ const {wireLines,wireAim,AIM}=await import('../src/mapped-furniture.js');
+ // a walking street 16 m wide along x; the lamp's mapped line runs down the street (yaw 90 degrees: along x), a pole 7 m to each side
+ const street=(x,z)=>Math.abs(z)>=8,lamp={x:0,z:0,yaw:Math.PI/2,a:7,b:7,pa:true,pb:true};
+ const aim=wireAim(lamp,street);assert.ok(aim,'houses on both sides');assert.ok(Math.abs(Math.cos(aim.yaw))>.99,'turned square to the street');assert.equal(aim.a,8);assert.equal(aim.b,8);
+ let out=[],poles=[];assert.equal(wireLines(lamp,out,poles,{wallAt:street}),2);assert.equal(poles.length,0,'no pole stands in the street');assert.equal(out.length,48);
+ for(let i=0;i<out.length;i+=3)assert.ok(Math.abs(out[i])<1e-6&&Math.abs(out[i+2])<=8+1e-6,'both wires run across the street to its walls');
+ assert.deepEqual(lamp,{x:0,z:0,yaw:Math.PI/2,a:7,b:7,pa:true,pb:true},'the mapped record is left as it was');
+ // the nearer pair of walls wins; a lamp off the middle hangs on wires of two lengths
+ const off=wireAim({x:0,z:3,yaw:Math.PI/2,pa:true,pb:true},street);assert.equal(off.a+off.b,16);assert.ok(Math.abs(off.a-off.b)===6);
+ // a square: no wall within reach on one side, or the walls further apart than a wire spans: the poles stay
+ assert.equal(wireAim(lamp,(x,z)=>z<=-8),null);assert.equal(wireAim(lamp,(x,z)=>Math.abs(z)>=AIM.span/2+1&&Math.abs(x)>=AIM.span/2+1),null);
+ out=[];poles=[];assert.equal(wireLines(lamp,out,poles,{wallAt:()=>false}),2);assert.equal(poles.length,2,'two poles on open ground, as before');
+ // a lamp mapped with a wall at one end is not turned
+ out=[];poles=[];assert.equal(wireLines({x:0,z:0,yaw:Math.PI/2,a:8,b:7,pb:true},out,poles,{wallAt:(x,z)=>x>=8||Math.abs(z)>=8}),2);assert.equal(poles.length,1);
+});
+
 test('a wire lamp hangs from two wires or not at all, and wires share the poles they end at',async()=>{
  const {wireLines}=await import('../src/mapped-furniture.js');
  const wall=(x,z)=>Math.abs(x)>=8; // facades 8 m either side of the lamp

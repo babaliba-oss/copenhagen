@@ -212,7 +212,17 @@ export const wireWall=index=>(x,z)=>{const b=index.at(x,z);return !!b&&!b.gone&&
 // ...and where it ends on no wall, its pole stands on open ground: not in a kiosk or through a station's roof (the
 // search in wireLines brings it back toward the lamp).
 export const wireEnds=(index,poleAllowed=()=>true)=>({wallAt:wireWall(index),poleAllowed:(x,z)=>poleAllowed(x,z)&&![[0,0],[.4,0],[-.4,0],[0,.4],[0,-.4]].some(([i,j])=>index.at(x+i,z+j))}); // 0.4 m clear of any footprint
+// A lamp with no wall mapped at either end got two poles, 7 m to each side along a line taken from the nearest street's
+// direction. In a walking street that direction is the next street's, the line ran down the middle of the street and its
+// two poles stood in everybody's way (seven lamps in a row down Frederiksborggade from Nørreport: "you dont have those 2
+// poles in reality", Daniel, 26 Dec 2026). 2,375 of the 10,192 wire lamps are mapped so. Such a lamp is turned to where
+// houses do stand on both sides, the shortest way across (AIM.turns directions, walls from AIM.from to AIM.reach metres,
+// the whole wire no longer than AIM.span), and hangs between them; with no such pair of walls (a square) it keeps its poles.
+export const AIM={turns:12,from:2,reach:24,span:40,step:.5};
+export function wireAim(it,wallAt,A=AIM){let best=null;for(let k=0;k<A.turns;k++){const yaw=(it.yaw||0)+k*Math.PI/A.turns,s=Math.sin(yaw),c=Math.cos(yaw),hit=dir=>{for(let d=A.from;d<=A.reach+1e-9;d+=A.step)if(wallAt(it.x+s*dir*d,it.z+c*dir*d))return d;return 0;},a=hit(1),b=a&&hit(-1);
+  if(a&&b&&a+b<=A.span&&(!best||a+b<best.a+best.b-1e-9))best={yaw,a,b};}return best;}
 export function wireLines(it,out,poles,{poleAllowed=()=>true,wallAt=null,crowded=()=>false}={}){
+ if(it.pa&&it.pb&&wallAt){const aim=wireAim(it,wallAt);if(aim)it={...it,yaw:aim.yaw,a:aim.a,b:aim.b,pa:false,pb:false};}
  const yaw=it.yaw||0,gy=groundAt(it.x,it.z),c=Math.cos(yaw),s=Math.sin(yaw),g=poles.grid??=new Map(),ends=[];
  const standing=(ex,ez)=>{const gx=Math.floor(ex/3),gz=Math.floor(ez/3);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const p=(g.get((gx+i)+','+(gz+j))||[]).find(p=>hypot(p[0]-ex,p[1]-ez)<3);if(p)return p;}return null;};
  for(let [len,dir,pole] of [[it.a||7,1,it.pa],[it.b||7,-1,it.pb]]){

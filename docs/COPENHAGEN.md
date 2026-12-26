@@ -2000,10 +2000,24 @@ stone lies where carriageway (asphalt or setts) or cycle track meets something e
   (furniture.json, `standingThings`): an island whose ground is not drawn. The keep-right sign at (-1179,-294) keeps
   its kerbed ring; the one at (-1216,-292) has stood alone in the asphalt all along, which is the look to avoid.
   Twelve places were looked at in the dev build before and after (gtc r50, kerb-tabs-before/after);
+- a row between asphalt and stone that cars drive on (`LEVEL.setts`, `settLanes`; 26 Dec 2026). The tiles hold setts,
+  flags, concrete pavers and lighter carriageway as one class, stone, and 9.3 km of kerb lay between it and asphalt.
+  Where a car lane runs on the stone within 8 m behind the row, the two are one carriageway in two surfaces and
+  nothing stands between them. Nearly all of that asphalt (5.9 of 6.1 km measured) is the ground's base layer, 2 mm
+  under a carriageway polygon's asphalt: a gap between the mapped surfaces. In a stone carriageway the gap is where
+  cars park. GeoDanmark's aerial photograph (14 places, by the orthophoto workflow) shows marked bays and parked cars
+  in every one that can be made out: Meldahlsgade's strip down the middle is echelon parking, the boxes at Nordre
+  Toldbod and on Kigkurren are parking rows on a sett square, Dronningens Tværgade's band is a car park, Amerika
+  Plads and Bodenhoffs Plads have their cars along the houses. A bay is level with its lane, so the kerb on the
+  lane's side goes and the one at the bay's back, against the pavement, stays. A raised island is mapped as one
+  (class I) and keeps its kerb. A stone band with no lane on it is a pavement's edging and keeps its kerb to the
+  asphalt (0.7 km). 7.3 km is not laid for this. An island test (rays from the asphalt: carriageway on every side =
+  island, kerbed) was tried and taken out again: it kept Meldahlsgade's kerbs, which the photograph shows are not
+  there. Left: a parking row's sides that face stone with no lane within 8 m keep their kerb (rows out on a square);
 - what is left of a row in pieces under 2 m.
 A row in paving with carriageway or track 0.9 to 1.5 m out on one side only is that pavement's own kerb, drawn a
 little inside it, and stays, unless another row lies on the edge beside it (two rows a metre apart on one pavement).
-12.39 km of 1,086 km is not laid; 5,129 rows are cut. Sheets of random stretches of each kind were looked at before it
+19.87 km of 1,086 km is not laid; 5,366 rows are cut. Sheets of random stretches of each kind were looked at before it
 went live, and the spots in Daniel's pictures in the game.
 
 `kerb-level.json` has, for each row not laid whole, its number in the pack and the stretches laid in centimetres along
@@ -2116,6 +2130,29 @@ body in it and the feet sticking out (the check pictures of 25 Dec, seen once pe
 on the ground and lying, the body is turned to the nearest heading at which its whole length lies outside the houses
 (`lieAxis`: where the transform of impact-pose.js puts the head), and where no turn is enough the pelvis slides off
 the wall. It comes to rest only once it lies clear (or after 6 s). Test: tests/impacts.test.mjs.
+
+### A wire lamp hangs between houses (src/mapped-furniture.js `wireAim`)
+
+The city's register gives a wire lamp as a point. scripts/kk-street.py strung its wire square to the nearest street
+and looked for a wall each way; where none was found the lamp got a pole 7 m to that side. 2,375 of the 10,192 lamps
+have a pole at both ends. In a walking street the nearest street is the next one over, the wire lay along the
+street's own middle and the two poles stood in it: seven lamps in a row down Frederiksborggade from Nørreport
+("you dont have those 2 poles in reality", Daniel, 26 Dec 2026). `wireAim` turns such a lamp to where houses stand on
+both sides, the shortest way across: 12 directions, a wall (`wireWall`: a drawn house as high as the wire) from 2 to
+24 m each way, the whole wire 40 m at most. It then hangs between the two walls with no pole. With no such pair (a
+square) it keeps its poles, one pole-hung lamp per 24 m as before. Lamps mapped with a wall at one end are not turned.
+
+### Litter bins stand on paving (scripts/bin-spot.mjs, scripts/furniture-ground.mjs `st`)
+
+Bins come from street photographs, a metre or two off. 90 of 3,454 stood on driven ground (a cycle track, setts, base
+asphalt that no carriageway polygon covers, so the lane test let them through) and 338 within 0.4 m of it, in the
+kerb stones, the paving's lines running through them ("bin in the middle of the bike path", "bins are going into the
+texture and the line is going through them", Daniel at Nørreport, 26 Dec 2026). `binSpot` reads the ground tiles'
+classes: a bin with driven ground within 0.7 m is set on the nearest paving or island that has 0.8 m to driven ground
+all round (the bin's 0.3 m, half a kerb stone, half a metre in from the kerb), at most 2.5 m away. 762 bins are
+moved, half a metre at the median; 40 on driven ground with no such spot are left out (`rd`). The spot is written to
+furniture.json as `st:[x,z]` and the game takes it before any other furniture rule (main-furniture.js). Run
+furniture-ground.mjs again after the ground tiles change (it needs `--max-old-space-size=5200`).
 
 ### Lamp wire masts are solid (src/mapped-furniture.js)
 
@@ -2248,6 +2285,15 @@ brings the car: to the nearest clear lane spot within 45 m of the player, parked
 and a car that already stands nearer than that spot stays. Taking a stopped car, bicycle or scooter from traffic was
 there already (F beside it). On foot the speedometer card is hidden; a bicycle and a scooter keep it.
 Tests: tests/recover-car.test.mjs, tests/speedometer.test.mjs.
+
+### Nørreport and the Central Station on the map (src/copenhagen/landmarks.js `STATION_STARTS`)
+
+The places named on the minimap and offered as starts are the pack's 14 landmarks. The two stations everybody steers
+by were not among them ("I want Norreport, Central Station marked on the map too", Daniel, 26 Dec 2026). They are
+added in the game for today's map (`city.id==='copenhagen'`; the 1760 map has its own Nørreport, the gate): a spot
+in a car lane of Nørre Voldgade beside the station's bicycle beds, and one on Banegårdspladsen before the station's
+front, each heading along its lane. `?start=norreport` and `?start=central-station` work like the others; the
+Danish name of the second is Hovedbanegården.
 
 ### Taking a car parked at the kerb (src/copenhagen/parked-cars.js `sources`)
 

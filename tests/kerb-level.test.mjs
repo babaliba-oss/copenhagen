@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import zlib from 'node:zlib';
-import {LEVEL,classAt,kerbWorthy,sampleRow,cutRow,levelRow,levelRows,tabsOf,standingThings} from '../scripts/kerb-level.mjs';
+import {LEVEL,classAt,kerbWorthy,sampleRow,cutRow,levelRow,levelRows,tabsOf,standingThings,settLanes} from '../scripts/kerb-level.mjs';
 import {groundReader} from '../scripts/ground-paint.mjs';
 import {unpackRow,packRow,applyKerbLevel,applyKerbJoins,laidKerbs,dropKerbPoints,applyStreetSurvey} from '../src/kerb-join.js';
 import {expandCity} from '../src/city-pack.js';
@@ -88,6 +88,21 @@ test('a tab of driven ground out in the asphalt is not kerbed: the row runs stra
  const plain=ground(x=>x>=0?'S':'R');assert.equal(tabsOf([[0,0],[0,30]],plain).length,0);assert.equal(levelRow([[0,0],[0,30]],plain).spans,null,'a straight row is as before');
 });
 
+test('asphalt against stone that cars drive on is one carriageway: no kerb between them; a stone band with no lane on it keeps its kerb',()=>{
+ // asphalt west of x = 0 (parking bays, say), stone east of it out to x = 7, paving beyond; the row runs along x = 0
+ const row=[[0,0],[0,40]],at=ground(x=>x<0?'R':x<7?'S':'P'),lane=x=>{const o=[];for(let z=.5;z<40;z+=1)o.push([x,z]);return o;};
+ assert.equal(levelRow(row,at).spans,null,'nobody asked about lanes: as before');assert.equal(levelRow(row,at,LEVEL,null,settLanes([],at)).spans,null,'no lane on the stone: a pavement band, kerbed');
+ const driven=levelRow(row,at,LEVEL,null,settLanes(lane(3.5),at));assert.equal(driven.pieces.length,0,'a lane down the stone: not laid');assert.ok(driven.dropped.some(d=>d.pair==='R|S driven'&&d.m>39));
+ assert.equal(levelRow(row,at,LEVEL,null,settLanes(lane(-2),at)).spans,null,'the lane is on the asphalt: the stone is no carriageway');
+ assert.equal(levelRow(row,at,LEVEL,null,settLanes(lane(9),at)).spans,null,'the lane is on the paving beyond the band');
+ // a narrow stone band and the lane 12 m off on other stone: out of reach
+ const far=ground(x=>x<0?'R':'S');assert.equal(levelRow(row,far,LEVEL,null,settLanes(lane(12),far)).spans,null);assert.equal(levelRow(row,far,LEVEL,null,settLanes(lane(7),far)).pieces.length,0,'7 m off, within reach');
+ // the lane runs on the stone for the first half of the row only: that half is not laid
+ const half=levelRow(row,at,LEVEL,null,settLanes(lane(3.5).filter(p=>p[1]<20),at));assert.equal(half.pieces.length,1);assert.ok(half.pieces[0][0][1]>18&&half.pieces[0][0][1]<22.5&&half.pieces[0][1][1]===40,JSON.stringify(half.pieces));
+ // the stone's own kerb to its pavement is another matter and stays
+ assert.equal(levelRow([[7,0],[7,40]],at,LEVEL,null,settLanes(lane(3.5),at)).spans,null);
+});
+
 test('the game cuts the rows by the file: the stretches laid, in centimetres along the row',()=>{
  const rows=[[[0,0],[0,10],[10,10]],[[50,0],[60,0]],[[100,0],[100,5]]].map(packRow);
  const out=applyKerbLevel(rows,{rows:[[0,200,1000,1500,2000],[2]]}).map(unpackRow);
@@ -100,13 +115,16 @@ test('the game cuts the rows by the file: the stretches laid, in centimetres alo
  assert.deepEqual(all,[[[20,0],[20,5]],[[60,0],[60,3]]]);assert.equal(laidKerbs(null,{}),null);assert.deepEqual(laidKerbs(packed).map(unpackRow),packed.map(unpackRow));
 });
 
-test('Copenhagen: the file is what the script makes; no kerb across a track\'s end at Nørreport, the tracks\' sides still kerbed',()=>{
+test('Copenhagen: the file is what the script makes; no kerb across a track\'s end at Nørreport, the tracks\' sides still kerbed',async()=>{
  const root='public/cities/copenhagen',gz=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return b;};
  const cache=new Map(),load=k=>{if(!cache.has(k)){const f=`${root}/surfaces/${k}.bin.pack`;let a=null;if(fs.existsSync(f)){const b=gz(f);a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));}cache.set(k,a);}return cache.get(k);},at=groundReader(load).at;
  const packed=expandCity(JSON.parse(gz(`${root}/city.pack`))).kerbs,file=JSON.parse(fs.readFileSync(`${root}/kerb-level.json`,'utf8')),joins=JSON.parse(fs.readFileSync(`${root}/kerb-joins.json`,'utf8'));
- const things=standingThings(JSON.parse(fs.readFileSync(`${root}/furniture.json`,'utf8')).items),rows=applyKerbJoins(packed,joins).slice(0,packed.length).map(unpackRow),r=levelRows(rows,at,LEVEL,things);
+ const {expandMobility}=await import('../src/mobility-pack.js'),{prepareGraph,routePoint}=await import('../src/mobility.js'),lanePoints=[];
+ for(const e of prepareGraph(expandMobility(JSON.parse(fs.readFileSync(`${root}/mobility.json`,'utf8'))).roads).edges){if(e.crossing)continue;for(const off of new Set([e.lane,...(e.laneOffsets||[])]))for(let d=.5;d<e.length;d+=1){const p=routePoint(e,d,off);lanePoints.push([p.x,p.z]);}}
+ const settLane=settLanes(lanePoints,at),things=standingThings(JSON.parse(fs.readFileSync(`${root}/furniture.json`,'utf8')).items),rows=applyKerbJoins(packed,joins).slice(0,packed.length).map(unpackRow),r=levelRows(rows,at,LEVEL,things,settLane);
  assert.deepEqual(file.rows,r.file.rows,'kerb-level.json is what scripts/kerb-level.mjs --write makes of the ground as it is (run it after the ground steps)');assert.deepEqual(file.chords,r.file.chords);
- const s=r.stats;assert.ok(s.km>1000&&s.goneKm>8&&s.goneKm<16,`${s.goneKm.toFixed(1)} km of ${s.km.toFixed(0)} not laid`);assert.ok(s.by['R|T']>3000,'most of it across the ends of cycle tracks');assert.ok((s.by['R|R']||0)<600);
+ const s=r.stats;assert.ok(s.km>1000&&s.goneKm>16&&s.goneKm<24,`${s.goneKm.toFixed(1)} km of ${s.km.toFixed(0)} not laid`);assert.ok(s.by['R|T']>3000,'across the ends of cycle tracks');assert.ok((s.by['R|R']||0)<600);
+ assert.ok(s.by['R|S driven']>6000&&s.by['R|S driven']<9000,`${s.by['R|S driven'].toFixed(0)} m between asphalt and stone that cars drive on: parking bays in sett streets`);
  for(const e of file.rows){assert.ok(Number.isInteger(e[0])&&e[0]<packed.length&&e.length%2===1);for(let k=1;k+1<e.length;k+=2)assert.ok(e[k+1]-e[k]>=LEVEL.keep*100-1,'no piece under two metres');}
  const stations=JSON.parse(fs.readFileSync(`${root}/stations.json`,'utf8')),survey=JSON.parse(fs.readFileSync(`${root}/street-survey.json`,'utf8'));
  const now=laidKerbs(packed,{joins,level:file,noKerb:stations.noKerb,survey}).map(unpackRow),before=laidKerbs(packed,{joins,noKerb:stations.noKerb,survey}).map(unpackRow);
@@ -114,16 +132,20 @@ test('Copenhagen: the file is what the script makes; no kerb across a track\'s e
  // the ends Daniel walked past on 25 Dec: the track's end on Nørre Voldgade's north-west side (his fourth picture), the kerbed square on the south-east track, the stub at the covered walk
  for(const [x,z] of [[-284.4,-383.9],[-265.6,-384.5],[-289.9,-403.3],[-279.8,-418.8]]){assert.ok(near(before,x,z,.5),`there was kerb at ${x},${z}`);assert.ok(!near(now,x,z,.45),`none across the track at ${x},${z}`);
   assert.ok(near(now,x,z,3.2),`the track's side kerbs still run up to its end at ${x},${z}`);} // the kerb to the carriageway and the kerb to the pavement
+ // parking bays in stone carriageways are level with their lane (GeoDanmark's aerial photograph, 26 Dec 2026): Meldahlsgade's echelon parking down the middle,
+ // a parking row at Nordre Toldbod, a box on Bodenhoffs Plads, the parking on Kigkurren; a pavement's sett band beside an asphalt street keeps its kerb
+ for(const [x,z,what] of [[-903.9,603,'Meldahlsgade'],[1435.2,-963.5,'Nordre Toldbod'],[1428,376.9,'Bodenhoffs Plads'],[39.2,1946,'Kigkurren']]){assert.ok(near(before,x,z,.5),`there was kerb at ${what}`);assert.ok(!near(now,x,z,.45),`none between the lane and the bay at ${what}`);}
+ for(const [x,z] of [[540.9,-569.8],[21.9,-2105.8],[1236.3,1606.6]])assert.ok(near(now,x,z,.6),`the sett band at ${x},${z} is pavement: its kerb to the asphalt stays`);
  // tabs: kerbed boxes a metre or two across out in the asphalt are not laid (the survey robot met the one at (286.5,1101.2) on 26 Dec: setts in it, asphalt round it)
  assert.ok(r.tabs.length>40&&r.tabs.length<90,`${r.tabs.length} tabs`);assert.ok(file.chords.length>8&&file.chords.length<=r.tabs.length&&file.chords.every(c=>c.length===4&&c.every(Number.isInteger)&&Math.hypot(c[2]-c[0],c[3]-c[1])<=LEVEL.tab.chord*100+2));assert.ok(r.tabs.every(t=>t.chord<=LEVEL.tab.chord+1e-9&&t.deep<=LEVEL.tab.deep+1e-9&&'RST'.includes(t.ground[0])&&'RST'.includes(t.ground[1])));
  assert.ok(s.by.tab>150&&s.by.tab<600,`${s.by.tab.toFixed(0)} m of kerb round tabs not laid`);
  for(const c of file.chords)assert.ok(near(now,c[0]/100,c[1]/100,.02)&&near(now,(c[0]+c[2])/200,(c[1]+c[3])/200,.02),'a chord is laid');
  const tab=r.tabs.find(t=>Math.hypot(t.at[0]-286.5,t.at[1]-1101.2)<1.5);assert.ok(tab,'the tab on Islands Brygge');assert.equal(tab.ground,'SRS');
- const tip=[tab.at[0]+tab.out[0]*tab.deep/2,tab.at[1]+tab.out[1]*tab.deep/2];assert.ok(near(before,tip[0],tip[1],.4),'there was kerb round its tip');assert.ok(!near(now,tip[0],tip[1],.9),'none now');assert.ok(near(now,tab.at[0],tab.at[1],4.5),'the row goes on beside it');
+ const tip=[tab.at[0]+tab.out[0]*tab.deep/2,tab.at[1]+tab.out[1]*tab.deep/2];assert.ok(near(before,tip[0],tip[1],.4),'there was kerb round its tip');assert.ok(!near(now,tip[0],tip[1],.9),'none now');assert.ok(near(before,tab.at[0],tab.at[1],1)&&!near(now,tab.at[0],tab.at[1],2),'the row it stood out of lay between asphalt and setts that cars drive on: not laid either, since 26 Dec');
  const m=l=>l.reduce((q,row)=>{for(let i=0;i+1<row.length;i++)q+=Math.hypot(row[i+1][0]-row[i][0],row[i+1][1]-row[i][1]);return q;},0);
- assert.ok(m(before)-m(now)>8000&&m(before)-m(now)<16000);
+ assert.ok(m(before)-m(now)>16000&&m(before)-m(now)<24000);
  // run on the rows as laid, next to nothing more goes (a piece's new end may shed a sample)
- const again=levelRows(applyKerbLevel(packed,file).map(unpackRow),at,LEVEL,things).stats;assert.ok(again.goneKm<.4,`${(again.goneKm*1000).toFixed(0)} m more on a second run`);
+ const again=levelRows(applyKerbLevel(packed,file).map(unpackRow),at,LEVEL,things,settLane).stats;assert.ok(again.goneKm<.4,`${(again.goneKm*1000).toFixed(0)} m more on a second run`);
 });
 
 test('the game fetches and lays it; the kerb pads read the rows before the cut',()=>{

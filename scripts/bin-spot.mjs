@@ -1,0 +1,11 @@
+// Where a litter bin stands (scripts/furniture-ground.mjs writes it into furniture.json as `st`).
+// cls(x,z) -> the ground's class there, as scripts/kerb-level.mjs classAt gives it: R asphalt, S setts, T cycle track
+// (driven ground), P paving, I island, G grass, null none.
+// -> {stay} the mapped spot is clear of driven ground, or nothing better is near; {to:[x,z]} the nearest paving or island
+//    with BIN.clear metres to driven ground all round; {gone} on driven ground with no such spot within BIN.reach.
+export const BIN={clear:.8,reach:2.5,step:.25};
+export function binSpot(x,z,cls,B=BIN){const driven=c=>c==='R'||c==='S'||c==='T',clearOf=(px,pz,r)=>{for(let a=0;a<12;a++)if(driven(cls(px+Math.cos(a*Math.PI/6)*r,pz+Math.sin(a*Math.PI/6)*r)))return false;return true;};
+ const here=cls(x,z);if(!driven(here)&&clearOf(x,z,B.clear-.1)&&clearOf(x,z,(B.clear-.1)/2))return {stay:true};
+ const stands=(px,pz)=>{const c=cls(px,pz);return (c==='P'||c==='I')&&clearOf(px,pz,B.clear)&&clearOf(px,pz,B.clear/2);};
+ for(let r=B.step;r<=B.reach+1e-9;r+=B.step)for(let a=0;a<16;a++){const px=x+Math.cos(a*Math.PI/8)*r,pz=z+Math.sin(a*Math.PI/8)*r;if(stands(px,pz))return {to:[+px.toFixed(2),+pz.toFixed(2)]};}
+ return driven(here)?{gone:true}:{stay:true};}

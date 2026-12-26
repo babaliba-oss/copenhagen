@@ -17,6 +17,17 @@
 // down to the carriageway (the track is drawn as asphalt a shade lighter, so a kerb across its end read as a kerbed box
 // in the road). That is told by the track running on for LEVEL.end metres square to the row while it is under LEVEL.wide
 // metres across along it.
+// Nor a row between asphalt and setts that cars drive on (LEVEL.setts): the tiles hold setts, flags and lighter carriageway
+// as one class, "stone", and 9.3 km of kerb lay between it and asphalt. Where a car lane runs over that stone within
+// LEVEL.setts.reach metres behind the row, the two are one carriageway in two surfaces (a lane beside its parking bays, a
+// sett street's asphalt strip, a stone band down the middle that the lanes run on) and no stone stands between them. A
+// stone band with no lane on it (a pavement's sett band, a kerbed median nobody drives on) keeps its kerb.
+// Nearly all of that asphalt (5.9 of 6.1 km) is the ground's base layer, 2 mm under a carriageway polygon's asphalt:
+// a gap between the mapped surfaces, and in a stone carriageway the gap is where cars park. GeoDanmark's aerial
+// photograph shows marked bays and parked cars in every one of eight looked up (26 Dec 2026): Meldahlsgade's strip down
+// the middle is echelon parking, Nordre Toldbod's and Kigkurren's boxes are parking rows on a sett square,
+// Dronningens Tværgade's band is a car park. A bay is level with its lane. A raised island is mapped as one (class I)
+// and keeps its kerb, and so does the bay's far side, against the pavement.
 // A stretch that fails for LEVEL.least metres or more is not laid; what is left of a row in pieces shorter than
 // LEVEL.keep is not laid either.
 // Nor a tab: the row leaves its line, runs out a metre or two and comes back to within LEVEL.tab.chord metres of where it
@@ -39,7 +50,7 @@
 import fs from 'node:fs';import zlib from 'node:zlib';import {fileURLToPath} from 'node:url';
 import {groundReader} from './ground-paint.mjs';
 
-export const LEVEL={step:.5,across:[.3,.6],least:1,keep:2,end:3,wide:5,inside:[.9,1.2,1.5],twin:1.6,tab:{chord:2.2,path:2.5,ratio:1.8,deep:3,points:12,out:.5,stand:.3,bridge:.3,along:1.5}};
+export const LEVEL={step:.5,across:[.3,.6],least:1,keep:2,end:3,wide:5,inside:[.9,1.2,1.5],twin:1.6,tab:{chord:2.2,path:2.5,ratio:1.8,deep:3,points:12,out:.5,stand:.3,bridge:.3,along:1.5},setts:{reach:8,step:.75,gap:1.5,near:1.4}};
 // What lies at a point: 'R' asphalt carriageway, 'S' setts or flags in the road, 'T' cycle track, 'P' paving (slabs, or the
 // ground of a block of houses), 'I' a traffic island, 'G' anything else drawn (lawn, gravel), null nothing drawn
 export const classAt=(at,x,z)=>{const g=at(x,z);if(!g)return null;const k=g[0];return k==='road'?'R':k==='stone'?'S':k==='track'?'T':k==='paving'?'P':g[1]>.0705&&g[1]<.0712?'I':'G';};
@@ -74,7 +85,10 @@ export function tabsOf(row,at,L=LEVEL,things=null){
 // The samples along a row: where, whether a stone is right there, and what lies either side.
 // `inside`: a failing sample with paving on both sides and carriageway or track a little further out on one side only (the
 // row is its pavement's kerb, drawn a little inside it): the caller lays it unless another row has the edge (levelRows).
-export function sampleRow(row,at,L=LEVEL,things=null){
+// Car-lane points that lie on stone, for sampleRow: lanePoints [[x,z],...] -> settLane(x,z,r): is one within r of the point?
+export function settLanes(lanePoints,at,C=4){const g=new Map();for(const [x,z] of lanePoints){if(classAt(at,x,z)!=='S')continue;const k=Math.floor(x/C)+','+Math.floor(z/C);(g.get(k)||g.set(k,[]).get(k)).push(x,z);}
+ return (x,z,r)=>{for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=g.get((Math.floor(x/C)+a)+','+(Math.floor(z/C)+b));if(l)for(let i=0;i<l.length;i+=2)if(Math.hypot(l[i]-x,l[i+1]-z)<r)return true;}return false;};}
+export function sampleRow(row,at,L=LEVEL,things=null,settLane=null){
  const S=[],segs=[];let total=0;
  for(let i=0;i+1<row.length;i++){const a=row[i],b=row[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<1e-6){segs.push({a,b,len:0,from:total});continue;}
   const ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len,n=Math.max(1,Math.round(len/L.step));segs.push({a,b,len,from:total});
@@ -83,8 +97,11 @@ export function sampleRow(row,at,L=LEVEL,things=null){
    if(ok&&(across[pairAt]==='T'||across[pairAt+1]==='T')&&across[pairAt]!==null&&across[pairAt+1]!==null){ // across a track's end? the track runs on square to the row
     const side=across[pairAt]==='T'?1:-1;let deep=true;for(let o=1;o<=L.end&&deep;o+=.5)deep=classAt(at,x+uz*o*side,z-ux*o*side)==='T';
     if(deep){const bx=x+uz*side,bz=z-ux*side;let run=0;for(const dir of [1,-1])for(let d=.5;d<=L.wide;d+=.5){if(classAt(at,bx+ux*d*dir,bz+uz*d*dir)==='T')run+=.5;else break;}if(run<L.wide)ok=false;}} // and is no wider than a track along the row (a wide track's side kerb has it running on both ways)
+   let driven=false;if(ok&&settLane&&L.setts&&(across[pairAt]==='S'&&across[pairAt+1]==='R'||across[pairAt]==='R'&&across[pairAt+1]==='S')){ // asphalt against stone that cars drive on: one carriageway
+    const side=across[pairAt]==='S'?1:-1,E=L.setts;for(let d=E.step;d<=E.reach&&!driven;d+=E.step){const px=x+uz*d*side,pz=z-ux*d*side;if(classAt(at,px,pz)!=='S'){if(d>E.gap)break;continue;}driven=settLane(px,pz,E.near);}
+    if(driven)ok=false;}
    let inside=false;if(!ok&&across.every(c=>c==='P'||c==='I'||c==='G')){const driven=sd=>L.inside.some(o=>DRIVEN[classAt(at,x+uz*o*sd,z-ux*o*sd)]);inside=driven(1)!==driven(-1);}
-   S.push({s:total+d,from:total+k*len/n,to:total+(k+1)*len/n,ok,inside,pair:[across[m-1]??'-',across[m]??'-'].sort().join('|'),x,z});}
+   S.push({s:total+d,from:total+k*len/n,to:total+(k+1)*len/n,ok,inside,pair:driven?'R|S driven':[across[m-1]??'-',across[m]??'-'].sort().join('|'),x,z});}
   total+=len;}
  const tabs=tabsOf(row,at,L,things);for(const t of tabs)for(const q of S)if(q.s>t.from&&q.s<t.to){q.ok=false;q.inside=false;q.pair='tab';} // a tab is not laid
  return {S,segs,total,tabs};
@@ -108,13 +125,13 @@ export function cutRow(row,{S,segs,total,tabs=[]},L=LEVEL){
 export function standingThings(items,C=8){const g=new Map();for(const it of items||[]){const k=Math.floor(it.x/C)+','+Math.floor(it.z/C);(g.get(k)||g.set(k,[]).get(k)).push([it.x,it.z]);}
  return (x0,z0,x1,z1)=>{const o=[];for(let a=Math.floor(x0/C);a<=Math.floor(x1/C);a++)for(let b=Math.floor(z0/C);b<=Math.floor(z1/C);b++)for(const p of g.get(a+','+b)||[])if(p[0]>=x0&&p[0]<=x1&&p[1]>=z0&&p[1]<=z1)o.push(p);return o;};}
 // One row on its own (no other row to have the edge: a kerb a little inside its pavement stays)
-export function levelRow(row,at,L=LEVEL,things=null){const q=sampleRow(row,at,L,things);for(const s of q.S)if(s.inside)s.ok=true;return cutRow(row,q,L);}
+export function levelRow(row,at,L=LEVEL,things=null,settLane=null){const q=sampleRow(row,at,L,things,settLane);for(const s of q.S)if(s.inside)s.ok=true;return cutRow(row,q,L);}
 // All rows. rows: lists of [x,z] in the city pack's order. -> {file: {rows}, stats, list}
-export function levelRows(rows,at,L=LEVEL,things=null){
+export function levelRows(rows,at,L=LEVEL,things=null,settLane=null){
  const out=[],by={},list=[],chords=[];let total=0,gone=0,kept=0;
  // a kerb a little inside its pavement is laid unless another row lies on that pavement's edge beside it (LEVEL.twin):
  // two rows a metre apart along one pavement, the inner one in the paving (Daniel's eighth picture of 25 Dec)
- const sampled=rows.map(row=>sampleRow(row,at,L,things)),C=2,cells=new Map();sampled.forEach((q,i)=>{for(const s of q.S)if(s.ok){const k=Math.floor(s.x/C)+','+Math.floor(s.z/C);(cells.get(k)||cells.set(k,[]).get(k)).push(s.x,s.z,i);}});
+ const sampled=rows.map(row=>sampleRow(row,at,L,things,settLane)),C=2,cells=new Map();sampled.forEach((q,i)=>{for(const s of q.S)if(s.ok){const k=Math.floor(s.x/C)+','+Math.floor(s.z/C);(cells.get(k)||cells.set(k,[]).get(k)).push(s.x,s.z,i);}});
  const twin=(x,z,i)=>{for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=cells.get((Math.floor(x/C)+a)+','+(Math.floor(z/C)+b));if(l)for(let k=0;k<l.length;k+=3)if(l[k+2]!==i&&Math.hypot(l[k]-x,l[k+1]-z)<L.twin)return true;}return false;};
  sampled.forEach((q,i)=>{for(const s of q.S)if(s.inside&&!twin(s.x,s.z,i))s.ok=true;});
  rows.forEach((row,i)=>{const r=cutRow(row,sampled[i],L);total+=r.total||0;if(!r.spans)return;for(const c of r.chords)chords.push([c[0][0],c[0][1],c[1][0],c[1][1]].map(v=>Math.round(v*100)));out.push([i,...r.spans.flat().map(m=>Math.round(m*100))]);kept+=r.spans.length;
@@ -130,7 +147,9 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  const joins=fs.existsSync(`${root}/kerb-joins.json`)?JSON.parse(fs.readFileSync(`${root}/kerb-joins.json`,'utf8')):null,packed=expandCity(JSON.parse(gz(`${root}/city.pack`))).kerbs||[],rows=applyKerbJoins(packed,joins).slice(0,packed.length).map(unpackRow);
  const cache=new Map(),load=k=>{if(!cache.has(k)){const f=`${dir}/${k}.bin.pack`;let a=null;if(fs.existsSync(f)){const b=gz(f);a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));}cache.set(k,a);}return cache.get(k);};
  const things=fs.existsSync(`${root}/furniture.json`)?standingThings(JSON.parse(fs.readFileSync(`${root}/furniture.json`,'utf8')).items):null;
- const r=levelRows(rows,groundReader(load).at,LEVEL,things),s=r.stats;
+ const at=groundReader(load).at,lanePoints=[];{const {expandMobility}=await import('../src/mobility-pack.js'),{prepareGraph,routePoint}=await import('../src/mobility.js');
+  for(const e of prepareGraph(expandMobility(JSON.parse(fs.readFileSync(`${root}/mobility.json`,'utf8'))).roads).edges){if(e.crossing)continue;for(const off of new Set([e.lane,...(e.laneOffsets||[])]))for(let d=.5;d<e.length;d+=1){const p=routePoint(e,d,off);lanePoints.push([p.x,p.z]);}}}
+ const r=levelRows(rows,at,LEVEL,things,settLanes(lanePoints,at)),s=r.stats;
  console.log(`${city}: ${s.rows} rows, ${s.km.toFixed(1)} km; ${s.changed} rows change, ${s.goneKm.toFixed(2)} km ${WRITE?'not laid':'not to lay'} (${Object.entries(s.by).sort((a,b)=>b[1]-a[1]).map(([k,m])=>k+' '+(m/1000).toFixed(2)).join(', ')}), ${s.added} pieces stay of them; ${s.tabs} tabs, ${s.chords} of them bridged straight`);
  if(process.argv.includes('--list'))fs.writeFileSync('/tmp/kerb-level-list.json',JSON.stringify(r.list));
  if(WRITE){fs.writeFileSync(`${root}/kerb-level.json`,JSON.stringify({note:'Kerb rows that are not laid whole: [row in the city pack, from, to, from, to, ...], the stretches laid in centimetres along the row (none: not laid). A stone only where the ground changes across the row (scripts/kerb-level.mjs). chords: [x1, z1, x2, z2] in centimetres, a straight row laid across the gap of a tab that is not laid',...r.file}));console.log('written',`${root}/kerb-level.json`,fs.statSync(`${root}/kerb-level.json`).size,'bytes');}

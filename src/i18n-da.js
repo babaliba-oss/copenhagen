@@ -235,7 +235,7 @@ export default {
 
  // ---- races ----
  'The Coachman’s Dash':'Kuskens ræs','Harbour Run':'Havneløbet','Rampart Ride':'Voldturen','Harbour Sprint':'Havnespurten','Lakes Loop':'Søerne rundt','Tivoli to the Mermaid':'Fra Tivoli til Havfruen','Brygge Blast':'Bryggeræset',
- 'Little Mermaid':'Den Lille Havfrue','The Little Mermaid':'Den Lille Havfrue','The Lakes':'Søerne','Gefion Fountain':'Gefionspringvandet',
+ 'Little Mermaid':'Den Lille Havfrue','The Little Mermaid':'Den Lille Havfrue','The Lakes':'Søerne','Central Station':'Hovedbanegården','Gefion Fountain':'Gefionspringvandet',
 
  // ---- jobs today (src/copenhagen/data.js) ----
  'Cake for the choir':'Kage til koret','The choir at Marmorkirken has rehearsal and no cake. It is close: look for the green dome.':'Koret i Marmorkirken øver og har ingen kage. Det er tæt på: kig efter den grønne kuppel.',

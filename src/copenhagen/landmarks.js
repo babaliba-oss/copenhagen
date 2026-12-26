@@ -140,6 +140,13 @@ function buildingSite(r=17,h=13){
 // "Christiansborg Slot"). Drawn on today's main block, which stands on its foundations (C. F. Hansen reused the old walls,
 // dac.dk); the tower's stages follow the engravings (Thurah, Den Danske Vitruvius 1746). Local x runs from the riding
 // ground (-x, west) to Slotsholmskanalen; the court is 87 x 76 m inside 22 m deep wings.
+// The two stations everybody in the city steers by, as places on the map and starts (today's map only): "I want Norreport,
+// Central Station marked on the map too, since these are well kjnown in the city" (Daniel, 26 Dec 2026). Each is a spot in a
+// car lane of the street named, heading along it: Nørre Voldgade beside the station's bicycle beds, Banegårdspladsen before
+// the station's front. The pack's own landmarks are in city.pack.
+export const STATION_STARTS=[
+ {name:'Nørreport',district:'Copenhagen',street:'Nørre Voldgade',x:-215.81,z:-440.9,heading:-0.7515},
+ {name:'Central Station',district:'Copenhagen',street:'Banegårdspladsen',x:-695.22,z:696.39,heading:2.187}];
 export const CB1760={x:246.54,z:439.1,rot:.5772,hx:65.5,hz:60,depth:22,eave:25,top:36,tower:84};
 const quad=(a,b,c,d,n,hex)=>{const g=new THREE.BufferGeometry(),e1=b.map((v,i)=>v-a[i]),e2=c.map((v,i)=>v-a[i]),cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n&&cr[0]*n[0]+cr[1]*n[1]+cr[2]*n[2]<0,P=flip?[a,c,b,a,d,c]:[a,b,c,a,c,d];
  g.setAttribute('position',new THREE.Float32BufferAttribute(P.flat(),3));g.computeVertexNormals();return paint(g,hex);};

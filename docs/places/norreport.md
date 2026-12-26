@@ -59,6 +59,7 @@ the opening's long sides steel bars or a low wall as surveyed.
 |---|---|---|
 | Under roofs 3 and 4 | 7-Eleven kiosks | DØGNEREN, teal and yellow |
 | The Fiolstræde corner | the coffee tower | TÅRNBAREN |
+| The same house, south-west of the bubble tea shop | a discount supermarket with a green front (Daniel on the square, 26 Dec 2026; its place is the blank wall he pointed at, not read off a street view) | ALLE DAGE: a supermarket's shelves seen inside, a green band, white letters |
 | Nørre Voldgade 80, south-east side | a bubble tea shop beside the gate | BOBLE TE: a counter seen through the window, two small tables |
 | the same house | a discount grocer with fruit stands outside under an awning, open 7 to 22; dentists upstairs | HVERDAG: shelves seen inside, stands of fruit under a pale awning, customers at them and someone working there |
 | The next house north-east | a burger chain, its sign on a bracket | BØFHUSET: a counter and tables seen inside, tables outside with guests, a sign on a bracket |
