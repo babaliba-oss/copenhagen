@@ -14,7 +14,7 @@ const pip=(x,z,r)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const
 const segD=(x,z,ax,az,bx,bz)=>{const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0;return Math.hypot(x-ax-dx*t,z-az-dz*t);};
 
 test('every hot-dog stand is on open ground: no carriageway, cycle track, lawn, house or water within 3 m',()=>{
- assert.equal(HOTDOG_STANDS.length,5);
+ assert.equal(HOTDOG_STANDS.length,6); // the sixth by the Round Tower (27 Dec 2026)
  for(const [x,z] of HOTDOG_STANDS){
   for(let dx=-3;dx<=3;dx+=.5)for(let dz=-3;dz<=3;dz+=.5){if(dx*dx+dz*dz>9)continue;const g=ground(x+dx,z+dz);assert.ok(g==='paving'||g==='none',`${g} ${Math.hypot(dx,dz).toFixed(1)} m from the stand at ${x}, ${z}`);}
   assert.ok(!city.water.some(w=>{const b=w.bbox;return (!b||x>=b[0]-3&&x<=b[2]+3&&z>=b[1]-3&&z<=b[3]+3)&&pip(x,z,w.rings[0]);}),`water at ${x}, ${z}`);

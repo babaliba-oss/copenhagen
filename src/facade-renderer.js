@@ -286,7 +286,10 @@ export function overShops(faces,spec,shops,walks=null){
  if(top===-Infinity)return spec;const foot=buildingLevels(faces,spec)?.foot??low,need=top+SHOP_CLEAR-foot;
  return need>spec.groundStorey&&need<LEVELS.most+2?{...spec,groundStorey:need}:spec;
 }
-export function createFacade(faces,spec,shops=null,walks=null){setShopFronts(shops);spec=overShops(faces,spec,shops,walks);
+// A covered walk in the house's own brick (shops.json arcades, look 'brick': Regensen opposite the Round Tower): its wall set back is plain
+// brick, with none of the house's guessed ground-floor windows or doors in it. It takes its stretch of that wall as a shop front would.
+export const plainBacks=walks=>(walks||[]).filter(w=>w.look==='brick').map(w=>({a:[w.a[0]-w.out[0]*w.depth,w.a[1]-w.out[1]*w.depth],b:[w.b[0]-w.out[0]*w.depth,w.b[1]-w.out[1]*w.depth],out:w.out}));
+export function createFacade(faces,spec,shops=null,walks=null){setShopFronts([...(shops||[]),...plainBacks(walks)]);spec=overShops(faces,spec,shops,walks);
  const c={glass:linear(spec.windows.glass),frame:linear(spec.windows.frame),trim:linear(spec.trim||spec.windows.frame),
   shop:linear('#30363a'),band:linear(spec.ground?.band||'#2e3134'),groundFrame:linear(spec.ground?.frame||'#2b2d2f'),
   awning:linear(spec.ground?.awning||'#2b2d2f'),canopy:linear(spec.ground?.canopy||'#2b2d2f'),door:linear(spec.door||'#3a2a20'),lower:spec.wallLower&&linear(spec.wallLower),cornice:linear(spec.cornice||spec.trim||spec.wall)};

@@ -3553,6 +3553,25 @@ tables are in cafes.json.
   through a house, a stair's well or water. main.js asks after two seconds of walking on the spot (`footWatch`, the car's stuck watch again).
   Somebody pressed to a wall or a fence can still step back, so is not held and stays.
 
+### The Round Tower: Regensen's arcade, the hot dog stand (docs/places/rundetaarn.md)
+
+"in front of the roundtower in that building there's a passage, and a hotdog stand should be there" (Daniel, 27 Dec 2026).
+
+- **A covered walk in brick.** shops.json `arcades` rows may carry `look:'brick'` and `wall` (the model part's wall colour, written by
+  scripts/shops.mjs). copenhagen/shops.js then builds piers on granite feet and round arches from pier to pier in that colour with the walls'
+  own brick grain (`brickOf`: facade-grain.js on a plain material), a white ceiling, a yellow brick floor, a plinth along the wall set back,
+  and no lamps (`SHOP.brick`). An arch springs no lower than `spring` over the ground and leaves `crown` of brick under the ceiling; where the
+  bay is too narrow for a half circle at that height it is an ellipse.
+- **`model` in an `ARCADES` row**: the line of the model's own wall, for a house whose mapped outline is not parallel to it. A front snapped to
+  the outline assumes one offset along the whole front (`wallOffset`), and on Regensen that found 13 m of 39. With `model` the script takes the
+  line as given and `modelOut` gives the way it looks.
+- **The wall set back is plain** (facade-renderer.js `plainBacks`): the walk's back line is handed to `setShopFronts` with the shops, so the
+  house's guessed ground-floor windows and doors give way there as they do behind a shop front. `shopParts` carries `look` to the part.
+- **Not built:** the walk's open ends. `cutArcades` opens a side wall that stands square to the front (`ARCADE.turn`, all three corners of a
+  triangle within `ARCADE.reach` of the end). Regensen's side walls leave at 57 and 73 degrees in triangles up to 60 m long.
+- **Seeing a cut wall in a check picture:** houses are built in detail round the car, not round the camera. With the car 370 m off the wall
+  stood uncut with painted windows, and the piers were drawn in it.
+
 ## Game layer (src/copenhagen)
 
 - `game.js`: delivery jobs, sagas, journal (J), treasure map (K), hidden nisser, the morning paper, GPS line.

@@ -40,7 +40,7 @@ export function markUnmodelled(parts,file){
 // A shop with a front of its own (shops.json) is written onto the parts of the 3D model whose wall it is on: the houses
 // are built in a worker, and the part is what reaches it. A part takes a front that lies within its box (grown a little).
 export function shopParts(tiles,shops,{grow=2,arcades=null}={}){let n=0;const within=(b,s)=>[s.a,s.b].every(q=>q[0]>=b[0]-grow&&q[0]<=b[2]+grow&&q[1]>=b[1]-grow&&q[1]<=b[3]+grow);
- for(const t of tiles)for(const p of t.parts){const b=p.bbox;if(!b)continue;const own=(shops||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,top:s.top})),walks=(arcades||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,depth:s.depth,h:s.h,top:s.top,...(s.ends?{ends:s.ends}:{})})); /* ends: the walk's open ends (arcade-cut.js) */
+ for(const t of tiles)for(const p of t.parts){const b=p.bbox;if(!b)continue;const own=(shops||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,top:s.top})),walks=(arcades||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,depth:s.depth,h:s.h,top:s.top,...(s.ends?{ends:s.ends}:{}),...(s.look?{look:s.look}:{}) /* look: a walk in the house's own brick has a plain wall set back (facade-renderer.js plainBacks) */})); /* ends: the walk's open ends (arcade-cut.js) */
   if(own.length){p.shops=own;n++;}else delete p.shops;if(walks.length)p.arcades=walks;else delete p.arcades;}
  return n;}
 // A covered walk is open to feet: the house's mapped outline gets the walk notched out of it (before the outlines become walls).

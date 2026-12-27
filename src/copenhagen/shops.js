@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {facadeGrain} from '../facade-grain.js';
 
 // Shops in house fronts (public/cities/copenhagen/shops.json, scripts/shops.mjs): where a real shop is, under a
 // made-up name. Daniel, 25 Dec 2026, at Nørreport: "also the shops there, like in real life... mcdonalds, 365. Just
@@ -17,7 +18,10 @@ export function baseOf(len,here,y=null){let hi=-Infinity,lo=Infinity;for(const o
 export const SHOP={clear:1.7, /* a table's middle from a stair's outline: the table, its chair and room to walk by */stands:.2,low:1.2,out:.07,sill:.5,head:2.6,band:[2.72,3.38],door:{w:1.5,h:2.3},pane:2.4,inside:2.2,outside:1.4,
  looks:{grocer:{band:'#d96b1f',ink:'#fff7e8',awning:'#e2e0d8'},tea:{band:'#2c8f86',ink:'#fdf6e3',awning:'#2c8f86'},burger:{band:'#243b2e',ink:'#f2e9d0'},market:{band:'#b5262b',ink:'#fff4dc'},juice:{band:'#e7a3ba',ink:'#2a1c22'},gadgets:{band:'#e9e7e1',ink:'#2b2b2b'},cafe:{band:'#3b2a22',ink:'#f3e6c8',awning:'#efe7d2'},coffee:{band:'#2f2620',ink:'#efe6d2'},gate:{band:'#2b2d30',ink:'#f4f1e6'},door:{band:'#2b2d30',ink:'#f4f1e6'}},
  gate:{h:2.7,bar:.14,post:.16,plate:[.9,.5]},housedoor:{w:1.4,h:2.35,frame:.2,light:.55},
- arcade:{column:.75,lamp:.22,lamps:3.2,floor:.02}};
+ arcade:{column:.75,lamp:.22,lamps:3.2,floor:.02},
+ // an arcade of brick (look 'brick': Regensen opposite the Round Tower): piers [along, deep] on granite feet [high, proud], round arches that spring no lower
+ // than `spring` and leave `crown` of brick under the ceiling, a grey plinth along the wall set back
+ brick:{pier:[1.05,.85],foot:[.55,.06],spring:1.7,crown:.35,seg:12,plinth:.5,wall:'#a8543f'}};
 // seated on a café chair: the cycling pose with a chair for a saddle (as the café guests, main.js)
 const SEAT={hipY:.5,hipZ:.04,crank:0,crankR:0,crankY:0,crankZ:-.4,barX:.2,barY:.79,barZ:-.34,seated:true,lean:.1};
 
@@ -42,6 +46,7 @@ export function board(text,bg,fg,wide=8){ // wide: the board's width over its he
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }
 const flat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness,side:THREE.DoubleSide});
+const brickOf=color=>{const m=flat(color,.9);facadeGrain(m);return m;};
 
 // file: shops.json; groundAt(x,z). -> {group, people (records for createInstancedPeople), doors ({out,in,wall:true}), obstacles}
 // clear: outlines a café's table keeps SHOP.clear metres from (a station's stair in the pavement before the front: the corner café's tables
@@ -96,15 +101,23 @@ export function createShops(file,groundAt,{clear=[]}={}){
  // a floor of pale slabs under the building, square columns clad in stone at the building line, round lamps in the ceiling. Seen at
  // Frederiksborggade 15 (street view of Aug 2024, from inside the walk).
  for(const [n,a] of (file?.arcades||[]).entries()){const A=SHOP.arcade,[ax,az]=a.a,[bx,bz]=a.b,len=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/len,uz=(bz-az)/len,[ox,oz]=a.out,gAt=t=>groundAt(ax+ux*t+ox*.3,az+uz*t+oz*.3)||0,P=(t,o,y)=>[ax+ux*t+ox*o,y,az+uz*t+oz*o];
-  const m=Math.max(2,Math.round(len/(a.every||5.4))),w=A.column/2,steps=Math.max(1,Math.ceil(len/3));
-  for(let i=0;i<steps;i++){const t0=len*i/steps,t1=len*(i+1)/steps,y0=gAt(t0)+A.floor,y1=gAt(t1)+A.floor;quad('floor',P(t0,.2,y0),P(t1,.2,y1),P(t1,-a.depth,y1),P(t0,-a.depth,y0));}
-  for(let i=0;i<=m;i++){const t=Math.min(len-w,Math.max(w,len*i/m)),g=gAt(t),top=(a.top??g+a.h)+.05,c=[[t-w,.04],[t+w,.04],[t+w,.04-A.column],[t-w,.04-A.column]];
-   for(let k=0;k<4;k++){const p=c[k],q=c[(k+1)%4];quad('column',P(p[0],p[1],g),P(q[0],q[1],g),P(q[0],q[1],top),P(p[0],p[1],top));}
+  const brick=a.look==='brick',B=SHOP.brick,stuff=brick?'brick:'+(a.wall||B.wall):'column',deep=brick?B.pier[1]:A.column;
+  const m=Math.max(2,Math.round(len/(a.every||5.4))),w=(brick?B.pier[0]:A.column)/2,steps=Math.max(1,Math.ceil(len/3)),at=i=>Math.min(len-w,Math.max(w,len*i/m));
+  for(let i=0;i<steps;i++){const t0=len*i/steps,t1=len*(i+1)/steps,y0=gAt(t0)+A.floor,y1=gAt(t1)+A.floor;quad(brick?'floorBrick':'floor',P(t0,.2,y0),P(t1,.2,y1),P(t1,-a.depth,y1),P(t0,-a.depth,y0));
+   if(brick){const o=-a.depth+.04,g0=gAt(t0),g1=gAt(t1);quad('granite',P(t0,o,g0),P(t1,o,g1),P(t1,o,g1+B.plinth),P(t0,o,g0+B.plinth));}} // and the grey plinth along the wall set back
+  if(brick){ // round arches of brick from pier to pier, and across each open end: the wall from the arch up to the ceiling on both faces, the arch's underside
+   const span=(Q,W,thick,g,top)=>{const yc=top-B.crown,ys=Math.max(g+B.spring,yc-W/2),y=u=>ys+(yc-ys)*Math.sqrt(Math.max(0,1-((u-W/2)/(W/2))**2));
+    for(let k=0;k<B.seg;k++){const u0=W*k/B.seg,u1=W*(k+1)/B.seg,y0=y(u0),y1=y(u1);for(const v of [0,thick])quad(stuff,Q(u0,v,y0),Q(u1,v,y1),Q(u1,v,top),Q(u0,v,top));quad('soffit',Q(u0,0,y0),Q(u1,0,y1),Q(u1,thick,y1),Q(u0,thick,y0));}};
+   for(let i=0;i<m;i++){const s0=at(i)+w,s1=at(i+1)-w,g=Math.max(gAt(s0),gAt(s1));if(s1-s0>1)span((u,v,y)=>P(s0+u,.04-v,y),s1-s0,deep,g,(a.top??g+a.h)+.05);}
+   for(const e of [0,1]){const back=Math.min(a.depth,a.ends?.[e]||0),W=back-deep+.04,s=e?len:0,g=gAt(s);if(W>1)span((u,v,y)=>P(e?len-v:v,.04-deep-u,y),W,2*w,g,(a.top??g+a.h)+.05);}}
+  for(let i=0;i<=m;i++){const t=at(i),g=gAt(t),top=(a.top??g+a.h)+.05,c=[[t-w,.04],[t+w,.04],[t+w,.04-deep],[t-w,.04-deep]];
+   for(let k=0;k<4;k++){const p=c[k],q=c[(k+1)%4];quad(stuff,P(p[0],p[1],g),P(q[0],q[1],g),P(q[0],q[1],top),P(p[0],p[1],top));}
+   if(brick){const [fh,fo]=B.foot,f=[[t-w-fo,.04+fo],[t+w+fo,.04+fo],[t+w+fo,.04-deep-fo],[t-w-fo,.04-deep-fo]];for(let k=0;k<4;k++){const p=f[k],q=f[(k+1)%4];quad('granite',P(p[0],p[1],g-.1),P(q[0],q[1],g-.1),P(q[0],q[1],g+fh),P(p[0],p[1],g+fh));}quad('granite',P(f[0][0],f[0][1],g+fh),P(f[1][0],f[1][1],g+fh),P(f[2][0],f[2][1],g+fh),P(f[3][0],f[3][1],g+fh));}
    const ring=c.map(([s,o])=>{const q=P(s,o,0);return [q[0],q[2]];}),xs=ring.map(q=>q[0]),zs=ring.map(q=>q[1]);obstacles.push({id:`arcade-${n}-column-${i}`,kind:'shop',part:'column',rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height:a.h});}
-  {const y=(a.top??gAt(len/2)+a.h)-.02;quad('ceiling',P(0,0,y),P(len,0,y),P(len,-a.depth,y),P(0,-a.depth,y));} // a pale ceiling: the cut gives it the roof's dark colour
-  for(let t=A.lamps/2;t<len-.5;t+=A.lamps){const y=(a.top??gAt(t)+a.h)-.04,c=P(t,-a.depth/2,y);for(let k=0;k<10;k++){const p=k/10*Math.PI*2,q=(k+1)/10*Math.PI*2;get('lamp').push(c[0],y,c[2],c[0]+Math.cos(p)*A.lamp,y,c[2]+Math.sin(p)*A.lamp,c[0]+Math.cos(q)*A.lamp,y,c[2]+Math.sin(q)*A.lamp);}}}
- const mats={floor:flat('#b7b4ab',.95),ceiling:new THREE.MeshBasicMaterial({color:'#cdc8bb',side:THREE.DoubleSide}), /* lit by its lamps: in the building's shadow a pale ceiling came out dark brown */ column:flat('#cbc6b9',.85),lamp:new THREE.MeshBasicMaterial({color:'#fff4cf',side:THREE.DoubleSide}),frame:flat('#2f3437',.6),dark:new THREE.MeshBasicMaterial({color:'#15110d',side:THREE.DoubleSide}),light:new THREE.MeshBasicMaterial({color:'#ffe9b0',side:THREE.DoubleSide}),crate:flat('#8a6a45'),wood:flat('#8a6a4a'),steel:flat('#b9bdc0',.5),goodsA:flat('#c8402f'),goodsB:flat('#e9b93a'),goodsC:flat('#3f8f58'),goodsD:flat('#e07c3a')};
- for(const [k,list] of lists){if(!list.length)continue;const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(list,3));geometry.computeVertexNormals();const colon=k.indexOf(':'),m=new THREE.Mesh(geometry,colon>0?(k.startsWith('band:')?new THREE.MeshBasicMaterial({color:k.slice(colon+1),side:THREE.DoubleSide}) /* the band is a lit sign: unlit in its own colour, so the name's board does not stand off it */:flat(k.slice(colon+1),.7)):mats[k]);m.name='Shop '+(colon>0?k.slice(0,colon):k);m.castShadow=k!=='dark'&&k!=='light';m.receiveShadow=true;group.add(m);}
+  {const y=(a.top??gAt(len/2)+a.h)-.02;quad(brick?'vault':'ceiling',P(0,0,y),P(len,0,y),P(len,-a.depth,y),P(0,-a.depth,y));} // a pale ceiling: the cut gives it the roof's dark colour
+  if(!brick)for(let t=A.lamps/2;t<len-.5;t+=A.lamps){const y=(a.top??gAt(t)+a.h)-.04,c=P(t,-a.depth/2,y);for(let k=0;k<10;k++){const p=k/10*Math.PI*2,q=(k+1)/10*Math.PI*2;get('lamp').push(c[0],y,c[2],c[0]+Math.cos(p)*A.lamp,y,c[2]+Math.sin(p)*A.lamp,c[0]+Math.cos(q)*A.lamp,y,c[2]+Math.sin(q)*A.lamp);}}}
+ const mats={floor:flat('#b7b4ab',.95),ceiling:new THREE.MeshBasicMaterial({color:'#cdc8bb',side:THREE.DoubleSide}), /* lit by its lamps: in the building's shadow a pale ceiling came out dark brown */ column:flat('#cbc6b9',.85),lamp:new THREE.MeshBasicMaterial({color:'#fff4cf',side:THREE.DoubleSide}),frame:flat('#2f3437',.6),dark:new THREE.MeshBasicMaterial({color:'#15110d',side:THREE.DoubleSide}),light:new THREE.MeshBasicMaterial({color:'#ffe9b0',side:THREE.DoubleSide}),floorBrick:flat('#b39a70',.95),vault:new THREE.MeshBasicMaterial({color:'#e4e0d4',side:THREE.DoubleSide}),granite:flat('#aaa69d',.9),soffit:new THREE.MeshBasicMaterial({color:'#6e3d30',side:THREE.DoubleSide}), /* an arch's underside, always in the house's shade: lit, it came out near black */crate:flat('#8a6a45'),wood:flat('#8a6a4a'),steel:flat('#b9bdc0',.5),goodsA:flat('#c8402f'),goodsB:flat('#e9b93a'),goodsC:flat('#3f8f58'),goodsD:flat('#e07c3a')};
+ for(const [k,list] of lists){if(!list.length)continue;const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(list,3));geometry.computeVertexNormals();const colon=k.indexOf(':'),m=new THREE.Mesh(geometry,colon>0?(k.startsWith('brick:')?brickOf(k.slice(colon+1)) /* the house's own brick: the walls' grain on the house's colour (facade-grain.js) */:k.startsWith('band:')?new THREE.MeshBasicMaterial({color:k.slice(colon+1),side:THREE.DoubleSide}) /* the band is a lit sign: unlit in its own colour, so the name's board does not stand off it */:flat(k.slice(colon+1),.7)):mats[k]);m.name='Shop '+(colon>0?k.slice(0,colon):k);m.castShadow=k!=='dark'&&k!=='light';m.receiveShadow=true;group.add(m);}
  // the pictures: names on the bands, rooms in the windows (one texture a kind, a strip of it for each pane)
  const rooms=new Map(),boards=new Map();
  for(const p of pictures){if(p.text){const key=p.text+p.bg+(p.wide||''),map=boards.get(key)??boards.set(key,board(p.text,p.bg,p.fg,p.wide)).get(key);if(!map)continue;for(const [q,turn] of p.both?[[p.p,0],[p.both,Math.PI]]:[[p.p,0]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(p.w,p.h),new THREE.MeshBasicMaterial({map}));m.position.set(...q);m.rotation.y=p.yaw+turn;m.name='Shop name';group.add(m);}continue;}

@@ -530,6 +530,18 @@
    "height": 2.6,
    "what": "The public toilet on the pavement at the taxi rank by Vester Søgade 2, before the lawn of the hotel tower: a grey cabin about 2.6 m high with WC signs on its door, nothing else in its walls. It stood as a red brick house with a white-framed window and a door",
    "seen": "street view at Vester Søgade 2, Oct 2024"
+  },
+  "kk-osm-way-45902028": {
+   "wall": "#8e4a38",
+   "roof": "#8a4735",
+   "what": "Trinitatis Kirke by the Round Tower: dark red brick under a long roof of red tiles. It stood under a copper-green roof",
+   "seen": "the city's orthophoto of spring 2026; street view at Købmagergade 52, Jun 2016"
+  },
+  "kk--10--156": {
+   "wall": "#8e4a38",
+   "windows": false,
+   "what": "The city model's block over Trinitatis Kirke and the Round Tower: it takes the church's colours, and its guessed front put rows of flat windows and shop bays on the church's walls. A church wall: no house windows, no shop",
+   "seen": "the dev build from the square north-west of the tower, 27 Dec 2026; street view at Krystalgade 2, Sep 2024"
   }
  },
  "footprints": {

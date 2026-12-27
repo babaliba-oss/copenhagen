@@ -134,7 +134,7 @@ test('a covered walk: the model\'s ground storey cut out along the front, the ou
  {const twice=()=>({id:'h',rings:[[[0,0],[20,0],[20,10],[0,10],[0,0]]],bbox:[0,0,20,10]}),outline=twice(),piece=twice();assert.equal(notchArcades([outline,piece],[walk]),2,'a house is in the list as its outline and as the model\'s piece: both are notched');assert.equal(outline.rings[0].length,9);assert.equal(piece.rings[0].length,9);}
  // Frederiksborggade 15: the walk lies on the model's part, which loses its ground storey there; its three shops stand on the wall set back
  const [a]=file.arcades;assert.ok(a.depth>=3&&a.depth<=4&&a.h>=3.5&&a.h<=4.5);const len=Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]);assert.ok(len>40&&len<55,len.toFixed(1)+' m');
- const index=JSON.parse(fs.readFileSync('public/cities/copenhagen/buildings3d-index.json','utf8'));shopParts(index.tiles,file.shops,{arcades:file.arcades});const hit=index.tiles.flatMap(t=>t.parts.filter(p=>p.arcades).map(p=>({t,p})));assert.deepEqual(hit.map(h=>h.p.id),['kk-osm-relation-165391']);
+ const index=JSON.parse(fs.readFileSync('public/cities/copenhagen/buildings3d-index.json','utf8'));shopParts(index.tiles,file.shops,{arcades:file.arcades});const hit=index.tiles.flatMap(t=>t.parts.filter(p=>p.arcades).map(p=>({t,p})));assert.deepEqual(hit.map(h=>h.p.id),['kk-osm-relation-165391','kk-osm-relation-240545']); /* and Regensen's (27 Dec 2026) */
  let b=fs.readFileSync('public/cities/copenhagen/'+hit[0].t.file);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);const array=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+Math.floor(b.byteLength/4)*4)),cut=cutArcades(array,hit[0].p,hit[0].p.arcades);assert.equal(cut.cuts,1);
  const S=p=>(p[0]-a.a[0])*(a.b[0]-a.a[0])/len+(p[2]-a.a[1])*(a.b[1]-a.a[1])/len,O=p=>(p[0]-a.a[0])*a.out[0]+(p[2]-a.a[1])*a.out[1];let base=Infinity,low=0;const T=[];for(let i=0;i<cut.count;i+=3)T.push([0,1,2].map(k=>Array.from(cut.array.subarray((i+k)*5,(i+k)*5+3))));
  for(let i=hit[0].p.start;i+2<hit[0].p.start+hit[0].p.count;i+=3){const t=[0,1,2].map(k=>Array.from(array.subarray((i+k)*5,(i+k)*5+3)));if(t.every(p=>Math.abs(O(p))<.8&&S(p)>-1&&S(p)<len+1))base=Math.min(base,...t.map(p=>p[1]));} /* the model's own front wall, before the cut: open from corner to corner, none of it is left under the ceiling */for(const t of T)if(t.every(p=>Math.abs(O(p))<.5&&S(p)>.2&&S(p)<len-.2&&p[1]<a.top-.2))low+=area(t);assert.ok(a.top-base>a.h&&a.top-base<a.h+2,'the ceiling is measured from the ground, not from the model\'s foot, which stands '+(a.top-a.h-base).toFixed(1)+' m in the ground');assert.ok(low<.5,'no wall left in the opening ('+low.toFixed(1)+' m2)');
@@ -226,4 +226,35 @@ test('a café\'s tables keep off a station\'s stair in the pavement before it',a
  assert.ok(tables(free).some(t=>nearRing(ring,(t.bbox[0]+t.bbox[2])/2,(t.bbox[1]+t.bbox[3])/2,1)),'the corner café\'s tables did stand at the stair');
  assert.ok(!tables(real).some(t=>nearRing(ring,(t.bbox[0]+t.bbox[2])/2,(t.bbox[1]+t.bbox[3])/2,L.clear)));
  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/createShops\(\{shops:data\.shops,arcades:data\.arcades\},groundAt,\{clear:wellRings\(data\.stationSolids\)\}\)/);
+});
+
+test('Regensen opposite the Round Tower: a covered walk of brick arches along Købmagergade',async()=>{
+ // Daniel, 27 Dec 2026: "in front of the roundtower in that building there's a passage"
+ const {modelOut}=await import('../scripts/shops.mjs'),{plainBacks,shopSpans,FaceFrame:FF}=await import('../src/facade-renderer.js'),B=SHOP.brick;
+ const row=ARCADES.find(a=>a.house==='osm-relation-240545');assert.ok(row&&row.look==='brick'&&row.model&&row.real&&row.seen&&!row.open&&row.shops.length===0);
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')),a=file.arcades.find(q=>q.look==='brick');assert.ok(a);assert.equal(file.arcades.length,2);
+ const len=Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]),ux=(a.b[0]-a.a[0])/len,uz=(a.b[1]-a.a[1])/len;assert.ok(len>36&&len<40,len.toFixed(1)+' m, the whole front');assert.ok(Math.abs(a.out[0]*ux+a.out[1]*uz)<.01,'out is square to the wall');
+ assert.ok(a.out[0]*(-13-a.a[0])+a.out[1]*(-152-a.a[1])>5,'it looks toward the tower');assert.match(a.wall,/^#[0-9a-f]{6}$/);assert.equal(a.ends,undefined,'both ends are walls');assert.ok(a.depth>=3&&a.depth<=3.5&&a.h>=3.5&&a.h<=4);
+ assert.deepEqual(modelOut([[0,0],[10,0]],[0,-1]),[0,-1]);assert.deepEqual(modelOut([[0,0],[10,0]],[.1,.9]),[0,1]);
+ // the model's wall is cut along it: the line lies on the model's own wall (the mapped outline is up to 0.9 m off it)
+ const index=JSON.parse(fs.readFileSync('public/cities/copenhagen/buildings3d-index.json','utf8'));shopParts(index.tiles,file.shops,{arcades:file.arcades});const hit=index.tiles.flatMap(t=>t.parts.filter(p=>p.id==='kk-osm-relation-240545').map(p=>({t,p})))[0];
+ assert.equal(hit.p.arcades.length,1);assert.equal(hit.p.arcades[0].look,'brick','the look reaches the part');assert.equal(a.wall,'#'+hit.p.color.map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join(''),'piers in the house\'s own colour');
+ let b=fs.readFileSync('public/cities/copenhagen/'+hit.t.file);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);const array=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+Math.floor(b.byteLength/4)*4)),cut=cutArcades(array,hit.p,hit.p.arcades);assert.equal(cut.cuts,1);
+ const S=v=>(v[0]-a.a[0])*ux+(v[2]-a.a[1])*uz,O=v=>(v[0]-a.a[0])*a.out[0]+(v[2]-a.a[1])*a.out[1];let low=0;
+ for(let i=0;i+2<cut.count;i+=3){const t=[0,1,2].map(k=>Array.from(cut.array.subarray((i+k)*5,(i+k)*5+3))),e=[1,2].map(k=>t[k].map((v,j)=>v-t[0][j])),n=[e[0][1]*e[1][2]-e[0][2]*e[1][1],e[0][2]*e[1][0]-e[0][0]*e[1][2],e[0][0]*e[1][1]-e[0][1]*e[1][0]],l=Math.hypot(...n);
+  if(!l||Math.abs(n[1])/l>.2||Math.abs(n[0]*a.out[0]+n[2]*a.out[1])/l<.94||!t.every(v=>Math.abs(O(v))<.3))continue;const c=t.reduce((q,v)=>q+S(v)/3,0);if(c>1&&c<len-1&&Math.max(...t.map(v=>v[1]))<a.top-.2)low++;}
+ assert.equal(low,0,'no wall of the model left in the front under the ceiling');
+ // drawn: piers of brick on granite feet, round arches between them, a white ceiling, no lamps; the piers are solid
+ const sh=createShops({shops:[],arcades:[a]},()=>1.3),names=sh.group.children.map(m=>m.name);for(const k of ['Shop brick','Shop granite','Shop soffit','Shop vault','Shop floorBrick'])assert.ok(names.includes(k),k);for(const k of ['Shop lamp','Shop column','Shop ceiling','Shop floor'])assert.ok(!names.includes(k),'no '+k);
+ const bays=Math.round(len/a.every),piers=sh.obstacles.filter(o=>o.part==='column');assert.equal(bays,9,'nine arches, as on the house');assert.equal(piers.length,bays+1);
+ const brick=sh.group.children.find(m=>m.name==='Shop brick'),soffit=sh.group.children.find(m=>m.name==='Shop soffit');assert.ok(typeof brick.material.onBeforeCompile==='function'&&brick.material.color.getHexString()===a.wall.slice(1),'the house\'s brick: the walls\' grain on its colour');
+ brick.geometry.computeBoundingBox();soffit.geometry.computeBoundingBox();const top=a.top+.05,sb=soffit.geometry.boundingBox;
+ assert.ok(Math.abs(brick.geometry.boundingBox.max.y-top)<1e-6&&brick.geometry.boundingBox.min.y<1.31,'piers from the ground to the ceiling');
+ assert.ok(Math.abs(sb.max.y-(top-B.crown))<.02,'the arch\'s crown leaves brick under the ceiling');assert.ok(sb.min.y>=1.3+B.spring-1e-6&&sb.min.y<top-B.crown-1,'it springs over head height and rises at least a metre: '+(sb.min.y-1.3).toFixed(2));
+ const P=soffit.geometry.attributes.position;for(let i=0;i<P.count;i++){const v=[P.getX(i),P.getY(i),P.getZ(i)],s=S(v),o=O(v);assert.ok(s>B.pier[0]-.01&&s<len-B.pier[0]+.01&&o<.05&&o>-B.pier[1]-.01,'the arches stand between the piers, in the wall\'s thickness');}
+ for(const p of piers){const [x0,z0,x1,z1]=p.bbox,c=[(x0+x1)/2,0,(z0+z1)/2];assert.ok(O(c)<.1&&O(c)>-B.pier[1]-.1&&S(c)>0&&S(c)<len);}
+ // the wall set back is plain: the house's guessed ground-floor windows and doors give way there, and only there
+ const [back]=plainBacks(hit.p.arcades);assert.ok(back);assert.ok(Math.abs((back.a[0]-a.a[0])*a.out[0]+(back.a[1]-a.a[1])*a.out[1]+a.depth)<.01);assert.deepEqual(plainBacks([{look:undefined,a:[0,0],b:[1,0],out:[0,1],depth:3}]),[]);assert.deepEqual(plainBacks(null),[]);
+ const wall=(d)=>({nx:a.out[0],nz:a.out[1],d:a.out[0]*a.a[0]+a.out[1]*a.a[1]+d});assert.equal(shopSpans(wall(-a.depth),[back]).length,1,'the wall set back');assert.equal(shopSpans(wall(0),[back]).length,0,'not the front above the arches');
+ const fr=fs.readFileSync('src/facade-renderer.js','utf8');assert.match(fr,/setShopFronts\(\[\.\.\.\(shops\|\|\[\]\),\.\.\.plainBacks\(walks\)\]\);/);
 });
