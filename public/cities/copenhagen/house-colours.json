@@ -497,6 +497,31 @@
    "ground": "windows",
    "what": "Øster Søgade 62, the house at a row's end on the lake: two floors of yellow brick under a slate mansard with dormers, a hedge before it. It stood in pink-red brick",
    "seen": "street view at Øster Søgade 62, Apr 2026"
+  },
+  "kk-osm-way-133137606": {
+   "wall": "#96503c",
+   "ground": "windows",
+   "what": "St. Petri Skole on Larslejsstræde: a red brick school with tall arched windows on every floor and no shop. It stood with shop fronts along the street",
+   "seen": "street view at Larslejsstræde 2, Oct 2024"
+  },
+  "kk-osm-way-653271491": {
+   "is": "shelter",
+   "yaw": 0.749,
+   "what": "The bus stop Rigshospitalets Hovedindgang on Blegdamsvej: a glass shelter on the stop's island, open to the carriageway. The city model holds it as a solid block, which stood as a red brick box",
+   "seen": "street view at Blegdamsvej 70, May 2026"
+  },
+  "kk-osm-way-88535944": {
+   "wall": "#e9e4d6",
+   "ground": "windows",
+   "what": "The university library on Nørre Allé (KUB Nord), 1930s: white plaster, three floors under a flat roof with a wide cornice on Nørre Allé, a low white wing with bands of windows towards Tagensvej, lawn and hedges before it. No shop; it stood in pink with shop windows on its ground floor",
+   "seen": "street views at Nørre Allé 49 and on Tagensvej before it, Sep 2024"
+  },
+  "kk-osm-way-160725802": {
+   "wall": "#4a4f52",
+   "roof": "#b8b3a8",
+   "windows": false,
+   "what": "The way down to the car park under Israels Plads, at the square's corner on Rømersgade: a dark glazed front with a red door under the lifted corner of the square's paving, a railing along its edge. No house window in it; it stood as a pale grey house with white-framed windows",
+   "seen": "street view at Rømersgade 3, Jan 2021"
   }
  },
  "footprints": {
@@ -534,6 +559,13 @@
    "height": 3,
    "what": "A small outbuilding in the old Kommunehospital's yard on Øster Søgade, behind the dark green board fence beside no. 20: nothing there stands higher than the low brick sheds under grey roofs. It stood as a bright red house 10 m high on a footprint of 27 m2",
    "seen": "street view at Øster Søgade 20, Sep 2024"
+  },
+  "osm-way-653466082": {
+   "wall": "#6b5848",
+   "roof": "#6a5f5a",
+   "height": 2.6,
+   "what": "The garden shed on Wesselsgade beside no. 23: a low shed of dark brown boards under a roof of grey-brown tiles, behind the garden's grey board fence. It stood as a pale tan box on open paving",
+   "seen": "street views at Wesselsgade 23, Sep 2024"
   }
  }
 }

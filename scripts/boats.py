@@ -73,6 +73,19 @@ def in_still(x, z):
 before = len(boats)
 boats = [b for b in boats if not any(in_still(b[0] + math.sin(b[2]) * t, b[1] + math.cos(b[2]) * t) for t in (-6, 0, 6))]
 print('boats on still water dropped', before - len(boats))
+# A boat lies along a quay: the edge it was moored to has land behind it. The harbour is several water polygons in the pack,
+# and the edge two of them share is no quay: boats lay along it in a straight row across the open water between Langelinie
+# and Refshaleøen ("there's a lot of boats aligned there", Daniel, 27 Dec 2026). A boat keeps its place when there is dry
+# ground within 7 m of its middle on one side at least (it is moored 3.4 m off the edge).
+def dry(x, z):
+    i, j = int((z + EXT) / G), int((x + EXT) / G)
+    return not (0 <= i < N and 0 <= j < N and water[i, j])
+def at_a_quay(b):
+    ux, uz = math.sin(b[2]), math.cos(b[2])
+    return any(dry(b[0] - uz * s * t, b[1] + ux * s * t) for s in (1, -1) for t in (4, 5.5, 7))
+before = len(boats)
+boats = [b for b in boats if at_a_quay(b)]
+print('boats along an edge between two waters dropped', before - len(boats))
 # Tour boat loops through the inner harbour (lon, lat), checked against the water mask
 LOOPS = [[(12.5905, 55.6796), (12.5960, 55.6794), (12.5995, 55.6830), (12.5965, 55.6870), (12.5990, 55.6910), (12.5985, 55.6870), (12.5960, 55.6810), (12.5915, 55.6760), (12.5860, 55.6735), (12.5810, 55.6712), (12.5860, 55.6740), (12.5920, 55.6775)]]
 routes = []

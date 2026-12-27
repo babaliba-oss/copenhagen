@@ -2508,6 +2508,41 @@ file's pieces in Copenhagen 13 are set clear (4 benches, 7 bins, 2 cabinets, mos
 Garden) and one bench is left out. furniture.json is not changed. tests/fences.test.mjs.
 To add a park: look at it from every side, write its page, add its entry, `node scripts/fences.mjs copenhagen --write`.
 
+Walls, pillar railings and lines of their own (round 44, 27 Dec 2026; the robot helper's pictures of Larslejsstræde
+and Kronprinsessegade). Two more kinds: `wall` (brick, 3 m, 0.38 m thick, under a little ridge of tiles; laid in
+4 m pieces so foot and top follow the ground; a corner's wedge is filled) and `pillar-railing` (iron bars on a low
+stone base between square stone pillars 2.1 m high, 3.6 m apart). A run may say how it was seen to differ from its
+kind, and the script writes that into the row: `high`, `colour`, `coping`, `stone`, `every` (`ROW_LOOK`). `abut`
+on a run that was seen to meet the houses at its ends walks it in 10 cm steps right up to them (`FENCE.fine`,
+`FENCE.touch`); without it a run keeps a metre off a house as before. Two more gate looks: `arch`, an arched
+doorway in a wall (the wall goes on over it, the underside half a circle, the leaves up to where it springs; with
+`side` the gateway has a thicker piece of wall of its own to either side, `clear` is the crown's height), and a
+`top` on a `piers` gate (`ball`, `urn`).
+
+An enclosure that is not a park's outline is an entry with a `line` instead of a `park`: its own points, each a
+point of the pack, and `inside`, a point on the side its gates open to (`openLine`, `inwardTo`). Everything else
+is the same. Sankt Petri's wall on Larslejsstræde is one: the lawn's outline ends 13 m short of the house at
+number 2 and lies on the carriageway's edge, so the wall stands on the line between the corner of that house's
+footprint and the corner of the burial chapel's.
+
+Kongens Have (docs/places/kongens-have.md): 574 m of railing between pillars on Gothersgade (pillars 7 m apart)
+and Kronprinsessegade (from pavilion to pavilion), 319 m of yellow brick wall on Sølvgade, three gates between
+piers at the game's footways (the tall one on Kronprinsessegade with urns). Kongeporten at the corner is the city
+model's own part. Sankt Petri (docs/places/sankt-petri.md): the churchyard's red brick wall on Sankt Peders Stræde
+(2.3 m), Nørregade (2.8 m) and Larslejsstræde (3.5 m), an arched doorway on Larslejsstræde, a gateway between
+ball-topped brick piers across the corner of Nørregade, a brick gateway with an arch on Nørregade's north end.
+Not built: a board fence kind (Øster Søgade 18 to 24 was not looked at yet), hedges that are not a park's edge.
+
+### Moored boats lie at a quay (scripts/boats.py `at_a_quay`; round 44)
+
+"there's a lot of boats aligned there" (Daniel, 27 Dec 2026, from a boat off Langelinie). boats.py walks every edge
+of the navigable water and moors a boat where the water beside it is open. The harbour is several water polygons in
+the pack, and the edge two of them share is no quay: boats lay along such edges in straight rows across open water,
+one 480 m long from Langelinie toward Refshaleøen. A boat now keeps its place only with dry ground within 7 m of its
+middle on one side (it is moored 3.4 m off its edge). 85 of 1,151 went in today's city, 51 of 818 in 1760. The rule
+was laid over the two files as they were (the list's text rewritten, routes and ferries untouched), and it is in
+the script for the next run. tests/boats-quay.test.mjs.
+
 ### Low pieces of the model on a car lane (scripts/lane-stubs.mjs, model-sunk.json, src/model-sunk.js)
 
 The city model holds more than houses: quay walls, the walls of a bridge's ramp, the top of an abutment. Where such a
@@ -2672,6 +2707,16 @@ in what they are: black-tarred boards under red tile roofs, no shops (they stood
 one under a green roof). A wall this dark on a house older than 1950 stays an ordinary front with pale frames;
 only a black house of our own time is glass (facade-data.js `BLACK`).
 
+Round 44 (27 Dec 2026): `"is": "shelter"` with `"yaw"`. The part is no house but a bus stop's glass shelter, which
+the city model holds as a solid block: `seenColours` leaves the part out (`duplicate`) and notes where it stood
+(`part.shelter`, the middle of its box and the yaw of its open side); prepareParts gathers these in
+`data.seenShelters`, and main-furniture.js `seenShelters` puts a mapped-furniture shelter there before the pieces
+standing in one another are sorted out. One so far: the stop Rigshospitalets Hovedindgang on Blegdamsvej
+(kk-osm-way-653271491, a red brick box 4 m long on the stop's island in the robot helper's picture; street view
+at Blegdamsvej 70, May 2026: a glass shelter open to the carriageway). The other small named parts of the model were
+gone through: seven with numbers for names are utility buildings (the pack's kind `service`), the rest kiosks and
+pavilions; none of them is a shelter. St. Petri Skole on Larslejsstræde (kk-osm-way-133137606) has no shop.
+
 Round 41 (27 Dec 2026), four more keys, each for something the robot's helper saw and a street view confirmed:
 - `windows: false`: a wall with nothing in it. Jarmers Tårn on Jarmers Plads (osm-way-26435422, the stump of a
   tower of the medieval town wall: old red brick grown over with ivy, no window, door or roof; street view, May
@@ -2757,6 +2802,20 @@ dormers, front gardens behind picket fences, no shop (street views at Øster Sø
 the rows at Abildgaardsgade 45, Aug 2024, and Wiedeweltsgade 55, Sep 2024). One wall, one roof and
 `ground: "windows"` for the seventeen. A few houses in the rows are painted white or grey; a row is one part, so
 they take the row's brick.
+The university library on Nørre Allé, KUB Nord (the robot's pictures #401 to #403 and #411 to #413 of the ship198
+run): kk-osm-way-88535944 stood in pink with shop windows on its ground floor. It is white plaster, three floors
+under a flat roof with a wide cornice on Nørre Allé and a low white wing with bands of windows towards Tagensvej; a
+library has no shop (street views at Nørre Allé 49 and on Tagensvej, Sep 2024). White and `ground: "windows"`. Not
+built: its forecourt is lawn behind clipped hedges; the game has pale paving there.
+The garden shed on Wesselsgade beside no. 23 (picture #334): the pack's footprint osm-way-653466082 stood as a pale
+tan box on open paving. It is a low shed of dark brown boards under grey-brown tiles (street views at Wesselsgade
+23, Sep 2024): a `footprints` entry 2.6 m high. Not built: the garden's grey board fence along the pavement, about
+1.7 m high, and the garden's green.
+The way down to the car park under Israels Plads (picture #136 of the ship199 run): kk-osm-way-160725802, a box of
+6 m by 7 m at the square's corner on Rømersgade, stood as a pale grey house with white-framed windows. It is a dark
+glazed front with a red door under the lifted corner of the square's paving (street view at Rømersgade 3, Jan
+2021): dark walls with nothing in them (`windows: false`; a part under 4 m takes no glazed ground floor), a roof
+in the paving's grey.
 
 ### A shop bay on a wall whose foot rises (src/facade-renderer.js `shopRise`)
 

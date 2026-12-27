@@ -1,6 +1,6 @@
 // Fences along the edges of parks (scripts/fences.mjs, src/copenhagen/fences.js, cities/copenhagen/fences.json).
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import zlib from 'node:zlib';
-import {FENCE,FENCES,ringLine,runSpan,cutSpan,crossings,placeFences,inward} from '../scripts/fences.mjs';
+import {FENCE,FENCES,ringLine,openLine,runSpan,cutSpan,crossings,placeFences,inward,inwardTo} from '../scripts/fences.mjs';
 import {createFences,FENCE_LOOK,clearOfFences,FENCE_CLEAR,FENCE_KINDS} from '../src/copenhagen/fences.js';
 
 const square=[[0,0],[100,0],[100,100],[0,100],[0,0]],park={id:'p',rings:[square]};
@@ -67,7 +67,7 @@ test('a gate has its iron leaves, standing open into the park: two between the p
  const board=f.group.children.find(m=>m.name==='Fence stone'&&'#'+m.material.color.getHexString()===FENCE_LOOK.board.colour);assert.ok(board,'a dark green board on each pillar');board.geometry.computeBoundingBox();assert.ok(board.geometry.boundingBox.max.z<0,'on the street face');assert.ok(board.geometry.boundingBox.min.y>=FENCE_LOOK.board.y[0]-1e-6);
  // a gate whose inward side is not known (an old file) is drawn as before, without leaves
  assert.equal(createFences({rows:[],gates:[{place:'P',kind:'pillars',posts:[[40,0],[44,0]],piers:[[38,0],[46,0]]}]},()=>0).count.leaves,0);
- const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/fences.json','utf8'));for(const g of file.gates.filter(g=>g.kind!=='gap')){assert.ok(Array.isArray(g.in)&&Math.abs(Math.hypot(...g.in)-1)<.01,'every gate with leaves says which way is in');}assert.equal(file.gates.filter(g=>g.kind!=='gap').length,6,'two at the Botanical Garden, four at Ørstedsparken');
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/fences.json','utf8'));for(const g of file.gates.filter(g=>g.kind!=='gap')){assert.ok(Array.isArray(g.in)&&Math.abs(Math.hypot(...g.in)-1)<.01,'every gate with leaves says which way is in');}assert.equal(file.gates.filter(g=>g.kind!=='gap').length,12,'two at the Botanical Garden, four at Ørstedsparken, three at Kongens Have, three at Sankt Petri');
  const corner=file.gates.find(g=>g.kind==='pillars');assert.ok(corner.in[1]<-.9,'at the corner gate the garden lies to the north');
 });
 
@@ -142,4 +142,79 @@ test('street furniture in a railing\'s bars is set clear of them on the street\'
  // the street's side: Nørre Farimagsgade lies north-west of Ørstedsparken, so the bin moved away from the park's middle
  const before=was[all.indexOf(bin)]??null,mid=[-590,-110];if(before)assert.ok(Math.hypot(bin.x-mid[0],bin.z-mid[1])>Math.hypot(before[0]-mid[0],before[1]-mid[1]));
  const src=fs.readFileSync('src/main-furniture.js','utf8');assert.match(src,/const c=clearOfFences\(mapped\.items,data\.fences\);mapped\.items=c\.items;/);
+});
+
+// Enclosures that are not a park's outline, and walls (27 Dec 2026: Sankt Petri's churchyard lay open to Larslejsstræde, where a brick
+// wall 3.5 m high stands between the house at number 2 and the burial chapel; the lawn's own outline does not reach the house).
+test('a line that is not closed: no way round it; a wall on it from house to house, an arched doorway where the footway goes in',()=>{
+ const l=openLine([[0,0],[10,0],[10,20]]);assert.equal(l.L,30);assert.ok(l.open);assert.deepEqual(l.at(15),[10,5]);assert.deepEqual(l.at(-4),[0,0],'held at its start');assert.deepEqual(l.at(99),[10,20],'and at its end');
+ assert.deepEqual(l.project([12,5]),{s:15,d:2});assert.deepEqual(l.between(5,25),[[5,0],[10,0],[10,15]]);
+ assert.deepEqual(runSpan(l,[10,18],[1,0]),[1,28],'a run is the stretch between its two points, whichever is named first');
+ assert.deepEqual(cutSpan([0,30],[{s:1,half:2}],Infinity),[[3,30]],'an opening at the start takes nothing off the far end');assert.deepEqual(cutSpan([0,30],[{s:29,half:2}],Infinity),[[0,27]]);
+ assert.deepEqual(crossings(l,[[[5,-3],[5,3]],[[5,10],[-5,10]]]),[5],'the line from its last point back to its first is not part of it');
+ assert.deepEqual(inwardTo([[0,0],[4,0]],[2,9]),[0,1]);assert.deepEqual(inwardTo([[4,0],[0,0]],[2,9]),[-0,1].map(v=>v+0));assert.deepEqual(inwardTo([[0,0],[0,4]],[-7,2]),[-1,0]);
+ // houses at both ends (blocked within 6 cm of x<0 and x>40): the wall meets them; a footway at x=20 goes in under an arch
+ const entry={place:'Y',line:[[0,0],[40,0]],inside:[20,30],runs:[{kind:'wall',from:[0,0],to:[40,0],high:3.5,colour:'#7f4b3b',coping:'#9a4a32',abut:true,what:'w'}],gates:[{kind:'arch',at:[20,.2],width:1.5,high:3.5,colour:'#7f4b3b',what:'a'}]};
+ const r=placeFences(entry,{parks:[],paths:[[[20,-5],[20,5]]],blocked:(x,z,reach)=>x-reach<0||x+reach>40});
+ assert.equal(r.missing,undefined,'no park is asked for');assert.equal(r.rows.length,2);assert.deepEqual(r.ways,[],'the footway is the doorway\'s own');
+ assert.ok(r.rows[0].pts[0][0]<=.2&&Math.abs(r.rows[0].pts.at(-1)[0]-19.25)<.01,'from the first house to the doorway: '+JSON.stringify(r.rows[0].pts));assert.ok(Math.abs(r.rows[1].pts[0][0]-20.75)<.01&&r.rows[1].pts.at(-1)[0]>=39.8,'and on to the second house');
+ for(const q of r.rows){assert.equal(q.high,3.5);assert.equal(q.colour,'#7f4b3b');assert.equal(q.coping,'#9a4a32');assert.ok(!('abut' in q)&&!('what' in q),'only how it looks goes into the file');}
+ const g=r.gates[0];assert.equal(g.kind,'arch');assert.deepEqual(g.posts,[[19.25,0],[20.75,0]]);assert.deepEqual(g.in,[0,1],'its leaves open toward the churchyard');assert.equal(g.high,3.5);assert.equal(g.colour,'#7f4b3b');
+ // without `abut` a run keeps a metre off a house as before
+ const off=placeFences({...entry,runs:[{...entry.runs[0],abut:undefined}],gates:[]},{parks:[],blocked:(x,z,reach)=>x-reach<0||x+reach>40});assert.ok(off.rows[0].pts[0][0]>=1&&off.rows[0].pts.at(-1)[0]<=39);
+});
+
+test('a wall is brick to its height under a ridge of tiles, in pieces that follow the ground; a railing between stone pillars on a base',()=>{
+ const f=createFences({rows:[{place:'Y',kind:'wall',pts:[[0,0],[12,0],[12,6]],high:3.5,colour:'#7f4b3b',coping:'#9a4a32'},{place:'Y',kind:'wall',pts:[[30,0],[34,0]]},{place:'K',kind:'pillar-railing',pts:[[50,0],[64,0]],every:7,stone:'#9a6a52'},{place:'K',kind:'pillar-railing',pts:[[70,0],[77.2,0]]}],gates:[]},(x,z)=>x<20?x*.05:0);
+ const mesh=(name,colour)=>f.group.children.find(m=>m.name===name&&'#'+m.material.color.getHexString()===colour),box=m=>{m.geometry.computeBoundingBox();return m.geometry.boundingBox;},W=FENCE_LOOK.wall,R=FENCE_LOOK['pillar-railing'];
+ const brick=mesh('Fence brick','#7f4b3b'),tile=mesh('Fence tile','#9a4a32');assert.ok(brick&&tile,'the wall in its own brick and tiles');
+ assert.ok(Math.abs(box(brick).max.y-(12*.05+3.5))<.02,'3.5 m over the ground at its high end');assert.ok(Math.abs(box(tile).max.y-(12*.05+3.5+W.cope.rise))<.02,'the tiles\' ridge over it');assert.ok(box(tile).max.z-box(tile).min.z>6,'along both stretches');
+ // the foot follows the ground: no brick lower than 15 cm under the ground at its place, the top 3.5 m over it all along
+ const pos=brick.geometry.getAttribute('position');let high=-Infinity,low=Infinity;for(let i=0;i<pos.count;i++){const x=pos.getX(i);if(pos.getZ(i)>.5)continue;const y=pos.getY(i)-x*.05;high=Math.max(high,y);low=Math.min(low,y);}assert.ok(Math.abs(high-3.5)<.03&&low>-.15&&low<0,low.toFixed(2)+' to '+high.toFixed(2));
+ const plain=mesh('Fence brick',W.colour);assert.ok(plain&&Math.abs(box(plain).max.y-W.h)<.02,'a wall that says nothing is '+W.h+' m of the kind\'s brick');
+ assert.equal(f.count.walls,3);const walls=f.obstacles.filter(o=>o.kind==='fence'&&o.bbox[2]<40);assert.equal(walls.length,3);assert.deepEqual(walls.map(o=>o.height),[3.5,3.5,W.h],'solid to its own height');
+ const red=mesh('Fence stone','#9a6a52'),pale=mesh('Fence stone',R.pillar.stone);assert.ok(red&&pale,'pillars in the stone that was seen');
+ assert.ok(Math.abs(box(red).max.y-(R.pillar.h+R.pillar.cap))<.02);assert.ok(box(red).min.x<50&&box(red).max.x>64,'a pillar at each end');
+ const iron=mesh('Fence iron',R.colour);assert.ok(iron);assert.ok(Math.abs(box(iron).max.y-R.h)<.02&&box(iron).min.y>=R.base-.01,'bars from the stone base up to '+R.h+' m');
+ assert.equal(f.count.posts,3+3,'pillars 7 m apart along 14 m, and 3.6 m apart along 7.2 m');assert.equal(f.count.pillars,0,'none of them a gate\'s');
+});
+
+test('an arched doorway: the wall goes on over it, the way under it is clear; a gateway of its own has thicker wall to either side; a ball on a pier',()=>{
+ const door={place:'Y',kind:'arch',posts:[[10,0],[11.5,0]],in:[0,1],high:3.5,colour:'#7f4b3b',coping:'#9a4a32'},gateway={place:'Y',kind:'arch',posts:[[30,0],[32.2,0]],piers:[[28.2,0],[34,0]],in:[0,1],high:4.6,clear:3.3,colour:'#8a5341',coping:'#7a4636'};
+ const f=createFences({rows:[],gates:[door,gateway,{place:'Y',kind:'piers',posts:[[50,0],[53,0]],in:[0,1],stone:'#8a5341',high:3.3,top:'ball'},{place:'Y',kind:'piers',posts:[[60,0],[63,0]],in:[0,1],stone:'#b0a28e',high:3.3,top:'urn'}]},()=>0);
+ const mesh=(name,colour)=>f.group.children.find(m=>m.name===name&&'#'+m.material.color.getHexString()===colour),A=FENCE_LOOK.arch;
+ const brick=mesh('Fence brick','#7f4b3b');assert.ok(brick);const pos=brick.geometry.getAttribute('position');let lowMid=Infinity,lowSide=Infinity,top=-Infinity;
+ for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i);top=Math.max(top,y);if(Math.abs(x-10.75)<.1)lowMid=Math.min(lowMid,y);if(Math.abs(x-10)<.01)lowSide=Math.min(lowSide,y);}
+ assert.ok(Math.abs(top-3.5)<.01,'up to the wall\'s top');assert.ok(Math.abs(lowMid-A.crown)<.02,'the crown '+A.crown+' m over the threshold');assert.ok(Math.abs(lowSide-(A.crown-.75))<.02,'half a circle: it springs 0.75 m lower at the sides');
+ const big=mesh('Fence brick','#8a5341');big.geometry.computeBoundingBox();const b=big.geometry.boundingBox;assert.ok(b.min.x<28.3&&b.max.x>33.9&&Math.abs(b.max.y-4.6)<.01,'the gateway\'s own wall, 4.6 m');
+ assert.ok(b.max.z-b.min.z>FENCE_LOOK.wall.wide+.1,'thicker than the wall beside it');const bp=big.geometry.getAttribute('position');for(let i=0;i<bp.count;i++)assert.ok(!(bp.getX(i)>30.05&&bp.getX(i)<32.15&&bp.getY(i)<2.15),'nothing in the way through below where the arch springs');
+ assert.equal(f.obstacles.filter(o=>o.kind==='gate'&&Math.abs(o.height-4.6)<.01).length,2,'its two sides are solid, the way through is not');assert.equal(f.obstacles.filter(o=>o.bbox[0]<12&&o.bbox[2]>9).length,0,'a doorway in a wall adds nothing solid: the wall\'s rows end at it');
+ assert.equal(f.count.leaves,8,'two leaves each');const tiles=mesh('Fence tile','#7a4636');assert.ok(tiles,'tiles over the gateway');
+ const ball=mesh('Fence stone',FENCE_LOOK.pillars.urn);assert.ok(ball,'the ball and the urn in the urn\'s stone');ball.geometry.computeBoundingBox();assert.ok(ball.geometry.boundingBox.min.y>=3.3+FENCE_LOOK.piers.cap-.01,'on top of the piers');
+ assert.ok(ball.geometry.boundingBox.min.x>49&&ball.geometry.boundingBox.max.x<64);
+});
+
+test('Kongens Have: a railing between pillars on Gothersgade and Kronprinsessegade, a brick wall on Sølvgade; Sankt Petri\'s churchyard walled on three streets',()=>{
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/fences.json','utf8')),of=p=>file.rows.filter(r=>r.place===p),gates=p=>file.gates.filter(g=>g.place===p&&g.kind!=='gap');
+ const near=(rows,p)=>rows.some(r=>r.pts.slice(1).some((b,i)=>{const a=r.pts[i],dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l2));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t)<3;}));
+ const share=(rows,a,b)=>{let hit=0;const n=80;for(let i=0;i<=n;i++)if(near(rows,[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]))hit++;return hit/(n+1);};
+ const k=of('Kongens Have'),rail=k.filter(r=>r.kind==='pillar-railing'),wall=k.filter(r=>r.kind==='wall');assert.equal(rail.length+wall.length,k.length);
+ assert.ok(share(rail,[280,-323.5],[36,-436.9])>.9,'Gothersgade');assert.ok(share(rail,[306,-330],[466,-661])>.75,'Kronprinsessegade, less its pavilions');assert.ok(share(wall,[180,-810.7],[462,-675.7])>.97,'Sølvgade');
+ assert.equal(share(k,[30,-655],[140,-800]),0,'Øster Voldgade\'s side: the barracks, nothing guessed');assert.equal(share(rail,[180,-810.7],[462,-675.7]),0);
+ assert.equal(wall.length,1);assert.equal(wall[0].high,3);assert.match(wall[0].colour,/^#c/,'yellow brick');assert.ok(rail.filter(r=>r.every===7).length>=3&&rail.filter(r=>!r.every).length>=10,'pillars further apart on Gothersgade');
+ const kg=gates('Kongens Have');assert.equal(kg.length,3);assert.ok(kg.every(g=>g.kind==='piers'&&g.stone&&g.high>2));assert.equal(kg.filter(g=>g.top==='urn').length,1,'urns on the tall gate pillars on Kronprinsessegade');
+ for(const g of kg){const mid=[(g.posts[0][0]+g.posts[1][0])/2,(g.posts[0][1]+g.posts[1][1])/2];assert.ok(g.in[0]*(240-mid[0])+g.in[1]*(-560-mid[1])>0,'opens into the garden');}
+ // Sankt Petri
+ const s=of('Sankt Petri');assert.ok(s.length>=4&&s.every(r=>r.kind==='wall'&&r.high>=2.3&&r.high<=3.5&&/^#[78]/.test(r.colour)),'red brick, as high as it was seen on each street');
+ assert.ok(share(s,[-387.6,31.5],[-398,1])>.9,'Larslejsstræde, from the house at number 2 to the chapel');assert.ok(share(s,[-335,34.8],[-295,12.1])>.95,'Sankt Peders Stræde');assert.ok(share(s,[-293,6.7],[-307,-28.3])>.9,'Nørregade');
+ assert.equal(share(s,[-315,-34],[-348,-27]),0,'the yards to the north: no wall');
+ const west=s.filter(r=>r.pts.every(p=>p[0]<-380));assert.equal(west.length,2);assert.ok(west.every(r=>r.high===3.5));
+ for(const [end,what] of [[[-386.9,33.5],'the house at number 2'],[[-398.5,-.4],'the chapel']])assert.ok(west.some(r=>[r.pts[0],r.pts.at(-1)].some(q=>Math.hypot(q[0]-end[0],q[1]-end[1])<.4)),'the wall meets '+what);
+ const sg=gates('Sankt Petri');assert.equal(sg.length,3);const door=sg.find(g=>g.kind==='arch'&&!g.piers),portal=sg.find(g=>g.kind==='arch'&&g.piers),corner=sg.find(g=>g.kind==='piers');assert.ok(door&&portal&&corner);
+ assert.ok(Math.hypot((door.posts[0][0]+door.posts[1][0])/2+392.9,(door.posts[0][1]+door.posts[1][1])/2-18.6)<1.2,'the doorway on Larslejsstræde, on the wall\'s line beside the footway\'s point');assert.ok(door.in[0]>.9,'the churchyard is to the east of it');assert.equal(door.high,3.5);
+ assert.equal(corner.top,'ball');assert.ok(Math.hypot((corner.posts[0][0]+corner.posts[1][0])/2+291.6,(corner.posts[0][1]+corner.posts[1][1])/2-10.2)<2,'across the corner of Nørregade');assert.ok(portal.high>4&&portal.clear>3);
+ // each of the three is where a footway of the game goes in
+ const mob=JSON.parse(fs.readFileSync('public/cities/copenhagen/mobility.json','utf8')),side=(o,p,q)=>(p[0]-o[0])*(q[1]-o[1])-(p[1]-o[1])*(q[0]-o[0]),cross=(a,b,c,d)=>(side(c,d,a)>0)!==(side(c,d,b)>0)&&(side(a,b,c)>0)!==(side(a,b,d)>0);
+ for(const g of sg){let n=0;for(const e of mob.walks.edges){const P=e.points;if(!P||!P.some(p=>Math.hypot(p[0]-g.posts[0][0],p[1]-g.posts[0][1])<30))continue;for(let i=0;i+1<P.length;i++)if(cross(P[i],P[i+1],g.posts[0],g.posts[1]))n++;}assert.ok(n>0,'a footway through the '+g.kind);}
+ const entries=FENCES.filter(e=>e.place==='Sankt Petri');assert.equal(entries.length,2);assert.ok(entries.some(e=>e.line&&e.inside&&!e.park)&&entries.some(e=>e.park==='osm-way-1556774805'));assert.equal(FENCES.find(e=>e.place==='Kongens Have').park,'osm-way-118353598');
 });

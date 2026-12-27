@@ -17,7 +17,7 @@ test('a part named in the file takes the wall colour seen; the rest, a doubled c
 test('Copenhagen: every house in the file is a part of the model, says what was seen and where, and the game loads the file',()=>{
  const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),parts=index.tiles.flatMap(t=>t.parts),ids=new Set(parts.map(p=>p.id));
  const H=Object.entries(file.houses);assert.ok(H.length>=5);
- for(const [id,h] of H){assert.ok(ids.has(id),id+' is a part');assert.match(h.wall,/^#[0-9a-f]{6}$/);assert.ok(h.what?.length>10&&/street view|photograph|Daniel/.test(h.seen||''),id+' says what was seen and where');}
+ for(const [id,h] of H){assert.ok(ids.has(id),id+' is a part');if(h.is)assert.ok(h.is==='shelter'&&Number.isFinite(h.yaw),id+': what it is, and which way it is open');else assert.match(h.wall,/^#[0-9a-f]{6}$/);assert.ok(h.what?.length>10&&/street view|photograph|Daniel/.test(h.seen||''),id+' says what was seen and where');}
  const copy=parts.map(p=>({...p})),n=seenColours(copy,file);assert.equal(n,H.length);
  const red=copy.find(p=>p.id==='kk-osm-way-47119796').color;assert.ok(red[0]>red[1]+.2&&red[0]>red[2]+.2,'Nørre Voldgade 92 is red brick');
  const grey=copy.find(p=>p.id==='kk-osm-way-1272169176').color;assert.ok(Math.max(...grey)-Math.min(...grey)<.05,'the office house beside it is grey');
@@ -105,4 +105,19 @@ test('Copenhagen: Jarmers Tårn is a brick stump; the house at Langebro\'s Amage
 test('Copenhagen: Christianshavns Gymnasium is red brick and has no shop',()=>{
  const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),parts=index.tiles.flatMap(t=>t.parts.map(p=>({...p})));
  seenColours(parts,file);const p=parts.find(q=>q.id==='kk-osm-way-104495409');assert.match(p.name,/Christianshavns Gymnasium/);assert.ok(p.color[0]>.5&&p.color[1]<.42&&p.color[2]<.36,'brick');assert.equal(p.noShops,true);
+});
+
+// The robot helper's picture of Blegdamsvej (27 Dec 2026): a red brick box 4 m long on the bus stop's island at Rigshospitalet. The city model
+// holds the stop's glass shelter as a solid block.
+test('seen to be a stop\'s shelter: the model\'s block is left out and a shelter stands there, its open side to the road',async()=>{
+ const parts=[{id:'a',bbox:[10,20,14,22],color:[.7,.3,.2]},{id:'b',bbox:[0,0,5,5],color:[.5,.5,.5]}],n=seenColours(parts,{houses:{a:{is:'shelter',yaw:.75},b:{wall:'#808080'}}});
+ assert.equal(n,2);assert.equal(parts[0].duplicate,true,'not drawn as a house');assert.deepEqual(parts[0].shelter,{x:12,z:21,yaw:.75});assert.deepEqual(parts[0].color,[.7,.3,.2]);assert.ok(!parts[1].duplicate&&!parts[1].shelter);
+ const {seenShelters}=await import('../src/main-furniture.js');assert.deepEqual(seenShelters({seenShelters:[{x:12,z:21,yaw:.75}]}),[{k:'shelter',x:12,z:21,yaw:.75,src:'seen'}]);assert.deepEqual(seenShelters({}),[]);
+ const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),h=file.houses['kk-osm-way-653271491'];assert.equal(h.is,'shelter');assert.match(h.seen,/Blegdamsvej/);
+ // open toward Blegdamsvej's carriageway: 3 m out on that side of the block is asphalt of the lane the stop is on
+ const index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),p=index.tiles.flatMap(t=>t.parts).find(q=>q.id==='kk-osm-way-653271491'),[a,b,c,d]=p.bbox,open=[(a+c)/2+Math.sin(h.yaw)*3,(b+d)/2+Math.cos(h.yaw)*3];
+ assert.ok(Math.hypot(open[0]+417.2,open[1]+1710.05)<.6,'the side the street view has it open to: '+open.map(v=>v.toFixed(1)));
+ const mp=fs.readFileSync('src/main-parts.js','utf8'),mf=fs.readFileSync('src/main-furniture.js','utf8');assert.match(mp,/data\.seenShelters=roofIndex\.tiles\.flatMap\(t=>t\.parts\)\.filter\(p=>p\.shelter\)\.map\(p=>p\.shelter\);/);
+ assert.ok(mf.indexOf('for(const s of seenShelters(data))mapped.items.push(s);')<mf.indexOf('dropClashing(mapped.items,.35'),'before pieces standing in one another are sorted out');
+ assert.equal(file.houses['kk-osm-way-133137606'].ground,'windows','St. Petri Skole has no shop');
 });

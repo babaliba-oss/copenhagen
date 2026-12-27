@@ -4,6 +4,7 @@ import {marketPlan,inMarket} from './copenhagen/market-halls.js';
 import {clearOfFences} from './copenhagen/fences.js';
 import {SpatialIndex,inWaterPolygons,trunksNear} from './geo.js';
 import {datedNow,placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore,dropClashing} from './mapped-furniture.js';
+export const seenShelters=data=>(data?.seenShelters||[]).map(s=>({k:'shelter',x:s.x,z:s.z,yaw:s.yaw,src:'seen'}));
 export function tidyFurniture(mapped,city,data,sea){
    if(mapped?.items?.length&&city.id.startsWith('copenhagen')){ /* furniture placed from photos can land on the carriageway: drop what stands in a traffic lane, off the pavement */
     const lanes=new SpatialIndex(data.roads.filter(r=>/^Ajorata/.test(r.kind))),islands=new SpatialIndex(data.roads.filter(r=>/Koroke/.test(r.kind)||r.kind==='traffic_island'&&/^kk-helle-/.test(r.id||''))) /* and the drawn traffic islands (scripts/kk-islands.py): their lights, signs and bollards stand on paving now */,walk=new SpatialIndex(data.pavement);const before=mapped.items.length;
@@ -41,6 +42,8 @@ export function tidyFurniture(mapped,city,data,sea){
       {let n=0;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of kept.get((gx+i)+','+(gz+j))||[])if(q.k===it.k&&Math.hypot(q.x-it.x,q.z-it.z)<6)n++;if(n>=3){dropped++;return false;}} // a traffic island holds a few heads, not a forest
       const key=cell(it.x,it.z);if(!kept.has(key))kept.set(key,[]);kept.get(key).push(it);return true;});
      console.info(`Street furniture: ${dropped} duplicate signal heads dropped`);}
+    // A part of the city model that was seen to be a stop's shelter (house-colours.json `is: "shelter"`; main-parts.js seenColours): one stands there
+    for(const s of seenShelters(data))mapped.items.push(s);
     // Photo 'poles': in Copenhagen mostly the post of a lamp or sign already mapped, never a timber utility pole.
     // Drop those within 2.5 m of another post or 6 m of a kept pole; the rest stand as plain galvanised posts.
     {const POSTED=/^(lamp|sign|traffic-light|crossing-light|mast-lamp|park-lamp|parking-meter)$/,grid=new Map(),cell=(x,z)=>Math.floor(x/6)+','+Math.floor(z/6);
