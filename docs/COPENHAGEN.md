@@ -2563,7 +2563,7 @@ the riders' way across is a row of white squares, and the white crosses that lie
 city's register paints them). Now every stretch is looked at each half metre on the picture of the ground
 (ground_raster.py) and kept only where
 
-- the line is on asphalt or setts;
+- the line is on asphalt (not on setts: one lay along 35 m of a cobbled street at (741,-1195));
 - the carriageway ends `LANE_EDGE` (1.75 to 5.25 m) to its right, the riders' side: nearer is no lane for a rider,
   further is the open junction; and the stretch comes within `LANE_CLOSE` (3 m) of that edge somewhere, or it is
   the kerb of a rounded corner seen across a mouth, not a lane along a kerb;
@@ -2577,7 +2577,7 @@ city's register paints them). Now every stretch is looked at each half metre on 
 
 A gap of up to `LANE_GAP` (3 m) in the edge rule alone is bridged, a stretch is cut where it turns more than
 `LANE_KINK` (20 degrees) at a point (one doubled back on itself), nothing under `LANE_SHORT` (6 m) is left, and of
-two stretches that still cross the shorter goes. No line is dashed. cycle-lanes.json: 75 stretches, 1.1 km, a point
+two stretches that still cross the shorter goes. No line is dashed. cycle-lanes.json: 73 stretches, 1.1 km, a point
 every 2.5 m, in centimetres. The helper's count on the result (its tools/lane-lines-audit.mjs, kept outside the
 repo): no crossing pair, none in the open, none on a pavement, a track or a car's line; 2 with under 1.9 m to the
 pavement; 21 whose ends meet neither a track nor a kerb (the track's end is across a zebra or a mouth from them).
@@ -3271,8 +3271,33 @@ the bicycle and the scooter. Left more than 300 m behind it goes back to its moo
   Turning is as before (0.8 rad/s), so the circle is wider at speed. Unit-tested (tests/boat-rides.test.mjs); not
   sailed in the dev page this round.
 - Not built: a wake, an engine sound, sails that set, mooring lines, the R key bringing the boat, people aboard,
-  boats on the lakes (no boats are moored there), swimming (asked 27 Dec: "is it difficult to add swimming? so you
-  can just jump out"; mid-water F still answers that there is no quay within reach).
+  boats on the lakes (no boats are moored there).
+
+### Swimming (src/player-travel.js `SWIM`, `swimCollision`, `swimSpot`; people-poses.js `SWIM_POSE`; round 47)
+
+"And is it difficult to add swimming? so you can just jump out" (Daniel, 27 Dec). Mid-water F answered "No quay
+within reach". A swimmer is a walker in the water: `actor.swim`, with `actor.afloat` the water's level as a boat
+has it. The travel mode stays `walk`, so everything that asks "on foot?" still gets its answer, and nothing new
+has to know about a fifth mode.
+
+- In: F on a boat with no quay in reach puts him in beside the hull (`swimSpot`: 0.6 to 1.5 m off either side,
+  then off the stern and the bow); the boat stays where it lies. A jump at the water's edge takes a walker in where
+  there is water to swim in within 1.7 m ahead (walking at the edge still stops: "Jump to go in for a swim.").
+- Swimming: where a boat may float (mapped water with no road or paving over it, so not under a bridge), a house
+  or a hull in the way; 1.3 m/s, 2 m/s with Shift, slowly backwards; no jump; the sea bed's slope is nothing to him.
+- Out: at a bank, where ground a walker may stand on lies within 1.8 m ahead, he stands there at once (no climbing
+  animation: a slide over the water would draw him on the sea bed, and the camera with him). Not into a house.
+  F beside a hull boards the boat, as from the quay. A car or a bicycle ashore cannot be taken from the water.
+- The figure: its feet `SWIM.sink` (1.3 m for a 1.75 m figure) under the water's level, so the water stands at the
+  shoulders; a breast stroke at the surface that turns with time and with the way he makes, a lean of 29 degrees
+  (the rig by `pose` with `grip:false`, as the jump; the procedural figure in posePerson). No footfalls, no Jump
+  button on a phone, the dial hidden as on foot, its own hint the first time.
+- Played in the dev page at Frederiksholms Kanal: F on the quay took the motor boat; F in mid-canal put the player
+  in beside the hull; W swam at 1.3 m/s; turned to the nearest bank he stood on the quay after 9 m; a run and a
+  jump from the quay took him in again. Pictures from the side, the front and the game's own camera.
+- Not built: a splash, a swimming sound, ripples, getting out of a car that drove into the water, drowning,
+  swimming under bridges, the police following into the water.
+Tests: tests/swimming.test.mjs; tests/boat-rides.test.mjs (F in mid-basin).
 
 ## Game layer (src/copenhagen)
 

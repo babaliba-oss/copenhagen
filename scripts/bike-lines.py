@@ -203,7 +203,7 @@ for ei, a, b, line, *link in mouths:
         lanes.append({'p': row})
 # Paint lies where a rider's lane is: on carriageway, with the carriageway's edge on the riders' side of it, and in no car's way. Every
 # stretch is looked at each half metre on the same picture of the ground, and kept only where
-#   the line itself is on asphalt or setts (not on a kerb build-out between two samples of the street's middle, not on an island);
+#   the line itself is on asphalt (not on setts, not on a kerb build-out between two samples of the street's middle, not on an island);
 #   the carriageway ends LANE_EDGE[0] to LANE_EDGE[1] m to its right. Under 1.75 m is no lane for a rider. Over 5.25 m is the open
 #     junction, where nothing is painted, and a stretch that never comes within LANE_CLOSE of the edge is the kerb of a rounded
 #     corner seen across a mouth (Nørreport's west corner, 4 to 5 m off), not a lane along a kerb: ship201 drew the lines solid right across Nørreport's junction and across each other (the
@@ -253,7 +253,7 @@ for kx, kz, x0, z0, N, cls in G.cells():
     mask = np.zeros((N, N), np.uint8); tris = [paint[f] for f in (f'surfaces/{kx + i}_{kz + j}.bin' for i in (-1, 0, 1) for j in (-1, 0, 1)) if f in paint and len(paint[f])]
     if tris: cv2.fillPoly(mask, list(np.round((np.concatenate(tris) - (x0, z0)) / gr.RES * 16).astype(np.int32)), 1, shift=4)
     for li, k in spots.get((kx, kz), []):
-        x, z, ux, uz, _ = walk[li][k]; onroad[li][k] = at(np.array([x]), np.array([z]))[0] in (gr.ROAD, gr.SETTS)
+        x, z, ux, uz, _ = walk[li][k]; onroad[li][k] = at(np.array([x]), np.array([z]))[0] == gr.ROAD  # asphalt: no line is painted on setts (one lay along 35 m of a cobbled street, (741,-1195))
         row = at(x - uz * across, z + ux * across); off = np.flatnonzero((row != gr.ROAD) & (row != gr.SETTS))  # to the right of the way it runs: the riders' side
         if len(off): edge[li][k] = across[off[0]]; edge_is[li][k] = row[off[0]]
         painted[li][k] = mask[np.clip(((z + ux * beside - z0) / gr.RES).astype(int), 0, N - 1), np.clip(((x - uz * beside - x0) / gr.RES).astype(int), 0, N - 1)].any()

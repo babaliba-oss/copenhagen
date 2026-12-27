@@ -3,8 +3,8 @@ import {createPersonBatch,personLook,advanceGait,JOINT} from './person-model.js'
 import {createRideVehicle,PLAYER_BIKE,PLAYER_SCOOTER} from './player-ride-models.js';
 import {groundAt} from './terrain.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
-import {rigOf,measure,pose as poseRig,rideSpec,standSpec,jumpSpecFrom,POSE_HEIGHT} from './people-poses.js';
-import {JUMP} from './player-travel.js';
+import {rigOf,measure,pose as poseRig,rideSpec,standSpec,jumpSpecFrom,swimSpecFrom,POSE_HEIGHT} from './people-poses.js';
+import {JUMP,SWIM} from './player-travel.js';
 
 // Footfalls (soundscape.js footsteps): the fractions of a gait cycle at which a foot comes down. footStrikes takes each
 // foot's height sampled evenly over one cycle and gives the points where it drops to within `touch` of its lowest;
@@ -30,6 +30,7 @@ export function createPlayerTravelRenderer(scene){
  const step={key:null,at:0,count:0,running:false}; // footfalls since the soundscape last took them (steps())
  const footfall=(key,at,strikes,running)=>{if(step.key===key)step.count+=strikesCrossed(step.at,((at-step.at+1.5)%1)-.5,strikes);step.key=key;step.at=at;step.running=running;};
  let hand=null; // world position of the right hand, for a carried item (market-shop-renderer.js)
+ let stroke=0; // the swimmer's stroke, an angle that turns with time and with the way he makes
  let rig=null; // the player as a rigged character (skinned-people.js library) once it loads: walking, and riding (posed each frame,
  // people-poses.js); the procedural figure falls and carries
  // paint: [{from:'#47375b',to:'#d65f39',above:.2}] recolours the character's own copy, so the player is not one of the
@@ -59,7 +60,7 @@ export function createPlayerTravelRenderer(scene){
  function ride(p,actor,mode,bike){
   const r=rig.root;if(rig.state){rig.mixer.stopAllAction();rig.state=null;}
   r.position.set(0,0,0);r.rotation.set(0,0,0);r.scale.setScalar(1);for(const [o,ps,q] of rig.idle){o.position.copy(ps);o.quaternion.copy(q);}r.updateMatrixWorld(true);
-  const off=poseRig(r,rig.bones,rig.measure,mode==='jump'?jumpSpecFrom(rig.measure,rig.height/POSE_HEIGHT,actor.jump):mode==='cycle'?rideSpec(bike,actor.bike.crank):standSpec(PLAYER_SCOOTER),rig.height/POSE_HEIGHT);
+  const off=poseRig(r,rig.bones,rig.measure,mode==='jump'?jumpSpecFrom(rig.measure,rig.height/POSE_HEIGHT,actor.jump):mode==='swim'?swimSpecFrom(rig.measure,rig.height/POSE_HEIGHT,actor.swim):mode==='cycle'?rideSpec(bike,actor.bike.crank):standSpec(PLAYER_SCOOTER),rig.height/POSE_HEIGHT);
   const k=(look.height||1.75)/rig.height,h=p.heading+Math.PI,c=Math.cos(h),s=Math.sin(h),ox=off.x*k,oz=off.z*k;
   r.position.set(p.x+ox*c+oz*s,actor.groundY+groundAt(p.x,p.z)+off.y*k,p.z-ox*s+oz*c);r.rotation.set(0,h,0);r.scale.setScalar(k);r.updateMatrixWorld(true);
  }
@@ -91,9 +92,12 @@ export function createPlayerTravelRenderer(scene){
     bike:{...bike,crank:p.distance*bike.crankPerMetre},scooter:PLAYER_SCOOTER};
    if(pose==='walk'&&hold!==null&&!p.knockdown&&!afloat)actor.hold=hold;
    if(pose==='walk'&&p.air>0&&!p.knockdown)actor.jump=jumpPhase(p); // in the air: the pose of a jump, not the walk going on (0 at take-off, 1 at landing)
+   // in the water (player-travel.js SWIM): the feet SWIM.sink under the water's level, so it stands at his shoulders, and the stroke turns with the way he makes
+   if(pose==='walk'&&p0.swim&&!afloat&&!p.knockdown){stroke=(stroke+dt*(1.6+2.2*Math.abs(p.speed||0)))%TAU;actor.swim=stroke;actor.speed=0;actor.running=false;actor.groundY=(p.afloat??0)-SWIM.sink*(look.height||1.75)/1.75-groundAt(p.x,p.z);}else actor.swim=undefined;
    const rigged=rig&&pose==='walk'&&!p.knockdown&&hold===null,riding=rig?.bones&&pose!=='walk'&&!p.knockdown&&hold===null;if(rig)rig.root.visible=!!(rigged||riding);
    if(riding){ride(p,actor,pose,bike);gait.yaw=undefined;}
    else if(rigged&&actor.jump!=null&&rig.bones){ride(p,actor,'jump',bike);gait.yaw=undefined;step.key=null;}
+   else if(rigged&&actor.swim!=null&&rig.bones){ride(p,actor,'swim',bike);gait.yaw=undefined;step.key=null;}
    else if(rigged){const k=(look.height||1.75)/rig.height,speed=Math.abs(p.speed||0),state=speed>2.5?'Run':speed>.15?'Walk':'Idle';
     rig.root.position.set(p.x,actor.groundY+groundAt(p.x,p.z),p.z);rig.root.rotation.set(0,p.heading+Math.PI,0);rig.root.scale.setScalar(k); // the model faces +Z, the player's heading 0 faces -Z
     play(state);const act=rig.actions[state];if(act)act.timeScale=state==='Walk'?(p.speed<0?-1:1)*Math.min(1.7,Math.max(.55,speed/(1.25*k))):state==='Run'?Math.min(1.6,Math.max(.7,speed/(3.4*k))):1;

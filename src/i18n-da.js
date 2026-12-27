@@ -158,7 +158,7 @@ export default {
  'You came off. Tap the ride button to get back on.':'Du faldt af. Tryk på knappen for at stige på igen.','You came off. Press Enter to get back on.':'Du faldt af. Tryk Enter for at stige på igen.',
  'You hit someone and came off. Tap the ride button to get back on.':'Du ramte nogen og faldt af. Tryk på knappen for at stige på igen.',
  'You hit someone and came off. Press {} to get back on.':'Du ramte nogen og faldt af. Tryk {1} for at stige på igen.',
- 'Sorry!':'Undskyld!','The water is best enjoyed from the shore.':'Vandet nydes bedst fra land.',
+ 'Sorry!':'Undskyld!','The water is best enjoyed from the shore.':'Vandet nydes bedst fra land.','Jump to go in for a swim.':'Hop i, hvis du vil have en svømmetur.','In the water. Swim to the bank to climb out, or up to a boat.':'I vandet. Svøm ind til kanten for at komme op, eller hen til en båd.','Swim to the bank to climb out, or up to a boat.':'Svøm ind til kanten for at komme op, eller hen til en båd.','In the water':'I vandet',
  'C: cycle Drive, Follow and High cameras':'C: skift mellem kameraerne Kør, Følg og Høj','Hold Q/E to look left/right':'Hold Q/E for at kigge til venstre/højre',
  'FPS meter on (P to hide)':'FPS-måler til (P skjuler den)','FPS meter off':'FPS-måler fra','Music on (U)':'Musik til (U)','Music off (U)':'Musik fra (U)','the sound is off':'lyden er slået fra',
  'Link copied':'Link kopieret','Link copied.':'Link kopieret.','Could not copy. The link: {}':'Kunne ikke kopiere. Linket: {1}',

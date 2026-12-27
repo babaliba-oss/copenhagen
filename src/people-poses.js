@@ -35,6 +35,13 @@ export function jumpOffsets(u,J=JUMP_POSE){
 }
 // ...for a rig: standing as its Idle stands (standSpecFrom), with those offsets
 export const jumpSpecFrom=(m,s,u)=>{const b=standSpecFrom(m,s),o=jumpOffsets(u);return {hipY:b.hipY-o.crouch,hipZ:b.hipZ,lean:o.lean,grip:false,feet:b.feet.map((f,i)=>[f[0],f[1]+o.feet[i][0],f[2]+o.feet[i][1]]),hands:b.hands.map(h=>[h[0],h[1]+o.arm[0],h[2]+o.arm[1]])};};
+// Swimming (player-travel.js SWIM): the figure stands in the water to the shoulders, leaning into it, and the arms make a breast
+// stroke just at the surface: together out ahead, swept apart and back, drawn in to the chest. a: the stroke's angle (0: hands
+// together ahead). Offsets as for the jump: the wrists from the shoulders' height, the feet trailing with a small kick.
+export const SWIM_POSE={lean:.5,ahead:[.5,.16],apart:[.1,.46],up:-.02,kick:.07,trail:.22}; // up: the wrists just under the shoulders' height, so the hands lie in the surface (3 cm over it they waved in the air, 8 cm under it only a head was left to see)
+export function swimOffsets(a,S=SWIM_POSE){const t=.5-.5*Math.cos(a),k=Math.sin(a);return {hand:[S.apart[0]+(S.apart[1]-S.apart[0])*t,S.up-.05*t,S.ahead[0]+(S.ahead[1]-S.ahead[0])*t],feet:[[.03+S.kick*Math.max(0,k),-S.trail],[.03+S.kick*Math.max(0,-k),-S.trail]],lean:S.lean};}
+// ...for a rig: its Idle stance (standSpecFrom), the wrists placed from its own shoulders' height
+export const swimSpecFrom=(m,s,a)=>{const b=standSpecFrom(m,s),o=swimOffsets(a),sh=(m.shoulderL.y+m.shoulderR.y)/2/s;return {hipY:b.hipY,hipZ:b.hipZ,lean:o.lean,grip:false,feet:b.feet.map((f,i)=>[f[0],f[1]+o.feet[i][0],f[2]+o.feet[i][1]]),hands:[0,1].map(()=>[o.hand[0],sh+o.hand[1],o.hand[2]])};};
 const NAMES={
  thighL:['UpperLeg.L','LeftUpLeg'],shinL:['LowerLeg.L','LeftLeg'],footL:['Foot.L','LeftFoot'],
  thighR:['UpperLeg.R','RightUpLeg'],shinR:['LowerLeg.R','RightLeg'],footR:['Foot.R','RightFoot'],

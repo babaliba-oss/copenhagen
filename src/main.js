@@ -948,7 +948,7 @@ function interactTravel(id=null){
  // Wanted players may still get out and run: the pursuit follows travel.actor, and units arrest a stopped player on foot too.
  const result=travel.interact(id,travelObstacles());
  if(result.ok){peopleInteraction?.close();cameraTransition={elapsed:0,position:camera.position.clone(),target:camera.position.clone().addScaledVector(camera.getWorldDirection(new THREE.Vector3()),6)};car=travel.actor;playerCars.sync(travel);driveCamera.shake=0;driveCamera.lastSpeed=0;updateHUD(performance.now());}
- if(!result.ok)toast(result.message);$('world').focus();
+ if(!result.ok)toast(result.message);else if(result.swim)toast('In the water. Swim to the bank to climb out, or up to a boat.'); /* F on a boat with no quay in reach (player-travel.js SWIM) */$('world').focus();
 }
 const NEARBY_PEOPLE=[],nearbyPeople=()=>{const out=NEARBY_PEOPLE;out.length=0;for(const l of [mobility?.people,detailPeople,marketShopRenderer?.vendors])if(l)for(let i=0;i<l.length;i++)out.push(l[i]);return out;}; // every frame: one list refilled, not a ~350-entry spread copy (people-interaction.js reads it, never keeps it)
 const canTalk=()=>ready&&started&&!paused&&!mapOpen&&!captureMode&&!police?.busted&&travel?.mode==='walk';
@@ -1462,6 +1462,7 @@ function frame(now){
     const previous=before={...car},r=driving?driveStep(car,keys,step,world):travel.step(keys,step,travelObstacles());
     {const pressing=driving&&['KeyW','ArrowUp','KeyS','ArrowDown'].some(k=>keys.has(k)),stuck=stuckWatch.update(pressing,car.x,car.z,step); /* wedged: offer the reset (R / Menu) right away */
      mobileControls?.setStuck(stuck);if(stuck&&!stuckHinted&&!touchScreen){toast('Stuck? Press R to get back on the road.');stuckHinted=true;}if(!pressing)stuckHinted=false;}
+    if(r.splash&&now-lastToast>1500){toast('In the water. Swim to the bank to climb out, or up to a boat.');lastToast=now;} // a jump at the water's edge (player-travel.js SWIM)
     if(r.crashed){car=travel.actor;playerCars.sync(travel);if(now-lastToast>1500){toast(r.crashed>5?'Ouch. That was a hard fall.':touchScreen?'You came off. Tap the ride button to get back on.':'You came off. Press Enter to get back on.');lastToast=now;}}
     police.observeDriving(previous,car,step,{driving});
     const parkedHit=driving&&parked.find(p=>sweptContact(previous,car,p));
@@ -1477,7 +1478,7 @@ function frame(now){
     }else if(!r.crashed){const h=travel.hitPeople(previous,people,impacts,{police,obstacles:travelObstacles()});
      if(h?.fell){car=travel.actor;playerCars.sync(travel);toast(h.fell>5?'Ouch. You hit someone and went flying.':touchScreen?'You hit someone and came off. Tap the ride button to get back on.':`You hit someone and came off. Press ${keyLabel('Enter')} to get back on.`);lastToast=now;}else if(h?.bumped&&now-lastToast>6000){toast('Sorry!');lastToast=now;}}
     distance=car.distance;
-    if(r.collision&&now-lastToast>2200&&r.collision!==lastBump){lastBump=r.collision;if(r.collision==='boundary')showEdgeInvite();if(r.collision==='water')toast('The water is best enjoyed from the shore.');lastToast=now;}else if(!r.collision&&now-lastToast>8000)lastBump=null; // once per wall, not every 2 s while pushing into it
+    if(r.collision&&now-lastToast>2200&&r.collision!==lastBump){lastBump=r.collision;if(r.collision==='boundary')showEdgeInvite();if(r.collision==='water')toast(travel.mode==='walk'?'Jump to go in for a swim.':'The water is best enjoyed from the shore.');lastToast=now;}else if(!r.collision&&now-lastToast>8000)lastBump=null; // once per wall, not every 2 s while pushing into it
    }
    const beforeTransitImpact=Math.abs(car.speed);
    tramSim.step(step,car,fillList(SCRATCH.tram,mobility.cars,buses?.obstacles,police.obstacles,parked));

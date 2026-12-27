@@ -51,7 +51,8 @@ test('on the quay beside a moored boat F takes it; it sails on the water, stops 
  // out into the basin: bow north, turn east
  sail(travel,['KeyW','KeyD'],6);assert.ok(boat.x>6,'it came round to the east and away from the quay (a wider turn at its new speed): '+JSON.stringify([boat.x,boat.z,boat.heading]));assert.ok(Math.abs(boat.speed)<=13+1e-6&&Math.abs(boat.speed)>5,'at a motor boat\'s pace: '+boat.speed);
  assert.equal(travel.interact().ok,false,'not while it moves');sail(travel,['Space'],6);assert.ok(Math.abs(boat.speed)<.05,'Space: it loses its way');
- Object.assign(boat,{x:30,z:30,heading:-Math.PI/2,speed:0,steer:0});const r=travel.interact();assert.equal(r.ok,false,'mid-basin there is no quay');assert.match(r.message,/quay/);assert.equal(travel.mode,'boat');
+ Object.assign(boat,{x:30,z:30,heading:-Math.PI/2,speed:0,steer:0});const r=travel.interact();assert.equal(r.ok,true);assert.equal(r.swim,true,'mid-basin there is no quay: into the water (it answered "No quay within reach" until swimming, tests/swimming.test.mjs)');assert.equal(travel.mode,'walk');travel.advanceTransition(1);
+ assert.equal(travel.interact().ok,true,'and back aboard from the water');travel.advanceTransition(1);assert.equal(travel.mode,'boat');assert.equal(travel.actor,boat);
  const stop=sail(travel,['KeyW'],12);assert.ok(boat.x+boat.halfLength<=60+.2&&boat.x>50,'the bridge stops it: '+boat.x);assert.equal(stop.crashed,undefined,'no fall: a boat just stops');assert.equal(travel.mode,'boat');
  Object.assign(boat,{x:20,z:30,heading:Math.PI/2,speed:0,steer:0});sail(travel,['KeyW'],10);assert.ok(boat.x-boat.halfLength>=-.01&&boat.x<5,'and the quay: '+boat.x);assert.equal(boat.speed,0);
  assert.equal(travel.interact().ok,true,'bow on to the quay: ashore over the bow');assert.ok(travel.actor.x<0);
