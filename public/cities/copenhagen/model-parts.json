@@ -1,0 +1,17 @@
+{
+ "note": "Volumes the city's 3D model lacks, added as parts of their own when their tile loads (src/model-parts.js). ring: the footprint, a convex ring in local metres; top: the flat roof's height in the model's heights; street: the ground along it; open: ring edges (by the index of their first corner) without a wall, where the volume stands against its house; lower: triangles of the house's own part (index in the part, the height a corner has, the height it gets). Each says what was seen and where. Edit as text.",
+ "parts": [
+  {
+   "id": "gtc-torvegade-wing",
+   "tile": "buildings3d/474.pack",
+   "of": "kk-osm-way-25658909",
+   "ring": [[743.7,646.1],[806.2,713.1],[797.0,723.1],[794.4,722.9],[733.2,657.1],[732.6,656.4]],
+   "top": 23.9,
+   "street": -2.5,
+   "open": [3],
+   "lower": [[196,23.9,0.2],[238,23.9,0.2]],
+   "what": "The hotel on Torvegade (the former bank head office): the house stands at the pavement along the whole street, six floors over a stone base and a glazed ground floor. The model has only its tall block, 11 to 15 m back, and this part of the footprint flat at its foot",
+   "seen": "street views, Oct 2024"
+  }
+ ]
+}

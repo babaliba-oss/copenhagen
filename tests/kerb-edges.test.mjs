@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {groundReader} from '../scripts/ground-paint.mjs';
 import {classAt,settLanes} from '../scripts/kerb-level.mjs';
-import {EDGE,worthy,edgeSegments,chainSegments,tidyRows,simplify,joinRows,standRows,structureRects} from '../scripts/kerb-edges.mjs';
+import {EDGE,worthy,edgeSegments,chainSegments,tidyRows,simplify,joinRows,standRows,structureRects,roadTails} from '../scripts/kerb-edges.mjs';
 import {unpackRow,laidKerbs,packRow} from '../src/kerb-join.js';
 
 // "kerb is not continuous in norreport", "again, kerbs. Can we find a much smarter system for these? So we avoid this
@@ -140,7 +140,7 @@ test('a kerb that stops and goes on is one kerb; a turned last piece of a metre 
  // where a station or a surveyed street wants no kerb, the break left for it stays
  const kept=tidyRows(rows(),{skip:(x,z)=>x<5&&z>10&&z<11.5});assert.equal(kept.stats.bridged,1);assert.notEqual(kept.rows.find(r=>near([r],0,5,.05)),kept.rows.find(r=>near([r],0,15,.05)));
  assert.ok(EDGE.bridge>EDGE.join&&EDGE.bridge<3,'under a dropped kerb\'s width');assert.ok(EDGE.tipLong>EDGE.tip&&EDGE.tipLong<=1.5);
- assert.match(fs.readFileSync('scripts/kerb-edges.mjs','utf8'),/tidyRows\(chained,\{seed:[^}]*,lanes,inside:cls,skip\}\)/,'the script passes its own no-kerb places');
+ assert.match(fs.readFileSync('scripts/kerb-edges.mjs','utf8'),/tidyRows\(chained,\{seed:[^}]*,lanes,inside:cls,skip,fresh:/,'the script passes its own no-kerb places');
 });
 
 test('a small ring with a car lane through it gets no kerb; the same island with its lane beside it keeps its ring',()=>{
@@ -229,9 +229,25 @@ test('which rows stand: a short row that meets its neighbours does, a short row 
  const seed=[[[0,0],[30,0]]],beside=standRows([[[30.2,.1],[30.2,3]]],seed);assert.equal(beside.length,1,'3 m of row at a surveyed row\'s end stands');assert.deepEqual(seed,[[[0,0],[30,0]]]);assert.deepEqual(beside[0].at(-1),[30.2,3]);assert.deepEqual(beside[0][0],[30,0],'tied to it');
  assert.equal(standRows([[[30.2,.1],[30.2,3]]]).length,0,'and without it does not');
  // the input is not changed, and tidyRows applies the rule last
- assert.deepEqual(rows[1],[[40.2,.15],[40.2,3]]);const src=fs.readFileSync(new URL('../scripts/kerb-edges.mjs',import.meta.url),'utf8');assert.match(src,/return \{rows:E\.run\?standRows\(kept,seed,E,stats\):kept,stats\};/);
+ assert.deepEqual(rows[1],[[40.2,.15],[40.2,3]]);const src=fs.readFileSync(new URL('../scripts/kerb-edges.mjs',import.meta.url),'utf8');assert.match(src,/const tailed=E\.tail&&inside\?roadTails\(kept,\{cls:inside,seed,fresh\},E,stats\):kept;\n return \{rows:E\.run\?standRows\(tailed,seed,E,stats\):tailed,stats\};/,'after the tails in the roadway are off (rule 8b)');
  // the game lays every row of the file: no second opinion on runs there
  const life=fs.readFileSync(new URL('../src/street-life.js',import.meta.url),'utf8');assert.match(life,/const longKerbs=rows\?kerbs:keepLongKerbs\(kerbs,5\),/);
+});
+
+// The robot helper's pictures of 26 Dec 2026 at (32,387) and (-38,466): where a sett street meets an asphalt one, the pavement corner's
+// kerb ran on 1.5 to 5 m past the paving's tip along the border of the two grounds and stopped in the street's mouth.
+test('a tail out in the roadway goes: a kerb\'s last stretch between asphalt and setts with a free end; a track, a met end and a sett square\'s edge stay',()=>{
+ // paving north of z=0 up to x=0, setts north of it beyond; asphalt south. In `track` the stone is a cycle track instead.
+ const ground=(stone='S')=>(x,z)=>z>0?'R':x<0?'P':stone,row=[[-12,0],[4,0]],len=r=>{let m=0;for(let i=0;i+1<r.length;i++)m+=Math.hypot(r[i+1][0]-r[i][0],r[i+1][1]-r[i][1]);return m;};
+ const st={},out=roadTails([row],{cls:ground()},EDGE,st);assert.equal(st.tails,1);assert.ok(Math.abs(out[0].at(-1)[0])<=.26&&out[0].at(-1)[1]===0,'cut at the paving\'s tip, to the reading: '+out[0].at(-1));assert.deepEqual(out[0][0],[-12,0]);assert.ok(Math.abs(st.tailM-4)<=.26);
+ assert.deepEqual(roadTails([[[4,0],[-12,0]]],{cls:ground()})[0][0].map(Math.round).map(v=>v+0),[0,0],'the same from the row\'s first end');
+ assert.equal(len(roadTails([row],{cls:ground('T')})[0]),16,'a cycle track\'s kerb to the roadway is a kerb');
+ assert.equal(len(roadTails([row,[[4.5,0],[4.5,8]]],{cls:ground()})[0]),16,'its end meets another row: no tail');assert.equal(len(roadTails([row],{cls:ground(),seed:[[[4.4,-3],[4.4,3]]]})[0]),16,'or a surveyed street\'s row');
+ assert.equal(len(roadTails([[[-12,0],[8,0]]],{cls:ground()})[0]),20,`more than ${EDGE.tailMax} m of it is no tail`);assert.equal(len(roadTails([[[-12,0],[.6,0]]],{cls:ground()})[0]),12.6,`nor is less than ${EDGE.tail} m`);
+ assert.equal(len(roadTails([[[-4,0],[4,0]]],{cls:ground()})[0]),8,`what would be left is under ${EDGE.run} m, a run that would not stand: the row stays whole`);
+ assert.equal(len(roadTails([[[1,0],[30,0]]],{cls:ground()})[0]),29,'asphalt against setts all along: a sett square\'s edge, left alone');
+ let fresh=0;roadTails([row,[[400,0],[420,0]],[[-12,50],[4,50]]],{cls:ground(),fresh:()=>fresh++});assert.ok(fresh>=1&&fresh<=3,'the caller is told between ground tiles');
+ assert.deepEqual([EDGE.tail,EDGE.tailMax],[1,6]);
 });
 
 test('the game lays the ground\'s rows in place of the pack\'s, and a surveyed street\'s rows as before',()=>{

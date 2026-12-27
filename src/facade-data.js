@@ -124,7 +124,7 @@ function periodWindows(p,r,storeys){
 }
 export const BLACK=.25; // walls darker than this in every channel: a black building (estimatedFacade)
 export function estimatedFacade(p,{era=null}={}){
- let seed=0;for(const ch of String(p.id))seed=(seed*31+ch.charCodeAt(0))>>>0;
+ let seed=0;for(const ch of String(p.frontOf||p.id))seed=(seed*31+ch.charCodeAt(0))>>>0; // frontOf: a volume added to a house (model-parts.js) gets the front its house got
  const r=k=>{const x=Math.sin(seed*.0001+k*12.9898)*43758.5453;return x-Math.floor(x);};
  const wallH=p.height*(p.height>14?.8:.86),storeys=Math.max(1,Math.min(p.height>60?28:18,Math.round((wallH-.4)/3.15)));
  const brick=p.color[0]>.5&&p.color[1]<.42&&p.color[2]<.36,lighter=p.color.map(v=>v+(1-v)*.45);
@@ -136,9 +136,9 @@ export function estimatedFacade(p,{era=null}={}){
   groundStorey:storeys>1?4:undefined,modern:true,balconies:false,windows:{shape:'ribbon',pitch:1.5,width:1.5,height:1.9,frame:'#15181b',glass:'#1e2c36'},ground:{type:'glass',band:'#15181b',frame:'#15181b'}},p.height);
  return normaliseFacade({
   wall:hexOf(p.color),roof:hexOf(p.roofColor||[.3,.32,.34]),material:brick?'brick':'render',storeys,estimated:true,door:['#3a2a20','#1f3a2c','#2d3550','#5a2a22','#2b2b2b'][Math.floor(r(13)*5)],
-  groundStorey:storeys>1?3.3+r(1)*.7:undefined,cornice:hexOf(lighter),surround:brick?['#d8ccb4','#e6dfd0','#cbbfa6'][Math.floor(r(14)*3)]:hexOf(p.color.map(v=>v+(1-v)*.6)),plinth:['#5d5a55','#6b6660','#4f4d4a','#7a7068'][Math.floor(r(15)*4)],modern:!!p.modern,balconies:era!==1760&&p.height<=60&&(!!p.modern||(p.year||0)>=1950)&&storeys>=4&&r(16)<.6,balconyGlass:r(17)<.4,
+  groundStorey:storeys>1?3.3+r(1)*.7:undefined,cornice:hexOf(lighter),surround:brick?['#d8ccb4','#e6dfd0','#cbbfa6'][Math.floor(r(14)*3)]:hexOf(p.color.map(v=>v+(1-v)*.6)),plinth:['#5d5a55','#6b6660','#4f4d4a','#7a7068'][Math.floor(r(15)*4)],modern:!!p.modern,balconies:era!==1760&&!p.noBalconies&&p.height<=60&&(!!p.modern||(p.year||0)>=1950)&&storeys>=4&&r(16)<.6,balconyGlass:r(17)<.4,
   windows:era===1760?{shape:'rect',pitch:2.1+r(3)*.3,width:.9+r(4)*.12,height:1.45+r(5)*.2,frame:'#efe9dc',glass:'#27343c',shutters:r(18)<.45?['#2f4a3c','#5a2a22','#3a4a5a','#6b4a2a'][Math.floor(r(19)*4)]:null}:periodWindows(p,r,storeys),
-  ground:era===1760||p.height>60||p.noShops /* a palace, a town hall, a hospital: no shop fronts guessed onto them; nor onto a house that was looked at and has none (house-colours.json `ground`) */?{type:'solid'}:storeys>=3&&r(7)<.68?{type:r(10)<.2?'glass':'shops',band:['#2e3134','#5a2a22','#1f3a2c','#2a3550','#3d2b1f'][Math.floor(r(8)*5)],...(r(11)<.35?{awning:['#7a2a20','#1f3a2c','#2d3550','#c8a24a','#e9e3d4'][Math.floor(r(12)*5)]}:{})}:{type:'solid'}
+  ground:era===1760||p.height>60||p.noShops /* a palace, a town hall, a hospital: no shop fronts guessed onto them; nor onto a house that was looked at and has none (house-colours.json `ground`) */?{type:'solid'}:p.groundGlass&&era!==1760?{type:'glass',band:'#2e3134'} /* a house seen with a glazed ground floor (house-colours.json `ground: glass`) */:storeys>=3&&r(7)<.68?{type:r(10)<.2?'glass':'shops',band:['#2e3134','#5a2a22','#1f3a2c','#2a3550','#3d2b1f'][Math.floor(r(8)*5)],...(r(11)<.35?{awning:['#7a2a20','#1f3a2c','#2d3550','#c8a24a','#e9e3d4'][Math.floor(r(12)*5)]}:{})}:{type:'solid'}
  },p.height);
 }
 // A part under 4 m got no front at all: a shed, a garage, a kiosk, a small house of unknown height stood as a blank box

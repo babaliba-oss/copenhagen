@@ -130,7 +130,7 @@ node scripts/street-survey.mjs copenhagen --write     # streets set right from t
 node scripts/unpainted-roads.mjs copenhagen --write   # asphalt carriageways the ground has as paving (a car lane on slab paving): painted; before kerb-pads and kerb-level
 node scripts/kerb-pads.mjs copenhagen --write         # last of the ground steps, until it turns 0: asphalt behind a kerb row becomes paving (triangles that run on past the row are parted along it), a kerbed pad gets an island; setts stay
 node scripts/kerb-level.mjs copenhagen --write        # after every ground step, kerb-pads included: kerb rows cut to where the ground changes across them (kerb-level.json)
-node --max-old-space-size=2600 scripts/kerb-edges.mjs copenhagen --write   # last: the kerbs the game lays, read off the ground itself (kerb-edges.json); after anything that changes the ground tiles, the lanes or street-survey.json
+node --max-old-space-size=3200 scripts/kerb-edges.mjs copenhagen --write   # last: the kerbs the game lays, read off the ground itself (kerb-edges.json); after anything that changes the ground tiles, the lanes or street-survey.json
 python3 scripts/water-fixes.py copenhagen           # straight quay edges where the water outline zig-zags (Nyhavn's canal head)
 node scripts/road-walls.mjs copenhagen
 python3 scripts/kk-shelters.py <kk data dir>/wfs copenhagen && python3 scripts/kk-water-toilets.py <kk data dir>/wfs copenhagen
@@ -2126,7 +2126,24 @@ Two rules added on 26 Dec, later the same day (32,046 rows, 1,237.9 km):
   forecourt (-89,-2195), a pavement corner among small houses (-2091,-612): none of the five looks wrong without a
   kerb, and a kerb across a drive's mouth would. Left as they are.
 
-After all of these: 21,368 rows, 1,227.5 km (ship193: 21,369; ship192: 21,374; ship190: 22,570 rows, 1,229.9 km; ship188: 23,670 rows, 1,230.0 km; before it 31,518 and 1,237.6 km).
+- **Tails out in the roadway (rule 8b, `roadTails`, round 39).** The robot's helper counted 820 row ends lying
+  between carriageway on both sides for a metre or more (gtc-out/robot/kerb-ends-in-road-ship193.json), 707 of them
+  setts against asphalt, 599 ending free. Seen from above at (32,387) and (-38,466): where a sett street or quay meets
+  an asphalt street, the border between the two grounds runs on past the pavement's tip; further on a lane makes the
+  stone "driven" and the kerb stops (rule 2), so the pavement corner's kerb went on 1.5 to 5 m into the street's
+  mouth and ended there. A row's last stretch that runs between asphalt and setts (the classes 0.3 m to its sides)
+  while its end meets no other row within `EDGE.meetEnd` goes, `EDGE.tail` (1 m) to `EDGE.tailMax` (6 m) of it,
+  when what is left is `EDGE.run` (5 m) or more (a shorter rest would not stand as a run of its own: such a row
+  stays whole). Not a row that is asphalt against setts all along (a sett square's edge), and not a tail with a
+  cycle track on one side: the third place the helper showed, a kerb 4.6 m out into the junction at (-28,497) along
+  a patch of track, is still there. 342 tails, 912 m. Against ship194's rows 0.82 km goes in 301 places (45 over
+  4 m, two over 10 m at (-888,655) and (1018,719), where a row lost a tail at each end) and 10 m is new in 6 places
+  (corners made where a tail used to pass). A first version asked for a car lane on both sides of the tail and
+  found 75, none of the three places looked at: those sett streets have no lane of the graph on them. The script
+  reads the ground tile by tile here (`fresh`), and needs `--max-old-space-size=3200` now: it stood at 2.56 GB
+  before this rule began.
+
+After all of these: 21,372 rows, 1,226.6 km (ship194: 21,368 rows, 1,227.5 km; ship193: 21,369; ship192: 21,374; ship190: 22,570 rows, 1,229.9 km; ship188: 23,670 rows, 1,230.0 km; before it 31,518 and 1,237.6 km).
 Against ship188's rows: 0.94 km of them has no row within 0.6 m now (1,116 places, none over 10 m: the turned ends),
 1.22 km is new (839 places, none over 10 m: the closed breaks).
 
@@ -2468,6 +2485,31 @@ track stops for 6 m and its wall is at the car lane's edge. A street view of Væ
 buildings standing right at the roadway there with no pavement or track between. Left as it is. (Theirs are yellow
 plaster; the game's is brick.)
 
+### Volumes the 3D model lacks (model-parts.json, src/model-parts.js)
+
+The city's model holds the hotel on Torvegade (kk-osm-way-25658909, the former bank head office on Christianshavn) as
+its tall block only, standing 11 to 15 m back from the street. The house's footprint reaches the pavement, and that
+part of it lay flat at the block's foot (y 0.2) with one corner at roof height: two triangles sloping from the roof
+down to the street, 1,290 and 490 m², drawn in the roof's blue-black with no window (the robot helper's pictures of
+26 Dec 2026). In street views (Oct 2024) the house stands upright at the pavement along the whole street: a stone
+base, a glazed ground floor, rows of windows.
+
+`model-parts.json` lists such volumes: `{id, tile, of, ring, top, street, open?, lower?, what, seen}`. Each becomes a
+part of its own: a flat-roofed box on its footprint ring (convex), appended behind its tile's vertices when the tile
+loads (`markAddedParts` in prepareParts, after the seen colours and before the fronts are guessed; `addModelParts`
+in main.js on the loaded tile; the pack and the index on disk stay as they are). So every step that takes a part
+takes it: the far shell, the guessed front with its windows, the colours. It takes its house's colours, name and
+year, and its front is guessed from the house's seed (`frontOf`), so both get the same windows. `lower` sets right
+the model's own triangles (index in the house's part, the height a corner has, the height it gets): the two sloping
+triangles lie flat again under the box. `open` names ring edges without a wall, where the box stands against its
+house. The ring is grown 6 cm (`ADDED.grow`) so its walls stand in front of the model's low walls on the same line.
+
+A street that falls along the house (Torvegade drops 2 m from Knippelsbro's ramp to the canal): the walls stand
+level from the ground at the ring's highest corner, as built, and a base under them follows the ground down, 20 cm
+proud of the wall (`ADDED.base`, more than the 15 cm within which the detailed house takes two wall pieces for one
+face). With one wall on a sloping foot the front took its floors from the lowest point and no ground-floor window
+fitted anywhere. tests/model-parts.test.mjs. Not looked at: the block opposite, about (700..740,590..630).
+
 ### Houses in the wall colour they were seen in (house-colours.json, src/main-parts.js `seenColours`)
 
 The city model's blocks have no colours of their own: each got a wall and a roof from a palette by its id
@@ -2492,14 +2534,22 @@ the wall shader's). The stage school and the film school on Kanonbådsvej (Holme
 back 22 degrees, so each stood with a flat face in its roof's near-black along the pavement, 300 m² on the stage
 school (the robot helper's pictures of 26 Dec 2026 at (1965,-200); street views of Apr 2026). On a part marked
 `leanWalls`, a face up to `LEAN.slope` (.55) that rises `LEAN.rise` (3 m) or more and starts within `LEAN.foot`
-(2.5 m) of the part's lowest point is a wall: `leanWall` in shell-colors.js, used by the shell's colours and by the
-detailed house (building-detail.js marks the triangle `lean`: wall colour, no dormers). The wall shader still lays its
-roof courses on such a face (it reads the slope only): on boards they pass for the boards' joints. Not a rule for
-every house: 25 parts of 20,547 have 20 m² or more of such faces, and from above two of them are something else (a
-glazed slope inside a block at (571,-202), low roofs over a yard at (-48,-202)), so only houses that were looked at
-get it. Known and not done: the hotel on Torvegade (kk-osm-way-25658909, (760,673)) has its whole street wall as one
-face of 1,290 m² sloping 15 m back in the model; in a street view (Oct 2024) the wall is upright, a stone base, a
-glazed ground floor and five rows of windows. That wants a rebuilt wall, not a colour.
+(2.5 m) of the part's lowest point is a wall: `leanWall` in shell-colors.js, used by the far shell's colours and by
+the detailed house. There (building-detail.js `analyseBuilding`) such a triangle is not roof but a face like any other
+wall's; the faces carry `lean` already (a wall leaning a few degrees), and facade-renderer.js `FaceFrame` places things
+at the wall's offset for their height. The front the game guesses puts nothing on it (one storey of 4 m, the ground
+floor solid), so a leaning board front gets its own (`LEAN_FRONT`, round 39): the boards' joints as thin dark lines
+along the wall every 0.42 m of height, counted from one level for the whole house (counted from each face's own foot
+they stepped at the diagonal between a wall's two triangles: lines in dashes) and each laid on its own triangle's
+plane, and a row of upright windows 0.85 m over the street (`part.street`, the ground under the part, set in
+main.js where the tile is prepared), every 4.4 m where a whole one fits, each in a box flush with the wall at its sill
+and standing out of the slope at its head. Not a rule for every house: 25 parts of 20,547 have 20 m² or more of such
+faces, and from above two of them are something else (a glazed slope inside a block at (571,-202), low roofs over a
+yard at (-48,-202)), so only houses that were looked at get it.
+
+A house in the file can also say `"ground": "glass"` (seen with a glazed ground floor: the guessed front's shop fronts
+with signs and awnings become plain glazing, `part.groundGlass`) and `"balconies": false` (seen to have none,
+`part.noBalconies`). The hotel on Torvegade has both.
 
 The same round set the three rows of gunboat sheds across the street (kk-osm-way-28476594, -28476579, -28476565)
 in what they are: black-tarred boards under red tile roofs, no shops (they stood in brick, red-brown and pale green,

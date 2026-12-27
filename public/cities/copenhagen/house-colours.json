@@ -1,5 +1,5 @@
 {
- "note": "Wall colours of houses that were looked at, by part id of buildings3d-index.json (src/main-parts.js seenColours). The city model's blocks got their colours from a palette by id; these are picked by eye for the brick, render or stone seen in a street view, never sampled from a photograph. `ground`: \"windows\": seen to have no shop on its ground floor. `lean`: true: seen to have walls that lean back from the ground (src/shell-colors.js leanWall), which the split by slope took for roofs. Edit as text.",
+ "note": "Wall colours of houses that were looked at, by part id of buildings3d-index.json (src/main-parts.js seenColours). The city model's blocks got their colours from a palette by id; these are picked by eye for the brick, render or stone seen in a street view, never sampled from a photograph. `ground`: \"windows\": seen to have no shop on its ground floor; \"glass\": seen with a glazed ground floor, no shop signs. `balconies`: false: seen to have none. `lean`: true: seen to have walls that lean back from the ground (src/shell-colors.js leanWall), which the split by slope took for roofs. Edit as text.",
  "houses": {
   "kk-osm-way-47119800": {
    "wall": "#d8cdb4",
@@ -45,6 +45,13 @@
    "what": "The Botanical Garden's gardener's house at the Øster Farimagsgade gate: a brown-red brick villa with a dark roof; a dwelling, no shop on its ground floor",
    "seen": "street view, Apr 2026"
   },
+  "kk-osm-way-25658909": {
+   "wall": "#b3b1aa",
+   "ground": "glass",
+   "balconies": false,
+   "what": "The hotel on Torvegade (the former bank head office): pale grey stone and concrete, rows of windows over a glazed ground floor",
+   "seen": "street views, Oct 2024"
+  },
   "kk-osm-way-28476594": {
    "wall": "#2b2a29",
    "ground": "windows",
@@ -67,12 +74,14 @@
   "kk-osm-way-29416139": {
    "wall": "#8a7f6c",
    "lean": true,
+   "ground": "windows",
    "what": "The stage school (Den Danske Scenekunstskole) on Kanonbådsvej: weathered grey-brown boards on walls that lean back from the ground",
    "seen": "street views, Apr 2026"
   },
   "kk-osm-way-104484751": {
    "wall": "#8a7f6c",
    "lean": true,
+   "ground": "windows",
    "what": "The film school's hall on Kanonbådsvej: the same weathered boards on a wall that leans back from the ground",
    "seen": "street view, Apr 2026"
   }

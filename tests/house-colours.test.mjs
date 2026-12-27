@@ -1,9 +1,9 @@
 // Houses in the wall colour they were seen in (house-colours.json, src/main-parts.js seenColours).
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import zlib from 'node:zlib';
 import {seenColours} from '../src/main-parts.js';
-import {estimatedFacade} from '../src/facade-data.js';
+import {estimatedFacade,estimateFacades} from '../src/facade-data.js';
 import {LEAN,leanWall,partFoot,shellColourAttribute} from '../src/shell-colors.js';
-import {analyseBuilding} from '../src/building-detail.js';
+import {analyseBuilding,createModelledBuilding,LEAN_FRONT} from '../src/building-detail.js';
 const root='public/cities/copenhagen';
 
 test('a part named in the file takes the wall colour seen; the rest, a doubled copy and a bad colour stay',()=>{
@@ -45,8 +45,6 @@ test('a house seen to have leaning walls: a steep face standing on its foot is w
  const tri=(...p)=>p.flatMap(([x,y,z])=>[x,y,z,0,0]),array=new Float32Array([...tri([0,0,0],[10,0,0],[10,6,2.5]),...tri([0,0,0],[10,6,2.5],[0,6,2.5]),...tri([0,6,2.5],[10,6,2.5],[10,12,5]),...tri([0,0,10],[10,0,10],[10,8,10])]);
  const part=more=>({id:'a',bbox:[0,0,10,10],height:12,start:0,count:12,texture:null,color:[1,0,0],roofColor:[0,0,1],...more}),cols=p=>{const a=shellColourAttribute(array,[p],0,12);return [0,3,6,9].map(v=>a.getX(v)>.5?'wall':'roof');};
  assert.equal(partFoot(array,part()),0);assert.deepEqual(cols(part()),['roof','roof','roof','wall'],'as before on any other house');assert.deepEqual(cols(part({leanWalls:true})),['wall','wall','roof','wall']);
- const lean=p=>analyseBuilding(array,p,null).roof.map(t=>!!t.lean);assert.deepEqual(lean(part()),[false,false,false]);assert.deepEqual(lean(part({leanWalls:true})),[true,true,false],'the detailed house marks the same two');
- const bd=fs.readFileSync('src/building-detail.js','utf8');assert.match(bd,/t\.n\.y>\.25&&!t\.lean\?part\.roofColor:part\.color/,'and paints them as wall');assert.match(bd,/Math\.abs\(t\.n\.y\)>\.25&&!t\.lean\?described\.roof:described\.wall/,'also where the front is a described one (every Copenhagen house)');assert.match(bd,/if\(t\.lean\|\|t\.n\.y<\.4\|\|t\.n\.y>\.9\)continue;/,'no dormers on them');
 });
 test('Kanonbådsvej: the two schools\' walls lean and are weathered boards, the gunboat sheds opposite are black under red roofs',()=>{
  const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),parts=index.tiles.flatMap(t=>t.parts.map(p=>({...p,file:t.file})));
@@ -60,4 +58,10 @@ test('Kanonbådsvej: the two schools\' walls lean and are weathered boards, the 
  const before=shellColourAttribute(a,[{...p,leanWalls:false}],p.start,p.start+p.count);
  for(let v=p.start;v+2<p.start+p.count;v+=3){const k=v-p.start;if(before.getX(k)===col.getX(k)&&before.getY(k)===col.getY(k)&&before.getZ(k)===col.getZ(k))continue;const i=v*5,P=[0,1,2].map(j=>[a[i+j*5],a[i+j*5+1],a[i+j*5+2]]),u=P[1].map((q,j)=>q-P[0][j]),w=P[2].map((q,j)=>q-P[0][j]);turned+=Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;assert.ok(Math.min(...P.map(q=>q[1]))<=foot+LEAN.foot);}
  assert.ok(turned>280&&turned<340,`the leaning front, ${turned.toFixed(0)} m2`);
+ // the detailed house: the leaning front is a face like any other wall's (not roof), with the boards' joints and a row of boxed-out windows over the street
+ const plain={...p,leanWalls:false},an=analyseBuilding(a,p,null),was=analyseBuilding(a,plain,null),leaning=f=>f.lean>.2,m2=fs2=>fs2.filter(leaning).flatMap(f=>f.triangles).reduce((s,t)=>s+t.area,0);
+ assert.equal(was.faces.filter(leaning).length,0);assert.ok(Math.abs(m2(an.faces)-turned)<5,`as a face: ${m2(an.faces).toFixed(0)} m2`);assert.equal(was.roof.length-an.roof.length,an.faces.filter(leaning).flatMap(f=>f.triangles).length,'taken from the roof\'s triangles');
+ estimateFacades(index,{era:null});const count=q=>{const d=createModelledBuilding(a,{...q,facade:by(q.id)?.facade||index.tiles.flatMap(t=>t.parts).find(x=>x.id===q.id).facade},null,null,true),n=d.windows;d.meshes.forEach(mm=>{mm.geometry.dispose();});return n;};
+ const withStreet={...p,street:-3.9},more=count(withStreet)-count({...withStreet,leanWalls:false});assert.ok(more>=5&&more<=12,`windows boxed out of the leaning front: ${more}`);
+ assert.deepEqual(LEAN_FRONT,{board:.42,sill:.85,height:1.35,width:1.2,pitch:4.4,frame:.1});
 });

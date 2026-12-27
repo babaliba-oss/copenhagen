@@ -176,7 +176,11 @@ export function createSeasonalDecor(season,{buildings=[],world,places=[],cafes=[
   const N=2500,pos=new Float32Array(N*3),fall=new Float32Array(N*2);for(let i=0;i<N;i++){pos[i*3]=(r()-.5)*90;pos[i*3+1]=r()*30;pos[i*3+2]=(r()-.5)*90;fall[i*2]=.6+r()*.8;fall[i*2+1]=i;}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aFall',new THREE.BufferAttribute(fall,2));
   const material=new THREE.PointsMaterial({color:'#ffffff',size:.09,transparent:true,opacity:.85,depthWrite:false});
-  material.onBeforeCompile=shader=>{shader.uniforms.uSnowTime=snowTime;shader.vertexShader='attribute vec2 aFall;uniform float uSnowTime;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y=mod(position.y-uSnowTime*aFall.x,30.);transformed.x+=.214*(cos(aFall.y)-cos(uSnowTime*.7+aFall.y));');};
+  // A flake is a point 9 cm wide, drawn as a square and scaled by its distance: one within a metre or two of the camera
+  // was a flat pale square 45 px wide in the sky (the robot's picture #267 at (1734,618), 26 Dec 2026; a third of all
+  // frames have one within 2 m). No flake is drawn wider than 10 px, and each is a round dot with a soft edge.
+  material.onBeforeCompile=shader=>{shader.uniforms.uSnowTime=snowTime;shader.vertexShader='attribute vec2 aFall;uniform float uSnowTime;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y=mod(position.y-uSnowTime*aFall.x,30.);transformed.x+=.214*(cos(aFall.y)-cos(uSnowTime*.7+aFall.y));').replace('#include <logdepthbuf_vertex>','gl_PointSize=min(gl_PointSize,10.);\n#include <logdepthbuf_vertex>');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <premultiplied_alpha_fragment>','gl_FragColor.a*=1.-smoothstep(.3,.5,length(gl_PointCoord-.5));\n#include <premultiplied_alpha_fragment>');};
   material.customProgramCacheKey=()=>'snow';
   snow=new THREE.Points(g,material);snow.name='Snow';snow.frustumCulled=false;group.add(snow);
  }

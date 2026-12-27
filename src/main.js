@@ -43,6 +43,7 @@ import {animateVehicle} from './vehicles.js';
 import {Mobility,ROAD_EDGE_LISTS,signalGreen} from './mobility.js';
 import {createStreetLife} from './street-life.js';
 import {buildTileInWorker,materialiseBuilding} from './building-loader.js';
+import {addModelParts} from './model-parts.js';
 import {createBuildingBatches} from './building-batches.js';
 import {attachFacades,applyFacadeHeights,estimateFacades} from './facade-data.js';
 import {roofsInWorker,periodRoofMesh,slopeRampart} from './period-roofs.js';
@@ -613,7 +614,7 @@ async function buildRoof(t,at){
  try{
   // Atlases decode off the main thread (createImageBitmap); the worker decodes its own copy for pixel sampling.
   const sources=await Promise.allSettled([unpack(dataUrl(`${t.file}`),{timeout:30000}).then(b=>new Float32Array(b)), /* a stalled fetch on a weak connection fails after 30 s and the tile is retried (runTilePass), instead of holding the pass forever */loadTileImages([...new Set(t.parts.map(p=>p.texture).filter(Boolean))],f=>dataUrl(`${f}`))]);
-  if(sources[1].status==='fulfilled')images=sources[1].value;const failed=sources.find(s=>s.status==='rejected');if(failed)throw failed.reason;const a=sources[0].value;
+  if(sources[1].status==='fulfilled')images=sources[1].value;const failed=sources.find(s=>s.status==='rejected');if(failed)throw failed.reason;const a=addModelParts(sources[0].value,t,groundAt); /* volumes the model lacks, behind the tile's own vertices (model-parts.js) */
   for(const [file,{bitmap}] of images){const texture=new THREE.Texture(bitmap);texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());texture.needsUpdate=true;textures.set(file,texture);}
   const cathedral=t.parts.find(p=>p.ratu===211);if(cathedral&&!cathedralModel){cathedralModel=createCathedral(a,cathedral);cityModel.add(cathedralModel);}
   // Parts that share walls with another part (insets.json): pulled 12 cm inward so the other's walls win
@@ -622,6 +623,7 @@ async function buildRoof(t,at){
    for(let i=p.start;i<p.start+p.count;i++){a[i*5]=cx+(a[i*5]-cx)*sx;a[i*5+2]=cz+(a[i*5+2]-cz)*sz;}}
   if(city.era===1760)for(const p of t.parts)if(!p.embankment&&/^volden$|bastion|skanse/i.test(p.name||''))slopeRampart(a,p); // older terrace data; built earthworks (p.embankment) already slope // earthworks slope (period-roofs.js)
   applyFacadeHeights(a,t.parts);liftBuildings(a,t.parts);sinkModelStubs(a,t.sunk,t.sink); /* low pieces of the model lying on a car lane go under the ground (model-sunk.json, scripts/lane-stubs.mjs: the abutment's top across Langebro's Amager end) */ // terrain cities: each part stands on its lowest ground
+  for(const p of t.parts)if(p.leanWalls&&p.street===undefined)p.street=groundAt((p.bbox[0]+p.bbox[2])/2,(p.bbox[1]+p.bbox[3])/2); // a leaning board front's windows stand over the street (building-detail.js LEAN_FRONT)
   for(const p of t.parts)if(p.skyway){const [x0,z0,x1,z1]=p.bbox,y=groundAt((x0+x1)/2,(z0+z1)/2)+SKYWAY_CLEAR;for(let i=p.start;i<p.start+p.count;i++)if(a[i*5+1]<y)a[i*5+1]=y;if(!skywayUndersides.has(p)){const u=skywayUnderside(p,y);skywayUndersides.set(p,u);if(u)cityModel.add(u);}} // skyways: the model's block from the ground up becomes the span over the street (index: p.skyway)
   if(city.era===1760&&hasTerrain())for(const p of t.parts)if(p.embankment&&isRampart(p))drapeRampart(a,p); // the earthworks lie on the field raised under them (ramparts.js)
   // Flat model roofs lying within a metre of the street are plinths and paved decks the city model folds into

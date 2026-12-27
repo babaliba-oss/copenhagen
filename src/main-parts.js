@@ -3,6 +3,7 @@
 // Scripts read GONE from this file.
 import {dataUrl} from './cities.js';
 import {markSunk} from './model-sunk.js';
+import {markAddedParts} from './model-parts.js';
 import {notchRing} from './arcade-cut.js';
 import polygonClipping from 'polygon-clipping';
 
@@ -71,7 +72,7 @@ export function paintPieces(tiles,file){
 // picture of 26 Dec 2026 against the street views). house-colours.json: {houses:{<part id>:{wall:'#rrggbb', roof?:'#rrggbb', what, seen}}}: a colour
 // picked by eye for the brick, render or stone that was seen, never sampled from a photograph. -> the number of parts repainted
 export function seenColours(parts,file){const H=file?.houses;if(!H)return 0;const rgb=h=>/^#[0-9a-f]{6}$/i.test(h||'')?[1,3,5].map(i=>+(parseInt(h.slice(i,i+2),16)/255).toFixed(3)):null;let n=0;
- for(const p of parts||[]){const h=H[p.id];if(!h||p.duplicate)continue;const w=rgb(h.wall),r=rgb(h.roof);if(w)p.color=w;if(r)p.roofColor=r;if(h.ground==='windows')p.noShops=true; /* seen: no shop on its ground floor (facade-data.js guesses one onto two houses in three) */if(h.lean===true)p.leanWalls=true; /* seen: walls that lean back, not roofs (shell-colors.js leanWall) */if(w||r||h.ground==='windows'||h.lean===true)n++;}return n;}
+ for(const p of parts||[]){const h=H[p.id];if(!h||p.duplicate)continue;const w=rgb(h.wall),r=rgb(h.roof);if(w)p.color=w;if(r)p.roofColor=r;if(h.ground==='windows')p.noShops=true; /* seen: no shop on its ground floor (facade-data.js guesses one onto two houses in three) */if(h.lean===true)p.leanWalls=true; /* seen: walls that lean back, not roofs (shell-colors.js leanWall) */if(h.ground==='glass')p.groundGlass=true; /* seen: a glazed ground floor, no shops with signs */if(h.balconies===false)p.noBalconies=true; /* seen: none */if(w||r||h.ground==='windows'||h.ground==='glass'||h.lean===true||h.balconies===false)n++;}return n;}
 export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWAY_CLEAR,json){
    if(city.id.startsWith('copenhagen')){const dup=new Set(await json(dataUrl('duplicates.json')).catch(()=>[]));const ins=new Set(await json(dataUrl('insets.json')).catch(()=>[]));const late=new Set((eraData&&(await eraData)?.anachronisms)||[]);let n=0;for(const t of roofIndex.tiles)for(const p of t.parts){const k=t.file+':'+p.start;if(dup.has(k)||late.has(p.id)){p.duplicate=true;n++;if(late.has(p.id))placeHidden.add(p.id);}else if(ins.has(k))p.inset=true;} /* anachronisms (era.json): models from today left in 1760, Knippelsbro's 1937 tower */
   {const kk=new Map();for(const t of roofIndex.tiles)for(const p of t.parts)if(p.id.startsWith('kk-osm-'))kk.set(p.id.slice(3),p.bbox);let n=0; // the OpenStreetMap box of a building the municipal model also has (kk-<same id>) stood inside it, two houses built into each other (10 m box through a 16 m model): the box goes when the model covers most of it
@@ -81,6 +82,8 @@ export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWA
   // Houses whose walls were looked at (house-colours.json, by part id, each with where it was seen). Before the campus and the annex steps: what takes a
   // house's colour takes the one it was seen in.
   if(city.id==='copenhagen'){const n=seenColours(roofIndex.tiles.flatMap(t=>t.parts),await json(dataUrl('house-colours.json')).catch(()=>null));if(n)console.info('Houses in the wall colour they were seen in',n);}
+  // Volumes the model lacks, as parts of their own (model-parts.json, src/model-parts.js): after the seen colours, which they take from their house.
+  if(city.id==='copenhagen'){const n=markAddedParts(roofIndex.tiles,await json(dataUrl('model-parts.json')).catch(()=>null));if(n)console.info('Volumes the 3D model lacks, added as parts',n);}
   if(city.id==='copenhagen'){const n=campusPalette(roofIndex.tiles.flatMap(t=>t.parts));if(n)console.info('Numbered buildings of one campus, in its main building\'s wall colour',n);} // before the annexes: a piece built onto one of them follows it
   // A piece of a named building that the model holds as a part of its own (a wing, a tower, the block over the street)
   // had colours picked by its own id: the Black Diamond's middle a cream slab against its black walls, Rigshospitalet's

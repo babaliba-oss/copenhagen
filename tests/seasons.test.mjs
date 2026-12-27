@@ -55,3 +55,14 @@ test('without Halloween no street walls are kept', async () => {
  wantDrawnWalls(null);assert.ok(!nearDrawnWall(10,-.3));noteDrawnWalls(wall(0,5,20,5),one);assert.ok(!nearDrawnWall(10,4.7));
  clearDrawnWalls();
 });
+
+// A snowflake close to the camera was a flat pale square 45 px wide in the sky (the robot's picture #267 at (1734,618),
+// 26 Dec 2026): the points are scaled by distance with no upper bound and drawn square. The shader cannot run here: the
+// two lines that bound and round a flake are checked in the source, and that the chunks they hang on exist in three.
+test('snow: a flake close to the camera stays a small round dot',async()=>{
+ const fs=await import('node:fs'),src=fs.readFileSync('src/copenhagen/seasons.js','utf8');
+ assert.match(src,/replace\('#include <logdepthbuf_vertex>','gl_PointSize=min\(gl_PointSize,10\.\);\\n#include <logdepthbuf_vertex>'\)/,'no flake wider than 10 px');
+ assert.match(src,/replace\('#include <premultiplied_alpha_fragment>','gl_FragColor\.a\*=1\.-smoothstep\(\.3,\.5,length\(gl_PointCoord-\.5\)\);/,'round, with a soft edge');
+ const {ShaderLib}=THREE;assert.ok(ShaderLib.points.vertexShader.includes('#include <logdepthbuf_vertex>')&&ShaderLib.points.vertexShader.indexOf('gl_PointSize')<ShaderLib.points.vertexShader.indexOf('#include <logdepthbuf_vertex>'),'the size is set before the chunk the bound hangs on');
+ assert.ok(ShaderLib.points.fragmentShader.includes('#include <premultiplied_alpha_fragment>'));
+});
