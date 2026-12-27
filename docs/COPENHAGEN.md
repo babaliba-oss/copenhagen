@@ -2494,6 +2494,52 @@ blue glass, with walkers stepping into them.
 
 Not built yet: setts (the ground between the halls is slab paving), the planters, people at the tables.
 
+### Israels Plads (src/copenhagen/israels-plads.js, docs/places/israels-plads.md)
+
+"also work on israel plads, this is not how it looks like irl. It has a football court, some concrete steps, the
+benches go in a circle around the trees, etc. Pls check" (Daniel, 27 Dec 2026). The game had a flat paved square with
+the court as a round lawn, four goals in the grass, single benches by the trees' places, four white huts, and a wide
+blue pool where the creek is. Looked at first (the place's page: two orthophotos, street views, a visitor's panorama,
+the architects' description), then built:
+
+- **The ball court.** The map's own pitch outline (`PLADS.court`) is the pale court; the dark rubber ring round it and
+  the cage's line are read off the orthophoto (`PLADS.ring`, `PLADS.cage`). White lines: the edge, a halfway line, a
+  middle circle, and at each of the two register goals on the court's long line a lane, its half circle and a
+  three-point line, with a basket on a post over the goal. The cage is slim bars 3.2 m high on a smooth line through
+  the read points (one quad a metre, a bar every 20 cm from a small texture, a rail at head and foot, a stouter post
+  every 3.2 m), open at three ways in: where the map's footway crosses the line, across the court from it, and towards
+  the halls. The cage is solid between the ways in.
+- **The skating bowl.** The map's second pitch (`PLADS.bowl`): pale concrete with a rim, a ring and a round island.
+- **Round benches.** At each of the twelve trees (`PLADS.planters`, each the map's own tree to half a metre): brown
+  gravel in the round hole and a wooden bench on its rim, 45 cm high, solid.
+- **The two folds** (`PLADS.folds`, `foldFrame`). The floor rises from the street's edge to a crest and comes down to
+  the floor again in wide sitting steps that fan out from the fold's tip: west along Rømersgade towards the park (2.2 m
+  at its end, six steps), east towards Vendersgade (1.8 m, five steps). The crests are the elevation model's own
+  ridges. A rust-coloured wall closes the far end, with a railing where it is over half a metre.
+  - A fold is walked. Its top is a raised deck (`pladsDecks`, terrain.js `addRaisedDecks`): the player comes onto it at
+    the foot of the steps or at its tip, goes up step by step (each under 45 cm), over the crest and down the plane,
+    and cannot step off the high end. No car gets onto a fold, and nothing passes under one (none is over 2.25 m).
+  - The elevation model holds both folds as smooth mounds 9 m wider than the folds. `levelGround` (terrain.js) brings
+    the ground under and round each fold down to the floor's level before anything is built on it, so the floor's own
+    paving lies flat under the fold.
+  - The walkers' graph has no footway across a fold but a spur to the west stair house; the folds' outlines are added
+    to the houses that `dropWalksThroughBuildings` clears, so no walker walks inside one.
+- **The creek.** The map has the creek as water: a thin triangle from the west fold's tip along the foot of its steps
+  to the park, and on down the bank to the lake. As water it was a pool 6 m wide that the player swam in.
+  `takePladsCreek` takes it out of the waters before the sea and the ground are made, and it is drawn as a sheet of
+  water on the floor, with eleven stepping stones beside it.
+- **The four stair houses** (`PLADS.houses`): the mapped footprints are marked `gone` and the city model's parts
+  hidden; each is drawn as dark steel and glass with a core and a flat roof, solid, the west one on the fold.
+- **Furniture** (`pladsFurniture`, main-furniture.js): a mapped bench by a round bench, on the court's ring or in the
+  bowl is left out (10 on the day); a loose piece on a fold stands on the fold (4).
+
+Checked: tests/israels-plads.test.mjs (six), and on foot in the dev page: up the east steps and over the crest
+(0.34, 0.64, 0.96, 1.31 m, then the plane), up the west steps to the crest and along it to the high end, where the
+walk stops at the edge.
+
+Not built: the dark ring's dip to the court, the car park's ramp under the west fold (a dark mouth in the end wall
+stands for it), the round thing at (-511,-278) by the creek's end, slab bands in the floor.
+
 ### Fences along the edges of parks (scripts/fences.mjs, fences.json, src/copenhagen/fences.js)
 
 The pack has no fences: every park was open lawn to the kerb ("there's like a fence there in reality, at the entrance

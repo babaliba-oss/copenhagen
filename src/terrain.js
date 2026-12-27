@@ -40,7 +40,7 @@ export function decodeTerrain(buffer){
 }
 
 let field=null;
-export function setTerrain(f){field=f||null;dryList=[];return field;}
+export function setTerrain(f){field=f||null;dryList=[];if(builtDecks.length){builtDecks=[];setRaisedDecks(mappedDecks);}return field;}
 export const terrain=()=>field;
 export const hasTerrain=()=>field!==null;
 
@@ -221,6 +221,19 @@ export function levelBanks(isWet,{reach=12,maxRaise=1.4,shelf=true}={},f=field){
 // Sunken beds (Nørreport's bicycle beds, stations.json): the ground inside each outline goes down by `depth`, easing in over `slope` metres from
 // the edge, so that the paving, the racks, the bicycles and whoever walks there lie in a shallow dish. The field's samples are 3 m apart: only
 // samples inside an outline move, by how far inside they are; the ground between them follows. -> the number of samples moved
+// Ground brought down to `level` inside outlines and eased back to itself over `margin` metres round them; never raised.
+// The elevation model holds Israels Plads' two folds as smooth mounds 1.2 and 2.4 m high and 9 m wider than the folds;
+// the folds are built (copenhagen/israels-plads.js), so the floor under and round them lies level. -> samples lowered
+export function levelGround(rings,level,{margin=9}={},f=field){
+ if(!f||!rings?.length||!Number.isFinite(level))return 0;const n=f.size,g=f.ground,cell=f.cell;let moved=0;
+ for(const ring of rings){const o=ring.length>1&&ring[0][0]===ring[ring.length-1][0]&&ring[0][1]===ring[ring.length-1][1]?ring.slice(0,-1):ring;if(o.length<3)continue;
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of o){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
+  const i0=Math.max(0,Math.ceil((x0-margin+f.extent)/cell)),i1=Math.min(n-1,Math.floor((x1+margin+f.extent)/cell)),j0=Math.max(0,Math.ceil((z0-margin+f.extent)/cell)),j1=Math.min(n-1,Math.floor((z1+margin+f.extent)/cell));
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*n+i,v=g[k];if(!(v>level))continue;const x=-f.extent+i*cell,z=-f.extent+j*cell;let inside=false,d=Infinity;
+   for(let a=0,b=o.length-1;a<o.length;b=a++){const [xa,za]=o[a],[xb,zb]=o[b];if((za>z)!==(zb>z)&&x<(xb-xa)*(z-za)/(zb-za)+xa)inside=!inside;const dx=xb-xa,dz=zb-za,t=Math.max(0,Math.min(1,((x-xa)*dx+(z-za)*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,Math.hypot(x-xa-dx*t,z-za-dz*t));}
+   if(!inside&&d>=margin)continue;const u=inside?0:d/margin;g[k]=level+(v-level)*u*u*(3-2*u);moved++;}}
+ return moved;
+}
 export function sinkBeds(rings,{depth=.4,slope=3}={},f=field){
  if(!f||!rings?.length)return 0;const n=f.size,g=f.ground,cell=f.cell;let moved=0;
  for(const ring of rings){const o=ring.length>1&&ring[0][0]===ring[ring.length-1][0]&&ring[0][1]===ring[ring.length-1][1]?ring.slice(0,-1):ring;if(o.length<3)continue;
@@ -270,8 +283,11 @@ export function raiseBridgeDecks(decks,isWet,f=field){
 // level over the ground. groundAt stays the ground beneath (the footway under the deck, the harbour under its piers); a
 // body that comes onto the deck where it meets the ground (its ends) rides it: body.deckY holds the deck's height
 // under it until it leaves the outline (at an end; the railings stop it at the sides). Nothing else goes up there.
-let raisedList=[];const raisedSet=new WeakSet();
-export function setRaisedDecks(list){raisedList=(list||[]).filter(d=>d.rings?.[0]?.length>2&&d.heightAt);for(const d of raisedList){d.bbox??=d.rings[0].reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);if(d.deck)raisedSet.add(d.deck);}return raisedList.length;}
+let raisedList=[],mappedDecks=[],builtDecks=[];const raisedSet=new WeakSet();
+export function setRaisedDecks(list){mappedDecks=list||[];raisedList=[...mappedDecks,...builtDecks].filter(d=>d.rings?.[0]?.length>2&&d.heightAt);for(const d of raisedList){d.bbox??=d.rings[0].reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);if(d.deck)raisedSet.add(d.deck);}return raisedList.length;}
+// Decks a place builds itself (copenhagen/israels-plads.js: the square's two folds, walked like any raised deck): kept
+// through setRaisedDecks, which the sea sets later; one of the same id replaces the old; none outlive the ground field.
+export function addRaisedDecks(list){const ids=new Set((list||[]).map(d=>d.id));builtDecks=[...builtDecks.filter(d=>!ids.has(d.id)),...(list||[])];return setRaisedDecks(mappedDecks);}
 export const raisedDecks=()=>raisedList;
 export const isRaisedDeck=p=>!!p&&raisedSet.has(p); // the map polygon (data.pavement) of a raised deck
 export function raisedDeckAt(x,z){for(const d of raisedList){const b=d.bbox;if(x<b[0]||x>b[2]||z<b[1]||z>b[3])continue;if(pointInPolygon(x,z,d.rings))return d.heightAt(x,z);}return null;}

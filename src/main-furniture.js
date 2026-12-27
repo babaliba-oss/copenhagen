@@ -1,6 +1,7 @@
 // Split out of main.js: Copenhagen's mapped street furniture tidied before it is built
 // (items in traffic lanes or on the water, benches along the kerb, duplicate signs, signal heads and poles).
 import {marketPlan,inMarket} from './copenhagen/market-halls.js';
+import {pladsFurniture,PLADS} from './copenhagen/israels-plads.js';
 import {clearOfFences} from './copenhagen/fences.js';
 import {SpatialIndex,inWaterPolygons,trunksNear} from './geo.js';
 import {datedNow,placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore,dropClashing,LOOSE,GROUND_LIFT} from './mapped-furniture.js';
@@ -54,6 +55,9 @@ export function tidyFurniture(mapped,city,data,sea){
     {const c=dropClashing(mapped.items,.35,face=>mapped.faces?.find(f=>f.face===face)?.code);mapped.items=c.items;console.info(`Street furniture: ${c.dropped} pieces standing in another dropped, ${c.shared} signal heads set on the post beside them, ${c.merged} sign posts' plates on the post beside them`,c.kinds);} // a bin on a sign's post, a bench through a rack, a bollard listed twice (mapped-furniture.js)
     // Torvehallerne's open market: a mapped bench, bin or rack where the stalls stand is left out (copenhagen/market-halls.js)
     if(city.id==='copenhagen'&&data?.buildings){const plan=marketPlan(data.buildings);if(plan.stalls.length){const n=mapped.items.length;mapped.items=mapped.items.filter(it=>!/^(bench|bin|bike-rack)$/.test(it.k)||!inMarket(plan,it.x,it.z));if(n!==mapped.items.length)console.info('Street furniture:',n-mapped.items.length,'pieces where the market stalls stand left out');}}
+    // Israels Plads (copenhagen/israels-plads.js): a mapped bench by a tree's round bench or on the ball court's ring is left out, a loose
+    // piece on one of the square's two folds stands on the fold
+    if(city.id==='copenhagen'){const p=pladsFurniture(mapped.items,{loose:LOOSE,bowl:data?.parks?.find(q=>q.id===PLADS.bowl)?.rings?.[0],creek:data?.pladsCreek?.rings?.[0]});mapped.items=p.items;if(p.dropped||p.lifted)console.info('Street furniture:',p.dropped,'benches by Israels Plads\' round benches and on its court left out,',p.lifted,'loose pieces set on its folds');}
     // A park's railing and its gateways (fences.json): a mapped bench, bin or rack standing in the bars is set clear of them on the street's
     // side, one in a gateway's way is left out (copenhagen/fences.js clearOfFences)
     if(city.id==='copenhagen'&&data?.fences?.rows?.length){const c=clearOfFences(mapped.items,data.fences);mapped.items=c.items;if(c.moved||c.dropped)console.info('Street furniture:',c.moved,'pieces set clear of a park\'s railing,',c.dropped,'in a gateway\'s way left out');}
