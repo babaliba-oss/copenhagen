@@ -30,7 +30,8 @@ test('simulation uses only supplied paths, moves, respects full-body obstacles a
  const sim=new BusSimulation(data,world,{cityCount:1});assert.ok(sim.paths.length);assert.ok(sim.paths.every(p=>p.kind==='city'));
  const player={x:25,z:0,heading:0,speed:0};sim.reset(player);assert.equal(sim.buses.length,1);const start=sim.buses[0].z;
  for(let i=0;i<300;i++)sim.step(1/30,player);assert.ok(sim.buses[0].z<start-10);assert.ok(sim.buses[0].speed<=30/3.6);
- const b=sim.buses[0],hit={x:b.x,z:b.z+5.5,heading:0,speed:10};sim.step(0,hit);assert.equal(hit.speed,0);assert.equal(sim.obstacles.length,5);
+ const b=sim.buses[0],hit={x:b.x,z:b.z+5.5,heading:0,speed:3};sim.step(0,hit);assert.equal(hit.speed,0,'a touch stops the player (a hard hit shoves the bus: the test at the end of this file)');assert.equal(sim.obstacles.length,5);
+ const hard={x:b.x,z:b.z+5.5,heading:0,speed:10};sim.step(0,hard);assert.ok(hard.speed>4&&b.knocked,'at 36 km/h the bus is shoved and the player keeps part of its way');assert.equal(sim.knocks,1);
 });
 test('a bus waits beside the player\'s car left touching it (nudge-out blocked by a kerb wall) instead of creeping through it',()=>{
  const w={roads:{at:()=>true},buildings:{at:x=>x>2.1}},sim=new BusSimulation({paths:[{id:'straight',kind:'city',points:[[0,0],[0,-300]]}]},w,{cityCount:1});sim.supplyAt=1e9;
@@ -131,4 +132,69 @@ test('no bus appears where the camera looks: a moving one, or one at rest in its
  const start=new BusSimulation({paths:[],stationBays:[bay]},w,{cityCount:1});start.visibilityTest=()=>true;start.reset(player);assert.equal(start.buses.length,1,'at the start of a game the bays are filled wherever the camera looks');
  assert.ok(BUS_VIEW.reach>=7,'a bus is 12 m long: the view test reaches its ends');
  const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/const trafficInView=\(a,r=4\)=>\{trafficSphere\.radius=r;/);
+});
+
+// "you cannot push other busses, I wanted to collide into one and I was stopped" (Daniel, 27 Dec 2026).
+// A vehicle's way is (-sin h, -cos h): at heading 0 it goes toward -z. The bus stands at z=20 facing -z, its rear at z=26.
+test('a bus hit hard is shoved: it takes a share of the player\'s way, slides to rest and stops at a house; a touch still stops the player',async()=>{
+ const {knockBus,BUS_KNOCK:K}=await import('../src/bus-simulation.js');
+ const bus=()=>({kind:'city',x:0,z:20,heading:0,speed:3,dwell:2,doorsOpen:true}),car=(o={})=>({x:0,z:28.5,heading:0,speed:12,halfLength:2.36,halfWidth:.98,...o});
+ const slow=car({speed:K.speed-.5}),untouched=bus();assert.equal(knockBus(untouched,slow),false,'under '+K.speed+' m/s it is a touch');assert.equal(slow.speed,K.speed-.5);assert.equal(untouched.knocked,undefined);
+ // a car into its rear at 43 km/h, in line: the bus goes on ahead with a fifth of the car's way and a half more, the car keeps over half
+ const b=bus(),c=car();assert.equal(knockBus(b,c),true);const share=2.36/K.over;
+ assert.ok(Math.abs(b.knocked.vz+12*share*K.boost)<1e-9&&Math.abs(b.knocked.vx)<1e-9,'along the car\'s way, toward -z');assert.ok(Math.abs(b.knocked.spin)<1e-9,'a blow in line does not turn it');
+ assert.ok(Math.abs(c.speed-12*(1-share)*K.keep)<1e-9&&c.speed>5,'the car is not stopped dead: '+c.speed.toFixed(1)+' m/s left');assert.deepEqual([b.speed,b.dwell,b.doorsOpen],[0,0,false],'no longer a bus at a stop');
+ // a bus hits harder than a car
+ const b2=bus(),big=car({halfLength:6});knockBus(b2,big);assert.ok(b2.knocked.vz<b.knocked.vz*2&&big.speed<c.speed);
+ // a blow from the east side going west (heading pi/2 goes toward -x): the bus goes west; hit at its front (z=15) its front swings west, which
+ // is a growing heading (its way (-sin h, -cos h) turns toward -x); hit at its rear the other way
+ const front=bus(),back=bus();knockBus(front,car({x:2.4,z:15,heading:Math.PI/2}));knockBus(back,car({x:2.4,z:25,heading:Math.PI/2}));
+ assert.ok(front.knocked.vx<-2&&Math.abs(front.knocked.vz)<1e-9);assert.ok(front.knocked.spin>0&&back.knocked.spin<0&&Math.abs(front.knocked.spin+back.knocked.spin)<1e-9);assert.ok(Math.abs(front.knocked.spin)<=K.spinMost);
+ const turned=bus();knockBus(turned,car({x:2.4,z:15,heading:Math.PI/2}));const sim=Object.assign(Object.create(BusSimulation.prototype),{world,buses:[]});for(let i=0;i<30;i++)sim.slide(turned,1/60,c);
+ const way=[-Math.sin(turned.heading),-Math.cos(turned.heading)];assert.ok(way[0]<-.01&&turned.x<-.5,'its front has swung west and it has gone west: way '+way.map(v=>v.toFixed(2)));
+ // blows add up, to a most
+ const again=bus();for(let i=0;i<9;i++)knockBus(again,car({halfLength:6,speed:20}));assert.ok(Math.hypot(again.knocked.vx,again.knocked.vz)<=K.most+1e-9);
+ // sliding: friction brings it to rest after v2/2a, it stands, and goes once the player is away
+ const z0=b.z,v0=Math.abs(b.knocked.vz);let t=0;while(b.knocked.rest===null&&t<10){sim.slide(b,1/60,c);t+=1/60;}
+ assert.ok(b.knocked.rest!==null&&t<3,'at rest after '+t.toFixed(1)+' s');assert.ok(Math.abs((z0-b.z)-v0*v0/(2*K.friction))<.25,'slid '+(z0-b.z).toFixed(2)+' m ahead');
+ for(let i=0;i<60*(K.stay+1);i++)sim.slide(b,1/60,{x:0,z:30});assert.ok(!b.done,'a wreck stays while the player is near');
+ for(let i=0;i<60;i++)sim.slide(b,1/60,{x:0,z:400});assert.equal(b.done,true,'and leaves the street when the player is far');
+ // a house in its way stops it dead
+ const walled=Object.assign(Object.create(BusSimulation.prototype),{buses:[],world:{roads:{at:()=>true},buildings:{at:(x,z)=>z<12.5}}});t=0;while(b2.knocked.rest===null&&t<10){walled.slide(b2,1/60,big);t+=1/60;}
+ assert.ok(b2.z-6>=12.5-.2&&b2.z<19.5,'its front at the wall: '+(b2.z-6).toFixed(2));
+ const src=readFileSync(new URL('../src/bus-simulation.js',import.meta.url),'utf8');assert.match(src,/if\(b\.knocked\)\{this\.slide\(b,dt,player,traffic\);continue;\}if\(b\.parked\)continue;/,'a knocked bus is off its route, also one that stood parked');
+ assert.match(src,/\{const hit=Math\.abs\(player\.speed\|\|0\);if\(knockBus\(b,player\)\)\{this\.knocks=\(this\.knocks\|\|0\)\+1;this\.knockSpeed=Math\.max\(this\.knockSpeed\|\|0,hit\);continue;\}\}[^\n]*if\(!leavingBody\(player,dt,b\)\)player\.speed=0;/,'tried before the player is stopped, and the speed of the hit is kept for the crash count');
+ assert.match(src,/if\(b\.knocked&&b\.knocked\.rest===null&&hypot\(b\.knocked\.vx,b\.knocked\.vz\)>Math\.abs\(player\.speed\|\|0\)\)continue;/,'a bus just shoved and still going away faster is not touched again');
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/const sim=buses\?\.simulation,hit=sim\?\.knockSpeed\|\|0;if\(hit\)\{sim\.knockSpeed=0;if\(started&&driving&&car\.speed!==0\)\{impacts\.damage\(car,hit,'transit'\);/,'the game counts the shove as a crash');
+});
+// The same hit followed frame by frame at 60 a second, the throttle held (the sandbox showed what the unit pieces did not: after the shove
+// the touch rule stopped the player dead and set it 2.6 m aside, and the bus slid on through the cars ahead).
+test('after the shove the player is not set aside or stopped dead; a crawl into the rear is set back, not 2.6 m aside; the slide ends at a car in its way',async()=>{
+ const {busWayOut,BUS_KNOCK:K}=await import('../src/bus-simulation.js');
+ const make=()=>{const sim=Object.assign(Object.create(BusSimulation.prototype),{world,buses:[{kind:'city',x:0,z:20,heading:0,speed:0,parked:true,path:{points:[[0,20],[0,-200]]}}],time:0,supplyAt:1e9,obstacles:[],bodies:[]});return sim;};
+ const drive=(sim,player,traffic,frames)=>{let low=99,aside=0,hitAt=-1;const b=sim.buses[0];for(let i=0;i<frames;i++){const dt=1/60;player.speed=Math.min(14,player.speed+3*dt);player.x-=Math.sin(player.heading)*player.speed*dt;player.z-=Math.cos(player.heading)*player.speed*dt;
+   for(const o of sim.buses){if(o.knocked)sim.slide(o,dt,player,traffic);}for(const o of sim.buses)if(busOverlaps(o,player)){if(o.knocked&&o.knocked.rest===null&&Math.hypot(o.knocked.vx,o.knocked.vz)>Math.abs(player.speed))continue;const hit=Math.abs(player.speed);if(knock(o,player)){sim.knocks=(sim.knocks||0)+1;if(hitAt<0)hitAt=i;continue;}player.speed=0;const out=busWayOut(o,player);player.x+=Math.cos(out.heading)*out.shift;player.z-=Math.sin(out.heading)*out.shift;}
+   if(hitAt>=0&&i<hitAt+20)low=Math.min(low,player.speed);aside=Math.max(aside,Math.abs(player.x));}return {low,aside,hitAt,b};};
+ const {knockBus:knock}=await import('../src/bus-simulation.js');
+ // a car at 36 km/h into the rear, throttle held, nothing ahead
+ {const sim=make(),player={x:0,z:20+6+2.36+3,heading:0,speed:10,halfLength:2.36,halfWidth:.98},r=drive(sim,player,[],240);
+  assert.ok(r.hitAt>=0&&sim.knocks>=1,'it hits');assert.ok(r.low>3,'in the third of a second after the hit the car keeps moving: lowest '+r.low.toFixed(1)+' m/s');assert.ok(r.aside<.01,'and is never set aside: '+r.aside.toFixed(2)+' m');
+  assert.ok(r.b.z<20-1.5,'the bus was moved ahead: '+(20-r.b.z).toFixed(1)+' m');assert.ok(player.z-r.b.z>=6+2.36-.2,'the car is behind it, not in it');}
+ // a bus-sized player moves it further
+ {const sim=make(),player={x:0,z:20+6+6+3,heading:0,speed:10,halfLength:6,halfWidth:1.275},r=drive(sim,player,[],240);assert.ok(r.b.z<20-6,'a bus shoves it further: '+(20-r.b.z).toFixed(1)+' m');assert.ok(r.aside<.01&&player.z-r.b.z>=12-.2);}
+ // a car stands 4 m ahead of the bus: the slide ends at it
+ {const sim=make(),ahead={x:0,z:20-6-4-2.36,heading:0,speed:0,edge:7,halfLength:2.36,halfWidth:.98},player={x:0,z:20+6+6+3,heading:0,speed:12,halfLength:6,halfWidth:1.275},r=drive(sim,player,[ahead],300);
+  assert.ok(r.b.z<20-2&&r.b.z-6>=ahead.z+2.36-.05,'the bus stops with its front at the car ahead: front at z '+(r.b.z-6).toFixed(2)+', the car\'s rear at '+(ahead.z+2.36).toFixed(2));}
+ // wedged against that car, the bus is a wall to a second ram from behind (no shove, no crash count each frame), and can still be shoved back off it
+ {const sim=make(),ahead={x:0,z:20-6-.3-2.36,heading:0,speed:0,edge:7,halfLength:2.36,halfWidth:.98},b=sim.buses[0];assert.equal(knock(b,{x:0,z:28.5,heading:0,speed:12,halfLength:2.36}),true);for(let i=0;i<30;i++)sim.slide(b,1/60,{x:0,z:40},[ahead]);
+  assert.ok(b.knocked.wall&&b.knocked.wall[1]<-.99&&b.z>20-.31,'stopped at the car, the way it was going kept');const again={x:0,z:b.z+8.3,heading:0,speed:12,halfLength:2.36};assert.equal(knock(b,again),false);assert.equal(again.speed,12,'left to the touch rule');
+  const back={x:0,z:b.z-8.3,heading:Math.PI,speed:12,halfLength:2.36};assert.equal(knock(b,back),true,'from the other end it goes');for(let i=0;i<5;i++)sim.slide(b,1/60,{x:0,z:-40},[ahead]);assert.equal(b.knocked.wall,null);}
+ // the way out of a touch
+ const b={kind:'city',x:0,z:20,heading:0},rear=busWayOut(b,{x:.2,z:20+6+2.36-.1,heading:0,halfLength:2.36,halfWidth:.98});
+ assert.equal(rear.along,true);assert.ok(Math.abs(rear.shift-.15)<1e-9,'a crawl into the rear is set back by its 10 cm in the bus and 5 cm of air, not aside');
+ {const p={x:.2,z:20+6+2.36-.1};p.x+=Math.cos(rear.heading)*rear.shift;p.z-=Math.sin(rear.heading)*rear.shift;assert.ok(Math.abs(p.x-.2)<1e-9&&Math.abs(p.z-(20+6+2.36+.05))<1e-9,'straight back along the bus');}
+ const beside=busWayOut(b,{x:2.1,z:21,heading:0,halfLength:2.36,halfWidth:.98});assert.equal(beside.along,false);assert.ok(Math.abs(beside.shift-(1.275+.98+.05-2.1))<1e-9&&beside.heading===0,'beside it the old sideways rule holds');
+ const front=busWayOut(b,{x:0,z:20-6-2.36+.3,heading:Math.PI,halfLength:2.36,halfWidth:.98});assert.ok(front.along&&front.shift<0,'head-on at its front: set back the other way');
+ const src=readFileSync(new URL('../src/bus-simulation.js',import.meta.url),'utf8');assert.match(src,/const out=busWayOut\(b,player\);nudgeOut\(player,out\.heading,out\.shift,this\.world\);/);
+ assert.match(src,/this\.inHouse\(to\)\|\|this\.buses\.some\(o=>o!==b&&!o\.done&&busOverlaps\(to,o\)\)\|\|traffic\.some\(o=>o\.edge!==null&&o!==player&&busOverlaps\(to,o\)\)\)\{if\(sp>1e-6\)k\.wall=\[k\.vx\/sp,k\.vz\/sp\];/);
 });

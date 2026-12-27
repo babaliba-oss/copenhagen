@@ -1483,6 +1483,7 @@ function frame(now){
    tramSim.step(step,car,fillList(SCRATCH.tram,mobility.cars,buses?.obstacles,police.obstacles,parked));
    buses?.step(step,car,fillList(SCRATCH.bus,mobility.cars,tramSim.obstacles,police.obstacles,parked));
    if(started&&driving&&beforeTransitImpact>=2&&car.speed===0){impacts.damage(car,beforeTransitImpact,'transit');finale.transitImpact(car,beforeTransitImpact,tramSim.trams,police);}
+   {const sim=buses?.simulation,hit=sim?.knockSpeed||0;if(hit){sim.knockSpeed=0;if(started&&driving&&car.speed!==0){impacts.damage(car,hit,'transit');finale.transitImpact(car,hit,tramSim.trams,police);}}} // a bus shoved off its route (bus-simulation.js knockBus): the player drives on, and the crash still counts
    mobility.externalObstacles=fillList(SCRATCH.ext,impacts.obstacles(),tramSim.obstacles,buses?.obstacles,police.obstacles,parked);mobility.externalBodies=transitBodies();mobility.externalVehicles=police.units;
    mobility.step(step,car);angryDrivers.update(step,mobility.time,car);cyclists.step(step,car);marketLife.update(step,car);universityLife.update(step,car);terminalLife.update(step,car);
    npcScooters.step(step,car,{people,vehicles:fillList(SCRATCH.npc,mobility.cars,tramSim.obstacles,buses?.obstacles,police.obstacles,parked),impacts});

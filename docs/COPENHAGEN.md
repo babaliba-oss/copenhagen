@@ -2946,13 +2946,19 @@ them with its own rows of racks.
 Checked in the dev build: 185 people within 160 m of the station, none in a bed; the paving round the beds clear of
 racks and bicycles (pictures of beds 2 and 4 and the gap between beds 6 and 7). tests/bicycle-beds.test.mjs.
 
-### Lamp wire masts are solid (src/mapped-furniture.js)
+### Lamp wire masts break away (src/mapped-furniture.js `WIRE_MAST`)
 
-The masts that carry a lamp's wire where no house stands are solid round posts among the world's objects
-(world-objects.js circles, as tree trunks are): the car stops at one or slides by, a walker goes round. They were
-placement only, with no body, since the day a 20 cm square among the houses' footprints wedged the car; "you can
-drive through poles with the car" (Daniel, 25 Dec). Sign posts, signals and lamp posts bend and snap as before
-(breakable-signs.js). Test: tests/world-objects.test.mjs.
+The masts that carry a lamp's wire where no house stands are breakable posts of their chunk, as lamp posts and
+signals are (breakable-signs.js: bent over under 75 km/h, snapped off and thrown over it, back after a minute out
+of sight). `WIRE_MAST`: 8.2 m, 12 cm, as hard to knock over as a street lamp (`POSTS.lamp`, strength 2.6).
+Their story. Placement only at first, with no body, since the day a 20 cm square among the houses' footprints
+wedged the car: "you can drive through poles with the car" (Daniel, 25 Dec). Then solid round posts among the
+world's objects, as tree trunks are: "poles in the middle of the road cannot be driven into, they stop the car"
+(27 Dec). Counted on the ground tiles that day: of 3,110 masts, 417 stand on a cycle track, 338 on asphalt and 18
+on setts (a quarter), because the wire's end is set where the register has it and the pack's carriageway polygons
+do not know every lane. Seen in the sandbox: the car at 43 km/h into five masts on asphalt, from four sides each;
+every mast it reached went over and the car drove on, slower. Not done: moving those 773 masts onto paving along
+their wire. Test: tests/world-objects.test.mjs.
 
 ### Rings of short streets do not lock (src/mobility.js)
 
@@ -3141,6 +3147,28 @@ where it was left like any car the player took. A source is made once per bus an
 travel system holds on to the one it claimed. A bus under way cannot be taken (over 1.2 m/s, as for a car).
 Not built: passengers, doors that open for the player, the bus's own width in the physics (it is felt 2 m wide, the
 model is 2.55 m).
+
+### Shoving a bus (src/bus-simulation.js `knockBus`, `BUS_KNOCK`, `slide`, `busWayOut`)
+
+"You cannot push other busses, I wanted to collide into one and I was stopped" (Daniel, 27 Dec, driving a bus). The
+player's speed was set to 0 at the first touch of a bus, in a car and in a bus alike. Now a hit at 4 m/s (14 km/h)
+or more shoves the bus off its route: it takes a share of the player's way by how long the player's vehicle is
+(`share`: a car .21, a 12 m bus .545, times `boost` 1.5), slides with friction (`friction` 5.5 m/s2, at most 14
+m/s), turns by where along its side the blow fell, and stops dead at a house, at another bus and at any vehicle in
+its way. The player keeps most of the rest (`keep` .7 of what the share leaves) and drives on, and the hit counts
+as a crash (main.js: damage and the finale's transit impact, from `knockSpeed`). A shoved bus leaves its route for
+good: it stands as a wreck where it came to rest until the player is 150 m away, or 40 m and not looking, and at
+least 8 s have gone; the supply sends another along the line. Wedged against what stopped it, it is a wall to a
+second ram that way (`wall`), and can be shoved back off it from the other end.
+Under 4 m/s it is a touch and the old rule holds: the player stops. The way out of a touch is now the shorter of
+sideways and along the bus (`busWayOut`): a crawl into the rear set the car 2.6 m aside, as if it had come from
+the side. In the frames after a shove, while the bus still slides away faster than the player comes, no rule
+applies (the touch rule stopped the player dead there).
+Seen in the sandbox, frame by frame: a car at 50 km/h into the rear of a city bus on Frederiksborggade: the bus
+5.4 m on and at rest, the car behind it, 3 cm aside at most, 16% damage; a bus-sized player with the throttle
+held: seven shoves over 65 m, then the bus stood against a vehicle and the player stopped behind it.
+Not built: a shoved bus does not knock people, bicycles or posts over, and does not push the vehicle it stops at.
+Tests: tests/buses.test.mjs (the last two).
 
 ### The starter rides keep clear of kerbs (src/player-travel.js `starterRides`, `kerbsRound`, `RIDE_KERB`)
 

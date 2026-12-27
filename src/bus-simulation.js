@@ -19,6 +19,33 @@ export function busFitsRoad(p,world){
  for(let along=-d.length/2;along<=d.length/2+.01;along+=.5)for(let k=-1;k<=1;k++){const side=k*w;if(!freeAt(world,p.x+c*side+s*along,p.z-s*side+c*along))return false;}
  return true;
 }
+// A bus that is hit hard is shoved off its route ("you cannot push other busses, I wanted to collide into one and I was stopped", Daniel,
+// 27 Dec 2026: the player's speed was set to 0 at the first touch, in a car and in a bus alike). Over BUS_KNOCK.speed the bus takes a share
+// of the player's way, by how long the player's vehicle is (a car a fifth, a bus over half), slides with friction and turns by where along
+// its side the blow fell; the player keeps most of the rest. Under that speed it is a touch, and the old rule holds (the player stops).
+// A knocked bus leaves its route for good: it stands where it came to rest until the player is away, then goes (the supply sends another).
+export const BUS_KNOCK={speed:4,share:[.18,.55],over:11,boost:1.5,keep:.7,most:14,friction:5.5,spin:.035,spinMost:1.2,spinFade:2.2,rest:.25,stay:8};
+// The way out of a touch: the shorter of sideways and along the bus. It was always sideways: a car that ran into the back of a bus at a
+// crawl was set 2.6 m aside as if it had come from the side (seen frame by frame in the sandbox, 27 Dec 2026).
+// -> {heading, shift} for contact-geometry.js nudgeOut (which shifts across the heading it is given)
+export function busWayOut(b,player){
+ const d=dims(b),bs=Math.sin(b.heading),bc=Math.cos(b.heading),side=(player.x-b.x)*bc-(player.z-b.z)*bs,along=(player.x-b.x)*bs+(player.z-b.z)*bc;
+ const t=player.heading-b.heading,hl=player.halfLength??2.36,hw=player.halfWidth??.98;
+ const outSide=d.width/2+hw+.05-Math.abs(side),outAlong=d.length/2+hl*Math.abs(Math.cos(t))+hw*Math.abs(Math.sin(t))+.05-Math.abs(along);
+ return outAlong<outSide?{heading:b.heading-Math.PI/2,shift:outAlong*(along<0?-1:1),along:true}:{heading:b.heading,shift:outSide*(side<0?-1:1),along:false};
+}
+export function knockBus(b,player,K=BUS_KNOCK){
+ const v=player.speed||0;if(!(Math.abs(v)>=K.speed))return false;
+ const ps=Math.sin(player.heading),pc=Math.cos(player.heading),wall=b.knocked?.wall;
+ if(wall&&(-ps*wall[0]-pc*wall[1])*Math.sign(v)>.3)return false; // wedged against a house or a vehicle that way (slide): to the player it is a wall, and a touch
+ const bs=Math.sin(b.heading),bc=Math.cos(b.heading),share=Math.max(K.share[0],Math.min(K.share[1],(player.halfLength??2.36)/K.over));
+ // a vehicle's way is (-sin h, -cos h) (contact-geometry.js leavingBody): the blow J is the player's way times its share
+ const k=b.knocked??={vx:0,vz:0,spin:0,rest:null},jx=-ps*v*share,jz=-pc*v*share;k.vx+=jx*K.boost;k.vz+=jz*K.boost;const sp=hypot(k.vx,k.vz);if(sp>K.most){k.vx*=K.most/sp;k.vz*=K.most/sp;}
+ // the turn: the blow's moment about the bus's middle, r x J with r along the bus's length where the player is (a heading that grows turns the other way round than r x J)
+ const half=dims(b).length/2,along=Math.max(-half,Math.min(half,(player.x-b.x)*bs+(player.z-b.z)*bc));
+ k.spin=Math.max(-K.spinMost,Math.min(K.spinMost,k.spin-K.spin*along*(bs*jz-bc*jx)));k.rest=null;
+ b.speed=0;b.dwell=0;b.doorsOpen=false;player.speed=v*(1-share)*K.keep;return true;
+}
 // Separating axes of two boxes, without lists or closures (thousands of tests a step: probes ahead x vehicles near).
 const halfL=p=>{const d=BUS_DIMENSIONS[p.kind];return d?d.length/2:(p.halfLength??2.36);},halfW=p=>{const d=BUS_DIMENSIONS[p.kind];return d?d.width/2:(p.halfWidth??.98);};
 function apart(vx,vz,dx,dz,wa,la,ac,as,wb,lb,bc,bs){return Math.abs(dx*vx+dz*vz)>=wa*Math.abs(vx*ac-vz*as)+la*Math.abs(vx*as+vz*ac)+wb*Math.abs(vx*bc-vz*bs)+lb*Math.abs(vx*bs+vz*bc);}
@@ -145,7 +172,7 @@ export class BusSimulation{
    if((c.parked||count<this.cap(c.kind))&&!blocked&&!traffic.some(o=>o.edge!==null&&busOverlaps(c,o,1)))this.buses.push(c);
   }this.buses.forEach((b,i)=>b.id=i);}
   const all=this._all??=[];all.length=0;all.push(player);for(let i=0;i<traffic.length;i++)all.push(traffic[i]);for(let i=0;i<this.buses.length;i++)all.push(this.buses[i]); /* one list a step, not two fresh copies of all traffic per bus */
-  for(const b of this.buses){if(b.parked)continue;b.redFor=0;
+  for(const b of this.buses){if(b.knocked){this.slide(b,dt,player,traffic);continue;}if(b.parked)continue;b.redFor=0;
    // At a stop: doors open, then close a moment before it pulls out.
    if(b.dwell>0){b.dwell=Math.max(0,b.dwell-dt);b.speed=0;b.held=0;b.doorsOpen=b.dwell>.8;continue;}
    let desired=Math.min(30/3.6,b.path.speedLimitKmh?b.path.speedLimitKmh/3.6:30/3.6),remaining=b.path.end-b.s;if(b.path.loopTo==null)desired=Math.min(desired,Math.sqrt(Math.max(0,remaining-.4)*2));
@@ -191,8 +218,19 @@ export class BusSimulation{
   // A bus that cannot restart leaves the street; the supply brings a new one in later.
   if(this.buses.some(b=>b.done)){this.buses=this.buses.filter(b=>!b.done);this.buses.forEach((b,i)=>b.id=i);}
   // Stop player contact against the actual 12/13 m body, never a tiny car box.
-  for(const b of this.buses)if(!player.cinematic&&busOverlaps(b,player)){ /* the trailer's car is placed, not pushed: it keeps behind the bus instead (cine-drive.js) */if(!leavingBody(player,dt,b))player.speed=0;b.speed=0;const side=(player.x-b.x)*Math.cos(b.heading)-(player.z-b.z)*Math.sin(b.heading);nudgeOut(player,b.heading,(BUS_DIMENSIONS[b.kind].width/2+(player.halfWidth??.98)+.05-Math.abs(side))*(side<0?-1:1),this.world);}
+  for(const b of this.buses)if(!player.cinematic&&busOverlaps(b,player)){ /* the trailer's car is placed, not pushed: it keeps behind the bus instead (cine-drive.js) */if(b.knocked&&b.knocked.rest===null&&hypot(b.knocked.vx,b.knocked.vz)>Math.abs(player.speed||0))continue; /* just shoved and still going away faster than the player comes: no second rule in the frames they still overlap (the touch rule stopped the player dead and set it 2.4 m aside, seen in the sandbox) */{const hit=Math.abs(player.speed||0);if(knockBus(b,player)){this.knocks=(this.knocks||0)+1;this.knockSpeed=Math.max(this.knockSpeed||0,hit);continue;}} /* hit hard: the bus goes, the player keeps part of its way (BUS_KNOCK) */if(!leavingBody(player,dt,b))player.speed=0;b.speed=0;const out=busWayOut(b,player);nudgeOut(player,out.heading,out.shift,this.world);}
   this.refreshObstacles();
  }
+ // A knocked bus: it slides and turns, slower by friction, and stops dead at a house, at another bus and at any vehicle in its way (it
+ // slid through the queue ahead: 200 m down Nørre Voldgade with the throttle held, in the sandbox). At rest it is a wreck where it stands,
+ // and is taken off the street once the player is far or cannot see it.
+ slide(b,dt,player,traffic=[]){const k=b.knocked,K=BUS_KNOCK;b.speed=0;
+  if(k.rest===null){const sp=hypot(k.vx,k.vz),to={kind:b.kind,x:b.x+k.vx*dt,z:b.z+k.vz*dt,heading:b.heading+k.spin*dt};
+   if(this.inHouse(to)||this.buses.some(o=>o!==b&&!o.done&&busOverlaps(to,o))||traffic.some(o=>o.edge!==null&&o!==player&&busOverlaps(to,o))){if(sp>1e-6)k.wall=[k.vx/sp,k.vz/sp];k.vx=k.vz=k.spin=0;}else{b.x=to.x;b.z=to.z;b.heading=to.heading;if(sp>.5)k.wall=null;}
+   const left=Math.max(0,sp-K.friction*dt),f=sp>1e-6?left/sp:0;k.vx*=f;k.vz*=f;k.spin*=Math.exp(-K.spinFade*dt);
+   if(left<K.rest&&Math.abs(k.spin)<.05){k.rest=0;k.vx=k.vz=k.spin=0;}return;}
+  k.rest+=dt;const d=hypot(b.x-player.x,b.z-player.z);if(k.rest>K.stay&&(d>150||d>40&&this.visibilityTest&&!this.visibilityTest(b)))b.done=true;
+ }
+ inHouse(p){const d=dims(p),c=Math.cos(p.heading),s=Math.sin(p.heading),w=d.width/2;for(const along of [-d.length/2,0,d.length/2])for(const side of [-w,w])if(this.world.buildings.at(p.x+c*side+s*along,p.z-s*side+c*along))return true;return false;}
  snapshot(){return this.buses.map(({id,kind,path,x,z,heading,speed,parked,stopId,platform,dwell,doorsOpen,stop,held,clearUntil,redFor,holdBy})=>({id,kind,line:path.line,destination:path.destination,x,z,heading,speed,parked:!!parked,stopId,platform,dwelling:dwell>0,doorsOpen:!!doorsOpen,busStop:dwell>0?stop?.name||null:null,held:Math.round(held||0),why:parked||dwell>0?'':held>0&&!clearUntil?'street':redFor>0?'signal':holdBy?'traffic':''}));} /* held (s) and why: a bus that stands, read off the live game ('street': it does not fit ahead) */
 }

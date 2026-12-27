@@ -53,11 +53,14 @@ test('concave footprints and courtyards retain their open spaces',()=>{
  assert.equal(objects.overlap({x:0,z:0}),null);
  assert.equal(objects.overlap({x:6,z:0}),obstacle);
 });
-test('a lamp wire\'s mast stops the car as a tree trunk does, and is no house footprint',async()=>{
- // "you can drive through poles with the car" (Daniel, 25 Dec 2026): the masts were placement only, with no body
- const {WIRE_POLE_RADIUS}=await import('../src/mapped-furniture.js');const fs=await import('node:fs');
+test('a lamp wire\'s mast breaks away as a lamp post does; a solid round post (a tree\'s trunk) still stops the car',async()=>{
+ // "you can drive through poles with the car" (Daniel, 25 Dec 2026): the masts were placement only, with no body. Made solid then; and
+ // "poles in the middle of the road cannot be driven into, they stop the car" (27 Dec): a quarter of them stand on a track or on asphalt.
+ const {WIRE_POLE_RADIUS,WIRE_MAST,POSTS}=await import('../src/mapped-furniture.js');const fs=await import('node:fs');
  const src=fs.readFileSync(new URL('../src/mapped-furniture.js',import.meta.url),'utf8'),main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(src,/obstacles\.push\(\{id:`wire-pole-\$\{i\}`,name:'pole',breakable:true,collisionMode:'solid',x,z,radius:WIRE_POLE_RADIUS,/,'the mast is made as a solid circle');
+ assert.match(src,/chunk\.signs\.post\(\{id:`wire-pole-\$\{n\}`,x,z,y,yaw:0,height:WIRE_MAST\.height,radius:WIRE_MAST\.radius,strength:WIRE_MAST\.strength\}\)/,'the mast is a breakable post of its chunk');
+ assert.ok(!/id:`wire-pole-\$\{i\}`,name:'pole'/.test(src)&&!/'Wire poles'/.test(src),'no solid obstacle and no pooled instance of it any more');
+ assert.deepEqual([WIRE_MAST.height,WIRE_MAST.radius],[8.2,WIRE_POLE_RADIUS]);assert.equal(WIRE_MAST.strength,POSTS.lamp.strength,'as hard to knock over as a street lamp');
  assert.match(main,/streetObstacles\.filter\(o=>!o\.breakable\)/,'breakable keeps it out of the houses\' footprints (a circle has no ring to test)');
  const r=WIRE_POLE_RADIUS,pole={id:'wire-pole-0',name:'pole',breakable:true,collisionMode:'solid',x:.4,z:-8,radius:r,height:8.2,bbox:[.4-r,-8-r,.4+r,-8+r]};
  const objects=new WorldObjects([pole]),world=worldFor(objects);assert.equal(pole.collisionMode,'solid');

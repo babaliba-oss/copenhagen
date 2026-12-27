@@ -35,6 +35,7 @@ export const POSTS={
 };
 export const KNOCK_SOLID=new Set(['bollard','bench','bike-rack','hydrant','junction-box','drinking-post']);
 export const WIRE_POLE_RADIUS=.12; // a lamp wire's mast as a body: the drawn mast is 9 cm at its foot
+export const WIRE_MAST={height:8.2,radius:WIRE_POLE_RADIUS,strength:2.6}; // as a breakable post: as hard to knock over as a street lamp (POSTS.lamp)
 export const SOLIDS={bollard:[.22,.22,.95],'junction-box':[.85,.42,1.3],bench:[1.8,.6,.85],'bike-rack':[2.4,.55,.4],hydrant:[.36,.36,.8],shelter:[3.6,1.5,2.5],'hotdog-stand':[2.55,1.45,4.2],'drinking-post':[.36,.36,1.05],toilet:[2.4,1.8,2.7],
  swing:[3.4,1.9,2.3],slide:[3.8,1.2,2.2],'climbing-frame':[2.3,2.3,2.2],'spring-rider':[.9,.5,.85],sandbox:[3,3,.3],goal:[3.1,1.2,1.25]}; // width, depth, height; the playground items: scripts/kk-playgrounds.py
 // Furniture whose photo position fell just inside the mapped water (benches and bins along Christianshavn's canal
@@ -338,12 +339,13 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
   const shade=models['wire-shade']?models['wire-shade'].clone().translate(0,WIRE_LOW+.18,0):mergeGeometries([cyl(.012,.012,.5,WIRE_LOW+.3,'#24282a',4),cyl(.06,.06,.1,WIRE_LOW+.5,'#2c3033',8),cyl(.09,.42,.24,WIRE_LOW+.32,'#2c3033',8),cyl(.3,.3,.03,WIRE_LOW+.19,'#fff3d6',8)]);
   chunkedInstances(wireLamps,shade,painted,'Wire lamp shades',it=>[it.x,it.z,it.yaw],{shadow:false,range:rangeScale<1?VIEW_RANGE*rangeScale+40:VIEW_RANGE+70}); /* phones: 250 m (224 triangles a shade, unculled: ~70k at Kongens Nytorv to 450 m once the 8,400 lamps over the streets came back) */
   // Poles are already allowed where they stand and shared by wires ending within 3 m (wireLines snaps them).
-  if(wirePoles.length){chunkedInstances(wirePoles,mergeGeometries([cyl(.06,.09,8.2,4.1,'#3b3f42',7)]),painted,'Wire poles',p=>[p[0],p[1],0]);
-   // A mast is a solid round post, as a tree's trunk is (world-objects.js circles: the car stops at it or slides by, a
-   // walker goes round). Until 25 Dec 2026 it was placement only, with no body: as a 20 cm square among the houses'
-   // footprints it had wedged the car, so it was taken out, and then "you can drive through poles with the car" (Daniel).
-   // breakable keeps it out of the houses' footprints (main.js); collisionMode makes it solid among the world's objects.
-   wirePoles.forEach(([x,z],i)=>obstacles.push({id:`wire-pole-${i}`,name:'pole',breakable:true,collisionMode:'solid',x,z,radius:WIRE_POLE_RADIUS,height:8.2,bbox:[x-WIRE_POLE_RADIUS,z-WIRE_POLE_RADIUS,x+WIRE_POLE_RADIUS,z+WIRE_POLE_RADIUS]}));}
+  // A mast breaks away when the car hits it, as a lamp post does (breakable-signs.js). Its story: placement only at first, with no body
+  // ("you can drive through poles with the car", Daniel, 25 Dec 2026); then a solid round post like a tree's trunk, and a quarter of the
+  // 3,110 masts stand on a cycle track or on asphalt the pack does not know as carriageway (773, counted on the ground tiles, 27 Dec):
+  // "poles in the middle of the road cannot be driven into, they stop the car". Now the car knocks it over and drives on, slowed.
+  if(wirePoles.length){const mast=cyl(.06,.09,WIRE_MAST.height,WIRE_MAST.height/2,'#3b3f42',7);
+   wirePoles.forEach(([x,z],n)=>{const chunk=chunkOf(x,z),y=groundAt(x,z),i=chunk.signs.post({id:`wire-pole-${n}`,x,z,y,yaw:0,height:WIRE_MAST.height,radius:WIRE_MAST.radius,strength:WIRE_MAST.strength});
+    chunk.recipes.push(out=>place(mast.clone(),x,z,0,chunk,i,out.painted,y));});}
  }
  const wireMaterial=new THREE.LineBasicMaterial({color:'#1f2325'});
  for(const chunk of chunks.values()){
