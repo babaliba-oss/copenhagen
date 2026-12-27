@@ -2533,6 +2533,44 @@ model's own part. Sankt Petri (docs/places/sankt-petri.md): the churchyard's red
 ball-topped brick piers across the corner of Nørregade, a brick gateway with an arch on Nørregade's north end.
 Not built: a board fence kind (Øster Søgade 18 to 24 was not looked at yet), hedges that are not a park's edge.
 
+### Cycle lanes through junction mouths (scripts/bike-lines.py, cycle-lanes.json, src/copenhagen/cycle-lanes.js; round 45)
+
+"bike path is not respected here in norreport.. can't you do some smart shit to make these all make sense?" (Daniel,
+27 Dec 2026: a rider on Nørre Voldgade along the station plaza's corner, wheels at the kerb stones, plain asphalt
+round him). The riders follow the drawn ground (bike-lines.py): on a track where an edge has one, along the
+carriageway's edge where it has none. A track is not drawn across a junction's mouth, and a street's last metres
+before a junction are an edge of their own. So at every junction a rider left his track and was a rider on the road.
+In reality (street view at Nørre Voldgade 72, Oct 2024) a wide white line runs along the riders' lane from the plaza's
+corner to where the track begins. Three rules, all in bike-lines.py:
+
+- In a mouth (a sample of a track edge where no track was found) the line took the track's value from beside it.
+  Where the carriageway's edge is nearer than that, up to `MOUTH_REACH` (2.5 m), the rider keeps `MOUTH_IN` (1.2 m)
+  off it, by `MOUTH_MOST` (1.2 m) at most and never steeper than the line may swerve. 734 samples.
+- A piece ridden along the kerb, up to `LINK` (60 m), that leads straight (within 30 degrees) into a piece with a
+  track or comes straight out of one is part of the riders' lane: the rider keeps 1.2 m off the kerb there instead of
+  0.9 m. 599 pieces.
+- Along both, a white line is painted `LANE_LEFT` (1.25 m) left of the riders' line, never nearer than 0.9 m to the
+  car lane's middle and left out where that leaves the rider under 0.7 m: solid where the kerb is within 4 m, dashed
+  out in the open junction; a piece that leads into a track gets its line only when it runs along a kerb for most
+  of its length. A point of a line that came to lie on paving or on a track is left out and the line cut there
+  (paint lies on the carriageway). cycle-lanes.json: 791 stretches, 10.6 km, points in centimetres.
+
+The game draws them as one mesh of strips 0.25 m wide, 9.7 cm over the terrain (the carriageway is at 7 cm, the
+city's own paint at 9.5), in pieces of 2.5 m so they lie on a slope. Paint only. Not done: the blue fields the city
+paints across some junctions (its register has them; they were left out of kk-markings.py as too big), and a lane
+line on streets that have a painted lane and no track at all (not known from the ground). Rerun bike-lines.py after
+anything that redraws the ground; it writes both files. tests/cycle-lanes.test.mjs.
+
+### Bicycles in the beds stand on the beds' paving (round 45)
+
+"bikes still sync in the ground" (Daniel, 27 Dec 2026, the third time; close views of the bed at Nørreport's west
+end: the first rows' wheels up to 18 cm in the pale paving). Two causes. A bed's own slab lies 8.5 cm over the terrain
+in the tiles, and a placed rack's bicycles stood on the terrain: a rack in a bed now has `drop` `BED_FLOOR` (0.08 m,
+station.js; main.js where the stations' racks join the furniture). And the paving is drawn in triangles up to 4 m
+long, split only where the ground bends more than 3 cm over an edge longer than that, so it cut the corner of a dish
+28 cm deep at its rim: the beds are 12 cm deep now (`BED.depth` in scripts/station-structures.mjs, `bedDepth` in
+stations.json, changed in both by hand; the next run of the script writes the same). tests/bicycle-beds.test.mjs.
+
 ### Moored boats lie at a quay (scripts/boats.py `at_a_quay`; round 44)
 
 "there's a lot of boats aligned there" (Daniel, 27 Dec 2026, from a boat off Langelinie). boats.py walks every edge
@@ -2716,6 +2754,11 @@ standing in one another are sorted out. One so far: the stop Rigshospitalets Hov
 at Blegdamsvej 70, May 2026: a glass shelter open to the carriageway). The other small named parts of the model were
 gone through: seven with numbers for names are utility buildings (the pack's kind `service`), the rest kiosks and
 pavilions; none of them is a shelter. St. Petri Skole on Larslejsstræde (kk-osm-way-133137606) has no shop.
+
+The public toilet at the taxi rank by Vester Søgade 2 (osm-way-653182358, an OpenStreetMap box 2.7 m by 3.8 m; the
+survey robot's picture #605 of the ship199 run, 27 Dec 2026, at (-1081,572)) stood as a red brick house with a
+white-framed window and a door. In a street view (Oct 2024) it is a grey cabin about 2.6 m high with WC signs on its
+door. It has its wall, roof and height in the file and `windows: false`.
 
 Round 41 (27 Dec 2026), four more keys, each for something the robot's helper saw and a street view confirmed:
 - `windows: false`: a wall with nothing in it. Jarmers Tårn on Jarmers Plads (osm-way-26435422, the stump of a

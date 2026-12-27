@@ -105,7 +105,7 @@ export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,kiosk
 // Bicycle racks to fill a bed: rows along its long side, the racks end to end in a row (the bicycles then stand across the rows, as in the
 // real beds, which are full from edge to edge). The city's rack register has 185 racks in the eight beds, in single lines and as rungs:
 // Daniel, 25 Dec: "all bikes are in 1 straight line. They should cover all that gray area, evenly". -> [[x, z, yaw]]
-export const BED={row:2.4,gap:2.5,inside:.7,half:1.1,depth:.28,slope:2.2}; // .4 deep over 3 m at first: from across the plaza the rim hid the wheels ("the bikes sync into the ground", Daniel, 25 Dec 2026) // rows apart, racks apart in a row, room to the bed's edge, half a rack; how deep a bed lies and over what width it sinks
+export const BED={row:2.4,gap:2.5,inside:.7,half:1.1,depth:.12,slope:2.2}; // .28 until 27 Dec 2026: the paving is drawn in triangles up to 4 m long and cuts the dish's corner at the rim, so the first rows' wheels stood up to 18 cm in it ("bikes still sync in the ground", Daniel, a third time) // .4 deep over 3 m at first: from across the plaza the rim hid the wheels ("the bikes sync into the ground", Daniel, 25 Dec 2026) // rows apart, racks apart in a row, room to the bed's edge, half a rack; how deep a bed lies and over what width it sinks
 // Under a roof that only shelters bicycles (Nørreport's south-west roof and the fifth one: street views of Apr 2026 and Sep 2024, full of bicycles in
 // rows on a pale floor at the level of the plaza): the same rows, clear of the roof's columns. Not sunk: these are no beds.
 export const SHELTER={in:1,post:.9};

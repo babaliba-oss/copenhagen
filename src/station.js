@@ -112,6 +112,9 @@ export const inStationBox=(boxes,x,z,grow=0)=>(boxes||[]).some(b=>{const c=Math.
 // should only be inside the gray circles, not outside. That's how it is in reality"). The register has 49 racks within ten metres of a bed or bicycle
 // roof and outside it: the ends of its lines, which overshoot the surveyed outlines by up to 6.5 m, and one seen in a street photograph.
 export const BED_ROUND=10;
+// A bed's own paving lies 8.5 cm over the terrain (the tiles' slab for the beds), and what stands in a bed stood that deep in it: the racks' bicycles
+// are set on it (main.js gives a placed rack in a bed this `drop`).
+export const BED_FLOOR=.08;
 export function bedRings(file){return [...(file?.beds||[]),...(file?.shelters||[])].filter(r=>r?.length>2).map(ring=>{let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of ring){if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z;}return {ring,box:[x0,z0,x1,z1]};});}
 // Is the point in a bed, or within `reach` metres of its outline?
 export function inBeds(beds,x,z,reach=0){

@@ -522,6 +522,14 @@
    "windows": false,
    "what": "The way down to the car park under Israels Plads, at the square's corner on Rømersgade: a dark glazed front with a red door under the lifted corner of the square's paving, a railing along its edge. No house window in it; it stood as a pale grey house with white-framed windows",
    "seen": "street view at Rømersgade 3, Jan 2021"
+  },
+  "osm-way-653182358": {
+   "wall": "#7d8387",
+   "roof": "#5d6367",
+   "windows": false,
+   "height": 2.6,
+   "what": "The public toilet on the pavement at the taxi rank by Vester Søgade 2, before the lawn of the hotel tower: a grey cabin about 2.6 m high with WC signs on its door, nothing else in its walls. It stood as a red brick house with a white-framed window and a door",
+   "seen": "street view at Vester Søgade 2, Oct 2024"
   }
  },
  "footprints": {

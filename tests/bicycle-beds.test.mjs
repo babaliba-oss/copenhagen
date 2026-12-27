@@ -58,3 +58,15 @@ test('the game leaves those racks out, bends the footways and has no walker\'s p
  assert.match(main,/noWalk:data\.stations\?\(rings=>\(x,z\)=>inBeds\(rings,x,z\)\)\(bedRings\(data\.stations\)\):null/);
  assert.match(mob,/v=w\.buildings\.at\(px,pz\)\|\|w\.noWalk\?\.\(px,pz\)\?0/);
 });
+
+// "bikes still sync in the ground" (Daniel, 27 Dec 2026, a third time; close views of the bed at Nørreport's west end: the first rows' wheels
+// up to 18 cm in the pale paving). Two causes: a bed's own slab lies 8.5 cm over the terrain and the bicycles stood on the terrain; and the
+// paving is drawn in triangles up to 4 m long, which cut the corner of a dish 28 cm deep at its rim.
+test('a bed is a shallow dish and its bicycles stand on its paving',async()=>{
+ const {BED}=await import('../scripts/station-structures.mjs'),{BED_FLOOR,bedRings,inBeds}=await import('../src/station.js'),fs=await import('node:fs');
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/stations.json','utf8')),main=fs.readFileSync('src/main.js','utf8');
+ assert.equal(BED.depth,.12);assert.equal(file.bedDepth,.12);assert.ok(BED.slope>=2&&file.bedSlope===BED.slope,'12 cm over 2.2 m: a slope a 4 m triangle follows within a few centimetres');
+ assert.ok(BED_FLOOR>=.07&&BED_FLOOR<=.09,'the beds\' slab is 8.5 cm over the terrain');
+ assert.match(main,/\.\.\.\(inBeds\(own,x,z\)\?\{drop:BED_FLOOR\}:\{\}\)/,'a placed rack in a bed is set on the bed\'s paving, and its bicycles with it');
+ const own=bedRings({beds:file.beds}),inBed=file.racks.filter(([x,z])=>inBeds(own,x,z)).length;assert.ok(inBed>200&&inBed<=file.racks.length,inBed+' of '+file.racks.length+' racks stand in a bed');
+});
