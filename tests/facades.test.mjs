@@ -216,6 +216,6 @@ test('a lit shop window shows what the shop sells: pieces inside the pane, just 
  assert.ok(lit>280&&dark>30,`most windows are lit, some are not (${lit} lit, ${dark} dark)`);assert.ok(pieces/lit<11,`cheap: ${(pieces/lit).toFixed(1)} flat pieces a window`);assert.ok(kinds.size>=3,'not every window alike');
  assert.equal(run(5,.45,.7,2.4).n,0,'a slit of a pane shows nothing');
  const src=(await import('node:fs')).readFileSync(new URL('../src/facade-renderer.js',import.meta.url),'utf8');
- assert.match(src,/pane\(F,G,s,y,w,h,c\.shop,g\.type==='arcade',shopTone\);display\(F,G,s,base,w,/,'every guessed shop window gets one');
+ assert.match(src,/pane\(F,G,s,y,w,h,c\.shop,g\.type==='arcade',shopTone\);display\(F,G,s,foot,w,/,'every guessed shop window gets one');
  assert.match(src,/if\(!\(hash\(s,y\*1\.7\)<DISPLAY\.lit\)\)return 0;/,'the same draw as the glass\'s own light (shopTone, from the pane\'s middle): nothing on show behind dark glass');assert.match(src,/function shopTone\(s,y,h\)\{const r=hash\(s,y\*1\.7\),/);
 });

@@ -2703,6 +2703,73 @@ same brick (they stood pale yellow against a pale green house). The towers showe
 pieces standing against a house in another colour. Where the towers are real, as here, they want their house's
 colour; places not yet looked up are in the robot's findings (passes 221 to 225).
 
+The robot's fifteenth helper, 27 Dec 2026 (street views of Apr 2026; put in the file by the sixteenth, not looked
+at in a picture of the changed game), twelve houses in Vesterbro: the white Meatpacking district's halls and its
+two ranges by the yard (kk-osm-way-1121937977, -289827109, -1121937976) white under grey roofs, with windows and
+no shop displays (they stood grey-beige under red roofs); Halmtorvet 28 in grey stone with windows on its ground
+floor, and Halmtorvet 36 with its neighbours as houses of about 1890 without balconies (`built`; a block of 1999
+in the register); Absalonsgade 40 in yellow brick and the house across in pale beige brick, both with windows on
+the ground floor; the two blocks on Sønder Boulevard's south side in red brick (they stood tan); the long range of
+1934 on Staldgade in weathered yellow-brown brick with windows below; Istedgade 30 with its neighbours as old
+houses in yellow render (`built` 1885, no balconies) and the blue-grey house east of it. Not put right by the
+file: the house across from Absalonsgade 40 keeps its ribbon bands (the guessed style of a house after 1995), and
+a blank ground floor under a shop band on a street that rises along the house (the shop bays start at the wall's
+lowest point; the fifteenth's draft for src/facade-renderer.js is with the main chat).
+
+The sixteenth helper, the same day: Kongens Have's eleven pavilions along Kronprinsessegade (kk-osm-way-40745799,
+-40743318 and -40745801 to -40745809; the survey robot's pictures #507 to #511 of the ship197 run). They are alike:
+one storey of pale cream render under a low grey roof with a gable to the street (street views at
+Kronprinsessegade 9, Jul 2026, and 46, Sep 2024). The palette by id had given each its own colour, from white over
+yellow and tan to red brick, under red, grey and green roofs. One wall and one roof for the eleven. Not built: the
+iron railing between sandstone pillars that runs from pavilion to pavilion along the garden (the garden's outline
+in the pack is osm-way-118353598; a job for scripts/fences.mjs with a look at the garden's other sides).
+The garden's two pavilions on Gothersgade by its corner gate (kk-osm-way-40745811, -40745810; street view from
+Landemærket 26, Sep 2024) are the same and take the same wall and roof. The small house on the corner of
+Herholdtsgade by Vesterport station (kk-osm-way-653183159; the robot's picture #440) stood in red-brown brick under
+a green hipped roof with a door and windows: a pale grey technical box with no window (street view, Oct 2024),
+`windows: false`. Its hipped roof is the model's and stays.
+On Nørre Voldgade's lawn island by Nørreport (-388,-212; the robot's picture #28 of the ship198 run) a red brick
+house with large windows stood on the pavement side: the pack's oval footprint of a station service building
+(osm-way-305868536, kind service). Street views (Nørre Voldgade 52, Oct 2024; from the pavement south of it, Apr
+2026) show a clump of hedge about 3 m high there and nothing of a building over it. It is a `footprints` entry in
+the hedges' green, 2.8 m high, with nothing in it.
+Nørre Voldgade 24 to 28 (the robot's picture #35, at (-506,-36)): the two rendered houses at 24 and 26
+(kk-osm-way-133137624) stood in ochre yellow brick and are pale, one blue-grey and one white (street view, Apr
+2026): one pale grey for the part. The low block between them and the red brick house at 28 (kk--471--39, 4.4 m in
+the model) stood in yellow brick: a red brick garage wall with a white garage door, `windows: false`.
+Sankt Petri Church (kk-osm-way-114181289; the robot's pictures #55 and #75 on Larslejsstræde) stood with shop
+windows full of goods along its ground floor: `ground: "windows"`, no shop on a church. It still takes a house's
+four floors of square windows, and the churchyard's brick wall along Larslejsstræde (about 4 m high under a tile
+coping, an arched gateway with an iron gate; street view at Larslejsstræde 5, Oct 2024) is not built: the lawn
+lies open to the street there. The pack has no footprint for it.
+Øster Søgade 18 to 24, the old Kommunehospital on the lake (the robot's pictures #121 to #123): the long wing on
+the pavement (kk-osm-way-135506978, "Bygning 33") stood in red brick under a red roof with a blank ground floor.
+Street views (Sep 2024): two floors of round-arched windows in buff brick striped with red, a slate roof:
+wall, roof and `ground: "windows"`. Beside it a bright red house 10 m high stood on a footprint of 27 m2
+(osm-way-653278495; main.js gives OpenStreetMap's default 10 m to a footprint whose box is over 60 m2): a low
+outbuilding behind the yard's fence, a `footprints` entry 3 m high. Not built: the dark green board fence, about
+2 m high, that runs along the pavement from the wing's ends.
+Kartoffelrækkerne on Øster Søgade (the robot's pictures #136 to #143): the sixteen terraces between the lake and
+Øster Farimagsgade (kk-osm-way-134655271 to -134655329, one part a row) and the house at Øster Søgade 62
+(kk-osm-way-134655290) stood each in its own colour, from white over grey-green and ochre to red brick, under red,
+green and dark roofs, some with a shop front guessed on. They are alike: yellow brick under slate roofs with
+dormers, front gardens behind picket fences, no shop (street views at Øster Søgade 62, 72 and 78, Apr 2026; in
+the rows at Abildgaardsgade 45, Aug 2024, and Wiedeweltsgade 55, Sep 2024). One wall, one roof and
+`ground: "windows"` for the seventeen. A few houses in the rows are painted white or grey; a row is one part, so
+they take the row's brick.
+
+### A shop bay on a wall whose foot rises (src/facade-renderer.js `shopRise`)
+
+A blank wall under a shop's band and sign, 40 m of it on Halmtorvet's north-west side and by Det Ny Teater (the
+survey robot's pictures of 27 Dec 2026; the fifteenth helper found the cause and wrote the patch). A bay's front is
+a rectangle on the wall, and it began 0.25 m over the wall's lowest point. Along a street that rises the wall's
+foot rises with it, so over the higher part every bay's lower corners hung under the wall's bottom edge, the bay
+failed its test and was left out: 4 bays of 15 stood on kk-osm-way-115134088's long face, where the foot rises
+0.8 m in 61 m. A bay now begins at the wall's own foot under it: its foot steps up 10 cm at a time, 1.5 m at
+most, as long as 1.2 m of glass is left (`SHOP_RISE`); the pane, the display, the transom and the sill follow.
+Over every tenth part with a shop or glazed ground floor (844 parts, gtc-tools/shopcount.mjs): 110,684 windows
+and bays before, 113,800 after; 445 parts gain bays, none loses one. tests/shops.test.mjs.
+
 ### Shop windows show something (src/facade-renderer.js `display`)
 
 A guessed shop window was dark glass with a warm glow at its foot, and a street of them read as shut shops ("in

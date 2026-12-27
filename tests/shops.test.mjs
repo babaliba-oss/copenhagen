@@ -10,7 +10,7 @@ import {shopSpurs} from '../src/mobility-pack.js';
 import zlib from 'node:zlib';
 import {shopParts} from '../src/main-parts.js';
 import {analyseBuilding} from '../src/building-detail.js';
-import {createFacade,shopSpans,cutRuns,overShops,buildingLevels,SHOP_CLEAR,FaceFrame,onFace} from '../src/facade-renderer.js';
+import {createFacade,shopSpans,cutRuns,overShops,buildingLevels,SHOP_CLEAR,FaceFrame,onFace,shopRise,SHOP_RISE} from '../src/facade-renderer.js';
 import {estimatedFacade} from '../src/facade-data.js';
 
 // Shops in house fronts. Daniel, 25 Dec 2026, at Nørreport: "also the shops there, like in real life... mcdonalds,
@@ -44,7 +44,7 @@ test('a shop\'s own awning colour is the cloth over a grocer\'s stands, a café\
  assert.deepEqual(cloth([{...base,name:'C',kind:'gadgets',awning:'#7a1f26'}]),['#7a1f26']);assert.deepEqual(cloth([{...base,name:'D',kind:'gadgets'}]),[]);
  assert.deepEqual(cloth([{...base,name:'E',kind:'grocer'}]),['#'+new THREE.Color(SHOP.looks.grocer.awning).getHexString()],'the kind\'s own cloth when the shop names none');
  assert.match(fs.readFileSync('src/facade-renderer.js','utf8'),/if\(taken\.length&&g\.type!=='solid'&&!bays\(a,b,g\.pitch,\.4\)\.some\(fits\)\)continue;/,'no sign band of the house\'s own where none of its bays is on the wall');
- {const src=fs.readFileSync('src/facade-renderer.js','utf8');assert.match(src,/const inRun=\(s,w\)=>!taken\.length\|\|s-w\/2>=a-\.02&&s\+w\/2<=b\+\.02;/,'beside a shop front a bay stays inside what the front leaves of the wall');assert.match(src,/return inRun\(s,w\)&&F\.rect\(/);assert.match(src,/if\(!inRun\(s,w\)\|\|!F\.rect\(/,'and the window itself: a third of one stood behind no. 92\'s gate');}
+ {const src=fs.readFileSync('src/facade-renderer.js','utf8');assert.match(src,/const inRun=\(s,w\)=>!taken\.length\|\|s-w\/2>=a-\.02&&s\+w\/2<=b\+\.02;/,'beside a shop front a bay stays inside what the front leaves of the wall');assert.match(src,/return inRun\(s,w\)&&shopRise\(F,s,w,low,base,glassTop\)!==null;/);assert.match(src,/up=inRun\(s,w\)\?shopRise\(F,s,w,low,base,glassTop\):null;\n   if\(up===null\)continue;/,'and the window itself: a third of one stood behind no. 92\'s gate');}
 });
 
 test('a gate and a house door are fronts with no shop in them: bars or timber, the number over them, no band, no way in',()=>{
@@ -191,4 +191,21 @@ test('a front stands level at the highest ground along it, its plinth down to th
   one.group.traverse(o=>{const p=o.geometry?.attributes?.position;if(!p)return;for(let i=0;i<p.count;i+=3){const ys=[p.getY(i),p.getY(i+1),p.getY(i+2)],xs=[p.getX(i),p.getX(i+1),p.getX(i+2)],zs=[p.getZ(i),p.getZ(i+1),p.getZ(i+2)];
     if(Math.max(...ys)<=3+SHOP.sill+1e-6&&Math.min(...ys)<3+.2&&Math.max(...zs)<=SHOP.out+1e-6&&Math.min(...zs)>=SHOP.out-1e-6){n++;if(Math.min(...xs)<5-.6&&Math.max(...xs)>5+.6)across++;}}});
   assert.ok(n>=4,'plinth faces found: '+n);assert.equal(across,0,'none of them spans the doorway');}
+});
+
+// The survey robot's pictures of 27 Dec 2026 (the fifteenth helper's finding and patch): a blank wall under a shop band along Halmtorvet
+// and by Det Ny Teater. A bay's front began 0.25 m over the wall's lowest point; over the higher part of a rising foot its lower corners
+// hung under the wall's bottom edge, it failed the test and was left out (4 bays of 15 on kk-osm-way-115134088's long face).
+test('a shop bay on a wall whose foot rises begins at the wall\'s own foot under it',()=>{
+ // a wall 40 m long whose foot rises 1 cm a metre: on the wall is what lies over the foot line
+ const F={rect:(s0,s1,y0,y1)=>y0>=Math.max(s0,s1)*.01-1e-9&&y1<=6};
+ assert.deepEqual(SHOP_RISE,{step:.1,max:1.5,glass:1.2});
+ assert.equal(shopRise(F,2,3.3,.25,.45,3.2),0,'at the low end the bay begins where it always did');
+ assert.equal(shopRise(F,38,3.3,.25,.45,3.2),.2,'at the high end 20 cm further up: the first step at which its lower corners are on the wall');
+ assert.equal(shopRise({rect:(s0,s1,y0)=>y0>=1.9},5,3.3,.25,.45,3.2),null,'not where under 1.2 m of glass would be left');assert.equal(shopRise({rect:()=>false},5,3.3,.25,.45,6),null,'nor higher than 1.5 m, nor on no wall at all');
+ // the real house on Halmtorvet: the bays the rising foot had left out are there
+ const index=JSON.parse(fs.readFileSync('public/cities/copenhagen/buildings3d-index.json','utf8'));let p=null,file=null;for(const t of index.tiles)for(const q of t.parts)if(q.id==='kk-osm-way-115134088'){p=q;file=t.file;}
+ let buf=fs.readFileSync('public/cities/copenhagen/'+file);if(buf[0]===0x1f&&buf[1]===0x8b)buf=zlib.gunzipSync(buf);const a=new Float32Array(buf.buffer.slice(buf.byteOffset,buf.byteOffset+Math.floor(buf.byteLength/4)*4));
+ const an=analyseBuilding(a,p,null),spec=estimatedFacade(p,{});assert.equal(spec.ground.type,'shops');const made=createFacade(an.faces,spec,null,null).windows,keep=SHOP_RISE.max;SHOP_RISE.max=0;const before=createFacade(an.faces,spec,null,null).windows;SHOP_RISE.max=keep;
+ assert.ok(made-before>=10,`bays the rising foot had left out: ${made-before}`); // 12 on the model's own heights (20 with the terrain's lift, gtc-tools/shopcount.mjs)
 });

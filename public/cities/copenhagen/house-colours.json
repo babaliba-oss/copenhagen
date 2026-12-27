@@ -196,6 +196,307 @@
    "ground": "windows",
    "what": "Christianshavns Gymnasium's main building on Bådsmandsstræde: red brick with a pale stone band over the ground floor, no shop. It stood grey",
    "seen": "street view at Bådsmandsstræde 43, Aug 2021"
+  },
+  "kk-osm-way-1121937977": {
+   "wall": "#ecebe5",
+   "roof": "#8f9497",
+   "ground": "windows",
+   "what": "The white Meatpacking district's halls (Den Hvide Kødby, 1934): white render under saw-tooth roofs with white gable ends and grey slopes, bands of blue-framed windows. They stood in grey-beige under red roofs, with shop displays on two floors",
+   "seen": "street view at 9 Kødboderne, Apr 2026"
+  },
+  "kk-osm-way-289827109": {
+   "wall": "#ecebe5",
+   "ground": "windows",
+   "what": "The white Meatpacking district, the three-storey range south-east of the yard: white render with bands of blue-framed windows",
+   "seen": "street view at 9 Kødboderne, Apr 2026"
+  },
+  "kk-osm-way-1121937976": {
+   "wall": "#ecebe5",
+   "ground": "windows",
+   "what": "The white Meatpacking district, the low range by the yard: white render",
+   "seen": "street view at 9 Kødboderne, Apr 2026"
+  },
+  "kk-osm-way-115134088": {
+   "wall": "#b3ada0",
+   "ground": "windows",
+   "what": "Halmtorvet 28, the house on the square's north-west side: a house of our own time clad in grey stone slabs, tall windows and glazed doors on the ground floor, no shop. It stood with a blank wall under a shop band",
+   "seen": "street view at 28 Halmtorvet, Apr 2026"
+  },
+  "kk-osm-relation-1603047": {
+   "wall": "#b9b4a8",
+   "built": 1890,
+   "balconies": false,
+   "what": "Halmtorvet 36 and its neighbours: a row of five-storey houses of the 1880s and 90s, grey render and yellow brick, a window in every bay, cafés in the ground floors. It stood as a block of 1999 with ribbon windows and balconies (the register's year is a rebuilding's)",
+   "seen": "street view at 36 Halmtorvet, Apr 2026"
+  },
+  "kk-osm-way-125869391": {
+   "wall": "#c9b388",
+   "ground": "windows",
+   "what": "Absalonsgade 40: yellow brick over a dark brick base, tall windows on every floor",
+   "seen": "street view at 40 Absalonsgade, Apr 2026"
+  },
+  "kk-osm-way-187652658": {
+   "wall": "#d3c4b2",
+   "ground": "windows",
+   "what": "The house across from Absalonsgade 40: pale beige brick, windows in the dark ground floor",
+   "seen": "street view at 40 Absalonsgade, Apr 2026"
+  },
+  "kk-osm-way-115857570": {
+   "wall": "#9a4f3d",
+   "what": "The long 1964 block on Sønder Boulevard's south side: red brick with white bands",
+   "seen": "street view at 10 Sønder Boulevard, Apr 2026"
+  },
+  "kk-osm-way-115857563": {
+   "wall": "#8f4a3a",
+   "what": "The gabled five-storey house on Sønder Boulevard's south side: red brick",
+   "seen": "street view at 10 Sønder Boulevard, Apr 2026"
+  },
+  "kk-osm-way-1121937978": {
+   "wall": "#a59676",
+   "ground": "windows",
+   "what": "The long 1934 range on Staldgade's south-west side: weathered yellow-brown brick, blue-framed window bands on the ground floor too",
+   "seen": "street view at 20 Staldgade, Apr 2026"
+  },
+  "kk-osm-way-1152356385": {
+   "wall": "#d6c08c",
+   "built": 1885,
+   "balconies": false,
+   "what": "Istedgade 30 and its neighbours: old four-storey houses, yellow render between red brick piers, shops below",
+   "seen": "street view at 30 Istedgade, Apr 2026"
+  },
+  "kk-osm-way-1132138826": {
+   "wall": "#77839a",
+   "ground": "windows",
+   "what": "The blue-grey house east of Istedgade 30, a shop front below",
+   "seen": "street view at 30 Istedgade, Apr 2026"
+  },
+  "kk-osm-way-40745809": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "Kongens Have's pavilions along Kronprinsessegade (1803 to 1806), eleven alike: one storey of pale cream render under a low grey roof with a gable to the street, dark-framed door and windows; small shops and galleries in them. They stood in eleven colours, from white over yellow and tan to red brick, under red, grey and green roofs. This is the first from the south",
+   "seen": "street views at Kronprinsessegade 9, Jul 2026, and at Kronprinsessegade 46, Sep 2024"
+  },
+  "kk-osm-way-40745808": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "The same row of pavilions, number 2 from the south",
+   "seen": "street views at Kronprinsessegade 9, Jul 2026, and at Kronprinsessegade 46, Sep 2024"
+  },
+  "kk-osm-way-40745807": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "The same row of pavilions, number 3 from the south",
+   "seen": "street views at Kronprinsessegade 9, Jul 2026, and at Kronprinsessegade 46, Sep 2024"
+  },
+  "kk-osm-way-40745806": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "The same row of pavilions, number 4 from the south",
+   "seen": "street views at Kronprinsessegade 9, Jul 2026, and at Kronprinsessegade 46, Sep 2024"
+  },
+  "kk-osm-way-40745805": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "The same row of pavilions, number 5 from the south",
+   "seen": "street views at Kronprinsessegade 9, Jul 2026, and at Kronprinsessegade 46, Sep 2024"
+  },
+  "kk-osm-way-40745804": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "The same row of pavilions, number 6 from the south",
+   "seen": "street views at Kronprinsessegade 9, Jul 2026, and at Kronprinsessegade 46, Sep 2024"
+  },
+  "kk-osm-way-40745803": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "The same row of pavilions, number 7 from the south",
+   "seen": "street views at Kronprinsessegade 9, Jul 2026, and at Kronprinsessegade 46, Sep 2024"
+  },
+  "kk-osm-way-40745802": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "The same row of pavilions, number 8 from the south",
+   "seen": "street views at Kronprinsessegade 9, Jul 2026, and at Kronprinsessegade 46, Sep 2024"
+  },
+  "kk-osm-way-40745801": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "The same row of pavilions, number 9 from the south",
+   "seen": "street views at Kronprinsessegade 9, Jul 2026, and at Kronprinsessegade 46, Sep 2024"
+  },
+  "kk-osm-way-40743318": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "The same row of pavilions, number 10 from the south",
+   "seen": "street views at Kronprinsessegade 9, Jul 2026, and at Kronprinsessegade 46, Sep 2024"
+  },
+  "kk-osm-way-40745799": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "The same row of pavilions, number 11 from the south",
+   "seen": "street views at Kronprinsessegade 9, Jul 2026, and at Kronprinsessegade 46, Sep 2024"
+  },
+  "kk-osm-way-40745811": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "Kongens Have's two pavilions on Gothersgade, by the garden's corner gate: the same pale cream render under low grey roofs as the row on Kronprinsessegade. This one stood in orange-yellow brick under a green roof",
+   "seen": "street view from Landemærket 26 across Gothersgade, Sep 2024"
+  },
+  "kk-osm-way-40745810": {
+   "wall": "#ddd6c4",
+   "roof": "#5a5c5e",
+   "what": "The second pavilion on Gothersgade by the garden's corner gate. It stood in red brick under a near-black roof",
+   "seen": "street view from Landemærket 26 across Gothersgade, Sep 2024"
+  },
+  "kk-osm-way-653183159": {
+   "wall": "#b4b5b1",
+   "roof": "#7d7f80",
+   "windows": false,
+   "what": "The small technical building on the corner of Herholdtsgade by Vesterport station: a pale grey box about 6 m high with no window. It stood as a red-brown brick house under a green hipped roof, with a door and windows",
+   "seen": "street view at Herholdtsgade 6, Oct 2024"
+  },
+  "kk-osm-way-133137624": {
+   "wall": "#dcdfe0",
+   "what": "Nørre Voldgade 24 and 26: two rendered town houses side by side, one pale blue-grey, one white, four floors of white-framed windows and dormers in a dark roof. One pale grey for the two. They stood in ochre yellow brick",
+   "seen": "street view at Nørre Voldgade 24, Apr 2026"
+  },
+  "kk--471--39": {
+   "wall": "#9a5440",
+   "windows": false,
+   "what": "The garage wall between Nørre Voldgade 26 and 28: red brick about 3 m high with a white garage door and a dark door, nothing over it, a yellow brick back house far behind. It stood as a yellow brick block",
+   "seen": "street view at Nørre Voldgade 28, Apr 2026"
+  },
+  "kk-osm-way-114181289": {
+   "wall": "#b05e45",
+   "ground": "windows",
+   "what": "Sankt Petri Church with its burial chapel along Larslejsstræde: old red brick, the chapel's street wall blank brick on a stone footing. No shop anywhere on it; it stood with shop windows full of goods on its ground floor",
+   "seen": "street views at Larslejsstræde 5 and 9, Oct 2024"
+  },
+  "kk-osm-way-135506978": {
+   "wall": "#b3896a",
+   "roof": "#5f6164",
+   "ground": "windows",
+   "what": "Øster Søgade 18, the old Kommunehospital's long wing on the lake (Bygning 33): two floors of round-arched windows over a basement, buff brick striped with red brick bands and arches, on the pavement, a slate roof with dormers. It stood in red brick under a red roof with a blank ground floor",
+   "seen": "street views at Øster Søgade 18 and 20, Sep 2024"
+  },
+  "kk-osm-way-134655271": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "One of Kartoffelrækkerne's terraces between Øster Søgade and Øster Farimagsgade: a row of small town houses in yellow brick under slate roofs with dormers, front gardens behind picket fences and hedges, no shop in them. The rows are alike; the palette by id had given each its own colour, this one tan",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655243": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in red brick",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655242": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in ochre",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655245": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in cream",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655240": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in grey-green",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655308": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in cream",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655254": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in tan",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655246": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in grey",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655232": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in grey",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655258": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in ochre",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655280": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in pale grey",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655341": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in grey-green",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655295": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in grey",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655284": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in red brick",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655277": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in ochre",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655329": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Another of Kartoffelrækkerne's terraces: yellow brick under slate, no shop. It stood in white",
+   "seen": "street views at Øster Søgade 62, 72 and 78, Apr 2026, at Abildgaardsgade 45, Aug 2024, and at Wiedeweltsgade 55, Sep 2024"
+  },
+  "kk-osm-way-134655290": {
+   "wall": "#c4a97e",
+   "roof": "#5c5f63",
+   "ground": "windows",
+   "what": "Øster Søgade 62, the house at a row's end on the lake: two floors of yellow brick under a slate mansard with dormers, a hedge before it. It stood in pink-red brick",
+   "seen": "street view at Øster Søgade 62, Apr 2026"
   }
  },
  "footprints": {
@@ -219,6 +520,20 @@
    "height": 2.2,
    "what": "The same yard wall, the pack's second footprint at the corner",
    "seen": "street view at Bådsmandsstræde 43, Aug 2021"
+  },
+  "osm-way-305868536": {
+   "wall": "#3d6a35",
+   "roof": "#4a7a3f",
+   "height": 2.8,
+   "what": "The oval service building of Nørreport station on the lawn island of Nørre Voldgade: it stands wholly inside a clump of hedge about 3 m high, nothing of it shows over the green. It stood as a red brick house with large windows",
+   "seen": "street view at Nørre Voldgade 52, Oct 2024, and from the pavement south of it, Apr 2026"
+  },
+  "osm-way-653278495": {
+   "wall": "#6e6259",
+   "roof": "#5a5c5e",
+   "height": 3,
+   "what": "A small outbuilding in the old Kommunehospital's yard on Øster Søgade, behind the dark green board fence beside no. 20: nothing there stands higher than the low brick sheds under grey roofs. It stood as a bright red house 10 m high on a footprint of 27 m2",
+   "seen": "street view at Øster Søgade 20, Sep 2024"
   }
  }
 }
