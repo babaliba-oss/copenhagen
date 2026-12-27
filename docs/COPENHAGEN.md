@@ -2428,11 +2428,10 @@ houses with painted windows; the trees were park trees with crowns over the roof
 and from between and inside the halls first (the place's page), then built:
 
 - A hall is drawn from its mapped outline (`MARKET_HALLS`, the pack's two buildings): `hallFrame` gives its long axis
-  and size. Posts every 5 m, glass to 2.7 m with a lit stall behind each bay (the shop windows' room pictures,
-  `room` of shops.js), a sign band with a made-up stall name a bay (`HALL.names`; `board` of shops.js), grey panels
-  to the eaves at 5 m, a glass door in the middle of each wall, a roof slab with three glazed lanterns. The model's
-  parts of the same ids are not drawn (`placeHidden`, set before any tile is loaded); the mapped footprints stay
-  solid: the halls are not walked into.
+  and size. Posts every 5 m, clear glass to 2.7 m with the stall behind each bay built (below), a sign band with a
+  made-up stall name a bay (`HALL.names`; `board` of shops.js), grey panels to the eaves at 5 m, doors that stand
+  open (below), a roof slab with three glazed lanterns. The model's parts of the same ids are not drawn
+  (`placeHidden`, set before any tile is loaded); the mapped footprints stay solid: the halls are not walked into.
 - A pale parasol with a picnic table under it every 6.4 m along all eight walls; each table is solid.
 - The sign column at the open market's mouth on Vendersgade, square to the halls, a red disc on two faces.
 - The four huts (`MARKET_HUTS`): their mapped footprints are marked `gone` before the houses are built
@@ -2453,8 +2452,47 @@ and from between and inside the halls first (the place's page), then built:
   Not seen: the market's real layout, stall by stall (the visitors' panorama between the halls is of January 2016,
   with no stalls out).
 
-Not built yet: setts (the ground between the halls is slab paving), the planters, people at the tables, the halls'
-insides.
+**Fruit and vegetables piece by piece (src/copenhagen/market-produce.js).** "add vegetables and fruits for real.. not
+this roblox shit" (Daniel, 27 Dec 2026): a crate's content was one flat coloured square. A crate now holds a heap of
+single pieces of one of 29 kinds (`KINDS`): apples, oranges, clementines, lemons, pears, tomatoes, potatoes, onions,
+peppers in a pile with a second layer on the first; cucumbers, courgettes, aubergines and leeks lying side by side;
+carrots with their tops, the tips to the buyer; hands of bananas; heads of lettuce, cabbage, cauliflower in its
+leaves, broccoli; melons and pumpkins; punnets of berries. The three crates on the ground before a stall hold the
+large things (`MARKET.big`). The crate's floor is drawn in the shade of its kind (`fillColour`), 8 cm under the rim,
+so the heap stands over the rim.
+
+- Every piece is an instance of one of eleven small shapes (`produceShapes`: a round piece is 80 triangles, a small
+  or lying one 32, a carrot 12, a banana 50, a head 80 with its points pushed in and out and shaded by its faces),
+  one draw call a shape, a colour an instance (`produceBatch`: `heap` lays a crate's worth, `piece` one thing).
+  Heaps come from a seed, so they are the same on every load.
+- Cost: about 7,100 pieces and 350,000 triangles for the 22 stalls' 330 crates. The market is in four parts and each hall's
+  goods in four more, each part a `THREE.LOD` with an empty far level: produce is drawn within 75 m (`MARKET.range`),
+  a hall's goods within 50 m (`INSIDE.range`), and a part out of sight is culled. On a phone (`coarse`) the pieces
+  are a third larger and the second layers thinner: about half the pieces. Nothing here casts a shadow.
+
+**Open doors and the halls' insides.** "doors should be open to the halls and you should be able to see inside, but
+not enter. See the stalls" (Daniel, 27 Dec 2026): each bay was a painted room on the pane and the doors were closed
+blue glass, with walkers stepping into them.
+
+- Doors (`hallDoors`, `doorAt`): the walkers' network ends at the halls' walls in twelve places, which are the real
+  doors: one in the middle of each end, and two in each long wall, 11.6 to 12.2 m and 40.4 to 40.9 m along the 51 m.
+  The doors are there now: the third and the eighth bay of a long wall, each door 1.1 m towards the wall's nearer end
+  within its bay (`HALL.door.out`), and the middle bay of an end. A door stands open: no glass across the way in,
+  its two leaves folded back into the hall. The parasols keep clear of the doors as before.
+- Glass: the panes are clear (`HALL.glassClear`, 20%), drawn after everything else, no shadow.
+- Inside (`INSIDE`, `GOODS`): a floor 11 cm over the ground (over the pad the ground tiles lay under a house), one
+  aisle 3.2 m wide down the middle from end door to end door, a way across between each pair of side doors, and a
+  stall behind every bay of the long walls that is not a door: 16 a hall. A stall has a counter on the aisle with
+  three displays on it and a dark beam over it with the stall's name (the same name as on the band outside that
+  bay), a table in the middle with two displays, a low counter against the glass with two (what shows from the
+  street), a counter along a way across or an end wall, a wall with three shelves of boxes towards the next stall,
+  six lamps on cords, a seller, at every other stall a buyer in the aisle. What a stall shows goes by its name:
+  cheeses in wheels, fish on ice, loaves, bottles, bowls of spices and olives, trays, tins, cakes, pots, buckets of
+  flowers, heaps of fruit. All made-up goods, no real stall's.
+- Inside is lit by its lamps as well as the day (`INSIDE.lit`: the materials glow a little) and takes no shadow from
+  the roof. Nothing inside is solid: the hall's footprint is, so nobody walks in, the player neither.
+
+Not built yet: setts (the ground between the halls is slab paving), the planters, people at the tables.
 
 ### Fences along the edges of parks (scripts/fences.mjs, fences.json, src/copenhagen/fences.js)
 
