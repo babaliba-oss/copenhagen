@@ -158,12 +158,17 @@ export function smallFacade(p,{era=null}={}){
   windows:{shape:'rect',pitch:2.7,width:.95+r(4)*.15,height:1.15+r(5)*.15,frame:era===1760||r(6)<.75?'#ece8de':'#3b3f3c',glass:'#2c3a42'},ground:{type:'solid'}
  },p.height);
 }
+// A part seen to be a wall with nothing in it: a garden wall, the stump of a ruin (house-colours.json `windows: false`,
+// model-parts.json pieces). Its colours and nothing else: building-detail.js builds no front for it, and the far shell
+// gets no storey to paint a window on (shell-colors.js shellHeightAttribute).
+export function blankFacade(p){const brick=p.color[0]>.5&&p.color[1]<.42&&p.color[2]<.36;
+ return normaliseFacade({wall:hexOf(p.color),roof:hexOf(p.roofColor||[.3,.32,.34]),material:brick?'brick':'render',storeys:1,estimated:true,blank:true,balconies:false,ground:null},p.height);}
 export function estimateFacades(index,{era=null}={}){
  // Over 60 m a part used to get no front at all: meant for masts and chimneys, it left Christiansborg (98 m to the top of
  // its tower), the Town Hall, Rigshospitalet and the tall hotels as blank grey walls. Now only what is slender (a mast, a
  // chimney, the telecom tower: under 14 m across), a church by name or a silo stays plain.
  const plainTower=p=>p.height>60&&(Math.min(p.bbox[2]-p.bbox[0],p.bbox[3]-p.bbox[1])<14||/kirke|kapel|nikolaj|silo/i.test(p.name||''));
- let n=0;for(const t of index.tiles)for(const p of t.parts){if(p.texture||p.noFacade)continue;if(!p.roofColor)ensurePartColours(p,era);if(p.facade||plainTower(p))continue;
+ let n=0;for(const t of index.tiles)for(const p of t.parts){if(p.texture||p.noFacade)continue;if(!p.roofColor)ensurePartColours(p,era);if(p.facade||plainTower(p))continue;if(p.blank){p.facade=blankFacade(p);n++;continue;}
   if(p.height>=SMALL_FRONT.below){p.facade=estimatedFacade(p,{era});n++;}else if(p.height>=SMALL_FRONT.least){p.facade=smallFacade(p,{era});n++;}}
  return n;
 }

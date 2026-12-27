@@ -1,7 +1,7 @@
 // Fences along the edges of parks (scripts/fences.mjs, src/copenhagen/fences.js, cities/copenhagen/fences.json).
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import zlib from 'node:zlib';
 import {FENCE,FENCES,ringLine,runSpan,cutSpan,crossings,placeFences,inward} from '../scripts/fences.mjs';
-import {createFences,FENCE_LOOK} from '../src/copenhagen/fences.js';
+import {createFences,FENCE_LOOK,clearOfFences,FENCE_CLEAR,FENCE_KINDS} from '../src/copenhagen/fences.js';
 
 const square=[[0,0],[100,0],[100,100],[0,100],[0,0]],park={id:'p',rings:[square]};
 const len=pts=>pts.slice(1).reduce((t,p,i)=>t+Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1]),0);
@@ -67,7 +67,7 @@ test('a gate has its iron leaves, standing open into the park: two between the p
  const board=f.group.children.find(m=>m.name==='Fence stone'&&'#'+m.material.color.getHexString()===FENCE_LOOK.board.colour);assert.ok(board,'a dark green board on each pillar');board.geometry.computeBoundingBox();assert.ok(board.geometry.boundingBox.max.z<0,'on the street face');assert.ok(board.geometry.boundingBox.min.y>=FENCE_LOOK.board.y[0]-1e-6);
  // a gate whose inward side is not known (an old file) is drawn as before, without leaves
  assert.equal(createFences({rows:[],gates:[{place:'P',kind:'pillars',posts:[[40,0],[44,0]],piers:[[38,0],[46,0]]}]},()=>0).count.leaves,0);
- const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/fences.json','utf8'));for(const g of file.gates.filter(g=>g.kind!=='gap')){assert.ok(Array.isArray(g.in)&&Math.abs(Math.hypot(...g.in)-1)<.01,'every gate with leaves says which way is in');}assert.equal(file.gates.filter(g=>g.kind!=='gap').length,2);
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/fences.json','utf8'));for(const g of file.gates.filter(g=>g.kind!=='gap')){assert.ok(Array.isArray(g.in)&&Math.abs(Math.hypot(...g.in)-1)<.01,'every gate with leaves says which way is in');}assert.equal(file.gates.filter(g=>g.kind!=='gap').length,6,'two at the Botanical Garden, four at Ørstedsparken');
  const corner=file.gates.find(g=>g.kind==='pillars');assert.ok(corner.in[1]<-.9,'at the corner gate the garden lies to the north');
 });
 
@@ -87,9 +87,59 @@ test('the file: every stretch is a place of the table, off the houses, and no fo
  assert.ok(file.rows.some(r=>r.place==='Botanisk Have'&&r.kind==='hedge'),'the hedge on Sølvgade');
 });
 
+// Ørstedsparken lay open to the kerb on every side (the survey robot's pictures of Nørre Farimagsgade, 27 Dec 2026).
+test('Ørstedsparken: a low railing on its three street sides, a gate at each corner, none where houses or nothing was seen',()=>{
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/fences.json','utf8')),rows=file.rows.filter(r=>r.place==='Ørstedsparken'),gates=file.gates.filter(g=>g.place==='Ørstedsparken');
+ assert.ok(rows.length>=5&&rows.every(r=>r.kind==='low-railing'),'the black iron railing, nothing else');
+ const total=rows.reduce((t,r)=>t+len(r.pts),0);assert.ok(total>700&&total<850,Math.round(total)+' m'); // 781 m of an outline of 1,090 m
+ // along a side: the share of the straight line between two corner points that has a row within 3 m
+ const near=(p,r)=>r.pts.slice(1).some((b,i)=>{const a=r.pts[i],dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l2));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t)<3;});
+ const share=(a,b)=>{let hit=0;const n=60;for(let i=0;i<=n;i++){const p=[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n];if(rows.some(r=>near(p,r)))hit++;}return hit/(n+1);};
+ assert.ok(share([-734.1,-45],[-614,-321.1])>.95,'Nørre Farimagsgade');assert.ok(share([-445.4,-186.3],[-635.3,74.1])>.95,'Nørre Voldgade');assert.ok(share([-598.5,-325.1],[-558,-296.4])>.9,'Ahlefeldtsgade as far as the way in');
+ assert.equal(share([-640,70.2],[-707,38.5]),0,'the south-west end: houses, no fence');assert.equal(share([-503.4,-254.7],[-475.6,-240.4]),0,'the north-east end beyond the way in: not seen, not guessed');
+ const piers=gates.filter(g=>g.kind==='piers');assert.equal(piers.length,4);
+ for(const c of [[-748.9,3.3],[-606.3,-323.1],[-438.1,-207.2],[-642.6,75.5]]){const g=piers.find(g=>Math.hypot((g.posts[0][0]+g.posts[1][0])/2-c[0],(g.posts[0][1]+g.posts[1][1])/2-c[1])<1.5);assert.ok(g,'a gate at the corner '+c);
+  const mid=[(g.posts[0][0]+g.posts[1][0])/2,(g.posts[0][1]+g.posts[1][1])/2],to=[-590-mid[0],-120-mid[1]];assert.ok(g.in[0]*to[0]+g.in[1]*to[1]>0,'its leaves open toward the middle of the park');
+  for(const post of g.posts)assert.ok(rows.some(r=>[r.pts[0],r.pts.at(-1)].some(q=>Math.hypot(q[0]-post[0],q[1]-post[1])<.05)),'the railing runs up to each pier');}
+ // the footway of the game that goes in at the west corner passes between the piers, a good metre from each
+ const mob=JSON.parse(fs.readFileSync('public/cities/copenhagen/mobility.json','utf8')),west=piers.find(g=>Math.hypot(g.posts[0][0]+748.9,g.posts[0][1]-3.3)<2);let through=0;
+ for(const e of mob.walks.edges){const P=e.points;if(!P)continue;for(const p of P)if(Math.hypot(p[0]+748.9,p[1]-3.3)<1){through++;for(const post of west.posts)assert.ok(Math.hypot(p[0]-post[0],p[1]-post[1])>1,'clear of the pier');}}
+ assert.ok(through>0,'a footway goes in there');
+ const entry=FENCES.find(e=>e.place==='Ørstedsparken');assert.equal(entry.park,'osm-way-3098756');assert.match(entry.seen,/street views/);
+ // the corner gateways are pale stone, their gate piers a good 2 m high: the file says so and the game draws it
+ for(const g of piers){assert.equal(g.stone,'#b9b3a4');assert.equal(g.high,2.2);}assert.ok(file.gates.filter(g=>g.place==='Botanisk Have').every(g=>!('stone' in g)&&!('high' in g)),'the Botanical Garden\'s gates as they were');
+ const drawn=createFences({rows:[],gates:[{place:'P',kind:'piers',posts:[[0,0],[2.6,0]],in:[0,1],stone:'#b9b3a4',high:2.2},{place:'P',kind:'piers',posts:[[10,0],[13,0]],in:[0,1]}]},()=>0);
+ const pale=drawn.group.children.find(m=>m.name==='Fence stone'&&'#'+m.material.color.getHexString()==='b9b3a4'.replace(/^/,'#')),dark=drawn.group.children.find(m=>m.name==='Fence stone'&&'#'+m.material.color.getHexString()===FENCE_LOOK.piers.stone);
+ assert.ok(pale&&dark,'each gate in its own stone');pale.geometry.computeBoundingBox();dark.geometry.computeBoundingBox();
+ assert.ok(Math.abs(pale.geometry.boundingBox.max.y-(2.2+FENCE_LOOK.piers.cap))<.02,'2.2 m and its cap');assert.ok(Math.abs(dark.geometry.boundingBox.max.y-(FENCE_LOOK.piers.h+FENCE_LOOK.piers.cap))<.02,'the short piers as before');
+ assert.ok(pale.geometry.boundingBox.max.x<4&&dark.geometry.boundingBox.min.x>9);assert.equal(drawn.obstacles.filter(o=>o.kind==='gate'&&Math.abs(o.height-2.2)<.01).length,2,'the tall piers are solid to their own height');
+});
+
 test('the game loads the fences, draws them in today\'s city and makes them solid',()=>{
  const main=fs.readFileSync('src/main.js','utf8'),parts=fs.readFileSync('src/main-parts.js','utf8');
  assert.match(parts,/data\.fences=city\.id==='copenhagen'\?await json\(dataUrl\('fences\.json'\)\)\.catch\(\(\)=>null\):null;/);
  assert.match(main,/if\(data\.fences\?\.rows\?\.length\)\{const f=createFences\(data\.fences,groundAt\);cityModel\.add\(f\.group\);addSolids\(f\.obstacles\);/);
  assert.match(main,/'house-colours\.json','fences\.json'[,\]]/,'fetched early with the other files');
+});
+
+// Check pictures of 27 Dec 2026: the bars of Ørstedsparken's new railing went through a mapped bin on Nørre Farimagsgade, and a bench
+// stood in the way through the north gate. The mapped benches and bins come from photographs, a metre either way.
+test('street furniture in a railing\'s bars is set clear of them on the street\'s side; in a gateway\'s way it is left out',()=>{
+ // a park fenced on three sides of a square, a gate in the fourth; the middle of its railings is inside it
+ const file={rows:[{place:'p',pts:[[0,0],[100,0],[100,100],[0,100]]}],gates:[{place:'p',posts:[[0,48],[0,52]]}]};
+ const items=[{k:'bin',x:50,z:.2},{k:'bench',x:99.9,z:40},{k:'bin',x:50,z:-.3},{k:'bench',x:50,z:1},{k:'lamp',x:50,z:0},{k:'bench',x:1,z:50},{k:'bike-rack',x:30,z:100.1}];
+ const c=clearOfFences(items,file);assert.equal(c.moved,4);assert.equal(c.dropped,1);assert.equal(c.items.length,6);
+ const at=k=>[c.items[k].x,c.items[k].z];assert.deepEqual(at(0),[50,-.55],'from just inside the bars out to the street');assert.deepEqual(at(1),[100.55,40]);assert.deepEqual(at(2),[50,-.55],'from just outside too');
+ assert.deepEqual(at(3),[50,1],'a metre inside the park: a bench in the park');assert.deepEqual(at(4),[50,0],'a lamp is no bench');assert.deepEqual(at(5),[30,100.55]);assert.ok(!c.items.some(it=>it.x===1&&it.z===50),'the bench in the gateway is gone');
+ assert.deepEqual(FENCE_CLEAR,{row:.35,stand:.55,gate:1.6});assert.deepEqual(clearOfFences([{k:'bin',x:0,z:0}],null),{items:[{k:'bin',x:0,z:0}],moved:0,dropped:0});
+ const real=JSON.parse(fs.readFileSync('public/cities/copenhagen/fences.json','utf8')),all=JSON.parse(fs.readFileSync('public/cities/copenhagen/furniture.json','utf8')).items.map(it=>({...it}));
+ const was=all.map(it=>[it.x,it.z]),r=clearOfFences(all,real);assert.ok(r.moved>=8&&r.moved<40,`set clear in Copenhagen: ${r.moved}`);assert.ok(r.dropped>=1&&r.dropped<6,`left out: ${r.dropped}`);
+ const bin=r.items.find(it=>it.k==='bin'&&Math.hypot(it.x+646.5,it.z+250.6)<1.2);assert.ok(bin,'the bin on Nørre Farimagsgade stays');
+ const seg=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1,k=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l2));return Math.hypot(a[0]+dx*k-x,a[1]+dz*k-z);};
+ assert.ok(FENCE_KINDS.test('junction-box')&&FENCE_KINDS.test('bench')&&!FENCE_KINDS.test('lamp')&&!FENCE_KINDS.test('sign'),'what has a body; a post may stand at the bars');
+ for(const it of r.items){if(!FENCE_KINDS.test(it.k))continue;let d=9;for(const row of real.rows)for(let i=0;i+1<row.pts.length;i++)d=Math.min(d,seg(it.x,it.z,row.pts[i],row.pts[i+1]));assert.ok(d>=FENCE_CLEAR.row-.02,`${it.k} at ${it.x},${it.z} stands ${d.toFixed(2)} m from the bars`);}
+ assert.ok(!r.items.some(it=>it.k==='bench'&&Math.hypot(it.x+606.3,it.z+324.6)<.5),'the bench in the way through the north gate is left out');
+ // the street's side: Nørre Farimagsgade lies north-west of Ørstedsparken, so the bin moved away from the park's middle
+ const before=was[all.indexOf(bin)]??null,mid=[-590,-110];if(before)assert.ok(Math.hypot(bin.x-mid[0],bin.z-mid[1])>Math.hypot(before[0]-mid[0],before[1]-mid[1]));
+ const src=fs.readFileSync('src/main-furniture.js','utf8');assert.match(src,/const c=clearOfFences\(mapped\.items,data\.fences\);mapped\.items=c\.items;/);
 });

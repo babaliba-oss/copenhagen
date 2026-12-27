@@ -2,7 +2,7 @@
 // The hotel on Torvegade stood as its tall block 11 to 15 m back from the street, with a dark slope of 1,290 m² from its roof
 // down to the pavement (the robot helper's pictures of 26 Dec 2026; a street view of Oct 2024: the wall upright at the pavement).
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import zlib from 'node:zlib';
-import {ADDED,grownRing,addedCount,addedVertices,markAddedParts,addModelParts} from '../src/model-parts.js';
+import {ADDED,grownRing,addedCount,addedVertices,markAddedParts,addModelParts,inPiece,pieceCount,gatherPiece} from '../src/model-parts.js';
 import {seenColours} from '../src/main-parts.js';
 import {estimatedFacade,estimateFacades} from '../src/facade-data.js';
 import {analyseBuilding} from '../src/building-detail.js';
@@ -29,7 +29,7 @@ test('Copenhagen: the hotel on Torvegade has its street wing; the model\'s slope
  for(const p of file.parts){assert.ok(p.ring.length>=3&&p.top>p.street&&/street view|photograph|Daniel/.test(p.seen||''),p.id+' says what was seen and where');}
  const parts=index.tiles.flatMap(t=>t.parts);seenColours(parts,J('house-colours.json'));
  const t=index.tiles.find(t=>t.file===spec.tile),hotel=t.parts.find(p=>p.id===spec.of),before=t.parts.length,end=t.parts.reduce((m,p)=>Math.max(m,p.start+p.count),0);
- assert.equal(markAddedParts(index.tiles,file),file.parts.length);assert.equal(markAddedParts(index.tiles,file),0,'once');assert.equal(t.parts.length,before+1);
+ assert.equal(markAddedParts(index.tiles,file),file.parts.length+file.pieces.length);assert.equal(markAddedParts(index.tiles,file),0,'once');assert.equal(t.parts.length,before+1);
  const wing=t.parts.at(-1);assert.equal(wing.id,spec.id);assert.equal(wing.start,end,'behind the tile\'s own vertices');assert.equal(wing.count,addedCount(spec));assert.equal(wing.frontOf,hotel.id);assert.deepEqual(wing.color,hotel.color);assert.equal(wing.abs,1);
  assert.ok(Math.max(...hotel.color)-Math.min(...hotel.color)<.06&&hotel.color[0]>.6,'the hotel is pale grey stone, as seen');assert.ok(hotel.groundGlass&&hotel.noBalconies&&wing.groundGlass&&wing.noBalconies);
  estimateFacades(index,{era:null});assert.equal(wing.facade.ground.type,'glass');assert.equal(hotel.facade.ground.type,'glass');assert.equal(wing.facade.balconies,false);
@@ -54,4 +54,41 @@ test('the game adds the volumes before the fronts are guessed and when the tile 
  assert.ok(mp.indexOf("markAddedParts(roofIndex.tiles")<mp.indexOf('campusPalette(roofIndex.tiles.flatMap'));
  assert.match(main,/const a=addModelParts\(sources\[0\]\.value,t,groundAt\);/);assert.ok(main.indexOf('prepareParts(city,roofIndex')<main.indexOf('estimateFacades(roofIndex'));
  assert.match(fd,/String\(p\.frontOf\|\|p\.id\)/);
+});
+
+// A piece of a part as a part of its own (model-parts.json `pieces`). The old garden wall on Larslejsstræde (red-brown brick
+// under a pantile coping, a street view of Oct 2024) stood as a tan block with a door and windows: a piece of kk--355--80, a
+// part 26 m high that holds the loose pieces of its block, 230 m of it (the robot helper's picture of 27 Dec 2026).
+test('a piece of a part: its triangles go behind the part\'s others, in order; nothing else in the tile moves; twice is once',()=>{
+ const tri=(x,z,y)=>[[x,0,z],[x+1,0,z],[x,y,z]].flatMap(p=>[...p,0,0]); // a triangle by its corner and its top
+ const a=new Float32Array([...tri(50,50,1),...tri(0,0,2),...tri(5,5,2),...tri(20,0,2),...tri(6,6,9),...tri(7,7,3),...tri(90,90,1)]),was=a.slice(),spec={box:[4,4,10,10],under:4};
+ assert.deepEqual([0,3,6,9,12,15,18].map(v=>inPiece(a,v,spec)),[false,false,true,false,false,true,false],'in the box and not over the height: the tall one at (6,6) is another thing');
+ assert.equal(pieceCount(a,3,15,spec),6);assert.equal(gatherPiece(a,3,15,spec),6);
+ const at=v=>[a[v*5],a[v*5+2],a[(v+2)*5+1]];assert.deepEqual([3,6,9,12,15].map(at),[[0,0,2],[20,0,2],[6,6,9],[5,5,2],[7,7,3]],'the others first, in their order, then the piece in its order');
+ assert.deepEqual([...a.subarray(0,15)],[...was.subarray(0,15)]);assert.deepEqual([...a.subarray(90)],[...was.subarray(90)],'outside the part nothing moved');
+ const once=a.slice();assert.equal(gatherPiece(a,3,15,spec),6);assert.deepEqual([...a],[...once]);assert.equal(gatherPiece(a,3,15,{box:[200,200,201,201]}),0);
+ // the parts' table: the piece is a part at the end of its part, which gets shorter and keeps its start
+ const tiles=[{file:'t',parts:[{id:'first',start:0,count:3},{id:'block',abs:1,start:3,count:15,height:26,color:[.7,.7,.6],roofColor:[.6,.3,.2],year:1965,bbox:[0,0,20,10]},{id:'last',start:18,count:3}]}];
+ const file={pieces:[{id:'wall',tile:'t',of:'block',start:3,box:[4,4,10,10],under:4,count:6,bbox:[5,5,8,7],height:3,wall:'#8c5642',windows:false}]};
+ assert.equal(markAddedParts(tiles,file),1);assert.equal(markAddedParts(tiles,file),0);const [,block,,wall]=tiles[0].parts;
+ assert.deepEqual([block.start,block.count,wall.start,wall.count],[3,9,12,6]);assert.deepEqual(wall.color,[.549,.337,.259]);assert.deepEqual(wall.roofColor,[.6,.3,.2]);assert.equal(wall.blank,true);assert.equal(wall.height,3);assert.equal(wall.pieceOf,'block');assert.equal(wall.year,1965);
+ const b=was.slice();assert.equal(addModelParts(b,tiles[0]),b,'in place: no vertex is added');assert.deepEqual([...b],[...once]);
+ for(const bad of [{count:7},{count:15},{start:4},{of:'none'},{bbox:null}]){const t2=[{file:'t',parts:[{id:'block',start:3,count:15}]}];assert.equal(markAddedParts(t2,{pieces:[{...file.pieces[0],...bad}]}),0,JSON.stringify(bad));assert.equal(t2[0].parts[0].count,15);}
+});
+test('Copenhagen: every piece in the file is what its tile holds; the garden wall on Larslejsstræde is a brick wall with nothing in it',()=>{
+ const file=J('model-parts.json'),index=J('buildings3d-index.json'),sunk=J('model-sunk.json');assert.ok(file.pieces.length>=1);
+ const gz=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+Math.floor(b.byteLength/4)*4));};
+ const ids=new Set(index.tiles.flatMap(t=>t.parts.map(p=>p.id)));
+ for(const s of file.pieces){const t=index.tiles.find(t=>t.file===s.tile),of=t.parts.find(p=>p.id===s.of&&p.start===s.start);assert.ok(of,s.id+': its part');assert.ok(!ids.has(s.id),'an id of its own');assert.ok(s.what?.length>20&&/street view|photograph|Daniel/.test(s.seen||''),s.id+' says what was seen and where');
+  const a=gz(`${root}/${s.tile}`);assert.equal(pieceCount(a,of.start,of.count,s),s.count,s.id+': the count in the file is the tile\'s');assert.ok(s.count%3===0&&s.count<of.count);
+  let bb=[1e9,1e9,-1e9,-1e9];for(let v=of.start;v+2<of.start+of.count;v+=3)if(inPiece(a,v,s))for(let j=0;j<3;j++){const x=a[(v+j)*5],z=a[(v+j)*5+2];bb=[Math.min(bb[0],x),Math.min(bb[1],z),Math.max(bb[2],x),Math.max(bb[3],z)];}
+  s.bbox.forEach((v,i)=>assert.ok(Math.abs(v-bb[i])<.02,s.id+': its box'));
+  assert.ok(!(sunk.files?.[s.tile]||[]).length,'no sunk vertex runs in a tile whose vertices are moved (model-sunk.json counts them as the tile has them)');
+  assert.ok(!file.parts.some(p=>p.tile===s.tile&&p.of===s.of&&p.lower),'nor a `lower` of the same part');}
+ markAddedParts(index.tiles,file);const t=index.tiles.find(t=>t.file==='buildings3d/339.pack'),wall=t.parts.find(p=>p.id==='gtc-larslejsstraede-wall'),of=t.parts.find(p=>p.id==='kk--355--80');
+ assert.equal(of.start,9348);assert.equal(of.count+wall.count,1548);assert.equal(wall.start,of.start+of.count);assert.ok(wall.color[0]>wall.color[1]+.15&&wall.color[0]>.5,'red-brown brick');assert.equal(wall.blank,true);
+ estimateFacades(index,{era:null});assert.equal(wall.facade.blank,true);assert.equal(wall.facade.material,'brick');assert.equal(wall.facade.ground,null);assert.ok(of.facade&&!of.facade.blank,'the rest of the part keeps its guessed front');
+ const a=gz(`${root}/${t.file}`),was=a.slice();assert.equal(addModelParts(a,t),a);let low=0;for(let v=wall.start;v<wall.start+wall.count;v++){assert.ok(a[v*5+1]<=7.5&&a[v*5]>=-414.5&&a[v*5]<=-395);low++;}assert.equal(low,57);
+ const key=(arr,v)=>[...arr.subarray(v*5,v*5+15)].join(','),A=[],B=[];for(let v=9348;v<9348+1548;v+=3){A.push(key(was,v));B.push(key(a,v));}assert.deepEqual(A.sort(),B.sort(),'the part\'s triangles are all there, each whole');
+ for(let i=0;i<9348*5;i++)if(a[i]!==was[i])assert.fail('a vertex before the part moved');for(let i=(9348+1548)*5;i<a.length;i++)if(a[i]!==was[i])assert.fail('a vertex behind the part moved');
 });

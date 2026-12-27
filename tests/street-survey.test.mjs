@@ -220,3 +220,15 @@ test('Vesterbrogade at number 42: the sliver of carriageway between the two cycl
  assert.ok(!rows.find(r=>near(r,-1270.3,856.8,.35)),'no kerb across the track');assert.ok(rows.find(r=>near(r,-1268.8,857.3,.35)),'the pavement\'s corner has its kerb');
  assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-5_2','-5_3']),{track:0,road:0,paved:0},'a second run paints nothing');
 });
+// Round 41: kerb rows 13552 and 20232 ran side by side at the north tip of the paved island before the main station, round a strip of
+// cycle track 1.5 m wide: a kerbed box in the junction (top view of 27 Dec 2026). A street view of Sep 2024: blue paint on the asphalt.
+test('Banegårdspladsen: the strip of cycle track at the island\'s tip is carriageway, one kerb goes round the island',()=>{
+ const c=STREETS.find(s=>/^Banegårdspladsen/.test(s.name)),at=groundReader(load).at,kind=(x,z)=>{const g=at(x,z);return g?g[0]:null;};assert.ok(c&&c.road.track&&c.road.edge.length===3);
+ for(const [x,z] of [[-676.8,693.8],[-676.6,695],[-676.4,696],[-676,696.9]])assert.equal(kind(x,z),'road',`the strip at ${x},${z}`);
+ for(const [x,z] of [[-679,696],[-678,697],[-677,698]]){const g=at(x,z);assert.ok(g&&g[0]!=='road'&&g[0]!=='track'&&g[1]>.0705,`the island at ${x},${z} is untouched (its own paving, a kerb's height over the asphalt's tile level)`);}
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ const near=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;};
+ for(const [x,z] of [[-676.1,694.2],[-675.9,695.5],[-677.4,693.6]])assert.ok(!rows.find(r=>near(r,x,z,.3)),`no kerb out in the junction at ${x},${z}`);
+ assert.equal(rows.filter(r=>near(r,-680.9,694.8,.35)).length,1,'the island keeps its kerb, one row of it');
+ assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-3_2']),{track:0,road:0,paved:0},'a second run paints nothing');
+});

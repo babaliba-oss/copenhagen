@@ -13,5 +13,23 @@
    "what": "The hotel on Torvegade (the former bank head office): the house stands at the pavement along the whole street, six floors over a stone base and a glazed ground floor. The model has only its tall block, 11 to 15 m back, and this part of the footprint flat at its foot",
    "seen": "street views, Oct 2024"
   }
+ ],
+ "pieces": [
+  {
+   "id": "gtc-larslejsstraede-wall",
+   "tile": "buildings3d/339.pack",
+   "of": "kk--355--80",
+   "start": 9348,
+   "box": [-414.5,-50.5,-395,-40],
+   "under": 7.5,
+   "count": 57,
+   "bbox": [-414.01,-49.95,-395.42,-40.09],
+   "height": 3.9,
+   "wall": "#8c5642",
+   "roof": "#9a4a32",
+   "windows": false,
+   "what": "Larslejsstræde 11: an old garden wall of red-brown brick under a coping of red pantiles, a gate at its north end, a big tree behind it. The model has a block one storey high here, a piece of a part that holds the block's loose pieces in tan; it stood with a door and windows",
+   "seen": "street view, Oct 2024"
+  }
  ]
 }

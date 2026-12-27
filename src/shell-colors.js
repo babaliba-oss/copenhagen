@@ -72,7 +72,7 @@ export function shellHeightAttribute(array,parts,start,end,ground=groundAt){
  for(const p of parts){
   const a=Math.max(start,p.start),b=Math.min(end,p.start+p.count);if(b<=a)continue;
   let lo=Infinity,hi=-Infinity,g=0,n=0;for(let v=p.start;v<p.start+p.count;v++){const y=array[v*5+1];if(y<lo)lo=y;if(y>hi)hi=y;if((v-p.start)%4===0){g+=ground(array[v*5],array[v*5+2]);n++;}}
-  const base=Math.max(lo,Math.min(n?g/n:lo,hi-3)),total=p.noFacade?-(hi-base):hi-base; // churches, towers, domes: negative = tall church windows instead of the storey grid
+  const base=Math.max(lo,Math.min(n?g/n:lo,hi-3)),total=p.blank?0 /* a wall seen with nothing in it: no storey, no window */:p.noFacade?-(hi-base):hi-base; // churches, towers, domes: negative = tall church windows instead of the storey grid
   for(let v=a;v<b;v++){out[(v-start)*2]=array[v*5+1]-base;out[(v-start)*2+1]=total;}
  }
  return new THREE.BufferAttribute(out,2);

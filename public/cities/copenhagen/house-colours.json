@@ -1,5 +1,5 @@
 {
- "note": "Wall colours of houses that were looked at, by part id of buildings3d-index.json (src/main-parts.js seenColours). The city model's blocks got their colours from a palette by id; these are picked by eye for the brick, render or stone seen in a street view, never sampled from a photograph. `ground`: \"windows\": seen to have no shop on its ground floor; \"glass\": seen with a glazed ground floor, no shop signs. `balconies`: false: seen to have none. `lean`: true: seen to have walls that lean back from the ground (src/shell-colors.js leanWall), which the split by slope took for roofs. Edit as text.",
+ "note": "Wall colours of houses that were looked at, by part id of buildings3d-index.json (src/main-parts.js seenColours). The city model's blocks got their colours from a palette by id; these are picked by eye for the brick, render or stone seen in a street view, never sampled from a photograph. `ground`: \"windows\": seen to have no shop on its ground floor; \"glass\": seen with a glazed ground floor, no shop signs. `balconies`: false: seen to have none. `lean`: true: seen to have walls that lean back from the ground (src/shell-colors.js leanWall), which the split by slope took for roofs; \"plain\": the same for a leaning piece of an upright house's wall, with no boards or windows set on it. `windows`: false: seen to be a wall with nothing in it (a ruin's stump): no window, door or shop. `built`: the year the house seen is of, where the register's year is a rebuilding's (its windows are of that time). `height`: metres over the street, where the part stands much higher than what was seen. Edit as text.",
  "houses": {
   "kk-osm-way-47119800": {
    "wall": "#d8cdb4",
@@ -25,6 +25,18 @@
    "wall": "#d9d9d6",
    "what": "Nørre Voldgade 104: pale grey render",
    "seen": "street view, Sep 2024"
+  },
+  "kk-osm-way-501019916": {
+   "wall": "#cdb07a",
+   "ground": "windows",
+   "what": "Nordre Toldbod 18, the long low range under the Langelinie promenade, west side of the yard: yellow brick with large white-framed windows (it stood in red-brown brick); no shop",
+   "seen": "street view at 18 Nordre Toldbod, Sep 2024"
+  },
+  "kk-osm-way-136545934": {
+   "wall": "#cdb07a",
+   "ground": "windows",
+   "what": "Nordre Toldbod, the low range across the yard's end and along its east side: yellow brick with garage doors and white-framed windows (it stood in grey render); no shop",
+   "seen": "street view at 18 Nordre Toldbod, Sep 2024"
   },
   "kk-osm-way-25524570": {
    "wall": "#9c5946",
@@ -105,6 +117,41 @@
    "ground": "windows",
    "what": "The film school's hall on Kanonbådsvej: the same weathered boards on a wall that leans back from the ground",
    "seen": "street view, Apr 2026"
+  },
+  "osm-way-26435422": {
+   "wall": "#8a503e",
+   "roof": "#4a6a3a",
+   "windows": false,
+   "height": 4.5,
+   "what": "Jarmers Tårn on Jarmers Plads: the stump of a tower of the medieval town wall, old red brick grown over with ivy, a few metres high, with no window, door or roof. It stood as a pale grey house with five windows and a door",
+   "seen": "street view from Nørre Voldgade, May 2026"
+  },
+  "kk-osm-relation-1328234": {
+   "wall": "#9a4f3c",
+   "ground": "windows",
+   "lean": "plain",
+   "what": "Nørre Voldgade 62 and the house beside it: red brick, one on a closed base with cellar windows, the other on a grey rusticated ground floor with arched doors, no shops. The narrow set-back between them stood with a near-black back face (a leaning triangle of the model, painted as roof)",
+   "seen": "street view, Apr 2025"
+  },
+  "kk-osm-relation-8779547": {
+   "wall": "#8f4a38",
+   "built": 1907,
+   "balconies": false,
+   "what": "The house at Langebro's Amager end, right of the road off the bridge: one red-brown brick house of about 1907, five floors with pale stone bands under a mansard roof, two corner towers. It stood in yellow brick with ribbon windows and balconies (the register's year for it is 1999)",
+   "seen": "street view from Langebro, Oct 2024"
+  },
+  "kk-osm-way-653218014": {
+   "wall": "#8f4a38",
+   "built": 1907,
+   "balconies": false,
+   "what": "The same house's corner by the bridge, a part of its own in the model: it stood pale",
+   "seen": "street view from Langebro, Oct 2024"
+  },
+  "kk-269-1196": {
+   "wall": "#8f4a38",
+   "roof": "#6b9a8a",
+   "what": "The same house's two corner towers: its brick, under copper spires gone green (they stood in a brighter red under near-black caps)",
+   "seen": "street view from Langebro, Oct 2024"
   }
  }
 }

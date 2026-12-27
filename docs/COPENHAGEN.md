@@ -2357,6 +2357,14 @@ the south ends in a point at a zebra crossing and goes on 2.5 m further east; a 
 and kerb row 19215 (5.4 m) went round it, out in the roadway (the robot helper's picture of 27 Dec 2026, checked by
 it in a street view of May 2026). 5.9 m2 of it is cycle track now, tile -5_2.
 
+An eleventh, **Banegårdspladsen: a strip of cycle track at the island's tip** ((-677.3,693.2), `road` with `track`).
+Kerb rows 13552 and 20232 ran side by side at the north tip of the paved island before the main station, round a
+strip of cycle track 1.5 m wide and 4 m long: a kerbed box in the junction (top view of 27 Dec 2026). In a street
+view (Sep 2024) the cyclists' crossing there is blue paint on the asphalt and passes the island with no kerb.
+4.1 m2 to carriageway, tile -3_2; the island's kerb is one closed row now (21,369 rows; against ship196 one place
+differs, 7.5 m gone at (-678,695)). The island's own paving has no kind in the ground reader (it is not `paving`):
+a `road` entry cannot turn it, and the test asks only that it is neither road nor track.
+
 ### Riders and the player's standing car (src/copenhagen/city-cyclists.js)
 
 A rider waits behind the player's car while it moves. Once the car has stood three seconds (`PASS.wait`) the riders go
@@ -2463,6 +2471,23 @@ on them).
 So far: the Botanical Garden (13 stretches: 560 m of railing on Gothersgade and Øster Voldgade, 289 m of hedge round
 the Geological Museum's forecourt and along Sølvgade, 215 m of low railing between the houses on Øster Farimagsgade;
 the corner gate with its pillars, the gate at Øster Farimagsgade 2B; four openings at the game's own footways).
+Ørstedsparken (27 Dec 2026, from the survey robot's pictures of Nørre Farimagsgade; docs/places/ørstedsparken.md):
+9 stretches, 781 m of low railing along Nørre Farimagsgade, the first 50 m of Ahlefeldtsgade and Nørre Voldgade, a
+gate between piers at each of the four corners, three openings at the game's own footways. Its gates carry their
+own stone and pier height in the file (`stone`, `high`: pale stone, 2.2 m; a `piers` gate without them is short and
+dark as before). Not built: the corner gateways' pale stone walls and big end piers; no fence at the south-west end (houses) or the north-east end
+(not seen).
+
+Street furniture and the railings (src/copenhagen/fences.js `clearOfFences`, called at the end of main-furniture.js
+`tidyFurniture`; round 41). The mapped benches and bins along a park's edge stand where a photograph put them, a
+metre either way: in the check pictures of the new railing its bars went through a bin on Nørre Farimagsgade, and
+a bench stood in the way through the north gate. A bench, bin or rack within 35 cm of a railing's line
+(`FENCE_CLEAR.row`) is set 55 cm out from it on the street's side, which is the side away from the middle of the
+place's railings (a park is fenced round its edge); one within 1.6 m of the line between a gate's posts is left
+out. The same for what else has a body (`FENCE_KINDS`: a cabinet, a parking meter, a hydrant, a drinking post; a
+grey cabinet stood astride the bars beside that bin); a lamp's or a sign's post may stand at the bars. Of the
+file's pieces in Copenhagen 13 are set clear (4 benches, 7 bins, 2 cabinets, most of them along the Botanical
+Garden) and one bench is left out. furniture.json is not changed. tests/fences.test.mjs.
 To add a park: look at it from every side, write its page, add its entry, `node scripts/fences.mjs copenhagen --write`.
 
 ### Low pieces of the model on a car lane (scripts/lane-stubs.mjs, model-sunk.json, src/model-sunk.js)
@@ -2545,6 +2570,21 @@ proud of the wall (`ADDED.base`, more than the 15 cm within which the detailed h
 face). With one wall on a sloping foot the front took its floors from the lowest point and no ground-floor window
 fitted anywhere. tests/model-parts.test.mjs. Not looked at: the block opposite, about (700..740,590..630).
 
+A piece of a part as a part of its own (`pieces` in the same file, round 41). What stands in a block without a
+footprint of its own, garden walls, sheds, loose pieces of roofs, the model holds as one part (`kk-<x>-<z>`): one
+colour, one guessed front. The old garden wall at Larslejsstræde 11 (red-brown brick under a coping of red
+pantiles, a gate, a big tree behind it; a street view of Oct 2024) stood as a tan block with a door and windows:
+19 triangles of kk--355--80, a part 26 m high that reaches 230 m through its block, its triangles in 14 runs
+among the part's 516. A piece is named by a box and a height (`box`, `under`): a triangle is the piece's when its
+middle lies in the box and none of its corners is over the height. Before anything reads the parts, the part gets
+`count` vertices shorter (it keeps its start, so every file that names a part by tile and start still finds it)
+and the piece becomes a part behind it, with its own `wall`, `roof`, `height` and `windows: false`. When the tile
+loads, the piece's triangles are moved behind the part's others, which keep their order (`gatherPiece`, in place;
+twice is once). `count` and `bbox` stand in the file because the parts' table is made before any tile is there;
+tests/model-parts.test.mjs holds them to the tile, and refuses a piece in a tile with sunk vertex runs or a
+`lower` of the same part (both count vertices as the model has them). gtc-tools/pieceruns.mjs lists a piece's
+vertex runs, count and box for a part, a box and a height.
+
 ### Houses in the wall colour they were seen in (house-colours.json, src/main-parts.js `seenColours`)
 
 The city model's blocks have no colours of their own: each got a wall and a roof from a palette by its id
@@ -2586,6 +2626,13 @@ A house in the file can also say `"ground": "glass"` (seen with a glazed ground 
 with signs and awnings become plain glazing, `part.groundGlass`) and `"balconies": false` (seen to have none,
 `part.noBalconies`). The hotel on Torvegade has both.
 
+The yard north of Nordre Toldbod, under the Langelinie promenade (the survey robot's pictures #447 to #449 of the
+ship195 run, 27 Dec 2026): its west range (kk-osm-way-501019916) stood in red-brown brick and the range across its
+end and along its east side (kk-osm-way-136545934) in grey render. In a street view at 18 Nordre Toldbod (Sep 2024)
+both are one storey of yellow brick with large white-framed windows, garage doors in the end range. Both have their
+wall in the file, and no shops. Not put right: the yard's ground, setts on its west half and asphalt on its east
+half in the game, all setts with painted bays in reality.
+
 The barracks on Sølvgade (the two wings kk-osm-way-40743268 and -40743292 and the gate between them, kk-190--834,
 whose low roofs the model holds in all three parts) stood in cream with shop fronts and awnings under near-black
 roofs; the robot's helper took the gate's roof for a sloping slab. In a street view (Aug 2011) and a visitor's
@@ -2597,6 +2644,28 @@ The same round set the three rows of gunboat sheds across the street (kk-osm-way
 in what they are: black-tarred boards under red tile roofs, no shops (they stood in brick, red-brown and pale green,
 one under a green roof). A wall this dark on a house older than 1950 stays an ordinary front with pale frames;
 only a black house of our own time is glass (facade-data.js `BLACK`).
+
+Round 41 (27 Dec 2026), four more keys, each for something the robot's helper saw and a street view confirmed:
+- `windows: false`: a wall with nothing in it. Jarmers Tårn on Jarmers Plads (osm-way-26435422, the stump of a
+  tower of the medieval town wall: old red brick grown over with ivy, no window, door or roof; street view, May
+  2026) stood as a pale grey house with five windows and a door. `part.blank`: facade-data.js `blankFacade` gives
+  it its colours and nothing else, building-detail.js builds no front for it, and the far shell gets no storey
+  to paint a window on (shell-colors.js `shellHeightAttribute`: a height of 0). Model-parts pieces use the same.
+- `height`: metres over the street, for a part that stands much higher than what was seen (the tower's box had
+  OpenStreetMap's default 10 m, which the small-house rule made 3.4 m; 4.5 now). It sets `measuredHeight`, and
+  `applyFacadeHeights` stretches the part from its own foot as it does for every other measured height.
+- `built`: the year the house seen is of. The house at Langebro's Amager end (kk-osm-relation-8779547, its corner
+  kk-osm-way-653218014 and its two towers kk-269-1196) is one red-brown brick house of about 1907 with corner
+  towers under copper spires (street view from the bridge, Oct 2024). The register's year for the body is 1999,
+  so it stood in yellow brick with ribbon windows and balconies between two red towers. One brick for the three
+  parts, windows of 1907, no balconies, the spires in copper green.
+- `lean: "plain"`: a leaning piece of an upright house's wall takes the wall's colour, with no boards or windows
+  set on it (`part.leanPlain`). The narrow set-back at Nørre Voldgade 62 (kk-osm-relation-1328234; real, street
+  view of Apr 2025) had a near-black back face: three triangles of the model, 79 m², leaning from the ground to
+  16.8 m, which the split by slope painted as roof. The same house has no shops (`ground: "windows"`) and is red
+  brick.
+Not done: Sankt Petri's churchyard wall on Sankt Peders Stræde is a stand-in shed (osm-way-653420530), not a
+wall; Amagerfælledvej 41 (new brown brick blocks where the model of 2013 has an old hall) wants new volumes.
 
 ### Shop windows show something (src/facade-renderer.js `display`)
 

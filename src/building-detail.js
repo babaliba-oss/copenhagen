@@ -241,7 +241,7 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
  // windows stands LEAN_FRONT.sill over the street (part.street, set where the tile is prepared; the face's foot without
  // it), each in a box that is flush with the wall at its sill and stands out of the slope at its head.
  const leanBoards=[],leanFrames=[],leanFoot=part.leanWalls?part.street??Math.min(...analysis.faces.filter(f=>f.lean>.2).map(f=>f.y0)):0; // the joints' heights are counted from one level for the whole house: counted from each face's own foot they stepped at the diagonal between a wall's two triangles
- if(part.leanWalls)for(const f of analysis.faces){if(!(f.lean>.2))continue;const L=LEAN_FRONT,F=new FaceFrame(f);
+ if(part.leanWalls&&!part.leanPlain)for(const f of analysis.faces){if(!(f.lean>.2))continue;const L=LEAN_FRONT,F=new FaceFrame(f);
   // each joint on its own triangle's plane (a face can hold two triangles of a twisted wall, centimetres apart at their far corners)
   for(const t of f.triangles){const h=Math.hypot(t.n.x,t.n.z),own={normal:{x:t.n.x/h,z:t.n.z/h},lean:t.n.y/h,yRef:t.v[0][1]};own.d=own.normal.x*t.v[0][0]+own.normal.z*t.v[0][2];const loc=t.v.map(v=>[v[0]*own.normal.z-v[2]*own.normal.x,v[1]]);
    for(let y=leanFoot+L.board;y<f.y1-.15;y+=L.board){if(y<f.y0+.1)continue;const xs=[];for(let i=0;i<3;i++){const a=loc[i],b=loc[(i+1)%3];if((a[1]-y)*(b[1]-y)<0)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}
@@ -253,7 +253,7 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
  const hexArr=a=>'#'+a.map(v=>Math.round(Math.max(0,Math.min(1,v))*255).toString(16).padStart(2,'0')).join('');
  let plain=[...tint(trim,part.ratu===324?'#927e60':'#d6d1c4'),...(leanBoards.length?tint(leanBoards,hexArr((part.color||[.5,.5,.5]).map(v=>v*.55))):[]),...(leanFrames.length?tint(leanFrames,hexArr((part.color||[.5,.5,.5]).map(v=>v*.72))):[]),...tint(ridges,'#606869'),...tint(chimneys,'#8b4b3c'),...(dormerWalls.length?[...tint(dormerWalls,hexArr((part.roofColor||[.3,.3,.3]).map(v=>v*1.08+.03))),...tint(dormerRoofs,hexArr((part.roofColor||[.3,.3,.3]).map(v=>v*.82))),...tint(dormerFrames,'#e9e5da')]:[])];
  let glass=[...tint(glazing,'#263e4d'),...tint(dormerGlass,'#22313a')];
- if(described){const r=createFacade(analysis.faces,described,part.shops,part.arcades),m=facadeMaterials();windows+=r.windows;
+ if(described){const r=described.blank?{windows:0} /* a wall seen with nothing in it (facade-data.js blankFacade) */:createFacade(analysis.faces,described,part.shops,part.arcades),m=facadeMaterials();windows+=r.windows;
   /* merge only matching layouts (position, normal, colour; non-indexed): BoxGeometry carries uvs the facade batches do not, and a mismatch made mergeGeometries return null, dropping all glass */
   const same=list=>list.map(g0=>{let g=g0.index?g0.toNonIndexed():g0;for(const k of Object.keys(g.attributes))if(!['position','normal','color'].includes(k))g.deleteAttribute(k);if(!g.attributes.normal)g.computeVertexNormals();return g;});
   plain=same(plain);glass=same(glass);if(r.relief)r.relief=same([r.relief])[0];if(r.glass)r.glass=same([r.glass])[0];

@@ -27,6 +27,26 @@ export const FENCE_LOOK={
 };
 
 // file: fences.json; groundAt(x,z). -> {group, obstacles, count:{bars, posts, pillars}}
+// Street furniture and the railings (main-furniture.js). The mapped benches and bins along a park's edge stand where a photograph
+// put them, a metre either way: 11 of them stood in the bars of the Botanical Garden's and Ørstedsparken's railings, and a bench in the
+// way through Ørstedsparken's north gate (check pictures of 27 Dec 2026). A bench, bin or rack within FENCE_CLEAR.row of a railing's
+// line is set FENCE_CLEAR.stand out from it on the street's side, which is the side away from the middle of the place's railings (a park
+// is fenced round its edge); one within FENCE_CLEAR.gate of the line between a gate's posts is left out. The same for a cabinet, a
+// parking meter, a hydrant and a drinking post (a grey cabinet stood astride the bars on Nørre Farimagsgade). -> {items, moved, dropped}
+export const FENCE_CLEAR={row:.35,stand:.55,gate:1.6},FENCE_KINDS=/^(bench|bin|bike-rack|junction-box|parking-meter|hydrant|drinking-post)$/; // what has a body: a lamp's or a sign's post may stand at the bars
+const toSegment=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1,k=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l2)),px=a[0]+dx*k,pz=a[1]+dz*k;return {d:Math.hypot(px-x,pz-z),x:px,z:pz};};
+export function clearOfFences(items,file,C=FENCE_CLEAR){
+ const mid=new Map();for(const r of file?.rows||[]){const m=mid.get(r.place)||[0,0,0];for(const p of r.pts){m[0]+=p[0];m[1]+=p[1];m[2]++;}mid.set(r.place,m);}
+ let moved=0,dropped=0;const out=[];
+ for(const it of items||[]){
+  if(!FENCE_KINDS.test(it.k)){out.push(it);continue;}
+  if((file?.gates||[]).some(g=>g.posts?.length===2&&toSegment(it.x,it.z,g.posts[0],g.posts[1]).d<C.gate)){dropped++;continue;}
+  let best=null;for(const r of file?.rows||[])for(let i=0;i+1<r.pts.length;i++){const n=toSegment(it.x,it.z,r.pts[i],r.pts[i+1]);if(n.d<C.row&&(!best||n.d<best.d))best={...n,a:r.pts[i],b:r.pts[i+1],place:r.place};}
+  if(best){const m=mid.get(best.place),dx=best.b[0]-best.a[0],dz=best.b[1]-best.a[1],l=Math.hypot(dx,dz)||1;let nx=-dz/l,nz=dx/l;if((best.x-m[0]/m[2])*nx+(best.z-m[1]/m[2])*nz<0){nx=-nx;nz=-nz;}
+   it.x=+(best.x+nx*C.stand).toFixed(2);it.z=+(best.z+nz*C.stand).toFixed(2);moved++;}
+  out.push(it);}
+ return {items:out,moved,dropped};
+}
 export function createFences(file,groundAt){
  const group=new THREE.Group();group.name='Fences';const lists=new Map(),get=k=>lists.get(k)||lists.set(k,[]).get(k),obstacles=[],count={bars:0,posts:0,pillars:0,leaves:0},K=FENCE_LOOK,g=(x,z)=>groundAt(x,z)||0;
  const quad=(k,a,b,c,d)=>get(k).push(...a,...b,...c,...a,...c,...d);
@@ -68,7 +88,7 @@ export function createFences(file,groundAt){
     block('stone:'+P.urn,p,ux,uz,.26,P.h+P.cap,P.h+P.cap+.16);block('stone:'+P.urn,p,ux,uz,.5,P.h+P.cap+.16,P.h+P.cap+.5);block('stone:'+P.urn,p,ux,uz,.3,P.h+P.cap+.5,P.h+P.cap+.62); // the urn: a foot, a bowl, a lid
     solid('gate',strip([p[0]-ux*P.w/2,p[1]-uz*P.w/2],[p[0]+ux*P.w/2,p[1]+uz*P.w/2],P.w),P.h);count.pillars++;}
    for(const p of gate.piers||[]){block('stone:'+P.stone,p,ux,uz,P.pier.w,-.1,P.pier.h);block('stone:'+P.stone,p,ux,uz,P.pier.w+.14,P.pier.h,P.pier.h+.1);solid('gate',strip([p[0]-ux*P.pier.w/2,p[1]-uz*P.pier.w/2],[p[0]+ux*P.pier.w/2,p[1]+uz*P.pier.w/2],P.pier.w),P.pier.h);count.pillars++;}}
-  else if(gate.kind==='piers'){const P=K.piers;for(const p of [a,b]){block('stone:'+P.stone,p,ux,uz,P.w,-.1,P.h);block('stone:'+P.stone,p,ux,uz,P.w+.12,P.h,P.h+P.cap);solid('gate',strip([p[0]-ux*P.w/2,p[1]-uz*P.w/2],[p[0]+ux*P.w/2,p[1]+uz*P.w/2],P.w),P.h);count.pillars++;}}}
+  else if(gate.kind==='piers'){const P={...K.piers,...(/^#[0-9a-f]{6}$/i.test(gate.stone||'')?{stone:gate.stone}:{}),...(gate.high>0?{h:gate.high}:{})}; /* a gate seen with piers of its own stone and height (fences.json stone, high) */for(const p of [a,b]){block('stone:'+P.stone,p,ux,uz,P.w,-.1,P.h);block('stone:'+P.stone,p,ux,uz,P.w+.12,P.h,P.h+P.cap);solid('gate',strip([p[0]-ux*P.w/2,p[1]-uz*P.w/2],[p[0]+ux*P.w/2,p[1]+uz*P.w/2],P.w),P.h);count.pillars++;}}}
  for(const [k,list] of lists){if(!list.length)continue;const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(list,3));geometry.computeVertexNormals();
   const colon=k.indexOf(':'),kind=k.slice(0,colon),m=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:k.slice(colon+1),roughness:kind==='iron'?.6:.9,side:THREE.DoubleSide}) /* no metalness: with it the grey bars came out near black under the sky */);
   m.name='Fence '+kind;m.castShadow=true;m.receiveShadow=true;group.add(m);}

@@ -18,6 +18,8 @@
 // Kinds (src/copenhagen/fences.js FENCE_LOOK): railing (iron bars between posts, 1.5 m), low-railing (dark, 1.2 m),
 // hedge (clipped, 1.3 m). Gates: pillars (two tall stone pillars with urns, a lower pier `side` metres to either
 // side with a way through for people on foot), piers (two short piers), gap (an opening, the fence's end posts).
+// A `piers` gate may say its own stone (`stone`, a colour) and how high its piers are (`high`, metres), where they
+// were seen to be other than the short dark ones.
 //
 //   node scripts/fences.mjs copenhagen            what would be written
 //   node scripts/fences.mjs copenhagen --write
@@ -35,6 +37,16 @@ export const FENCES=[
   gates:[
    {kind:'pillars',at:[-160.9,-527.2],width:4.2,side:2.1,what:'the corner of Gothersgade and Øster Voldgade: two stone pillars a good 3 m high with urns, 4 m apart, a lower pier 2 m to each side'},
    {kind:'piers',at:[-288.3,-792.5],width:3,what:'Øster Farimagsgade 2B: a gate between two short piers in the low railing'}]},
+ {place:'Ørstedsparken',park:'osm-way-3098756',seen:'street views along Nørre Farimagsgade, Ahlefeldtsgade and Nørre Voldgade and at the four corner gates, Apr and May 2026, Sep 2024, Jan 2021, Aug and Sep 2011 (docs/places/ørstedsparken.md)',
+  runs:[
+   {kind:'low-railing',from:[-746.3,11.8],to:[-598.5,-325.1],what:'Nørre Farimagsgade: a black iron railing about 1.3 m behind the slanted parking bays, from the west corner gate to the north corner gate (the gateways\' own stone walls, some 6 m to each side of a gate, are railing here)'},
+   {kind:'low-railing',from:[-598.5,-325.1],to:[-558,-296.4],what:'Ahlefeldtsgade from the north corner gate to the way in at number 16: the same railing, bicycle racks before it'},
+   {kind:'low-railing',from:[-439.5,-215.3],to:[-649.9,76.9],what:'Nørre Voldgade from the east corner gate to the south corner gate: the same railing all the way'}],
+  gates:[
+   {kind:'piers',at:[-748.9,3.3],width:2.6,stone:'#b9b3a4',high:2.2,what:'the west corner, Nørre Farimagsgade by Jarmers Plads: an iron gate between two stone piers in a pale stone gateway (a low wall and a big end pier with a carved relief to each side, not built); set where the game\'s footway goes in'},
+   {kind:'piers',at:[-606.3,-323.1],width:2.6,stone:'#b9b3a4',high:2.2,what:'the north corner, Nørre Farimagsgade and Ahlefeldtsgade: the same gateway'},
+   {kind:'piers',at:[-438.1,-207.2],width:2.6,stone:'#b9b3a4',high:2.2,what:'the east corner, Ahlefeldtsgade and Nørre Voldgade: the same gateway'},
+   {kind:'piers',at:[-642.6,75.5],width:2.6,stone:'#b9b3a4',high:2.2,what:'the south corner, Nørre Voldgade by Jarmers Plads: the same gateway'}]},
 ];
 
 // A closed outline by its length: at(s) the point s metres along (s wraps), project(p) the s nearest a point.
@@ -83,7 +95,7 @@ export function placeFences(entry,{parks,paths=[],blocked=()=>false},F=FENCE){
  const line=ringLine(park.rings[0]),rows=[],gates=[],openings=[];
  for(const g of entry.gates||[]){const p=line.project(g.at);if(p.d>F.snap)continue;const half=g.width/2+(g.side||0);openings.push({s:p.s,half,gate:true});
   const posts=[line.at(p.s-g.width/2),line.at(p.s+g.width/2)];
-  gates.push({place:entry.place,kind:g.kind,posts,in:inward(posts,park.rings[0]),...(g.side?{piers:[line.at(p.s-half),line.at(p.s+half)]}:{})});}
+  gates.push({place:entry.place,kind:g.kind,posts,in:inward(posts,park.rings[0]),...(g.side?{piers:[line.at(p.s-half),line.at(p.s+half)]}:{}),...(g.stone?{stone:g.stone}:{}),...(g.high?{high:g.high}:{})});}
  // the footways across the outline: one opening for crossings close together (a footway and its twin), none where a gate is
  const ways=[];for(const s of crossings(line,paths)){if(openings.some(o=>o.gate&&Math.min(line.wrap(s-o.s),line.wrap(o.s-s))<o.half+F.merge))continue;if(ways.length&&s-ways.at(-1)<F.merge)continue;ways.push(s);}
  if(ways.length>1&&line.wrap(ways[0]-ways.at(-1))<F.merge)ways.pop();

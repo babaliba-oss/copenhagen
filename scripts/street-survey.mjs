@@ -128,6 +128,14 @@ export const STREETS=[{
  // across the track's approach. The sliver is cycle track. Frame: s south, t west.
  name:'Vesterbrogade at number 42: the gap between two cycle tracks',at:[-1269.2,856.8],along:[0,1],
  track:[[-1.6,-1.6,1.6],[1.6,-1.6,1.6]],
+},{
+ // Banegårdspladsen, the paved island before the main station (kerb rows 13552 and 20232 side by side at its north
+ // tip, (-677,695); a top view of 27 Dec 2026): a strip of cycle track 1.5 m wide and 4 m long lay along the island's
+ // north-east edge and 2 m on past its tip, with a kerb round it: a kerbed box in the junction. In a street view
+ // (Sep 2024) the cyclists' crossing there is blue paint on the asphalt, passing the island, with no kerb. The strip
+ // is carriageway. Frame: s south, t west; the edge runs down the strip's west side and then along the island's edge.
+ name:'Banegårdspladsen: a strip of cycle track at the island\'s tip',at:[-677.3,693.2],along:[0,1],
+ road:{edge:[[0,0],[2.8,0],[4.1,-1.16]],reach:1.9,track:true},
 }];
 
 const frame=st=>{const l=Math.hypot(...st.along),ux=st.along[0]/l,uz=st.along[1]/l;return {ux,uz,nx:-uz,nz:ux};};

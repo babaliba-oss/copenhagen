@@ -1,7 +1,8 @@
 // Houses in the wall colour they were seen in (house-colours.json, src/main-parts.js seenColours).
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import zlib from 'node:zlib';
 import {seenColours} from '../src/main-parts.js';
-import {estimatedFacade,estimateFacades} from '../src/facade-data.js';
+import {estimatedFacade,estimateFacades,blankFacade,applyFacadeHeights} from '../src/facade-data.js';
+import {shellHeightAttribute} from '../src/shell-colors.js';
 import {LEAN,leanWall,partFoot,shellColourAttribute} from '../src/shell-colors.js';
 import {analyseBuilding,createModelledBuilding,LEAN_FRONT} from '../src/building-detail.js';
 const root='public/cities/copenhagen';
@@ -50,7 +51,7 @@ test('Kanonbådsvej: the two schools\' walls lean and are weathered boards, the 
  const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),parts=index.tiles.flatMap(t=>t.parts.map(p=>({...p,file:t.file})));
  const copy=parts.map(p=>({...p}));seenColours(copy,file);const by=id=>copy.find(p=>p.id===id);
  for(const id of ['kk-osm-way-29416139','kk-osm-way-104484751']){const p=by(id);assert.equal(file.houses[id].lean,true);assert.equal(p.leanWalls,true,id);assert.ok(Math.min(...p.color)>.35&&Math.max(...p.color)<.6,'grey-brown boards, not black');}
- assert.equal(copy.filter(p=>p.leanWalls).length,2,'only houses that were looked at');
+ assert.equal(copy.filter(p=>p.leanWalls&&!p.leanPlain).length,2,'only houses that were looked at');
  for(const id of ['kk-osm-way-28476594','kk-osm-way-28476579','kk-osm-way-28476565']){const p=by(id);assert.ok(Math.max(...p.color)<.2,id+' black boards');assert.ok(p.roofColor[0]>p.roofColor[1]+.15&&p.roofColor[0]>p.roofColor[2]+.15,id+' red tiles');assert.equal(p.noShops,true);const f=estimatedFacade(p);assert.notEqual(f.material,'glass','sheds of 1827, not a black glass house');assert.equal(f.ground.type,'solid');}
  // the stage school's street face: 300 m² that were roof-coloured are wall now
  const gz=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+Math.floor(b.byteLength/4)*4));};
@@ -64,4 +65,38 @@ test('Kanonbådsvej: the two schools\' walls lean and are weathered boards, the 
  estimateFacades(index,{era:null});const count=q=>{const d=createModelledBuilding(a,{...q,facade:by(q.id)?.facade||index.tiles.flatMap(t=>t.parts).find(x=>x.id===q.id).facade},null,null,true),n=d.windows;d.meshes.forEach(mm=>{mm.geometry.dispose();});return n;};
  const withStreet={...p,street:-3.9},more=count(withStreet)-count({...withStreet,leanWalls:false});assert.ok(more>=5&&more<=12,`windows boxed out of the leaning front: ${more}`);
  assert.deepEqual(LEAN_FRONT,{board:.42,sill:.85,height:1.35,width:1.2,pitch:4.4,frame:.1});
+});
+
+// Round 41 (27 Dec 2026), what the robot helper saw and street views confirmed: Jarmers Tårn, the stump of a medieval tower, stood as a
+// pale house with five windows and a door; the 1907 brick house at Langebro's Amager end stood in yellow brick with ribbon windows and
+// balconies (the register says 1999); the set-back at Nørre Voldgade 62 had a near-black back face.
+test('seen: a wall with nothing in it, the year a house is of, its height, a leaning piece of wall left plain',()=>{
+ const p={id:'a',color:[.8,.8,.7],height:10,bbox:[0,0,10,10],start:0,count:6},q={id:'b',color:[.9,.8,.5],roofColor:[.3,.3,.3],height:27,year:1999,bbox:[0,0,40,40]},r={id:'c',color:[.5,.5,.5],height:20},s={id:'d',color:[.5,.5,.5],height:20};
+ assert.equal(seenColours([p,q,r,s],{houses:{a:{wall:'#8a503e',roof:'#4a6a3a',windows:false,height:4.5},b:{built:1907},c:{lean:'plain'},d:{lean:true}}}),4);
+ assert.equal(p.blank,true);assert.equal(p.height,4.5);assert.equal(p.measuredHeight,4.5);assert.equal(p.sourceHeight,10);assert.equal(q.year,1907);assert.ok(r.leanWalls&&r.leanPlain);assert.ok(s.leanWalls&&!s.leanPlain);
+ const f=blankFacade(p);assert.equal(f.blank,true);assert.equal(f.ground,null);assert.equal(f.balconies,false);assert.equal(f.material,'brick');assert.equal(f.wall,'#8a503e');assert.equal(f.height,4.5);
+ const index={tiles:[{parts:[p,q]}]};estimateFacades(index,{era:null});assert.equal(p.facade.blank,true);assert.ok(!q.facade.blank);assert.notEqual(q.facade.windows.shape,'ribbon','a house of 1907 has windows in its wall');
+ assert.equal(estimatedFacade({...q,year:1999,noBalconies:true}).windows.shape==='ribbon'||estimatedFacade({...q,year:1999}).balconies,true,'as the register\'s 1999 it was a block of our time');
+ // the box is brought down to what was seen, from its own foot, and the far shell gets no storey to paint a window on
+ const tri=(...c)=>c.flatMap(([x,y,z])=>[x,y,z,0,0]),a=new Float32Array([...tri([0,2,0],[10,2,0],[10,12,0]),...tri([0,2,0],[10,12,0],[0,12,0])]);applyFacadeHeights(a,[p]);
+ assert.ok(Math.abs(a[2*5+1]-6.5)<1e-5&&a[1]===2,'10 m became 4.5 m over the same foot');
+ const rel=shellHeightAttribute(a,[p],0,6,()=>2),open=shellHeightAttribute(a,[{...p,blank:false}],0,6,()=>2);assert.equal(rel.getY(2),0);assert.ok(open.getY(2)>4,'any other part of that height gets its row of windows');
+ const bd=fs.readFileSync('src/building-detail.js','utf8');assert.match(bd,/const r=described\.blank\?\{windows:0\}/);assert.match(bd,/if\(part\.leanWalls&&!part\.leanPlain\)for\(const f of analysis\.faces\)/);
+});
+test('Copenhagen: Jarmers Tårn is a brick stump; the house at Langebro\'s Amager end is one brick house of 1907; Nørre Voldgade 62 has no shops',()=>{
+ const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),parts=index.tiles.flatMap(t=>t.parts.map(p=>({...p,file:t.file})));
+ const before=Object.fromEntries(['kk-osm-relation-8779547','kk-osm-relation-1328234'].map(id=>[id,estimatedFacade({...parts.find(p=>p.id===id)})]));
+ seenColours(parts,file);estimateFacades({tiles:[{parts}]},{era:null});const by=id=>parts.find(p=>p.id===id),brick=c=>c[0]>.5&&c[1]<.42&&c[2]<.36;
+ const tower=by('osm-way-26435422');assert.equal(tower.name,'Jarmers Tårn');assert.ok(tower.blank&&tower.facade.blank);assert.ok(tower.height>=3.5&&tower.height<=6);assert.ok(brick(tower.color));assert.ok(tower.roofColor[1]>tower.roofColor[0],'grown over');
+ const body=by('kk-osm-relation-8779547'),corner=by('kk-osm-way-653218014'),towers=by('kk-269-1196');
+ assert.equal(before['kk-osm-relation-8779547'].windows.shape==='ribbon'||before['kk-osm-relation-8779547'].balconies,true,'it stood as a block of 1999');
+ for(const p of [body,corner,towers]){assert.ok(brick(p.color),p.id);assert.deepEqual(p.color,body.color,'one house, one brick');assert.notEqual(p.facade.windows.shape,'ribbon');assert.equal(p.facade.balconies,false);}
+ assert.equal(body.year,1907);assert.ok(towers.roofColor[1]>towers.roofColor[0]+.1,'copper gone green on the spires');
+ const nv=by('kk-osm-relation-1328234');assert.ok(brick(nv.color));assert.equal(nv.facade.ground.type,'solid');assert.ok(nv.leanWalls&&nv.leanPlain);
+ // the set-back's back face: a triangle of the model leaning from the ground to 16.8 m, which the split by slope painted as roof
+ const gz=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+Math.floor(b.byteLength/4)*4));};
+ const a=gz(`${root}/${nv.file}`),now=shellColourAttribute(a,[nv],nv.start,nv.start+nv.count),was=shellColourAttribute(a,[{...nv,leanWalls:false}],nv.start,nv.start+nv.count);let turned=0,inSlot=0;
+ for(let v=nv.start;v+2<nv.start+nv.count;v+=3){const k=v-nv.start;if(was.getX(k)===now.getX(k)&&was.getY(k)===now.getY(k))continue;const i=v*5,P=[0,1,2].map(j=>[a[i+j*5],a[i+j*5+1],a[i+j*5+2]]),u=P[1].map((q,j)=>q-P[0][j]),w=P[2].map((q,j)=>q-P[0][j]),m2=Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;turned+=m2;
+  const cx=(P[0][0]+P[1][0]+P[2][0])/3,cz=(P[0][2]+P[1][2]+P[2][2])/3;if(cx>-383&&cx<-369&&cz>-293&&cz<-277)inSlot+=m2;}
+ assert.ok(inSlot>40,`the set-back's leaning face is wall now: ${inSlot.toFixed(0)} m2`);assert.ok(turned<inSlot+400,`and little else on the house changes colour: ${turned.toFixed(0)} m2`);
 });
