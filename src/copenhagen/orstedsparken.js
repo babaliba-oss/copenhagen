@@ -19,8 +19,10 @@ import {pointInPolygon} from '../geo.js';
 
 export const PARK={lake:'osm-way-4215466',bridge:'osm-way-26435304',
  bed:{shallow:.35,fall:.5,deep:1.2},
- deck:{lift:.14,lie:.13,walk:3.3,plank:[.28,.03,.05],beam:[.14,.3]},            // lift over the ground at its ends; planks [wide, gap, thick]
- girder:{above:1.12,below:.3,chord:[.1,.09],post:[.07,1.9],bar:[.035,.012,.45]}, // top chord over the deck, bottom chord under it; a post every 1.9 m; lattice bars [wide, thick, apart]
+ deck:{lift:.2,lie:.24,toe:.11,clear:.3,walk:3.3,plank:[.28,.03,.05],beam:[.14,.3]},             // lift over the ground at its ends; planks [wide, gap, thick]
+ sill:{out:.06,in:.22,down:.4,wider:.16},                                                  // stone under each end line: [out] before it, [in] under the planks
+ abutment:{from:.4,past:.8,under:.42,down:1.4,wider:.1},                                  // stone under each end, from where the deck is `from` over the bank to `past` metres out over the water
+ girder:{above:1.12,below:.3,solid:.3,chord:[.1,.09],post:[.07,1.9],bar:[.035,.012,.45]}, // top chord over the deck, bottom chord under it; a post every 1.9 m; lattice bars [wide, thick, apart]
  trestle:{from:4.5,least:14,spread:.95,leg:.11,foot:[1.5,.45,.25]},              // from each shore; legs spread along the bridge at the water
  pier:[.55,1.7,.66,.12],                                                         // the stone piers at the ends [side, height, cap side, cap height]
  bushes:{step:2.3,out:[.3,1.7],r:[.7,1.35],squash:.72,clearPath:1.1,clearBridge:5.5,clearLanding:5,colours:['#2f5a2a','#3a6a30','#2a5230','#456f2c']}, // along the shore: a bush every 2.3 m, 0.3 to 1.7 m back from the water
@@ -40,9 +42,10 @@ export function lakeLandings(data,P=PARK){const lake=parkLake(data);if(!lake)ret
 // band of pale slabs along the shore: seen). -> (x,z) => inside the lake's outline
 export function softShore(data){const lake=parkLake(data);if(!lake?.rings?.[0]?.length)return ()=>false;const r=lake.rings[0];let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of r){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
  return (x,z)=>x>=x0&&x<=x1&&z>=z0&&z<=z1&&pointInPolygon(x,z,lake.rings);}
-// The bridge as a raised deck: {id, deck (the mapped strip: no paving at ground level, terrain.js isRaisedDeck), rings,
-// heightAt, walk (the walkers' ground too: terrain.js footAt), a, b (its two ends), length, along, across, ends
-// [height at a, at b], shores [metres along it where the water begins and ends]}.
+// The bridge as a raised deck: {id, deck (the mapped strip: no paving at ground level, terrain.js isRaisedDeck), rings
+// (what the player rides: the planks between the girders), foot (the strip: the city's walkers' ground, terrain.js footAt),
+// heightAt, walk, ends (x,z)=>past one of its two end lines, a, b (its two ends), length, along, across, half (the
+// strip's), inner (the ride's), levels [the ground at a, at b], shores [metres along it where the water begins and ends]}.
 export function parkBridge(data,groundAt,P=PARK){
  const strip=(data?.pavement||[]).find(p=>p.id===P.bridge);if(!strip?.rings?.[0]?.length)return null;const r=open(strip.rings[0]);if(r.length<3)return null;
  // it runs the way of its longest side; its two ends are the middles of its width there (the strip is mapped with round ends)
@@ -55,18 +58,26 @@ export function parkBridge(data,groundAt,P=PARK){
  // never less than `lie` over the ground under any of its width (the paving there is drawn up to 8.5 cm over the ground,
  // and came through the planks as a pale patch where the bank's top is a little higher than the line: seen)
  const n=Math.max(2,Math.ceil(length)),ds=length/n,tops=[];for(let i=0;i<=n;i++){const s=i*ds,x=a[0]+along[0]*s,z=a[1]+along[1]*s;let y=ends[0]+(ends[1]-ends[0])*i/n+P.deck.lift;
-  for(const o of [-half,-half/2,0,half/2,half])y=Math.max(y,g(x+across[0]*o,z+across[1]*o)+P.deck.lie);tops.push(y);}
+  let high=-Infinity;for(const o of [-half,-half/2,0,half/2,half])high=Math.max(high,g(x+across[0]*o,z+across[1]*o));
+  // at its two end lines the planks come down to the path: a toe over its paving, not a step with daylight under it (seen from the path: the deck's end hung a hand over the gravel)
+  tops.push(i===0||i===n?high+P.deck.toe:Math.max(y,high+P.deck.lie));}
  const line=s=>{const u=Math.max(0,Math.min(n,s/ds)),i=Math.min(n-1,Math.floor(u));return tops[i]+(tops[i+1]-tops[i])*(u-i);};
  const heightAt=(x,z)=>line((x-a[0])*along[0]+(z-a[1])*along[1]);
  const lake=parkLake(data),wet=s=>!!lake&&pointInPolygon(a[0]+along[0]*s,a[1]+along[1]*s,lake.rings);let w0=null,w1=null;
  for(let s=0;s<=length;s+=.1)if(wet(s)){if(w0===null)w0=s;w1=s;}
- return {id:'orstedsparken-bridge',deck:strip,rings:strip.rings,heightAt,walk:true,a,b,length,along,across,half,ends,shores:w0===null?null:[w0,w1],line};
+ // What the player rides is the planks between the two girders, not the mapped strip (4 m, wider than the bridge drawn:
+ // he walked in the air half a metre outside a girder: seen), and he steps on and off past its two end lines only
+ // (terrain.js deckBlocks): he walked through the lattice where the deck lies a step over its bank, and dropped off its
+ // side there (seen). The city's walkers keep the strip as their ground (`foot`).
+ const inner=Math.min(half,P.deck.walk/2-P.deck.clear),at=(s,o)=>[a[0]+along[0]*s+across[0]*o,a[1]+along[1]*s+across[1]*o],ride=[at(0,-inner),at(length,-inner),at(length,inner),at(0,inner)];
+ const END=.1,atEnd=(x,z)=>{const t=(x-a[0])*along[0]+(z-a[1])*along[1];return t<END||t>length-END;};
+ return {id:'orstedsparken-bridge',deck:strip,rings:[ride],foot:strip.rings,heightAt,walk:true,ends:atEnd,a,b,length,along,across,half,inner,levels:ends,shores:w0===null?null:[w0,w1],line};
 }
 
 // The bridge drawn, at its own heights (nothing draped). B: parkBridge(); water: the lake's level.
-// -> {group, obstacles (the four stone piers), count:{planks, bars, posts, trestles, piers}}
+// -> {group, obstacles (four stone piers; on each bank the abutment under the deck and the two girders), count:{planks, bars, posts, trestles, piers, sills, abutments}}
 export function createParkBridge(B,{water=null,groundAt=()=>0}={},P=PARK){
- const group=new THREE.Group();group.name='Ørstedsparken bridge';const count={planks:0,bars:0,posts:0,trestles:0,piers:0},obstacles=[],parts={iron:[],wood:[],stone:[],foot:[]};
+ const group=new THREE.Group();group.name='Ørstedsparken bridge';const count={planks:0,bars:0,posts:0,trestles:0,piers:0,sills:0},obstacles=[],parts={iron:[],wood:[],stone:[],foot:[]};
  if(!B)return {group,obstacles,count};
  const {a,along,across,length:L}=B,yaw=Math.atan2(along[0],along[1]),at=(s,o)=>[a[0]+along[0]*s+across[0]*o,a[1]+along[1]*s+across[1]*o],top=s=>B.line(s);
  // a box with its long side along the bridge: [across, up, along] sizes, at s metres along and o metres across, its middle at height y, tilted by `pitch` about the across axis
@@ -79,6 +90,10 @@ export function createParkBridge(B,{water=null,groundAt=()=>0}={},P=PARK){
  {const [pw,gap,th]=D.plank,n=Math.max(1,Math.floor(L/(pw+gap))),step=L/n,shade=new THREE.Color(),base=new THREE.Color(P.colour.wood);
   for(let i=0;i<n;i++){const s=(i+.5)*step,g=box('wood',D.walk,th,step-gap,s,0,top(s)-th/2),f=.9+.2*(((i*2654435761)>>>0)%97)/96;shade.copy(base).multiplyScalar(f);
    const c=new Float32Array(g.attributes.position.count*3);for(let k=0;k<c.length;k+=3){c[k]=shade.r;c[k+1]=shade.g;c[k+2]=shade.b;}g.setAttribute('color',new THREE.BufferAttribute(c,3));count.planks++;}}
+ // a stone sill under each end line: the planks' end and the beams' ends rest on it (where the path falls away to a side
+ // they hung over it with daylight under them: seen)
+ {const S=P.sill;for(const end of [0,1]){const s=end?L:0,sa=end?L-S.in:-S.out,sb=end?L+S.out:S.in,yT=top(s)-D.plank[2];let low=Infinity;for(const o of [-side,0,side]){const [x,z]=at(s,o);low=Math.min(low,groundAt(x,z)||0);}
+  box('foot',2*side+S.wider,yT-low+S.down,sb-sa,(sa+sb)/2,0,(yT+low-S.down)/2);count.sills++;}}
  // two beams under the planks, and the girders: chords, posts and a lattice of flat bars both ways
  const stations=Math.max(2,Math.round(L/G.post[1])),ds=L/stations,H=G.above+G.below-G.chord[1];
  for(const o of [-D.walk/4,D.walk/4])for(let i=0;i<stations;i++){const s0=i*ds,s1=s0+ds;bar('iron',D.beam[1],D.beam[0],s0,top(s0)-D.plank[2]-D.beam[1]/2,s1,top(s1)-D.plank[2]-D.beam[1]/2,o);}
@@ -94,11 +109,26 @@ export function createParkBridge(B,{water=null,groundAt=()=>0}={},P=PARK){
    for(const sd of [-1,1]){const o=sd*side;bar('iron',T.leg,T.leg,s-T.spread,y0,s-.12,y1,o);bar('iron',T.leg,T.leg,s+T.spread,y0,s+.12,y1,o);bar('iron',.05,.05,s-T.spread*.55,mid,s+T.spread*.55,mid,o);}
    for(const k of [-1,1]){const ss=s+k*T.spread*.55;box('iron',2*side,.06,.06,ss,0,mid);const r=Math.atan2(mid-y0-.1,2*side);box('iron',Math.hypot(2*side,mid-y0-.1),.045,.045,s+k*T.spread*.78,0,(y0+mid)/2,0,r);box('iron',Math.hypot(2*side,mid-y0-.1),.045,.045,s+k*T.spread*.78,0,(y0+mid)/2,0,-r);}
    box('foot',2*side+.7,fh+1.6,2*T.spread+fl-1,s,0,water+fa-(fh+1.6)/2);count.trestles++;}}
+ // an abutment of stone under each end, from where the deck leaves the bank to just out over the water, a little wider
+ // than the mapped strip (whose paving the ground tiles draw down the bank: it showed as a pale band beside a narrower
+ // one: seen), and solid: the
+ // player walked in beside the girder at the east end, down the bank under the planks, and could not get out again
+ // (between the water and the low deck: seen on ship 209). Nobody on the deck meets it (player-travel.js: one who rides a
+ // deck is above the solid things), and the city's walkers do not ask the solid things at all.
+ const solid=(id,kind,ring,height)=>{const xs=ring.map(q=>q[0]),zs=ring.map(q=>q[1]);obstacles.push({id,kind,rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height});};
+ if(B.shores){const A=P.abutment,w=Math.max(side+G.chord[0]/2+.05,B.half+A.wider),gc=s=>{const [x,z]=at(s,0);return groundAt(x,z)||0;},reach=[null,null];
+  for(const end of [0,1]){let sc=null;for(let k=0;k<=L/2;k+=.25){const s=end?L-k:k;if(top(s)-gc(s)>=A.from){sc=s;break;}}if(sc===null)continue;
+   const sw=end?B.shores[1]-A.past:B.shores[0]+A.past,s0=Math.min(sc,sw),s1=Math.max(sc,sw);if(s1-s0<.3)continue;
+   const yTop=Math.min(top(s0),top(s1))-A.under,yLow=Math.min(gc(s0),gc(s1),Number.isFinite(water)?water:Infinity)-A.down;box('foot',2*w,yTop-yLow,s1-s0,(s0+s1)/2,0,(yTop+yLow)/2);count.abutments=(count.abutments||0)+1;
+   solid(`orstedsparken-bridge-abutment-${end}`,'abutment',[at(s0,-w),at(s1,-w),at(s1,w),at(s0,w)],Math.max(1,yTop-yLow));reach[end]=sc;}
+  // and on each bank the two girders are solid from the end to there: at ground level nobody walks through the lattice
+  for(const end of [0,1]){const to=reach[end]??(end?B.shores[1]:B.shores[0]),s0=end?to:0,s1=end?L:to;if(s1-s0<.3)continue;
+   for(const sd of [-1,1]){const o=sd*side,t=P.girder.solid/2;solid(`orstedsparken-bridge-girder-${end}${sd>0?'s':'n'}`,'girder',[at(s0,o-t),at(s1,o-t),at(s1,o+t),at(s0,o+t)],P.girder.above+P.girder.below);}}}
  // a pale stone pier with a cap at each corner of the two ends, standing on the bank
  {const [w,h,cw,ch]=P.pier,o=B.half+w/2-.1;
   for(const s of [.35,L-.35])for(const sd of [-1,1]){const [x,z]=at(s,sd*o),y=groundAt(x,z)||0;box('stone',w,h+.4,w,s,sd*o,y+h/2-.2);box('stone',cw,ch,cw,s,sd*o,y+h+ch/2);count.piers++;
    const c=Math.cos(yaw),sn=Math.sin(yaw),ring=[[-w/2,-w/2],[w/2,-w/2],[w/2,w/2],[-w/2,w/2]].map(([px,pz])=>[x+px*c+pz*sn,z-px*sn+pz*c]),xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
-   obstacles.push({id:`orstedsparken-bridge-pier-${obstacles.length}`,kind:'pier',rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height:h+ch});}}
+   obstacles.push({id:`orstedsparken-bridge-pier-${count.piers-1}`,kind:'pier',rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height:h+ch});}}
  const material={iron:new THREE.MeshStandardMaterial({color:P.colour.iron,roughness:.6,metalness:.35}),wood:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),stone:new THREE.MeshStandardMaterial({color:P.colour.stone,roughness:.9}),foot:new THREE.MeshStandardMaterial({color:P.colour.foot,roughness:.95})};
  for(const [k,list] of Object.entries(parts)){if(!list.length)continue;const m=new THREE.Mesh(mergeGeometries(list.map(g=>{const o=g.index?g.toNonIndexed():g;o.deleteAttribute('uv');return o;})),material[k]);list.forEach(g=>g.dispose());m.name=`Ørstedsparken bridge ${k}`;m.castShadow=k!=='foot';m.receiveShadow=true;group.add(m);}
  return {group,obstacles,count};

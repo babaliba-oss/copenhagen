@@ -54,7 +54,28 @@ Seen in a street view along it (Sep 2011) and in a photograph from the bank (Wik
 | Its sides | The two girders are its parapets: about 1.1 m over the deck, a lattice of flat bars between upright posts, dark | Two lattice girders, top chord 1.12 m over the deck, a post every 1.9 m, 356 bars |
 | Its legs | Two iron trestles standing in the water, one near each bank, each with legs spread along the bridge and crossed bars, on a low footing | Two trestles 4.5 m in from each shore (where exactly they stand was not measured) |
 | Its ends | A pale stone pier with a cap at each corner, about 1.7 m | Four piers, solid |
-| Who crosses | People on foot and on bicycles | The player (on at an end, not off a side) and the city's walkers, drawn on the planks (`footAt`) |
+| Under its ends | Each end rests on the bank | A stone abutment under each end, from where the deck is 0.4 m over the bank to 0.8 m out over the water, a little wider than the bridge; solid. Whether the real ones are stone was not looked up |
+| Who crosses | People on foot and on bicycles | The player (on and off past its two end lines only, on the planks between the girders) and the city's walkers, drawn on the planks (`footAt`) |
+
+Seen on the live build of 27 Dec (ship 209) by the robot's helper, on foot, and changed the same day:
+
+- The player walked in beside the north girder at the east end, down the bank and in under the planks, and stood trapped
+  at (-624.6,-75.7): every step under a deck with less than standing room was refused, also for one already there. Now
+  the abutments and, from each end to them, the two girders are solid at ground level, and one who is under a deck
+  without room is no longer held there (`terrain.js` `deckBlocks`).
+- He dropped off the deck through the south girder 6 m in from the east end, where the deck lies a step over its bank,
+  and walked in the air half a metre outside the south girder: what he rode was the mapped strip, 4 m wide. Now it is
+  the planks between the girders (2.7 m for his middle), and he steps on and off past the two end lines only.
+- A pale strip showed across the planks 3 m in from the east end: the deck lay 13 cm over the ground there. Now 24 cm,
+  and down to 11 cm at the two end lines, where a stone sill closes the planks' end: they meet the path without a step
+  with daylight under it.
+- The pale band down the bank beside each end was the mapped strip's own paving, which the ground tiles draw on the
+  banks; the abutments are 10 cm wider than the strip and cover it there. Along the first metres beside each girder a
+  hand's width of it is still seen.
+
+Walked in the sandbox on the changed build: on at the east end, across and off at the west (deck height all the way);
+stopped at both girders in the middle and near an end; stopped by the north girder on the helper's way in, and by the
+abutment from the bank beside it; back up the bank each time.
 
 Not built: the willows on the banks; the bird raft in the lake; the sett terrace by the water at the lake's
 north end, which is paving cut at the shore.

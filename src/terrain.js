@@ -303,11 +303,11 @@ export function raiseBridgeDecks(decks,isWet,f=field){
 // body that comes onto the deck where it meets the ground (its ends) rides it: body.deckY holds the deck's height
 // under it until it leaves the outline (at an end; the railings stop it at the sides). Nothing else goes up there.
 let raisedList=[],mappedDecks=[],builtDecks=[];const raisedSet=new WeakSet();
-export function setRaisedDecks(list){mappedDecks=list||[];raisedList=[...mappedDecks,...builtDecks].filter(d=>d.rings?.[0]?.length>2&&d.heightAt);for(const d of raisedList){d.bbox??=d.rings[0].reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);if(d.deck)raisedSet.add(d.deck);}walkDecks=raisedList.filter(d=>d.walk);return raisedList.length;}
+export function setRaisedDecks(list){mappedDecks=list||[];raisedList=[...mappedDecks,...builtDecks].filter(d=>d.rings?.[0]?.length>2&&d.heightAt);for(const d of raisedList){const box=r=>r.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);d.bbox??=box(d.rings[0]);if(d.foot?.[0]?.length>2)d.footBox??=box(d.foot[0]);if(d.deck)raisedSet.add(d.deck);}walkDecks=raisedList.filter(d=>d.walk);return raisedList.length;}
 // A deck the city's walkers cross (walk: a park's footbridge, built by its place): their ground there is the deck's top.
 // The people renderers ask this instead of groundAt (person-model.js, skinned-people.js); with no such deck it is groundAt.
 let walkDecks=[];
-export function footAt(x,z){for(let i=0;i<walkDecks.length;i++){const d=walkDecks[i],b=d.bbox;if(x<b[0]||x>b[2]||z<b[1]||z>b[3])continue;if(pointInPolygon(x,z,d.rings))return d.heightAt(x,z);}return groundAt(x,z);}
+export function footAt(x,z){for(let i=0;i<walkDecks.length;i++){const d=walkDecks[i],b=d.footBox||d.bbox;if(x<b[0]||x>b[2]||z<b[1]||z>b[3])continue;if(pointInPolygon(x,z,d.footBox?d.foot:d.rings))return d.heightAt(x,z);}return groundAt(x,z);} // `foot`: the outline for the city's walkers where it is wider than what the player rides (`rings`)
 // Decks a place builds itself (copenhagen/israels-plads.js: the square's two folds, walked like any raised deck): kept
 // through setRaisedDecks, which the sea sets later; one of the same id replaces the old; none outlive the ground field.
 export function addRaisedDecks(list){const ids=new Set((list||[]).map(d=>d.id));builtDecks=[...builtDecks.filter(d=>!ids.has(d.id)),...(list||[])];return setRaisedDecks(mappedDecks);}
@@ -323,9 +323,18 @@ export const surfaceAt=body=>body.deckY??groundAt(body.x,body.z);
 // Whether a step from `from` to `to` is stopped by a raised deck: riding it, by its railing where the step leaves the
 // outline above the ground; under it, by the deck itself where it is lower than headroom (its ramps). Cars never ride
 // one (cycle decks): a car meets it as a kerb even at its foot. mode: 'car' | 'bike' | 'walk'.
+// A deck with `ends(x,z)` (a footbridge between two girders: copenhagen/orstedsparken.js) is stepped onto and off only
+// where that says so, at its two ends: its sides are closed all along, also where it lies on its banks a step over the
+// ground (the player walked through the lattice there, and in beside it and under it: seen).
+const deckOver=(x,z)=>{for(const d of raisedList){const b=d.bbox;if(x<b[0]||x>b[2]||z<b[1]||z>b[3])continue;if(pointInPolygon(x,z,d.rings))return d;}return null;};
 export function deckBlocks(from,to,mode='car'){if(!raisedList.length)return false;const h=raisedDeckAt(to.x,to.z);
- if(from.deckY!=null)return h===null&&from.deckY-groundAt(to.x,to.z)>MOUNT;
- if(h===null)return false;const c=h-groundAt(to.x,to.z);return mode==='car'?c<(HEADROOM.car):c>=MOUNT&&c<(HEADROOM[mode]??2.4);}
+ if(from.deckY!=null){if(h!==null)return false;const d=deckOver(from.x,from.z);return !!(d?.ends&&!d.ends(to.x,to.z))||from.deckY-groundAt(to.x,to.z)>MOUNT;}
+ if(h===null)return false;const room=mode==='car'?HEADROOM.car:HEADROOM[mode]??2.4;
+ // one who already is under a deck where there is no room for him (dropped there off a bank, or set there) is not held
+ // there: every step under it was refused, so he stood trapped till the page was loaded again (the park's footbridge: seen)
+ const c=h-groundAt(to.x,to.z);if(mode==='car')return c<room;
+ const hf=raisedDeckAt(from.x,from.z);if(hf!==null){const cf=hf-groundAt(from.x,from.z);if(cf>=MOUNT&&cf<room)return false;}
+ const d=deckOver(to.x,to.z);return (c<MOUNT&&!!d?.ends&&!d.ends(from.x,from.z))||(c>=MOUNT&&c<room);}
 // Dry decks (quay.js findDryDecks: Langeliniebroen): a bridge over dry ground which the elevation model holds as a ridge.
 // The ridge is cut out of the ground under the deck's span: every sample within `reach` of its centre line goes down to
 // the ground the finder read `SIDE` metres to both sides (d.base, before this), in full under the deck and easing out to

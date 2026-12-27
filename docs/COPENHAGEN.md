@@ -2570,8 +2570,8 @@ The lake has no quay edge (`soft`: no wall, no bank of stones), and the landing 
 **The bridge.** The mapped strip (`PARK.bridge`, a footway tagged as a bridge) had the treatment of every bridge: a deck
 plate, black handrails, and the ground raised under it. `parkBridge(data, groundAt)` makes it a raised deck instead
 (terrain.js, as Israels Plads' folds): its top runs from the ground at one end to the ground at the other, never less
-than 13 cm over the bank it lies on; the player comes on at an end and cannot step off a side (`rideDeck`,
-`deckBlocks`), and swims under it. It is registered before the sea is built, so the strip gets no plate, no handrails
+than 24 cm over the bank it lies on, and down to 11 cm at its two end lines, where the planks meet the path; the player
+comes on at an end and cannot step off a side (`rideDeck`, `deckBlocks`), and swims under it. It is registered before the sea is built, so the strip gets no plate, no handrails
 and no ground under it, and is no paving at ground level.
 
 The city's walkers cross it. They do not ride decks: a deck with `walk` set is their ground where they stand on it
@@ -2581,7 +2581,18 @@ and not on the lake's bed.
 
 `createParkBridge` draws it at its own heights: 126 planks, each a shade off the next; two beams under them; two
 lattice girders that are its parapets (chords, a post every 1.9 m, 356 flat bars crossing both ways); two trestles in the
-water 4.5 m from each shore; a pale stone pier at each corner of its ends (solid). 8,200 triangles.
+water 4.5 m from each shore; a pale stone pier at each corner of its ends (solid); a stone sill under each end line and a stone abutment under each
+end. 8,300 triangles.
+
+What the player rides (`rings`) is the planks between the girders, 30 cm in from each; the mapped strip, 4 m wide, stays
+the city's walkers' ground (`foot`) and the outline that keeps paving off the ground. A deck with `ends(x,z)` is
+stepped onto and off only where that is true, here past its two end lines: `deckBlocks` refuses a step off a side also
+where the deck lies within a step of its bank, and a step onto it from beside it. At ground level each abutment and,
+from each end to it, each girder is solid (`obstacles`: they stop the player only; one who rides a deck is above the
+solid things, and the city's walkers do not ask them). And nobody is held under a deck: `deckBlocks` refused every step
+to a place under a deck with less than standing room, also for one who already stood in such a place, so the player
+who had got in under the east end by its bank could not take a step in any direction (seen on the live build, 27 Dec).
+Now a body already under a deck without room may step on.
 
 **The monuments.** `scripts/kk-monuments.py <monumenter.json> copenhagen` writes `monuments.json` from the city's register
 (k101 monumenter, CC BY 4.0): every monument inside the map by name and place (315), projected with the pack's own
