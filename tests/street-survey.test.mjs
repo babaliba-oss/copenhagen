@@ -232,3 +232,27 @@ test('Banegårdspladsen: the strip of cycle track at the island\'s tip is carria
  assert.equal(rows.filter(r=>near(r,-680.9,694.8,.35)).length,1,'the island keeps its kerb, one row of it');
  assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-3_2']),{track:0,road:0,paved:0},'a second run paints nothing');
 });
+// Round 42, from the robot helper's pictures and its reading of the files.
+const kerbNear=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;};
+test('Nørrebrogade at number 9: the remnant of cycle track in the sett street\'s mouth is carriageway, no kerbed triangle in the mouth',()=>{
+ const c=STREETS.find(s=>/^Nørrebrogade at number 9/.test(s.name)),at=groundReader(load).at,kind=(x,z)=>{const g=at(x,z);return g?g[0]:null;};assert.ok(c&&c.road.track);
+ for(const [x,z] of [[-936,-867],[-935.5,-866.3],[-935,-867.5]])assert.equal(kind(x,z),'road',`the remnant at ${x},${z}`);assert.equal(kind(-938,-870),'stone','the setts of the mouth stay');
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ for(const [x,z] of [[-935.4,-868.4],[-937.1,-866],[-934,-867.5],[-935.5,-865]])assert.ok(!rows.find(r=>kerbNear(r,x,z,.35)),`no kerb in the mouth at ${x},${z}`);
+ assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-4_-3']),{track:0,road:0,paved:0},'a second run paints nothing');
+});
+test('Ved Vesterport: the slab between the setts and the cycle track is carriageway, the track\'s kerb begins without a hook',()=>{
+ const c=STREETS.find(s=>/^Ved Vesterport/.test(s.name)),at=groundReader(load).at;assert.ok(c&&c.road&&!c.road.track);assert.equal(at(-909,542)[0],'road');
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ assert.ok(!rows.find(r=>kerbNear(r,-909.35,541.7,.25)),'the hook\'s leg down the slab\'s side is gone');assert.ok(rows.find(r=>kerbNear(r,-905,539.2,.4)),'the cycle track keeps its kerb');
+ assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-4_1']),{track:0,road:0,paved:0});
+});
+test('Ingerslevsgade at Krusågade: east of the mouth the track reaches the kerb\'s line and stops at it; the surveyed bulge west of the mouth stays',()=>{
+ const c=STREETS.find(s=>/^Ingerslevsgade at Krusågade/.test(s.name)),at=groundReader(load).at,kind=(x,z)=>{const g=at(x,z);return g?g[0]:null;};assert.ok(c&&c.track.length===2&&c.road.track);assert.equal(STREETS.filter(s=>/^Ingerslevsgade/.test(s.name)).length,1);
+ for(const [x,z] of [[-1221.5,1665.75],[-1222.5,1665.9],[-1220,1665.2]])assert.equal(kind(x,z),'track',`up to the line at ${x},${z}`);assert.equal(kind(-1219.5,1666.1),'road','the blob beyond the line');
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ assert.ok(!rows.find(r=>kerbNear(r,-1220,1666.35,.25)),'no kerb round the blob');const line=rows.filter(r=>kerbNear(r,-1221,1665.65,.3));assert.equal(line.length,1,'one row along the line');assert.ok(kerbNear(line[0],-1216,1664.8,.3)&&kerbNear(line[0],-1223.6,1666.05,.3),'from the east to the mouth');
+ // west of the mouth the city's own surveyed kerb goes round a bulge (city.pack kerbs): the game's kerb follows it
+ assert.ok(rows.find(r=>kerbNear(r,-1232.5,1668.4,.4)),'the bulge keeps its kerb');
+ assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-5_5']),{track:0,road:0,paved:0});
+});

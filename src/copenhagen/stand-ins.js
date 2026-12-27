@@ -20,6 +20,14 @@ const SHED_KINDS=/^(yes|shed|hut|garage|garages|allotment_house|)$/;
 const boxArea=b=>(b.bbox[2]-b.bbox[0])*(b.bbox[3]-b.bbox[1]);
 // a small footprint with no name and no height of a house (none of its own: 10 is the default; or one up to 4.5 m): a shed
 export const isShed=b=>boxArea(b)<SHED.below&&SHED_KINDS.test(b.kind||'')&&!PAVILION.test(b.kind||'')&&!(b.height>4.5&&b.height!==10)&&!b.name;
+// A footprint that was looked at (house-colours.json `footprints`, by the pack's id): what stands there is a wall or a
+// shed of its own colour and height with nothing in it. Sankt Petri's churchyard wall on Sankt Peders Stræde (old red
+// brick, 3 m, a coping of red pantiles; street view, Oct 2024) has a shed's footprint along the pavement in the pack
+// and stood as a pale grey box; the two at the Gymnasium's corner are its red brick yard wall. -> how many were set
+const rgbHex=h=>/^#[0-9a-f]{6}$/i.test(h||'')?h.toLowerCase():null;
+export function seenFootprints(buildings,file){const F=file?.footprints;if(!F)return 0;let n=0;
+ for(const b of buildings||[]){const s=F[b.id];if(!s||!rgbHex(s.wall))continue;b.seen={wall:rgbHex(s.wall),roof:rgbHex(s.roof)||rgbHex(s.wall),...(s.height>0?{height:s.height}:{})};n++;}
+ return n;}
 export const COLUMN={names:/(støtten?|obelisk(en)?|søjlen?)$/i,height:20,steps:[[1,.45],[.82,.45],[.64,.5]],pedestal:[.4,4.4],shaft:[.17,.105],stone:'#b9b2a4',shaft_colour:'#9a6b57'}; // steps: [share of the footprint's width, height]; pedestal: [share, top]; shaft: half widths at foot and top as shares of the footprint's width
 export const isColumn=b=>COLUMN.names.test((b.name||'').trim());
 // The column on its footprint: -> a BufferGeometry with position, normal and color, standing on `base`

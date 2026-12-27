@@ -2365,6 +2365,24 @@ view (Sep 2024) the cyclists' crossing there is blue paint on the asphalt and pa
 differs, 7.5 m gone at (-678,695)). The island's own paving has no kind in the ground reader (it is not `paving`):
 a `road` entry cannot turn it, and the test asks only that it is neither road nor track.
 
+Round 42, four more entries, all from the robot helper's pictures:
+- **Nørrebrogade at number 9** ((-937.3,-868.4), `road` with `track`): a remnant of the street's cycle track, 2.5
+  by 3 m, lay inside the mouth of the sett side street with kerb rows 7178 and 19793 round it, a kerbed triangle
+  in the mouth. 5.2 m2 to carriageway, tile -4_-3; asphalt against driven setts takes no kerb.
+- **Ved Vesterport** ((-909.3,541.6), `road`): one slab of paving half a metre across between the setts and the
+  cycle track; kerb row 15401 began with a hook round it. 0.2 m2, tile -4_1. Left: 1.7 m of kerb along the
+  setts' edge to the asphalt at (-908.6,541.2), a row of its own now (a `noKerb` mark needs a kerb point of the
+  pack within 35 cm, and the nearest is 1.2 m off).
+- **Ingerslevsgade at Krusågade** ((-1218.6,1665.3), along the kerb's own line, s west; `track` and `road` with
+  `track`): east of the side street's mouth the cycle track's first 5 m stood back half a metre from the kerb's
+  line, with a blob of track up to 0.9 m beyond it. Up to the line is track, beyond it carriageway (the city's
+  surveyed kerb, pack row 2922, starts at (-1221.0,1665.6) and runs straight on east). Tile -5_5.
+  Not touched: the bulge west of the mouth, which the helper saw end in three steps. It is real. The city's
+  surveyed kerb (pack rows 13545 and 2756) goes round it, 0.9 m out between x -1234.3 and -1228.5 with slanted
+  ends; the game's kerb follows the ground's raster of it within 0.3 m. An entry that cut it straight was taken
+  out again: scripts/kerb-pads.mjs reads the surveyed rows and laid half a square metre of it back on every run.
+  Lesson: before a kerb is called wrong, read the pack's surveyed rows at the place (they are the city's own).
+
 ### Riders and the player's standing car (src/copenhagen/city-cyclists.js)
 
 A rider waits behind the player's car while it moves. Once the car has stood three seconds (`PASS.wait`) the riders go
@@ -2545,6 +2563,15 @@ of those have no height of their own (OpenStreetMap's 10 m default). Two kinds a
 
 tests/stand-ins.test.mjs; gtc-tools/standins.mjs counts them by kind, size and name.
 
+A footprint that was looked at (house-colours.json `footprints`, by the pack's id; `seenFootprints`, set where the
+seen colours are; round 42): what stands there is a wall or a shed in its `wall` colour with a `roof` coloured top,
+`height` metres high, with nothing in it (the wall shader gets no storey for it). Sankt Petri's churchyard wall on
+Sankt Peders Stræde, old red brick about 3 m high under a coping of red pantiles (street view, Oct 2024), has a
+shed's footprint along the pavement in the pack (osm-way-653420530) and stood as a pale grey box. The two small
+footprints at the corner of Christianshavns Gymnasium's yard (osm-way-653464604, -605) are its red brick yard
+wall, 2.2 m (street view, Aug 2021). The school's main building (kk-osm-way-104495409) stood grey and is red
+brick, in the houses' list. Not built: a wall where the pack has no footprint (both walls run on beyond theirs).
+
 ### Volumes the 3D model lacks (model-parts.json, src/model-parts.js)
 
 The city's model holds the hotel on Torvegade (kk-osm-way-25658909, the former bank head office on Christianshavn) as
@@ -2666,6 +2693,15 @@ Round 41 (27 Dec 2026), four more keys, each for something the robot's helper sa
   brick.
 Not done: Sankt Petri's churchyard wall on Sankt Peders Stræde is a stand-in shed (osm-way-653420530), not a
 wall; Amagerfælledvej 41 (new brown brick blocks where the model of 2013 has an old hall) wants new volumes.
+
+The robot's fourteenth helper, 27 Dec 2026 (street views; not looked at in a picture of the changed game):
+Vesterport on Meldahlsgade in copper gone green (it stood in yellow brick) and Buen across the street white and
+without balconies; the block between Istedgade and Abel Cathrines Gade as houses of the 1880s (`built`, it stood
+as a tan block of 2012 with ribbon windows); Istedgade's north side and Mariakirken in red brick; the 1975 block
+on Korsgade in red-brown brick, and its stair towers, which the model holds as the part kk--1126--528, in the
+same brick (they stood pale yellow against a pale green house). The towers showed a kind: a model-only part's
+pieces standing against a house in another colour. Where the towers are real, as here, they want their house's
+colour; places not yet looked up are in the robot's findings (passes 221 to 225).
 
 ### Shop windows show something (src/facade-renderer.js `display`)
 

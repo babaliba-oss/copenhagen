@@ -136,6 +136,32 @@ export const STREETS=[{
  // is carriageway. Frame: s south, t west; the edge runs down the strip's west side and then along the island's edge.
  name:'Banegårdspladsen: a strip of cycle track at the island\'s tip',at:[-677.3,693.2],along:[0,1],
  road:{edge:[[0,0],[2.8,0],[4.1,-1.16]],reach:1.9,track:true},
+},{
+ // Nørrebrogade at number 9, the mouth of the sett side street (the robot helper, 27 Dec 2026: kerb rows 7178 and 19793, a
+ // kerbed triangle 3 m across in the mouth): a remnant of the street's cycle track, 2.5 by 3 m, lay inside the setts where
+ // the track is broken for the side street, with a kerb round it. It is carriageway like the rest of the gap; asphalt
+ // against driven setts takes no kerb. Frame: s east, t south; the edge is the remnant's south side.
+ name:'Nørrebrogade at number 9: a remnant of cycle track in the sett street\'s mouth',at:[-937.3,-868.4],along:[1,0],
+ road:{edge:[[0,3.2],[3.4,3.2]],reach:3.2,track:true},
+},{
+ // Ved Vesterport, the corner of the sett side street (the robot helper's picture 252 of ship195 and its reading of the
+ // files): kerb row 15401 began with a hook of 1.6 m and 1 m round one slab of paving, half a metre across, lying
+ // between the setts and the cycle track. The slab is carriageway. Frame: s south, t west.
+ name:'Ved Vesterport: one slab between the setts and the cycle track',at:[-909.3,541.6],along:[0,1],
+ road:{edge:[[0,0],[.9,0]],reach:.6},
+},{
+ // Ingerslevsgade at Krusågade, east of the side street's mouth (the robot helper's picture 124 of ship195; street view at
+ // Ingerslevsgade 108, Sep 2024: the cycle track runs along the pavement and is broken for the side street). The
+ // track's first 5 m stood back half a metre from the kerb's line (the city's own surveyed kerb, pack row 2922 from
+ // (-1221.0,1665.6) straight on east; the game's row 2923 through (-1214.6,1664.5) and (-1218.6,1665.3)) with a blob of
+ // track up to 0.9 m beyond it at (-1219.5,1666) (row 19150, seven points in 6 m). Up to the line it is track, beyond it
+ // carriageway. Frame: s west along the line, t north.
+ // Not touched: the bulge west of the mouth with its stepped east end. It is real: the city's surveyed kerb (pack rows
+ // 13545 and 2756) goes round it, out to 0.9 m between x -1234.3 and -1228.5. An entry that cut it straight was taken
+ // out again: scripts/kerb-pads.mjs, which reads the surveyed rows, laid half a square metre of it back on every run.
+ name:'Ingerslevsgade at Krusågade: the track\'s start east of the mouth',at:[-1218.6,1665.3],along:[-.9864,.1643],
+ track:[[0,0,1.9],[4.5,0,1.9]], // the track's own width from the line: what is carriageway in it is track
+ road:{edge:[[-.5,0],[2.6,0]],reach:1.2,track:true},
 }];
 
 const frame=st=>{const l=Math.hypot(...st.along),ux=st.along[0]/l,uz=st.along[1]/l;return {ux,uz,nx:-uz,nz:ux};};

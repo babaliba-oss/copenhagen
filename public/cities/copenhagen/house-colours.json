@@ -1,5 +1,5 @@
 {
- "note": "Wall colours of houses that were looked at, by part id of buildings3d-index.json (src/main-parts.js seenColours). The city model's blocks got their colours from a palette by id; these are picked by eye for the brick, render or stone seen in a street view, never sampled from a photograph. `ground`: \"windows\": seen to have no shop on its ground floor; \"glass\": seen with a glazed ground floor, no shop signs. `balconies`: false: seen to have none. `lean`: true: seen to have walls that lean back from the ground (src/shell-colors.js leanWall), which the split by slope took for roofs; \"plain\": the same for a leaning piece of an upright house's wall, with no boards or windows set on it. `windows`: false: seen to be a wall with nothing in it (a ruin's stump): no window, door or shop. `built`: the year the house seen is of, where the register's year is a rebuilding's (its windows are of that time). `height`: metres over the street, where the part stands much higher than what was seen. Edit as text.",
+ "note": "Wall colours of houses that were looked at, by part id of buildings3d-index.json (src/main-parts.js seenColours). The city model's blocks got their colours from a palette by id; these are picked by eye for the brick, render or stone seen in a street view, never sampled from a photograph. `ground`: \"windows\": seen to have no shop on its ground floor; \"glass\": seen with a glazed ground floor, no shop signs. `balconies`: false: seen to have none. `lean`: true: seen to have walls that lean back from the ground (src/shell-colors.js leanWall), which the split by slope took for roofs; \"plain\": the same for a leaning piece of an upright house's wall, with no boards or windows set on it. `windows`: false: seen to be a wall with nothing in it (a ruin's stump): no window, door or shop. `built`: the year the house seen is of, where the register's year is a rebuilding's (its windows are of that time). `height`: metres over the street, where the part stands much higher than what was seen. `footprints`: the same for footprints outside the 3D model, by the pack's id (src/copenhagen/stand-ins.js seenFootprints): a wall or a shed in its `wall` colour with a `roof` coloured top, `height` metres high, with nothing in it. Edit as text.",
  "houses": {
   "kk-osm-way-47119800": {
    "wall": "#d8cdb4",
@@ -152,6 +152,73 @@
    "roof": "#6b9a8a",
    "what": "The same house's two corner towers: its brick, under copper spires gone green (they stood in a brighter red under near-black caps)",
    "seen": "street view from Langebro, Oct 2024"
+  },
+  "kk-osm-relation-1437758": {
+   "wall": "#4f6b5a",
+   "what": "Vesterport (1932) on Meldahlsgade's west side: its whole front is clad in copper gone dark green, with bands of windows. It stood in yellow brick",
+   "seen": "street view at 6 Meldahlsgade, Sep 2024"
+  },
+  "kk-osm-way-108347883": {
+   "wall": "#e4e1d8",
+   "balconies": false,
+   "what": "Buen (1954) on Meldahlsgade's east side: a white house with bands of windows between dark panels over shop windows, no balconies. It stood grey-tan with a balcony on every floor",
+   "seen": "street view at 6 Meldahlsgade, Sep 2024"
+  },
+  "kk-osm-relation-1433929": {
+   "wall": "#d9d4c6",
+   "built": 1885,
+   "what": "The block between Istedgade and Abel Cathrines Gade: on both streets a row of five-storey houses of the 1880s in white and cream render (some in red and yellow brick), a window in every bay, shops and hotel doors below. It stood as one tan block with dark ribbon bands of glass over a blank base (the register's year for it, 2012, is a rebuilding's)",
+   "seen": "street views at 11 and 14 Istedgade, Jun and Jul 2009; a visitor's panorama at Mariakirken, Jul 2017; street view at 29 Abel Cathrines Gade, Sep 2024"
+  },
+  "kk-osm-relation-1607314": {
+   "wall": "#9a4f3c",
+   "what": "Istedgade's north side beside Mariakirken: a red brick hotel with round-arched windows over a black tiled ground floor. It stood pale grey",
+   "seen": "street views at 11 Istedgade, Jun 2009; a visitor's panorama at Mariakirken, Jul 2017"
+  },
+  "kk-osm-way-103124881": {
+   "wall": "#9a4f3c",
+   "ground": "windows",
+   "what": "Mariakirken on Istedgade (1909): a red brick church between the houses, its tower in the same brick under a pointed spire, no shop in it. It stood pale grey over a glazed ground floor",
+   "seen": "street view at 11 Istedgade, Jun 2009"
+  },
+  "kk-osm-way-135251791": {
+   "wall": "#8f4a38",
+   "what": "The long housing block of 1975 on Korsgade's south side: red-brown brick, five floors, dark balconies between its stair towers. It stood pale green",
+   "seen": "street view at 8 Korsgade, Sep 2024"
+  },
+  "kk--1126--528": {
+   "wall": "#8f4a38",
+   "what": "The same block's stair towers, a part of their own in the model: upright slabs in the block's own brick, with no window, taller than its eaves. They stood pale yellow against the pale green house",
+   "seen": "street view at 8 Korsgade, Sep 2024"
+  },
+  "kk-osm-way-104495409": {
+   "wall": "#9a5440",
+   "ground": "windows",
+   "what": "Christianshavns Gymnasium's main building on Bådsmandsstræde: red brick with a pale stone band over the ground floor, no shop. It stood grey",
+   "seen": "street view at Bådsmandsstræde 43, Aug 2021"
+  }
+ },
+ "footprints": {
+  "osm-way-653420530": {
+   "wall": "#8c5642",
+   "roof": "#9a4a32",
+   "height": 3,
+   "what": "Sankt Petri's churchyard wall on Sankt Peders Stræde: old red brick about 3 m high under a coping of red pantiles, trees behind it. The pack has a shed's footprint along the pavement there; it stood as a pale grey box",
+   "seen": "street view at Sankt Peders Stræde 13, Oct 2024"
+  },
+  "osm-way-653464604": {
+   "wall": "#9a5440",
+   "roof": "#8d8778",
+   "height": 2.2,
+   "what": "The yard wall of Christianshavns Gymnasium at the corner of Bådsmandsstræde: red brick about 2 m high under a stone coping, a tree behind it, nothing standing over it. The pack has two small footprints there; they stood as houses with windows, then as dark sheds",
+   "seen": "street view at Bådsmandsstræde 43, Aug 2021"
+  },
+  "osm-way-653464605": {
+   "wall": "#9a5440",
+   "roof": "#8d8778",
+   "height": 2.2,
+   "what": "The same yard wall, the pack's second footprint at the corner",
+   "seen": "street view at Bådsmandsstræde 43, Aug 2021"
   }
  }
 }

@@ -61,6 +61,7 @@ export const SHOPS=[
  {place:'Nørreport',name:'STUEN',kind:'gadgets',band:'#5a3b2a',ink:'#f3e6c8',real:'an interior shop behind arched windows, Frederiksborggade\'s north-east side',house:'osm-relation-13732243',from:[-280.24,-424.83],to:[-286.82,-429.39],door:.5,seen:'street view, Oct 2018'},
  {place:'Nørreport',name:'STRIBEN',kind:'cafe',band:'#2f5a3c',ink:'#f3e6c8',real:'a café with green striped awnings and tables outside',house:'osm-relation-13732243',from:[-290.11,-431.67],to:[-299.99,-438.51],door:.5,seen:'street view, Oct 2018'},
  {place:'Nørreport',name:'KLARSYN',kind:'gadgets',band:'#e9e7e1',ink:'#1d2733',real:'an optician',house:'osm-relation-13732243',from:[-307.4,-443.64],to:[-313.98,-448.2],door:.5,seen:'street view, Aug 2024 (its sign across the street)'},
+ {place:'Nørrebrogade',name:'ALLE DAGE',branch:true /* the chain that has a shop at Nørreport: the same made-up name */,kind:'grocer',band:'#3a9a48',ink:'#ffffff',real:'a discount supermarket in the one-storey house at no. 7: green glass panels along the whole front under a dark band with a green sign, the door in the middle (the robot helper\'s picture of 27 Dec 2026: a cream house with arched windows)',house:'osm-way-146419903',from:[-913.4,-860.1],to:[-925.3,-867.3],door:.5,seen:'street view, Sep 2024'},
 ];
 // A covered walk under a building's front (an arcade): the ground storey stands back behind columns. from/to along the
 // named house's outline; depth and height of the walk; its shops are given by their stretch along it (span, metres

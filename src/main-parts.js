@@ -4,6 +4,7 @@
 import {dataUrl} from './cities.js';
 import {markSunk} from './model-sunk.js';
 import {markAddedParts} from './model-parts.js';
+import {seenFootprints} from './copenhagen/stand-ins.js';
 import {notchRing} from './arcade-cut.js';
 import polygonClipping from 'polygon-clipping';
 
@@ -82,6 +83,7 @@ export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWA
   // Houses whose walls were looked at (house-colours.json, by part id, each with where it was seen). Before the campus and the annex steps: what takes a
   // house's colour takes the one it was seen in.
   if(city.id==='copenhagen'){const n=seenColours(roofIndex.tiles.flatMap(t=>t.parts),await json(dataUrl('house-colours.json')).catch(()=>null));if(n)console.info('Houses in the wall colour they were seen in',n);}
+  if(city.id==='copenhagen'){const n=seenFootprints(data.buildings,await json(dataUrl('house-colours.json')).catch(()=>null));if(n)console.info('Footprints outside the model in what they were seen to be',n);} // the same file's `footprints` (copenhagen/stand-ins.js; main.js draws them)
   // Volumes the model lacks, as parts of their own (model-parts.json, src/model-parts.js): after the seen colours, which they take from their house.
   if(city.id==='copenhagen'){const n=markAddedParts(roofIndex.tiles,await json(dataUrl('model-parts.json')).catch(()=>null));if(n)console.info('Volumes the 3D model lacks, added as parts',n);}
   if(city.id==='copenhagen'){const n=campusPalette(roofIndex.tiles.flatMap(t=>t.parts));if(n)console.info('Numbered buildings of one campus, in its main building\'s wall colour',n);} // before the annexes: a piece built onto one of them follows it

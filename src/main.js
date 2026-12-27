@@ -508,12 +508,13 @@ function createFallbackBuildings(buildings=data.buildings){
   if(city.era!==1760&&isColumn(b)){columns.push(columnGeometry(b,footprintBase(b.rings)));continue;} // a column is no house (copenhagen/stand-ins.js: the Liberty Column stood as a grey house with windows)
   const area=(bb[2]-bb[0])*(bb[3]-bb[1]),small=area<90,pavilion=PAVILION.test(b.kind||''),shed=city.era!==1760&&isShed(b); // shed: a small footprint with no height of its own, low and without windows
   const h=shed?SHED.height:pavilion||area<30?Math.min(b.height>2&&b.height!==10?b.height:3.5,4.5):b.height>2&&!(b.height===10&&area<60)?Math.min(60,b.height):small?3.5:15;
-  const base=.1+footprintBase(b.rings),g=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,steps:1});g.rotateX(-Math.PI/2);g.translate(0,base,0);g.deleteAttribute('uv');
+  const seen=city.era!==1760&&b.seen||null,H=seen?.height??(seen?SHED.height:h); // a footprint that was looked at: a wall or a shed of its own height and colours (copenhagen/stand-ins.js seenFootprints)
+  const base=.1+footprintBase(b.rings),g=new THREE.ExtrudeGeometry(shape,{depth:H,bevelEnabled:false,steps:1});g.rotateX(-Math.PI/2);g.translate(0,base,0);g.deleteAttribute('uv');
   // Houses without a 3D model: a plausible town-house colour, a darker roof and the shader's storey-and-bay
   // window grid (aRel = height above the base, total height), so they read as buildings, not blank boxes.
-  const k=Math.abs(Math.sin(bb[0]*12.9898+bb[1]*78.233)*43758.5453)%1,wall=new THREE.Color(b.wall||(shed?SHED.walls[Math.floor(k*SHED.walls.length)]:FALLBACK_WALLS[Math.floor(k*FALLBACK_WALLS.length)])),roof=new THREE.Color(shed?SHED.roof:small?'#4a4744':'#5a3a30'); // hex strings are already converted to linear
+  const k=Math.abs(Math.sin(bb[0]*12.9898+bb[1]*78.233)*43758.5453)%1,wall=new THREE.Color(seen?.wall||b.wall||(shed?SHED.walls[Math.floor(k*SHED.walls.length)]:FALLBACK_WALLS[Math.floor(k*FALLBACK_WALLS.length)])),roof=new THREE.Color(seen?.roof||(shed?SHED.roof:small?'#4a4744':'#5a3a30')); // hex strings are already converted to linear
   const pos=g.attributes.position,nor=g.attributes.normal,col=new Float32Array(pos.count*3),rel=new Float32Array(pos.count*2),org=new Int16Array(pos.count*2).fill(Math.round((bb[0]+bb[2])/2)); /* org: the house's centre, where the window grid counts its bays from (facade-grain.js) */
-  for(let i=0;i<pos.count;i++){const c=nor.getY(i)>.5?roof:wall;col.set([c.r,c.g,c.b],i*3);rel[i*2]=pos.getY(i)-base;rel[i*2+1]=h;org[i*2+1]=Math.round((bb[1]+bb[3])/2);}
+  for(let i=0;i<pos.count;i++){const c=nor.getY(i)>.5?roof:wall;col.set([c.r,c.g,c.b],i*3);rel[i*2]=pos.getY(i)-base;rel[i*2+1]=seen?0:h; /* seen: nothing in it, no storey for the shader's windows */org[i*2+1]=Math.round((bb[1]+bb[3])/2);}
   g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('aRel',new THREE.BufferAttribute(rel,2));g.setAttribute('aOrg',new THREE.BufferAttribute(org,2));geoms.push(g);
  }
  if(geoms.length){const merged=mergeGeometries(geoms),material=facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}),{windows:true});console.info('Unmodelled houses',geoms.length);

@@ -100,3 +100,9 @@ test('Copenhagen: Jarmers Tårn is a brick stump; the house at Langebro\'s Amage
   const cx=(P[0][0]+P[1][0]+P[2][0])/3,cz=(P[0][2]+P[1][2]+P[2][2])/3;if(cx>-383&&cx<-369&&cz>-293&&cz<-277)inSlot+=m2;}
  assert.ok(inSlot>40,`the set-back's leaning face is wall now: ${inSlot.toFixed(0)} m2`);assert.ok(turned<inSlot+400,`and little else on the house changes colour: ${turned.toFixed(0)} m2`);
 });
+
+// Round 42: the Gymnasium on Bådsmandsstræde stood grey; red brick with a stone band (street view, Aug 2021).
+test('Copenhagen: Christianshavns Gymnasium is red brick and has no shop',()=>{
+ const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),parts=index.tiles.flatMap(t=>t.parts.map(p=>({...p})));
+ seenColours(parts,file);const p=parts.find(q=>q.id==='kk-osm-way-104495409');assert.match(p.name,/Christianshavns Gymnasium/);assert.ok(p.color[0]>.5&&p.color[1]<.42&&p.color[2]<.36,'brick');assert.equal(p.noShops,true);
+});
