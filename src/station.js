@@ -17,7 +17,7 @@ import * as THREE from 'three';
 // three sides (glass at the metro, steel bars under the roofs) and one down the middle; a pavilion is glass with a
 // counter inside, not a wall; the plaza's pale lines lie on its dark paving (the paving itself is in the ground tiles).
 export const LOOK={rim:.7,edge:.22,deep:.75,belly:3,column:.13,parapet:1.05,wall:.22,plinth:.12,band:.28,mullion:1.5,overhang:.3,letters:1.6,
- bench:{out:.6,seat:.46,thick:.09,under:.14,slats:44,gap:.035},towerDoor:{w:1.15,h:2.35},stone:{foot:.2,cap:.42,brow:.07},landing:2.8,cross:6,ad:{w:1.2,h:1.25,y:.2},rest:1.5,foot:2.6,cope:.45,counter:1.1,door:2,doorHigh:2.3,poster:1.15,fascia:.5,frost:2.2,kiosk:{counter:1.05,counterHalf:1.7,fridgeIn:1,fridgeHalf:1.95,shelfOut:1.55,shelfFrom:1.3,shelfLong:2.4},duct:2.25,stand:{r:.05,h:.95,cap:.06},bar:{sill:1,head:2.25,eave:2.7,neck:3.75,top:5.2,awning:1},rail:1.05,railPost:1.3,kerb:.14,going:.3,rise:.165,portal:2.3,line:.1,lineStep:6};
+ bench:{out:.6,seat:.46,thick:.09,under:.14,slats:44,gap:.035},towerDoor:{w:1.15,h:2.35},stone:{foot:.2,cap:.42,brow:.07},landing:2.8,cross:6,ad:{w:1.2,h:1.25,y:.2},rest:1.5,foot:2.6,cope:.45,counter:1.1,door:2,doorHigh:2.3,poster:1.15,fascia:.5,frost:2.2,kiosk:{counter:1.05,counterHalf:1.7,fridgeIn:1,fridgeHalf:1.95,shelfOut:1.55,shelfFrom:1.3,shelfLong:2.4},duct:2.25,stand:{r:.05,h:.95,cap:.06},bar:{sill:1,head:2.25,eave:2.7,neck:3.75,top:5.2,awning:1},rail:1.05,railPost:1.3,kerb:.14,going:.3,rise:.165,portal:2.3,line:.1,lineStep:6,sign:{post:3.65,plate:.62,gap:.07,r:.07,off:.05}};
 
 const open=r=>{const o=r.map(p=>[p[0],p[1]]);if(o.length>1&&Math.hypot(o[0][0]-o[o.length-1][0],o[0][1]-o[o.length-1][1])<.01)o.pop();return o;};
 const signed=o=>{let s=0;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length];s+=a[0]*b[1]-b[0]*a[1];}return s;};
@@ -98,13 +98,21 @@ function board(text,bg=KIOSK.band,fg=KIOSK.ink){
  if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=512;c.height=64;const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);g.fillStyle=fg;g.textBaseline='middle';g.textAlign='center';g.font='700 46px "Helvetica Neue",Arial,sans-serif';g.fillText(text,c.width/2,c.height/2+2);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }
+// The plates on the post at the head of a way down: a plain letter on a plain plate, S for the S-trains and M for the metro ("you also forgot to
+// add the S train symbol and the M from metro in all the entries", Daniel, 27 Dec 2026). Not the operators' own marks (the S in its red hexagon,
+// the metro's M): the repo is public and carries no brand marks.
+export const SIGN_PLATES={S:['#c4262e','#ffffff'],M:['#2e3540','#ffffff']};
+function plate(letter){
+ if(typeof document==='undefined')return null;const [bg,fg]=SIGN_PLATES[letter]||SIGN_PLATES.M,c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,128,128);g.strokeStyle=fg;g.lineWidth=5;g.strokeRect(7,7,114,114);
+ g.fillStyle=fg;g.textBaseline='middle';g.textAlign='center';g.font='700 96px "Helvetica Neue",Arial,sans-serif';g.fillText(letter,64,70);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
 function letters(text){
  if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=2048;c.height=128;const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.fillStyle='#e3262c';g.textBaseline='middle';g.textAlign='center';g.font='700 108px "Helvetica Neue",Arial,sans-serif';
  const n=text.length,step=c.width/(n+.5);for(let i=0;i<n;i++)g.fillText(text[i],step*(i+.75),c.height/2+4);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }
 
-// file: stations.json; buildings: the city pack's (the footprints named in it); groundAt(x,z). -> {group, obstacles, wells (for the ground: setPits)}
+// file: stations.json; buildings: the city pack's (the footprints named in it); groundAt(x,z). -> {group, obstacles, wells (for the ground: setPits), plates (the lettered plates at the ways down)}
 // Is the point in one of a station's boxes (stations.json boxes: at, yaw, half), `grow` metres out from its walls?
 export const inStationBox=(boxes,x,z,grow=0)=>(boxes||[]).some(b=>{const c=Math.cos(b.yaw),sn=Math.sin(b.yaw),dx=x-b.at[0],dz=z-b.at[1];return Math.abs(dx*c+dz*sn)<b.half[0]+grow&&Math.abs(-dx*sn+dz*c)<b.half[1]+grow;});
 // A station's bicycle beds and the roofs that only shelter bicycles (stations.json beds, shelters), each with its box: nobody walks through them, and
@@ -193,7 +201,7 @@ export function createStationStructures(file,buildings,groundAt){
  for(const [x,z,yaw] of file.racks||[]){const c=Math.cos(yaw),sn=Math.sin(yaw);for(const off of [-.6,0,.6]){const px=x+c*off,pz=z-sn*off,g=groundAt(px,pz)||0,ring=[];for(let i=0;i<5;i++){const a=i/5*Math.PI*2;ring.push([px+Math.cos(a)*L.stand.r,pz+Math.sin(a)*L.stand.r]);}
    P.band('steel',ring,g,ring,g+L.stand.h);P.band('cap',ring,g+L.stand.h,ring,g+L.stand.h+L.stand.cap);P.cap('cap',ring,g+L.stand.h+L.stand.cap);}}
  // the ways down
- const wells=[],wayOn=[],posters=[];
+ const wells=[],wayOn=[],posters=[],plates=[];
  for(const [n,w] of (file.wells||[]).entries()){const [cx,cz]=w.at,a=w.half[0],b=w.half[1],ux=Math.cos(w.yaw),uz=Math.sin(w.yaw),vx=-uz,vz=ux,g=groundAt(cx,cz)||0,at=(l,t,y)=>[cx+l*ux+t*vx,y,cz+l*uz+t*vz];
   // A way down as it is at Nørreport (Daniel's photograph of the stair, 25 Dec 2026: "this goes down lower btw"): two flights with a landing between,
   // some five metres down; walls of dark stone under a pale band, square warm lamps let into them along the steps, two handrails on each wall and a
@@ -231,6 +239,9 @@ export function createStationStructures(file,buildings,groundAt){
    for(let i=0;i<=m;i++){const l=l0+(l1-l0)*i/m,t=t0+(t1-t0)*i/m;P.bar('steel',at(l,t,g+k),at(l,t,g+L.rail),.045);}
    if(glass)P.quad('glass',at(l0,t0,g+k),at(l1,t1,g+k),at(l1,t1,g+L.rail-.04),at(l0,t0,g+L.rail-.04));else for(const h of [.3,.55,.8])P.bar('steel',at(l0,t0,g+h),at(l1,t1,g+h),.03);}
   for(const [p,q] of flights.filter(([p,q])=>Math.abs(nose(p)-nose(q))>.1)){for(const h of [.72,.95])P.bar('steel',at(p,0,nose(p)+h),at(q,0,nose(q)+h),.04);for(let l=p;l<=q+.01;l+=1.5)P.bar('steel',at(l,0,nose(l)),at(l,0,nose(l)+.95),.04);} // the double rail down the middle of each flight, on posts
+  // the sign at its head: a steel post on the rail's corner, a plate for each line the way leads to, read from both ways along the stair
+  if(w.signs){const S=L.sign,sd=w.signSide||-1,[px,,pz]=at(-a,sd*b,0);P.bar('steel',[px,g,pz],[px,g+S.post,pz],S.r);
+   [...w.signs].forEach((letter,i)=>{const q=at(-a,sd*(b+S.plate/2+S.r/2+S.off),g+S.post-S.plate/2-i*(S.plate+S.gap));plates.push({letter,x:q[0],y:q[1],z:q[2],out:[ux,uz],size:S.plate,well:n});});}
   solidRing(`station-well-${n}`,[[-a-.2,-b-.2],[a+.2,-b-.2],[a+.2,b+.2],[-a-.2,b+.2]].map(([l,t])=>[cx+l*ux+t*vx,cz+l*uz+t*vz]),L.rail,'well'); // closed to feet and wheels: the ground keeps its height here
  }
  // the plaza's pale lines, on the ground
@@ -289,6 +300,8 @@ export function createStationStructures(file,buildings,groundAt){
   duct:flat('#4b4e51',.7),poster:flat(KIOSK.band,.7),posterB:flat(KIOSK.ink,.7),floor:flat('#d6d2c8',.9),counter:flat('#4f3d2c',.7),shelf:flat('#e4e1da',.8),frost:new THREE.MeshStandardMaterial({color:'#d3dcdf',roughness:.5,transparent:true,opacity:.92,side:THREE.DoubleSide}),
   fridge:new THREE.MeshStandardMaterial({color:'#dff1f7',roughness:.3,emissive:'#bfe6f2',emissiveIntensity:.55,side:THREE.DoubleSide}),goodsA:flat('#c8402f',.8),goodsB:flat('#e9b93a',.8),goodsC:flat('#3f8f58',.8),cap:flat('#e9e8e1',.6),barBody:flat('#1f4a3a',.6),copper:flat('#6fa392',.7),awning:flat('#b3352c',.8)};
  for(const [k,list] of P.lists){if(!list.length)continue;const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(list,3));geometry.computeVertexNormals();const m=new THREE.Mesh(geometry,materials[k]);m.name='Station '+k;m.castShadow=k!=='glass'&&k!=='dark';m.receiveShadow=k!=='glass';if(k==='glass'||k==='tower')m.renderOrder=2;group.add(m);}
+ for(const letter of new Set(plates.map(q=>q.letter))){const map=plate(letter);if(!map)continue;const material=new THREE.MeshBasicMaterial({map,side:THREE.FrontSide});
+  for(const q of plates)if(q.letter===letter)for(const turn of [0,Math.PI]){const m=new THREE.Mesh(new THREE.PlaneGeometry(q.size,q.size),material),k=turn?-.012:.012;m.position.set(q.x+q.out[0]*k,q.y,q.z+q.out[1]*k);m.rotation.y=Math.atan2(q.out[0],q.out[1])+turn;m.name='Station sign plate';group.add(m);}}
  {const byText=new Map();for(const q of wayOn)(byText.get(q.text)||byText.set(q.text,[]).get(q.text)).push(q);for(const [text,list] of byText){const map=board(text,'#17324a','#f4f1e6');if(!map)continue;const material=new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide});for(const q of list){const m=new THREE.Mesh(new THREE.PlaneGeometry(q.w,q.h),material);m.position.set(q.x,q.y,q.z);m.rotation.y=Math.atan2(q.out[0],q.out[1]);m.name='Station way-on sign';group.add(m);}}}
  for(const bar of [false,true]){const list=signs.filter(q=>!!q.bar===bar);if(!list.length)continue;const map=bar?board(list[0].text,'#1f4a3a','#e9d9a6'):board(list[0].text);if(map){const material=new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide});for(const q of list){const m=new THREE.Mesh(new THREE.PlaneGeometry(q.w,q.h),material);m.position.set(q.x,q.y,q.z);m.rotation.y=Math.atan2(q.out[0],q.out[1]);m.name='Kiosk name';group.add(m);}}}
  // the poster boards: one picture of all the adverts, one mesh
@@ -298,5 +311,5 @@ export function createStationStructures(file,buildings,groundAt){
  {const map=eventPosters.length?events():null;if(map){const pos=[],uv=[];for(const q of eventPosters)bentPoster(pos,uv,q.x,q.z,q.r,q.a0,q.width,q.y0,q.y1,q.k,q.parts);
    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));const m=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map})) /* one-sided: through the glass the posters on a tower's far side showed in mirror writing */;m.name='Station event posters';group.add(m);}}
  for(const q of stoneFaces){const map=stoneFace(q.lines,q.w,q.h);if(!map)continue;const m=new THREE.Mesh(new THREE.PlaneGeometry(q.w,q.h),new THREE.MeshStandardMaterial({map,roughness:.95}));m.position.set(q.x,q.y,q.z);m.rotation.y=Math.atan2(q.out[0],q.out[1]);m.name='Station stone face';m.receiveShadow=true;group.add(m);}
- return {group,obstacles,wells,people,doors,posters,eventPosters,stoneFaces};
+ return {group,obstacles,wells,people,doors,posters,eventPosters,stoneFaces,plates};
 }

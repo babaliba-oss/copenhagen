@@ -221,3 +221,27 @@ looking north-east).
 
 Not known: the track's width under the roof (hidden from the air); the bus stop's own furniture.
 
+
+## The pedestrian Frederiksborggade, from Nørre Voldgade to Rosenborggade (27 Dec 2026)
+
+"here in norreport you need to make the other entry to the metro, going on stroget. And you also forgot to add the S
+train symbol and the M from metro in all the entries / weird curb that should not exist there / in norreport I am
+blocked by something invisible there" (Daniel). Looked up: photo spheres of Nov 2023 at the street's mouth and beside
+the stair, Street View of Sep 2024 from Rosenborggade and of Aug 2024 near Kultorvet, GeoDanmark's spring orthophoto of
+2026 (two photographs, round (-185,-335) and round (-120,-215)).
+
+| What | In reality | In the game |
+|---|---|---|
+| The street | Stone from wall to wall, small setts in a chequer of pale and dark, no kerb anywhere; a no-entry sign at the mouth; 14.6 m between the fronts | Pale slab paving from wall to wall. The setts are not drawn yet |
+| The metro's stair | An opening in the paving on the street's north-east half, some 2 m off the fronts there: glass on a low coping round three sides, steel handrails, a post with the signs at the end toward Nørre Voldgade. On the orthophoto it is 10 m by 3.4 m, two runs of steps with a landing between; its floor is deepest at the north-west end (the shadow of the house opposite falls 2.4 m further into it there), so the steps go down toward Nørre Voldgade from the end toward Kultorvet | A well 10 m by 3.4 m at (-205.9,-360.7), 24 steps in two runs going down toward the north-west, glass rail, lamps in its walls, the way on under a board that says METRO. Café tables of the corner house stand between it and the fronts, as in the photo sphere |
+| The signs at the ways down | A post or a pylon with the S-trains' and the metro's marks at each stair | A steel post at the head of every stair with two square plates, a white S on red over a white M on slate, read from both ways. Plain letters, not the operators' marks (the public repo carries no brand marks). The same at the other ways down in the map, with M alone where only the metro runs |
+| Rosenborggade's mouth | Asphalt up to the line of the pedestrian street's fronts, bicycle racks along its north-west side, a low kerb down each side; then the pedestrian street's stone, level, no kerb across | Before: the carriageway ran on across the pedestrian street to the fronts on its far side, a turning head and a stub, kerbed down both sides. Now it stops at the east corner's line; 99 m2 of asphalt is paving, no kerb in the pedestrian street. The game's traffic keeps off Rosenborggade (its lanes end at a turning place that lies in the walk) |
+| The kerb of the cycle track by the fourth roof, (-212,-442) | Nothing stands there | A wall of the city model's block for that roof stayed solid with the block itself not drawn: 3.9 m long, 3.5 m high, unseen. Gone |
+
+Not done here: the street's setts; its shop fronts (most ground floors on the way to Kultorvet are bare walls in the
+game); the bicycles parked at the mouth; the benches and planters at Rosenborggade's mouth; a lift, if there is one
+(none was seen in the two photo spheres).
+
+Seen by the robot's helper on the live build of 27 Dec, not fixed yet: the car's front corner meets the round bench of
+the glass tower at (-237.3,-392.5) while its nose is still 0.7 m short of it, which reads as being stopped by nothing;
+on foot the player went in between the bicycles of a rack row at (-229.5,-383.7) and stood there 50 s.

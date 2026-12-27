@@ -3477,6 +3477,46 @@ has to know about a fifth mode.
   swimming under bridges, the police following into the water.
 Tests: tests/swimming.test.mjs; tests/boat-rides.test.mjs (F in mid-basin).
 
+### Nørreport, 27 Dec 2026: the unseen wall, the metro's stair in the pedestrian street, the letters at the stairs, the kerb across the walk
+
+(src/main-parts.js `drawnRoadWalls`; scripts/station-structures.mjs `survey.open`, `survey.signs`, `SIGNS`; src/station.js
+`SIGN_PLATES`, `plate`; scripts/street-survey.mjs "Rosenborggade's mouth"; docs/places/norreport.md)
+
+"in norreport I am blocked by something invisible there / you need to make the other entry to the metro, going on
+stroget. And you also forgot to add the S train symbol and the M from metro in all the entries / weird curb that should
+not exist there" (Daniel).
+
+**The wall.** road-walls.json makes solid the walls the city model draws down to a mapped road. main.js left out those
+of a place's hidden blocks (`placeHidden`) but not those of the blocks the station file switches off (stations.json
+`off`: the roofs' and stairs' blocks, which station.js draws itself). The fourth roof's block left a strip 3.9 m long
+and 3.5 m high at the kerb of the cycle track, (-213.1,-440.4) to (-210.5,-443.3), with nothing drawn there. Found by
+listing every solid thing round the station from the running page (the world's solids and its collision footprints,
+each with how many of its corners lie on a carriageway). `drawnRoadWalls(walls, hidden, off)` leaves both kinds out.
+Three more strips of the same kind stood inside the metro's glass lift on the island.
+
+**The stair.** A way down in the open street: `survey.open: [{at, down, half, rail, sign}]` becomes a well like the
+others (`down` is the way the steps go; `yaw` is its angle). The ground's shader leaves the well out (ground-pits.js,
+at most 12 wells: there are 9), the well is solid to feet and wheels, and the walkers' footways are led round it with
+the other station solids. Read off the orthophoto in the street's own frame; which end is deep was read from the
+shadow of the house opposite, which falls further into the opening where its floor is lower.
+
+**The letters.** Every well has `signs`: the lines its stair leads to, a letter each (`survey.signs` for a surveyed
+place, `SIGNS` = 'M' for a way down that belongs to none: Rådhuspladsen's two and Aksel Møllers Have's). station.js
+stands a steel post on the rail's corner at the stair's head and hangs a square plate for each letter, a face to each
+side, one over the other. `SIGN_PLATES`: a white S on red, a white M on slate, in the game's own lettering. They are
+not the operators' marks (the S in its red hexagon, the metro's M): the repo is public and carries no brand marks.
+
+**The kerb.** The city's ground ran Rosenborggade's carriageway out across the pedestrian Frederiksborggade (a turning
+head and a stub to the far fronts, 99 m2), and the kerbs, which are read off the ground, went down both its sides.
+street-survey.mjs `paved` turns it to slab paving from the line of the east corner's front; unpainted-roads and
+kerb-pads had nothing to add, kerb-level and kerb-edges were run after it (five rows gone, two shorter).
+
+The lane graph runs Rosenborggade on to that turning head, which now lies in the walk's paving: the game's cars would
+have driven out among the walkers to turn. scripts/pedestrian-streets.mjs `deadEndsInPaving` adds to its list a street
+that ends in a pedestrian street: a lane whose far node no other street leaves, whose last 8 m lie on paving, with a
+pedestrian-street post within 30 m of that end. One street in the map is such a one; traffic and the police keep off
+its two lanes (pedestrian-streets.json, 16 spots), the player drives where he likes.
+
 ## Game layer (src/copenhagen)
 
 - `game.js`: delivery jobs, sagas, journal (J), treasure map (K), hidden nisser, the morning paper, GPS line.

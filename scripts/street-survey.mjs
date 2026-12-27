@@ -162,6 +162,17 @@ export const STREETS=[{
  name:'Ingerslevsgade at Krusågade: the track\'s start east of the mouth',at:[-1218.6,1665.3],along:[-.9864,.1643],
  track:[[0,0,1.9],[4.5,0,1.9]], // the track's own width from the line: what is carriageway in it is track
  road:{edge:[[-.5,0],[2.6,0]],reach:1.2,track:true},
+},{
+ // "weird curb that should not exist there" (Daniel on the pedestrian Frederiksborggade, 27 Dec 2026). The city's ground runs Rosenborggade's
+ // carriageway out across the pedestrian street, a turning head and a stub beyond it, to the fronts on the far side: a band of asphalt with a
+ // kerb down both sides across the walk between Nørreport and Kultorvet. In the street (photo sphere of Nov 2023 at the mouth, street view of
+ // Sep 2024 from Rosenborggade) the pedestrian street's stone runs through from wall to wall with no kerb, and Rosenborggade's asphalt stops at
+ // the line of the pedestrian street's north-east fronts. The frame runs south-east along the pedestrian street from its mouth at Nørre
+ // Voldgade (the metro's stair in scripts/station-structures.mjs is read in the same frame); its north-east fronts are 6.2 m to the left at
+ // the west corner of the mouth (57.4 m along) and 8.6 m at the east corner (70.5 m along), which stands back.
+ name:'Rosenborggade\'s mouth in the pedestrian Frederiksborggade',at:[-218,-368],along:[.778,.628],
+ paved:[[[56,-8],[72,-8.7],[72,9.8],[56,9.8]]], // from the east corner's line, which stands back: a nib of asphalt 1 m by 2 m beside the west corner stayed with the
+ // line drawn from corner to corner, and the kerb went round it in a hook (seen)
 }];
 
 const frame=st=>{const l=Math.hypot(...st.along),ux=st.along[0]/l,uz=st.along[1]/l;return {ux,uz,nx:-uz,nz:ux};};

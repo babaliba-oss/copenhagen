@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {pedestrianEdges,laneSpot,pavedShare,POST,LINK} from '../scripts/pedestrian-streets.mjs';
+import {pedestrianEdges,deadEndsInPaving,laneSpot,pavedShare,POST,LINK,TAIL} from '../scripts/pedestrian-streets.mjs';
 import {markShutLanes} from '../src/road-safety.js';
 import {expandMobility} from '../src/mobility-pack.js';
 import {prepareGraph} from '../src/mobility.js';
@@ -50,11 +50,25 @@ test('Copenhagen: Blågårdsgade\'s lanes are in the list, the street that cross
  // the list is what the script makes of the data now
  const gz=f=>{let b=readFileSync(f);if(b[0]===0x1f)b=gunzipSync(b);return b;},load=k=>{const f=new URL(`surfaces/${k}.bin.pack`,root);if(!existsSync(f))return null;const b=gz(f);return new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));};
  const posts=JSON.parse(readFileSync(new URL('furniture.json',root),'utf8')).items.filter(i=>i.k==='sign'&&(i.faces||[]).some(f=>f==='dk-e49'||f==='dk-e50'));
- const again=pedestrianEdges(prepareGraph(expandMobility(JSON.parse(readFileSync(new URL('mobility.json',root),'utf8'))).roads).edges,posts,pavedShare(load));
- assert.equal(again.length,file.spots.length,'a rerun of scripts/pedestrian-streets.mjs writes the same list');
+ const fresh=prepareGraph(expandMobility(JSON.parse(readFileSync(new URL('mobility.json',root),'utf8'))).roads).edges,share=pavedShare(load),again=pedestrianEdges(fresh,posts,share),ends=deadEndsInPaving(fresh,posts,share).filter(i=>!again.includes(i));
+ assert.equal(again.length+ends.length,file.spots.length,'a rerun of scripts/pedestrian-streets.mjs writes the same list');
+ // Rosenborggade ends in the pedestrian Frederiksborggade: its turning place lies in the walk's paving (the tongue of asphalt across the walk is gone: scripts/street-survey.mjs), so its two lanes are not driven
+ assert.equal(ends.length,2,'one street in the map ends so');assert.ok(file.streets.some(s=>/^Rosenborggade \d+ m$/.test(s)),file.streets.join(', '));
+ const rosen=run(-120,-387,-169.6,-326.2);assert.equal(rosen.length,2);for(const e of rosen)assert.equal(e.fits,false,'traffic keeps off Rosenborggade: it would turn among the walkers');
  const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),mob=readFileSync(new URL('../src/mobility.js',import.meta.url),'utf8');
  assert.match(src,/const pedestrianLaneData=city\.id==='copenhagen'\?json\(dataUrl\('pedestrian-streets\.json'\)\)\.catch\(\(\)=>null\):null;/);
  assert.match(src,/world\.pedestrianLanes=\(pedestrianLaneData&&\(await pedestrianLaneData\)\?\.spots\)\|\|null;/);
  assert.match(mob,/if\(world\?\.pedestrianLanes\?\.length\)this\.pedestrianLanes=markShutLanes\(this\.roads\.edges,world\.pedestrianLanes\);/);
  assert.match(src,/'lane-ground\.json','pedestrian-streets\.json','parked\.json'/,'fetched ahead with the other era\'s files');
+});
+
+test('a street that ends in a pedestrian street: a dead end whose last metres lie on paving with a post there; not one that ends on asphalt, runs on, or has no post',()=>{
+ const edges=[...both(0,1,0,60),...both(1,2,60,100),...both(2,3,100,160),...both(1,4,60,61)];edges[6].points=[[60,0],[60,40]];edges[7].points=[[60,40],[60,0]];edges[6].length=edges[7].length=40; // a side street from node 1 to a dead end at (60,40)
+ const tailOn=x=>e=>e.points.every(p=>p[0]>=x)?1:0,posts=[{x:150,z:5}];
+ assert.deepEqual(deadEndsInPaving(edges,posts,tailOn(150)),[4,5],'the lane to the dead end at x 160, and its way back');
+ assert.deepEqual(deadEndsInPaving(edges,posts,()=>0),[],'the end on asphalt: a turning place of its own');
+ assert.deepEqual(deadEndsInPaving(edges,[{x:150,z:POST+40}],tailOn(150)),[],'no pedestrian-street post at the end');
+ assert.deepEqual(deadEndsInPaving(edges,[{x:60,z:40}],e=>1),[6,7],'only a dead end: the street through nodes 1 and 2 runs on');
+ // the tail is the last TAIL metres of the lane's line, not the whole lane
+ let seen=null;deadEndsInPaving(edges,posts,e=>{if(e.points[0][0]===160)seen=e;return 1;});assert.ok(seen&&Math.abs(Math.abs(seen.points.at(-1)[0]-160)-TAIL)<1e-9,'the last '+TAIL+' m');
 });

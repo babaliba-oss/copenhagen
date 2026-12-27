@@ -55,6 +55,7 @@ export const TOWER={side:5.5,round:.4,corners:5,height:4.2,through:1.5,pipe:12,p
 export const STAIR={area:60};
 export const PAVILION={height:3.2,most:4.2,lift:3.6,car:2.8}; // car: a lift's box under a roof
 export const ROOF={area:[100,1500],points:14,clear:4.6,deep:.75,under:.5,low:7,block:90,inset:2.2,apart:9,sign:8};
+export const SIGNS='M'; // a way down that is no surveyed place's: the metro's (Rådhuspladsen, Aksel Møllers Have)
 export const WELL={going:.3,rise:.165,landing:1.2,rest:1.5,deep:5.1,half:[4.2,1.5],fit:1.2,least:4.8,clear:.9}; // a stair down: the steps, the landing at their foot, how deep it is drawn, the well under a roof (its shortest), its room to the roof's edge and to what stands there
 export const PLAZA={cell:1,along:30,side:[-22,36],dark:[.262,.268,.275],bed:[.63,.62,.59],lineA:3.4,lineB:4.4,turnB:66,width:.24,least:1.5,orphan:250,flat:1.6,kerbSide:.7,pavement:.084,gap:900,gapShare:.6,under:.0442,street:[-17,-8],mouth:45,trackWide:4.5,track:[.05195,.578,.479,.376]}; // gap: the largest patch with no ground that is paved, and how much of its rim must be plaza; under: the height its paving is laid at (slab paving, just under the slabs beside it)
 export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,kiosk:'DØGNEREN', /* the kiosks' name: Danish for a shop open day and night, not the real shop's name */sign:'NØRREPORT STATION',signRoof:'osm-way-288367148',signFaces:[.9,-.4],
@@ -93,6 +94,14 @@ export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,kiosk
   // a second glass lift by Linnésgade. Places read off GeoDanmark's orthophoto along the street's own line (direction .823, .570).
   metro:{along:[.823,.57],box:{at:[-272.83,-404.45],half:[2.05,2.05],h:1,part:'kk--273--404'},stair:{at:[-288.7,-415.7],half:[4.8,2],rail:'wall',sign:'METRO'},
    hall:{at:[-310.2,-430.6],half:[21.35,2.3],h:1.15,roof:.45},lift:{id:'nørreport-metro-lift-nw',at:[-330.9,-444.6],half:[1.7,1.4],h:4.4}},
+  // The metro's other way down, in the pedestrian Frederiksborggade south-east of Nørre Voldgade ("you need to make the other entry to the
+  // metro, going on stroget", Daniel, 27 Dec 2026): an opening in the paving on the street's north-east half, glass on a low coping round three
+  // sides, steel handrails, the steps going down toward Nørre Voldgade from its south-east end (photo spheres of Nov 2023 from the street's
+  // mouth and from beside the opening). Read off GeoDanmark's orthophoto in the street's own frame (from (-218,-368) along (.778,.628)): the
+  // opening lies 9.0 to 19.0 m along and 0.2 to 3.6 m left of that line, two runs of steps with a landing between; its floor is deepest at the
+  // north-west end (the house's shadow falls 2.4 m further into it there than on the paving).
+  open:[{at:[-205.9,-360.7],down:[-.778,-.628],half:[5,1.7],rail:'glass',sign:'METRO'}],
+  signs:'SM', // at the head of every way down here: the S-trains and the metro (station.js draws a plain letter on a plain plate)
   // the sunken bicycle beds of pale concrete, outlines to about a metre (eight of the nine: the photograph's long shadows hide the rest)
   beds:[[[-165,-470.9],[-160,-476.3],[-155,-478.4],[-147.5,-478.9],[-145,-476.3],[-145,-472.5],[-147.5,-467.5],[-151.3,-462.5],[-154.4,-460],[-157.5,-461.3],[-161.3,-465],[-165,-468.8]],
    [[-200,-447.5],[-196,-451.5],[-190,-452.5],[-187,-450],[-187.5,-445.5],[-190.5,-441.5],[-195,-440.5],[-199,-443]],
@@ -187,6 +196,7 @@ export function stationStructures({buildings,parks,roads,index,tile,furniture=[]
    for(const o of byId.get(mt.box.part.replace(/^kk-/,''))||[])hide.add(o.key);off.add(mt.box.part);boxes.push({at:mt.box.at,yaw:+yaw.toFixed(4),half:mt.box.half,h:mt.box.h});
    wells.push({at:mt.stair.at,yaw:+(yaw>0?yaw-Math.PI:yaw+Math.PI).toFixed(4),half:mt.stair.half,rail:mt.stair.rail,sign:mt.stair.sign,on:'hall'}); // down toward the north-west, under the hall
    halls.push({at:mt.hall.at,yaw:+yaw.toFixed(4),half:mt.hall.half,h:mt.hall.h,roof:mt.hall.roof});pavilions.push({id:mt.lift.id,ring:rect(mt.lift.at,mt.lift.half),h:mt.lift.h,lift:true});}
+  for(const w of sv.open||[])wells.push({at:w.at,yaw:+Math.atan2(w.down[1],w.down[0]).toFixed(4),half:w.half,rail:w.rail||'glass',sign:w.sign,open:true}); // a way down in the open street: no roof, no block of the model
   for(const id of un.notThere||[]){for(let i=pavilions.length-1;i>=0;i--)if(pavilions[i].from===id)pavilions.splice(i,1);for(const o of byId.get(id.replace(/^kk-/,''))||[])hide.add(o.key);off.add(id);}
   for(const q of pavilions){if(un.kiosks?.includes(q.id))q.kind='kiosk';else if(un.toilets?.includes(q.id))q.kind='toilets';else if(un.lifts?.includes(q.id)){q.lift=true;q.dark=true;q.h=PAVILION.car;delete q.under;}delete q.from;}
   for(const id of un.ducts||[]){const own=byId.get(id.replace(/^kk-/,''))||[];if(!own.length||!own[0].p.bbox)continue;const b=own[0].p.bbox,c=[(b[0]+b[2])/2,(b[1]+b[3])/2],roof=roofOver(c[0],c[1]);
@@ -201,7 +211,7 @@ export function stationStructures({buildings,parks,roads,index,tile,furniture=[]
    search:for(let a=WELL.half[0];a>=WELL.least/2;a-=.6)for(const [ds,dt] of spots){const t={at:[+(c[0]+ds*ux-dt*uz).toFixed(2),+(c[1]+ds*uz+dt*ux).toFixed(2)],yaw:+yaw.toFixed(4),half:[+a.toFixed(2),WELL.half[1]]},clear=wellRing(t,WELL.clear);
     if(wellRing(t).every(q=>inside(room,q[0],q[1]))&&!near.some(f=>inside(clear,f[0],f[1]))){w=t;break search;}}
    if(w)wells.push({...w,rail:un.walled?.includes(r.id)?'wall':'steel',roof:r.id});}} // a roof whose ground is all bicycle stands covers a bed and no way down
- for(const w of wells)w.steps=wellSteps(w);
+ for(const w of wells){w.steps=wellSteps(w);w.signs=placeAt(w.at)?.survey?.signs||SIGNS;} // signs: which lines the way down leads to, a letter each
  // 4. the columns: along the outline moved in, not in the carriageway, a pavilion, a stair or a hole
  const solid=[...pavilions,...stairs].map(o=>buildings.find(b=>b.id===o.id)).filter(Boolean);
  for(const r of roofs){r.posts=along(inset(r.ring,ROOF.inset),ROOF.apart).filter(([x,z])=>inside(r.ring,x,z)&&!onRoad(x,z)&&!r.holes.some(h=>inside(h,x,z))&&!solid.some(b=>inside(inset(b.rings[0],-.6),x,z))&&!wells.some(w=>inside(wellRing(w,.7),x,z))&&!towers.some(t=>Math.hypot(t.at[0]-x,t.at[1]-z)<t.r+.6)).map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]);

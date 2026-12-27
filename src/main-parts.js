@@ -62,6 +62,12 @@ export function markStations(tiles,file,buildings){
  for(const b of buildings){if(gone.has(b.id))b.station=b.gone=true;else if(skip.has(b.id)){b.station=true;if(open.has(b.id))b.gone=true;} /* a kiosk is walked into: its outline with the way in (station.js) is what is solid, not the mapped footprint ("I cannot enter this store", Daniel, 25 Dec 2026) */else if(b.kind==='model'){const m=/^model-(.+)-\d+$/.exec(b.id);if(m&&off.has(m[1]))b.station=b.gone=true;}}
  return n;
 }
+// The walls the city model draws on a road are solid (road-walls.json, scripts/road-walls.mjs): not those of a block the
+// game does not draw. `hidden`: a place's own blocks; `off`: the station file's (stations.json: the roofs' and stairs'
+// blocks, which station.js draws itself). The fourth roof's block left a wall 3.9 m long and 3.5 m high standing unseen
+// at the kerb of Nørre Voldgade's cycle track, (-213.1,-440.4) to (-210.5,-443.3): "in norreport I am blocked by
+// something invisible there" (Daniel, 27 Dec 2026).
+export function drawnRoadWalls(walls,hidden,off){const gone=new Set(off||[]);return (walls||[]).filter(w=>!hidden?.has(w.id)&&!gone.has(w.id));}
 // pieces.json: "<tile file>:<start>" of a model-only part -> of the named part it is a piece of. -> parts repainted
 export function paintPieces(tiles,file){
  if(!file?.paint)return 0;const at=new Map();for(const t of tiles)for(const p of t.parts)at.set(t.file+':'+p.start,p);let n=0;

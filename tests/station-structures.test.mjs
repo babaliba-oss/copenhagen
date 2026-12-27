@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import zlib from 'node:zlib';
 import {stationStructures,paveUnder,plazaOf,paintPlaza,rectOf,wellRing,isRound,roundness,inset,hull,ringArea,inside,bedRacks,shelterRacks,SHELTER,KIND,SMALL,TOWER,ROOF,WELL,PLAZA,PLACES,GREEN,BED,PAVILION} from '../scripts/station-structures.mjs';
 import {groundReader} from '../scripts/ground-paint.mjs';import {unpackRow} from '../src/kerb-join.js';
-import {createStationStructures,LOOK,ADVERTS,EVENTS,EVENT_POSTER} from '../src/station.js';
+import {createStationStructures,LOOK,ADVERTS,EVENTS,EVENT_POSTER,SIGN_PLATES} from '../src/station.js';
 import {markStations} from '../src/main-parts.js';
 import {expandCity} from '../src/city-pack.js';
 
@@ -206,4 +206,27 @@ test('a kiosk is fitted out: a way in, a counter with staff, shelves, fridges, i
  for(const p of s.people.filter(q=>q.staff))assert.ok(s.obstacles.some(o=>(o.part==='pavilion'||o.part==='bar')&&inside(o.rings[0],p.x,p.z)),'staff stand inside, behind the counter');
  const bar=s.obstacles.find(o=>o.part==='bar');assert.ok(bar&&bar.height>2.5);assert.equal(s.obstacles.filter(o=>o.part==='table').length,2,'two café tables beside the bar');
  const signs=s.group.children.filter(m=>m.name==='Kiosk name');assert.ok(signs.length===0||signs.length===9,'the names (none without a page to draw them on)');
+});
+
+// Daniel at Nørreport, 27 Dec 2026: "you need to make the other entry to the metro, going on stroget. And you also forgot to add the S train
+// symbol and the M from metro in all the entries".
+test('the metro\'s way down in the pedestrian street, and a plain S and a plain M on a post at the head of every way down',()=>{
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/stations.json','utf8')),pl=PLACES.find(q=>q.name==='Nørreport'),sv=pl.survey;
+ assert.equal(sv.open.length,1);assert.equal(sv.signs,'SM');const o=sv.open[0],w=file.wells.find(q=>q.open);assert.ok(w,'in the file the game loads');
+ assert.deepEqual(w.at,o.at);assert.deepEqual(w.half,[5,1.7]);assert.equal(w.rail,'glass');assert.equal(w.sign,'METRO');assert.ok(!w.roof&&!w.on&&!w.id,'in the open street: no roof, no hall, no mapped footprint');
+ assert.ok(Math.abs(Math.cos(w.yaw)-o.down[0])<.01&&Math.abs(Math.sin(w.yaw)-o.down[1])<.01&&o.down[0]<0&&o.down[1]<0,'the steps go down toward Nørre Voldgade (north-west)');assert.equal(w.steps,24,'two runs with a landing, four metres down');
+ // it lies in the pedestrian street's north-east half: between the two fronts (shops.json), nearer VOLDENS KAFFE's, with room to pass on both sides
+ const shops=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')).shops,ne=shops.find(q=>q.name==='VOLDENS KAFFE'&&q.out[1]>0),sw=shops.find(q=>q.name==='SAFT & KRAFT'),off=(q,p)=>(p[0]-q.a[0])*q.out[0]+(p[1]-q.a[1])*q.out[1];
+ for(const p of wellRing(w)){assert.ok(off(ne,p)>1.5,'clear of the north-east fronts: '+off(ne,p).toFixed(2));assert.ok(off(sw,p)>4.5,'and the wider way past on the south-west side: '+off(sw,p).toFixed(2));}
+ assert.ok(Math.abs(off(ne,w.at)+off(sw,w.at)-14.6)<.5,'the street is 14.6 m from front to front there');
+ const pack=expandCity(JSON.parse((b=>b[0]===0x1f?zlib.gunzipSync(b):b)(fs.readFileSync('public/cities/copenhagen/city.pack'))));
+ for(const p of [...wellRing(w,.3),w.at]){assert.ok(!pack.roads.some(r=>!/Koroke/.test(r.kind||'')&&inside(r.rings[0],p[0],p[1])),'on no carriageway');assert.ok(!pack.buildings.some(b=>b.rings?.[0]&&inside(b.rings[0],p[0],p[1])),'in no house');}
+ // the letters: Nørreport's ways down lead to both, a way down that is no surveyed place's is the metro's
+ for(const q of file.wells){const here=Math.hypot(q.at[0]-pl.at[0],q.at[1]-pl.at[1])<=pl.reach;assert.equal(q.signs,here?'SM':'M',JSON.stringify(q.at));}assert.equal(file.wells.filter(q=>q.signs==='SM').length,6);
+ const st=createStationStructures(file,pack.buildings,()=>0),S=LOOK.sign;assert.equal(st.plates.length,file.wells.reduce((n,q)=>n+q.signs.length,0));assert.deepEqual(Object.keys(SIGN_PLATES).sort(),['M','S']);
+ for(const [n,q] of file.wells.entries()){const mine=st.plates.filter(p=>p.well===n);assert.deepEqual(mine.map(p=>p.letter).join(''),q.signs);const ux=Math.cos(q.yaw),uz=Math.sin(q.yaw);
+  for(const p of mine){const l=(p.x-q.at[0])*ux+(p.z-q.at[1])*uz,t=-(p.x-q.at[0])*uz+(p.z-q.at[1])*ux;assert.ok(Math.abs(l+q.half[0])<.01,'at the head of the stair');assert.ok(Math.abs(t)>q.half[1]&&Math.abs(t)<q.half[1]+S.plate,'beside the opening, not over the steps');
+   assert.ok(p.y-S.plate/2>2.3&&p.y+S.plate/2<=S.post+.01,'over the heads, on the post');assert.ok(Math.abs(p.out[0]-ux)<1e-9&&Math.abs(p.out[1]-uz)<1e-9,'read from both ways along the stair');}
+  if(mine.length>1)assert.ok(mine[0].y-mine[1].y>=S.plate,'one over the other');}
+ const src=fs.readFileSync('src/station.js','utf8');assert.match(src,/for\(const turn of \[0,Math\.PI\]\)\{const m=new THREE\.Mesh\(new THREE\.PlaneGeometry\(q\.size,q\.size\),material\)/,'a face to each side');assert.match(src,/g\.fillText\(letter,64,70\)/,'a plain letter, nothing else on the plate');
 });

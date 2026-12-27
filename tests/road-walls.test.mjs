@@ -24,3 +24,14 @@ test('road walls: a dead end whose way back is walled is not driven into',async(
  assert.equal(back.fits,false,'the way back runs through the wall');assert.equal(sim.trap(out,3),true,'so the street is a trap');
  const into=sim.roads.edges.find(x=>x.from===0&&x.to===1);for(let i=0;i<20;i++)assert.notEqual(sim.pickNext(into),out);
 });
+
+// Nørreport: a block the station file switches off (station.js draws the roofs and stairs itself) left its wall on the
+// road solid and unseen: the car stopped at nothing at the kerb of Nørre Voldgade's cycle track (Daniel, 27 Dec 2026).
+test('road walls: none of a block the game does not draw',async()=>{
+ const fs=await import('node:fs'),{drawnRoadWalls}=await import('../src/main-parts.js');
+ const walls=[{id:'a'},{id:'b'},{id:'c'}];assert.deepEqual(drawnRoadWalls(walls,new Set(['b']),['c']).map(w=>w.id),['a']);assert.deepEqual(drawnRoadWalls(walls,new Set(),undefined).map(w=>w.id),['a','b','c']);assert.deepEqual(drawnRoadWalls(null,null,null),[]);
+ const dir=new URL('../public/cities/copenhagen/',import.meta.url),file=JSON.parse(fs.readFileSync(new URL('road-walls.json',dir),'utf8')),off=JSON.parse(fs.readFileSync(new URL('stations.json',dir),'utf8')).off;
+ const unseen=file.filter(w=>off.includes(w.id));assert.ok(unseen.some(w=>w.id==='kk--226--422'&&w.rings[0].every(p=>p[0]>-214&&p[0]<-210&&p[1]>-444&&p[1]<-440)),'the file still holds the fourth roof\'s wall at the cycle track');
+ const left=drawnRoadWalls(file,new Set(),off);assert.equal(left.length,file.length-unseen.length);assert.ok(!left.some(w=>off.includes(w.id)));assert.ok(left.length>3000,'the rest stay solid');
+ const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/drawnRoadWalls\(w,placeHidden,data\.stations\?\.off\)/);
+});

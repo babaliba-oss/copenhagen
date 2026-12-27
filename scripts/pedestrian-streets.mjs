@@ -14,7 +14,7 @@
 //
 //   node scripts/pedestrian-streets.mjs copenhagen [--write]     (after kk-signs.py and the surface steps)
 import fs from 'node:fs';import zlib from 'node:zlib';
-export const PAVED=.7,POST=30,LINK=20,MIN=8,TILE=300,CELL=.5;
+export const PAVED=.7,POST=30,LINK=20,MIN=8,TILE=300,CELL=.5,TAIL=8;
 // edges: prepared road edges ({from,to,points,length,lane,crossing}); posts: [{x,z}]; paved(edge) -> share of its line on
 // paving. Returns the indices of the edges in a pedestrian street.
 export function pedestrianEdges(edges,posts,paved){
@@ -24,6 +24,18 @@ export function pedestrianEdges(edges,posts,paved){
  const at=new Map(),add=(n,i)=>{let l=at.get(n);if(!l)at.set(n,l=[]);l.push(i);};edges.forEach((e,i)=>{if(!e.crossing){add(e.from,i);add(e.to,i);}});
  for(let again=true;again;){again=false;const touched=new Set();for(const i of picked){touched.add(edges[i].from);touched.add(edges[i].to);}
   for(const n of touched)for(const i of at.get(n)||[]){if(picked.has(i))continue;const e=edges[i];if(touched.has(e.from)&&touched.has(e.to)||e.length<=LINK&&pv(i)>=PAVED){picked.add(i);again=true;}}}
+ return [...picked].sort((a,b)=>a-b);
+}
+// A car street that ends in a pedestrian street: the lane graph runs it on to a turning place in the pedestrian street's
+// paving, and the game's cars drove out among the walkers to turn (Rosenborggade at the pedestrian Frederiksborggade,
+// once the city's tongue of asphalt across the walk was taken away: Daniel, 27 Dec 2026, "weird curb that should not
+// exist there"). Such a lane is one whose far node no other street leaves (a dead end), whose last TAIL metres lie on
+// paving, with a pedestrian-street post within POST of that end. paved(edge) as above. -> edge indices, both ways.
+export function deadEndsInPaving(edges,posts,paved){
+ const out=new Map(),nb=(n,m)=>{let s=out.get(n);if(!s)out.set(n,s=new Set());s.add(m);};for(const e of edges)if(!e.crossing){nb(e.from,e.to);nb(e.to,e.from);}
+ const tail=e=>{const pts=[e.points.at(-1)];let left=TAIL;for(let i=e.points.length-1;i>0&&left>0;i--){const a=e.points[i],b=e.points[i-1],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<=left){pts.push(b);left-=L;}else{pts.push([a[0]+(b[0]-a[0])*left/L,a[1]+(b[1]-a[1])*left/L]);left=0;}}return {points:pts};};
+ const picked=new Set();edges.forEach((e,i)=>{if(e.crossing||e.length<TAIL||out.get(e.to)?.size!==1)return;const end=e.points.at(-1);if(!posts.some(q=>Math.hypot(q.x-end[0],q.z-end[1])<=POST)||paved(tail(e))<PAVED)return;
+  picked.add(i);const back=edges.findIndex(o=>o.from===e.to&&o.to===e.from&&!o.crossing);if(back>=0)picked.add(back);});
  return [...picked].sort((a,b)=>a-b);
 }
 // the middle of an edge's lane line, offset as road-safety.js offsets it
@@ -49,7 +61,8 @@ if(process.argv[1]&&import.meta.url.endsWith(process.argv[1].split('/').pop())){
  const load=k=>{const f=`${root}/surfaces/${k}.bin.pack`;if(!fs.existsSync(f))return null;const b=gz(f);return new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));};
  const edges=prepareGraph(expandMobility(JSON.parse(fs.readFileSync(`${root}/mobility.json`,'utf8'))).roads).edges;
  const posts=JSON.parse(fs.readFileSync(`${root}/furniture.json`,'utf8')).items.filter(i=>i.k==='sign'&&(i.faces||[]).some(f=>f==='dk-e49'||f==='dk-e50'));
- const picked=pedestrianEdges(edges,posts,pavedShare(load));
+ const share=pavedShare(load),inStreet=pedestrianEdges(edges,posts,share),ends=deadEndsInPaving(edges,posts,share).filter(i=>!inStreet.includes(i)),picked=[...inStreet,...ends].sort((a,b)=>a-b);
+ console.log(`${city}: ${ends.length} lanes of streets that end in a pedestrian street: ${ends.map(i=>`${i} to (${edges[i].points.at(-1).map(v=>v.toFixed(0)).join(',')}) ${edges[i].length.toFixed(0)} m`).join('; ')||'none'}`);
  const named=expandCity(JSON.parse(gz(`${root}/city.pack`))).roads.filter(r=>r.name&&r.rings?.[0]),nameAt=(x,z)=>{let b='',bd=15;for(const r of named){const g=r.rings[0];for(let i=0;i<g.length;i++){const p=g[i],q=g[(i+1)%g.length],dx=q[0]-p[0],dz=q[1]-p[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-p[0])*dx+(z-p[1])*dz)/l)):0,d=Math.hypot(x-p[0]-dx*t,z-p[1]-dz*t);if(d<bd){bd=d;b=r.name;}}}return b;}; // the named carriageway whose edge is nearest, within 15 m
  const streets=new Map(),spots=picked.map(i=>{const e=edges[i],m=laneSpot({...e,lane:0}),n=nameAt(m[0],m[1])||'(no name)';streets.set(n,(streets.get(n)||0)+e.length);return laneSpot(e);}); // named by the street's middle line, both ways alike
  const list=[...streets].map(([n,m])=>`${n} ${Math.round(m/2)} m`).sort();

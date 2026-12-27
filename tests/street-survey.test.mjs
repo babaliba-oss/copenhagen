@@ -256,3 +256,18 @@ test('Ingerslevsgade at Krusågade: east of the mouth the track reaches the kerb
  assert.ok(rows.find(r=>kerbNear(r,-1232.5,1668.4,.4)),'the bulge keeps its kerb');
  assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-5_5']),{track:0,road:0,paved:0});
 });
+
+// Daniel on the pedestrian Frederiksborggade, 27 Dec 2026: "weird curb that should not exist there": Rosenborggade's carriageway ran out
+// across the pedestrian street to the fronts on its far side, kerbed down both sides.
+test('Rosenborggade\'s mouth: the pedestrian street\'s paving runs through from wall to wall, no kerb in it; the asphalt stops at the fronts\' line',()=>{
+ const c=STREETS.find(s=>/^Rosenborggade/.test(s.name)),at=groundReader(load).at,kind=(x,z)=>{const g=at(x,z);return g?g[0]:null;};assert.ok(c&&c.paved.length===1&&!c.noKerb&&!c.kerbs);
+ for(const [x,z] of [[-169.5,-326.2],[-171.6,-322.1],[-170,-330],[-166,-331.5],[-172,-325],[-167.6,-336.4]])assert.equal(kind(x,z),'paving',`the turning head and its stub at ${x},${z}`);
+ for(const [x,z] of [[-158,-340],[-157,-342],[-160,-339]])assert.equal(kind(x,z),'road',`Rosenborggade's own carriageway at ${x},${z}`);
+ // across the whole street between the two fronts, every half metre along 16 m of it: paving
+ for(let s=56;s<=72;s+=.5)for(let t=-5.5;t<=8.5;t+=.5){const [x,z]=toXZ(c,s,t);assert.notEqual(kind(x,z),'road',`asphalt in the pedestrian street at s ${s}, t ${t}`);}
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ for(const [x,z] of [[-171.62,-328.38],[-172.45,-326.62],[-173.27,-322.98],[-171.62,-320.91],[-168.62,-323.09],[-166.91,-323.95],[-161.73,-330.05],[-167.2,-334.59]])assert.ok(!rows.find(r=>kerbNear(r,x,z,.6)),`no kerb where the tongue's kerb ran, at ${x},${z}`);
+ for(let s=57;s<=71;s+=1){const [x,z]=toXZ(c,s,1.5);assert.ok(!rows.find(r=>kerbNear(r,x,z,3)),`no kerb within 3 m of the street's middle at s ${s}`);}
+ assert.ok(rows.find(r=>kerbNear(r,-152.6,-353.5,.6))&&rows.find(r=>kerbNear(r,-144.5,-351.1,.6)),'Rosenborggade keeps its own two kerbs');
+ assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-1_-2']),{track:0,road:0,paved:0},'a second run paints nothing');
+});
