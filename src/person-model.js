@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {applyImpactPose} from './impact-pose.js';
+import {jumpOffsets} from './people-poses.js';
 import {groundAt} from './terrain.js';
 import {flagInstances,flagRange} from './instance-upload.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
@@ -186,7 +187,7 @@ export function posePerson(actor,look,gait,out,time=0){
  const walkY=[0,0],walkZ=[0,0],walkPitch=[0,0],heel=w*HEEL*H*Math.min(1,speed/1.2)*(1-.3*r);
  const sway=cycle||scooterFeet?0:.012*H*w*(1-.7*r)*Math.sin(phase)+(1-w)*.006*H*Math.sin(clock*.7);
  const hipTurn=cycle||scooterFeet?0:.006*H*w*(1-.3*r)*Math.sin(phase);
- let load=0;
+ let load=0;const jump=actor.jump!=null&&!cycle&&!scooter?jumpOffsets(actor.jump):null;
  for(let side=0;side<2;side++){
   const sgn=side?1:-1,ph=phase+(side?Math.PI:0),hj=JOINT.hipL+side*3,aj=JOINT.ankleL+side*3;
   const hx=sgn*P.hipX*H*hw;
@@ -224,7 +225,9 @@ export function posePerson(actor,look,gait,out,time=0){
    ik(out,hj,JOINT.kneeL+side*3,JOINT.ankleL+side*3,sgn*scooterFeet.footX,ankleH,side?scooterFeet.backZ:scooterFeet.frontZ,Lt,Ls,0,0,-1);
   }
  }else{
-  py=ankleH+reach+r*.015*H;
+  // in the air (actor.jump: 0 at take-off to 1 at landing; people-poses.js jumpOffsets): the feet leave the gait's path, up and ahead
+  if(jump)for(let side=0;side<2;side++){walkY[side]=ankleH+jump.feet[side][0]*k;walkZ[side]=-jump.feet[side][1]*k;walkPitch[side]=0;}
+  py=ankleH+reach+r*.015*H-(jump?jump.crouch*k:0);
   for(let side=0;side<2;side++){const hj=JOINT.hipL+side*3,aj=JOINT.ankleL+side*3,dx=out[aj]-out[hj],dz=walkZ[side]-out[hj+2];
    py=Math.min(py,walkY[side]+Math.sqrt(Math.max(0,reach*reach-dx*dx-dz*dz)));}
   // A soft supporting knee absorbs the step; the pelvis rises during flight.
@@ -246,7 +249,7 @@ export function posePerson(actor,look,gait,out,time=0){
  const weights=poseWeights(actor,gait),phoneLook=Math.max(weights.phone,look.phoneWalk&&!actor.pose?1:0);
  // Browsing only reaches out when (nearly) standing; chat gestures fade in the same way.
  const browseW=weights.browse*(1-smooth(.35,.6,w)),chatW=weights.chat*(1-smooth(.1,.4,w));
- const stoop=cycle?0:(look.stoop||0)+(actor.lean||0),lean=cycle?(actor.bike.lean??.62):scooter?.25:.035*w+.2*r+.03*phoneLook+(1-w)*.01*Math.sin(clock*1.1)+stoop,twist=cycle?0:-.11*w*(1-.4*r)*Math.sin(phase);
+ const stoop=cycle?0:(look.stoop||0)+(actor.lean||0),lean=cycle?(actor.bike.lean??.62):scooter?.25:.035*w+.2*r+.03*phoneLook+(1-w)*.01*Math.sin(clock*1.1)+stoop+(jump?jump.lean:0),twist=cycle?0:-.11*w*(1-.4*r)*Math.sin(phase);
  const yy=Math.cos(lean),yz=-Math.sin(lean);let xx=Math.cos(twist),xy=0,xz=Math.sin(twist);
  const d=xy*yy+xz*yz;xy-=d*yy;xz-=d*yz;const xl=hypot(xx,xy,xz);xx/=xl;xy/=xl;xz/=xl;
  const zx=xy*yz-xz*yy,zy=xz*0-xx*yz,zz=xx*yy-xy*0;
@@ -291,6 +294,7 @@ export function posePerson(actor,look,gait,out,time=0){
   else if(actor.pose==='escort'&&sgn===(actor.escortSide||1)){const q=H/1.74;target=[sgn*.3*q,1.2*q,-.16*q,sgn,-.5,.4];}
   else if(actor.pose==='belt'){const q=H/1.74;target=[sgn*.13*q,1.0*q,-.13*q,sgn,-.4,.6];}
   // Pushing a stroller: both hands on the handlebar. Dog walkers hold the lead low and forward.
+  else if(jump){const q=H/1.74;target=[sgn*.25*q,(.84+jump.arm[0])*q,(-.03-jump.arm[1])*q];} // the arms swing up and forward
   else if(accessoryOn(actor,look)==='stroller'){const q=H/1.74;target=[sgn*.19*q,.98*q,-.44*q,sgn,-.6,.4];}
   else if(side===0&&accessoryOn(actor,look)==='dog'){const q=H/1.74;target=[-.24*q,.86*q,-.24*q,-1,-.6,.5];}
   if(target){

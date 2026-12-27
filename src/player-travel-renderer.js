@@ -3,7 +3,8 @@ import {createPersonBatch,personLook,advanceGait,JOINT} from './person-model.js'
 import {createRideVehicle,PLAYER_BIKE,PLAYER_SCOOTER} from './player-ride-models.js';
 import {groundAt} from './terrain.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
-import {rigOf,measure,pose as poseRig,rideSpec,standSpec,POSE_HEIGHT} from './people-poses.js';
+import {rigOf,measure,pose as poseRig,rideSpec,standSpec,jumpSpecFrom,POSE_HEIGHT} from './people-poses.js';
+import {JUMP} from './player-travel.js';
 
 // Footfalls (soundscape.js footsteps): the fractions of a gait cycle at which a foot comes down. footStrikes takes each
 // foot's height sampled evenly over one cycle and gives the points where it drops to within `touch` of its lowest;
@@ -19,6 +20,8 @@ export function strikesCrossed(from,advance,strikes){
  return n;
 }
 const TAU=Math.PI*2,PROCEDURAL_STRIKES=[.25,.75]; // person-model.js: a foot's stance starts at gaitPhase pi/2 (left) and 3pi/2 (right)
+// How far through a jump the walker is, from its speed upward: 0 as the feet leave the ground, .5 at the top, 1 at the landing.
+export const jumpPhase=p=>Math.max(0,Math.min(1,(JUMP.speed-(p.rise||0))/(2*JUMP.speed)));
 export function createPlayerTravelRenderer(scene){
  const group=new THREE.Group();group.name='Player and rideable vehicles';scene.add(group);
  const person=createPersonBatch(1,{name:'Player'});group.add(person.group);
@@ -52,10 +55,11 @@ export function createPlayerTravelRenderer(scene){
  }
  // the rig on the bike or scooter: the Idle pose put back, the riding pose made at the model's origin, then the whole
  // figure placed with the hip offset turned with it
+ // ...and in the air of a jump (mode 'jump'; actor.jump is how far through it): the legs thrown ahead, the arms up (people-poses.js jumpSpecFrom)
  function ride(p,actor,mode,bike){
   const r=rig.root;if(rig.state){rig.mixer.stopAllAction();rig.state=null;}
   r.position.set(0,0,0);r.rotation.set(0,0,0);r.scale.setScalar(1);for(const [o,ps,q] of rig.idle){o.position.copy(ps);o.quaternion.copy(q);}r.updateMatrixWorld(true);
-  const off=poseRig(r,rig.bones,rig.measure,mode==='cycle'?rideSpec(bike,actor.bike.crank):standSpec(PLAYER_SCOOTER),rig.height/POSE_HEIGHT);
+  const off=poseRig(r,rig.bones,rig.measure,mode==='jump'?jumpSpecFrom(rig.measure,rig.height/POSE_HEIGHT,actor.jump):mode==='cycle'?rideSpec(bike,actor.bike.crank):standSpec(PLAYER_SCOOTER),rig.height/POSE_HEIGHT);
   const k=(look.height||1.75)/rig.height,h=p.heading+Math.PI,c=Math.cos(h),s=Math.sin(h),ox=off.x*k,oz=off.z*k;
   r.position.set(p.x+ox*c+oz*s,actor.groundY+groundAt(p.x,p.z)+off.y*k,p.z-ox*s+oz*c);r.rotation.set(0,h,0);r.scale.setScalar(k);r.updateMatrixWorld(true);
  }
@@ -86,8 +90,10 @@ export function createPlayerTravelRenderer(scene){
    const actor={...p,speed:Math.abs(p.speed),pose,gaitDirection:pose==='walk'&&p.speed<0?-1:1,groundY:(pose==='scooter'?PLAYER_SCOOTER.groundY+lift-.12:pose==='cycle'?lift:.12)+(pose==='walk'?p.air||0:0)+(p.deckY!=null?p.deckY-groundAt(p.x,p.z):0) /* riding a raised deck: its height over the ground beneath */+(afloat?base-groundAt(p.x,p.z):0) /* in a boat: the deck over the sea bed (the figure is drawn from the ground up) */,running:Math.abs(p.speed)>2.5,grip:true,
     bike:{...bike,crank:p.distance*bike.crankPerMetre},scooter:PLAYER_SCOOTER};
    if(pose==='walk'&&hold!==null&&!p.knockdown&&!afloat)actor.hold=hold;
+   if(pose==='walk'&&p.air>0&&!p.knockdown)actor.jump=jumpPhase(p); // in the air: the pose of a jump, not the walk going on (0 at take-off, 1 at landing)
    const rigged=rig&&pose==='walk'&&!p.knockdown&&hold===null,riding=rig?.bones&&pose!=='walk'&&!p.knockdown&&hold===null;if(rig)rig.root.visible=!!(rigged||riding);
    if(riding){ride(p,actor,pose,bike);gait.yaw=undefined;}
+   else if(rigged&&actor.jump!=null&&rig.bones){ride(p,actor,'jump',bike);gait.yaw=undefined;step.key=null;}
    else if(rigged){const k=(look.height||1.75)/rig.height,speed=Math.abs(p.speed||0),state=speed>2.5?'Run':speed>.15?'Walk':'Idle';
     rig.root.position.set(p.x,actor.groundY+groundAt(p.x,p.z),p.z);rig.root.rotation.set(0,p.heading+Math.PI,0);rig.root.scale.setScalar(k); // the model faces +Z, the player's heading 0 faces -Z
     play(state);const act=rig.actions[state];if(act)act.timeScale=state==='Walk'?(p.speed<0?-1:1)*Math.min(1.7,Math.max(.55,speed/(1.25*k))):state==='Run'?Math.min(1.6,Math.max(.7,speed/(3.4*k))):1;

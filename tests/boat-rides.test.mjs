@@ -20,7 +20,7 @@ const sail=(travel,keys,seconds)=>{let r=null;for(let i=0;i<Math.round(seconds*6
 test('a source for each moored boat within reach, with its hull\'s size and its kind\'s speed; the 1760 ships are not for taking',()=>{
  const a=mooring(),far=mooring({0:1.6,1:55}),big=[40,30,0,'ship',1],small=[1.4,10,0,'sail',.8],f=fleet([a,far,big,small]),rides=createBoatRideSources(f);
  const near=rides.sources(-1,30);assert.deepEqual(near.map(s=>s.boat),[a],'18 m reach: '+near.length);assert.equal(rides.sources(-1,30)[0],near[0],'the same source each time');
- const s=near[0];assert.equal(s.mode,'boat');assert.equal(s.label,'Boat');assert.deepEqual(s.size,{halfLength:3.25,halfWidth:1.1,topSpeed:6.5});assert.deepEqual([s.actor.x,s.actor.z,s.actor.heading],[1.6,30,0]);
+ const s=near[0];assert.equal(s.mode,'boat');assert.equal(s.label,'Boat');assert.deepEqual(s.size,{halfLength:3.25,halfWidth:1.1,topSpeed:13});assert.deepEqual([s.actor.x,s.actor.z,s.actor.heading],[1.6,30,0]);
  assert.equal(s.visual.type,'boat');assert.equal(s.visual.kind,'motor');assert.equal(s.visual.sink,.35,'the fleet\'s own hull, sunk as it floats at its mooring');
  const t=rides.sources(0,10)[0];assert.equal(t.boat,small);assert.ok(Math.abs(t.size.halfLength-3.2)<1e-9&&Math.abs(t.size.halfWidth-.96)<1e-9,'the mooring\'s scale');assert.equal(t.size.topSpeed,BOAT_RIDE.kinds.sail.speed);
  assert.equal(rides.sources(40,30).length,0,'a 26 m ship');
@@ -45,11 +45,11 @@ test('on the quay beside a moored boat F takes it; it sails on the water, stops 
  assert.equal(travel.nearest(),null,'6 m from the edge: not beside it');
  Object.assign(travel.actor,{x:-.5,z:32});const near=travel.nearest();assert.equal(near?.mode,'boat','on the edge beside its hull');assert.equal(near.label,'Boat');
  assert.equal(travel.interact().ok,true);assert.equal(travel.mode,'boat');const boat=travel.actor;assert.equal(travel.riding,boat);assert.deepEqual(f.log,[['take',a]],'gone from its mooring');
- assert.deepEqual([boat.x,boat.z,boat.heading],[1.6,30,0]);assert.deepEqual([boat.halfLength,boat.halfWidth,boat.topSpeed],[3.25,1.1,6.5]);assert.equal(boat.afloat,0,'on the water\'s level (no terrain here: 0)');
+ assert.deepEqual([boat.x,boat.z,boat.heading],[1.6,30,0]);assert.deepEqual([boat.halfLength,boat.halfWidth,boat.topSpeed],[3.25,1.1,13]);assert.equal(boat.afloat,0,'on the water\'s level (no terrain here: 0)');
  assert.equal(travel.interact().ok,true,'and off again onto the quay');assert.equal(travel.mode,'walk');assert.ok(travel.actor.x<0&&travel.actor.x>-BOAT.ashore.at(-1)-.01,'ashore beside it: '+travel.actor.x);assert.ok(travel.rides.includes(boat)&&boat.parked);
  assert.equal(travel.nearest()?.id,boat.id,'the boat lies where it was left, to take again');assert.equal(travel.interact().ok,true);travel.advanceTransition(1);assert.equal(travel.mode,'boat');assert.equal(travel.actor,boat);
  // out into the basin: bow north, turn east
- sail(travel,['KeyW','KeyD'],6);assert.ok(boat.x>8,'it came round to the east and away from the quay: '+JSON.stringify([boat.x,boat.z,boat.heading]));assert.ok(Math.abs(boat.speed)<=6.5+1e-6&&Math.abs(boat.speed)>3,'at a motor boat\'s pace: '+boat.speed);
+ sail(travel,['KeyW','KeyD'],6);assert.ok(boat.x>6,'it came round to the east and away from the quay (a wider turn at its new speed): '+JSON.stringify([boat.x,boat.z,boat.heading]));assert.ok(Math.abs(boat.speed)<=13+1e-6&&Math.abs(boat.speed)>5,'at a motor boat\'s pace: '+boat.speed);
  assert.equal(travel.interact().ok,false,'not while it moves');sail(travel,['Space'],6);assert.ok(Math.abs(boat.speed)<.05,'Space: it loses its way');
  Object.assign(boat,{x:30,z:30,heading:-Math.PI/2,speed:0,steer:0});const r=travel.interact();assert.equal(r.ok,false,'mid-basin there is no quay');assert.match(r.message,/quay/);assert.equal(travel.mode,'boat');
  const stop=sail(travel,['KeyW'],12);assert.ok(boat.x+boat.halfLength<=60+.2&&boat.x>50,'the bridge stops it: '+boat.x);assert.equal(stop.crashed,undefined,'no fall: a boat just stops');assert.equal(travel.mode,'boat');
@@ -71,4 +71,18 @@ test('the camera stands back by the hull\'s length and at the water\'s level; th
  assert.match(main,/boatRides=createBoatRideSources\(boats\)/);assert.match(main,/boatRides\.sources\(car\.x,car\.z\)/);assert.match(main,/boatRides\.bodies\(car\.x,car\.z/);assert.ok(main.indexOf('{boatRides=null;')>0&&main.indexOf('{boatRides=null;')<main.indexOf('boatRides=createBoatRideSources(boats)'),'none left over from the city before, cleared before this city\'s are made');assert.equal(main.split('boatRides=null').length,3,'declared, cleared at a load, and nowhere else (the furniture\'s reset runs after the boats are made)');
  assert.match(boats,/sc=gone\.has\(b\)\?0:b\[4\]/,'a taken boat is not drawn at its mooring');assert.match(boats,/take\(b\)\{gone\.add\(b\)/);assert.match(boats,/putBack\(b\)\{gone\.delete\(b\)/);
  assert.match(ui,/'Take the boat'/);assert.match(da,/'Take the boat':'Tag båden'/);assert.match(da,/'No quay within reach\. Bring the boat alongside one\.'/);assert.equal(TRAVEL_MODES.boat.label,'Boat');
+});
+
+// "boats should also pickup speed" (Daniel, 27 Dec 2026): a motor boat was at its 23 km/h after four seconds and stayed there.
+test('a boat picks up speed: quickly from rest, ever less as it nears its top; a motor boat to 47 km/h, a sailing boat to 25',()=>{
+ const wide=()=>({buildings:new SpatialIndex([]),roads:new SpatialIndex([]),pavement:new SpatialIndex([rect(-40,-40,40,200)]),water:[rect(0,-900,400,1000)]});
+ const run=kind=>{const a=[1.6,30,0,kind,1],f=fleet([a]),rides=createBoatRideSources(f),travel=new PlayerTravel(makeCar(-20,30),wide(),{rides:()=>travel.mode==='walk'?rides.sources(travel.actor.x,travel.actor.z):[],obstacles:()=>rides.bodies(travel.actor.x,travel.actor.z)});
+  travel.interact();travel.advanceTransition(1);Object.assign(travel.actor,{x:-.5,z:32});assert.equal(travel.interact().ok,true,kind);travel.advanceTransition(1);assert.equal(travel.mode,'boat');
+  const v=[];for(let s=1;s<=20;s++){sail(travel,['KeyW'],1);v.push(Math.abs(travel.actor.speed));}return v;};
+ const m=run('motor'),top=BOAT_RIDE.kinds.motor.speed;assert.equal(top,13);
+ assert.ok(m[0]>1.3&&m[0]<1.7,'a second from rest: '+m[0].toFixed(2)+' m/s');assert.ok(m[3]>5&&m[3]<6.5,'after four seconds '+m[3].toFixed(1)+' m/s (it stopped at 6.5 there)');
+ assert.ok(m[7]>9&&m[7]<top,'after eight '+m[7].toFixed(1));assert.ok(m[15]>top-.05,'at its top by sixteen seconds: '+m[15].toFixed(2));assert.ok(m.every(x=>x<=top+1e-6),'never over it');
+ for(let i=1;i<14;i++)assert.ok(m[i]-m[i-1]<m[Math.max(1,i-1)]-m[Math.max(0,i-2)]+1e-9||i===1,'each second adds less than the one before (second '+(i+1)+')');
+ const s=run('sail');assert.equal(BOAT_RIDE.kinds.sail.speed,7);assert.ok(s[9]>6.9&&s.every(x=>x<=7+1e-6),'a sailing boat under engine: 25 km/h after ten seconds');
+ assert.equal(BOAT_RIDE.kinds.wooden.speed,5.5);assert.ok(TRAVEL_MODES.boat.ease>0&&TRAVEL_MODES.boat.ease<1&&TRAVEL_MODES.bike.ease===undefined,'only boats ease off');
 });

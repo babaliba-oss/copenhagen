@@ -8,7 +8,7 @@ export const TRAVEL_MODES=Object.freeze({
  walk:{label:'On foot',speed:2,run:4.8,acceleration:8,braking:12,halfWidth:.28,halfLength:.28},
  bike:{label:'Bicycle',speed:7,acceleration:2.4,braking:7,halfWidth:.34,halfLength:.9},
  scooter:{label:'Scooter',speed:25/3.6,acceleration:2.8,braking:8,halfWidth:.3,halfLength:.62},
- boat:{label:'Boat',speed:6.5,acceleration:1.5,braking:1.6,turn:.8,halfWidth:1.1,halfLength:3.25}, // a moored boat taken from the quay (boat-rides.js): its own size and top speed ride on the actor
+ boat:{label:'Boat',speed:13,acceleration:1.6,ease:.7,braking:1.6,turn:.8,halfWidth:1.1,halfLength:3.25}, // a moored boat taken from the quay (boat-rides.js): its own size and top speed ride on the actor. ease: it picks up speed, quickly at first and ever less as it nears its top ("boats should also pickup speed", Daniel, 27 Dec 2026: a motor boat topped out at 23 km/h after four seconds)
 });
 // Boats ("make it so you can steal bikes and busses and boats as well", Daniel, 26 Dec 2026). A boat is where a walker may not be:
 // every corner of its hull on mapped water with no road or paving over it (a quay, and a bridge: the game's bridges are ground
@@ -273,7 +273,7 @@ export class PlayerTravel{
   const sprint=walk&&(this.sprint||keys.has('ShiftLeft')||keys.has('ShiftRight'));
   const base=brake?0:up===down?0:up?(sprint?spec.run:p.topSpeed??spec.speed):walk?-1.4:p.speed>.15?0:-1.3;
   const target=base*slopeFactor(this.mode,gradeAhead(p,Math.sign(base)));
-  const acceleration=target===0||target*p.speed<0||Math.abs(target)<Math.abs(p.speed)?spec.braking:spec.acceleration;
+  const acceleration=target===0||target*p.speed<0||Math.abs(target)<Math.abs(p.speed)?spec.braking:spec.acceleration*(spec.ease?1-spec.ease*Math.min(1,Math.abs(p.speed)/Math.abs(target)):1); // a boat: its full pull from rest, 30% of it left at its top speed
   if(!flying)p.speed+=clamp(target-p.speed,-acceleration*dt,acceleration*dt);p.steer+=(steer-p.steer)*(1-Math.exp(-dt*(walk?14:keys.gentle&&steer*p.steer>=0&&Math.abs(steer)>Math.abs(p.steer)?3:8))); /* bike and scooter on a phone: a tapped steering button is a small correction, as in the car (physics.js) */
   const before={...p},turn=p.steer*(walk?2.8:boat?spec.turn*clamp(Math.abs(p.speed)/2.5,.12,1):1.6*clamp(Math.abs(p.speed)/2,.15,1))*dt*(p.speed<-.05?-1:1); // a boat comes round slowly, and hardly at all standing
   const travel=p.speed*dt,n=Math.max(1,Math.ceil(Math.abs(travel)/.15),Math.ceil(Math.abs(turn)/.08));let collision=null;

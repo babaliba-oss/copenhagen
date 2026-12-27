@@ -21,6 +21,20 @@ export const standSpec=sc=>({hipY:sc.hipY,hipZ:0,lean:.15,feet:[[.07,.08,-sc.fro
 // Standing composed (a character waiting where the camera comes close: H.C. Andersen): hips where Idle has them, the
 // feet under them a hand apart, the arms where Idle has them. From the rig's own Idle measurements (measure).
 export const standSpecFrom=(m,s)=>{const hy=m.hip.y/s,hz=m.hip.z/s,ay=Math.min(m.ankleL.y,m.ankleR.y)/s,w=(p,x)=>[Math.abs(p.x)/s,p.y/s,p.z/s];return {hipY:hy,hipZ:hz,lean:0,feet:[[.11,ay,hz+.03],[.11,ay,hz-.01]],hands:[w(m.wristL),w(m.wristR)]};}; // the arms as Idle holds them
+// A jump on foot (player-travel.js JUMP: 0.68 s in the air), u from 0 as the feet leave the ground to 1 as they land: the legs come up
+// and are thrown ahead, one foot leading, then reach down for the ground; the arms swing up and forward and are back down at the
+// landing; the trunk leans into it, and the knees give at take-off and landing. ("jumping feels weird, the characters should throw
+// it's lets ahead of him, you know like a regular jumping motion", Daniel, 27 Dec 2026: the walk or idle clip went on in the air,
+// so the figure rose and sank standing.) Offsets from standing, in a 1.74 m person's metres: [left, right] feet up and ahead, the
+// wrists up and ahead; lean in radians at the ground and added at the top.
+export const JUMP_POSE={up:[.30,.22],ahead:[.36,.24],reach:[.18,.12],arms:[.46,.30],lean:[.08,.22],crouch:.06};
+const ease=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+export function jumpOffsets(u,J=JUMP_POSE){
+ u=Math.max(0,Math.min(1,u));const tuck=Math.sin(Math.PI*u),reach=ease(.5,.8,u)*(1-ease(.8,1,u)),arm=Math.sin(Math.PI*Math.min(1,u*1.2));
+ return {feet:[0,1].map(i=>[J.up[i]*tuck,J.ahead[i]*tuck+J.reach[i]*reach]),arm:[J.arms[0]*arm,J.arms[1]*arm],lean:J.lean[0]+J.lean[1]*tuck,crouch:J.crouch*(ease(.86,1,u)+.5*(1-ease(0,.1,u)))};
+}
+// ...for a rig: standing as its Idle stands (standSpecFrom), with those offsets
+export const jumpSpecFrom=(m,s,u)=>{const b=standSpecFrom(m,s),o=jumpOffsets(u);return {hipY:b.hipY-o.crouch,hipZ:b.hipZ,lean:o.lean,grip:false,feet:b.feet.map((f,i)=>[f[0],f[1]+o.feet[i][0],f[2]+o.feet[i][1]]),hands:b.hands.map(h=>[h[0],h[1]+o.arm[0],h[2]+o.arm[1]])};};
 const NAMES={
  thighL:['UpperLeg.L','LeftUpLeg'],shinL:['LowerLeg.L','LeftLeg'],footL:['Foot.L','LeftFoot'],
  thighR:['UpperLeg.R','RightUpLeg'],shinR:['LowerLeg.R','RightLeg'],footR:['Foot.R','RightFoot'],
@@ -67,7 +81,7 @@ export function pose(root,bones,m,spec,s){
  // lean the trunk forward about the model's X, mostly low in the back, and bring the head back up; at least spec.lean,
  // more where the arms would not reach the hands' targets (the characters' torsos and arms differ a lot)
  let lean=spec.lean||0;const X=new THREE.Vector3(1,0,0);
- if(spec.hands&&bones.spine1&&lean>0){ // (a pose with no lean of its own keeps its back straight)
+ if(spec.hands&&bones.spine1&&lean>0&&spec.grip!==false){ // (a pose with no lean of its own keeps its back straight; grip false: the hands hold nothing, so the trunk leans by spec.lean and no more. A jump's hanging arms are at full stretch, out of the reach this loop asks for, and it bent the figure double: seen in the sandbox)
   const base=wpos(bones.spine1,new THREE.Vector3()),sh=[wpos(bones.armL,new THREE.Vector3()),wpos(bones.armR,new THREE.Vector3())];
   const reach=Math.min(m.upperLenL+m.foreLenL,m.upperLenR+m.foreLenR)*.97,R=new THREE.Quaternion();
   const want=spec.hands.map((h,i)=>new THREE.Vector3((i?-1:1)*h[0]*s,h[1]*s,h[2]*s).sub(off));

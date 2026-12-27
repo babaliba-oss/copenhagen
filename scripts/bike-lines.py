@@ -27,7 +27,7 @@ Run after the ground pipeline (anything that redraws the cycle tracks: cycle-tid
 the list.
 """
 import json, math, sys
-import numpy as np
+import numpy as np, cv2
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import ground_raster as gr
 
@@ -41,7 +41,9 @@ MOUTH_REACH, MOUTH_MOST = 2.5, 1.2
 MOUTH_IN = 1.2  # in a junction mouth, where the track is not drawn: this far in from the carriageway's edge, when the track's own line would be nearer to it
 LINK, LINK_TURN = 60.0, 30.0  # a piece ridden along the kerb, up to 60 m, that leads straight (within 30 degrees) into or out of a piece with a track: the riders' lane goes on along it
 LANE_CAR, LANE_ROOM = .9, .7  # the painted line keeps this far right of the car lane's middle, and this far left of the riders' line, or is left out
-LANE_LEFT, LANE_LEAST, LANE_KERB = 1.25, 5.0, 4.0  # the painted line of the riders' lane through a mouth: this far left of their line; no stretch under 5 m; solid where the kerb is within 4 m of their line, dashed out in the open junction
+LANE_LEFT, LANE_LEAST, LANE_KERB = 1.25, 5.0, 4.0  # the painted line of the riders' lane through a mouth: this far left of their line; no stretch under 5 m of street; a piece between two tracks gets one only with the kerb within 4 m of their line along most of it
+LANE_EDGE, LANE_GAP, LANE_CARS, LANE_STEP, LANE_POINT, LANE_SHORT = (1.75, 5.25), 3.0, .8, .5, 2.5, 6.0  # where a lane line may lie, looked at every half metre: the carriageway's edge this far to its right; a gap in that up to 3 m is bridged; no car's driving line along it within 0.8 m; a point every 2.5 m in the file; nothing under 6 m left
+LANE_PAINT, LANE_KINK, LANE_CLOSE = 2.0, 20.0, 3.0  # ...none of the city's own white paint within 2 m to either side (its register has the line there already, or a zebra); a stretch is cut where it turns more than 20 degrees at a point; and it comes within 3 m of the carriageway's edge somewhere, or it is no lane along a kerb
 CORNER = 2.5  # mobility.js CORNER_BLEND: the direction turns over the last 2.5 m before and after a bend
 
 text = open(f'{OUT}/mobility.json', encoding='utf8').read()
@@ -168,7 +170,7 @@ print('kerb line right of the car lane line, m: median %.1f, 10%% %.1f, 90%% %.1
 # across a mouth, and a rider there was a rider on the carriageway with nothing to say it is his ("bike path is not respected here in
 # norreport", Daniel, 27 Dec 2026; street view at Nørre Voldgade 72, Oct 2024: a wide white line along the riders' lane from the plaza's
 # corner to the track's start). Every stretch of a track edge where no track was found and the car lane's line is on carriageway gets a
-# white line LANE_LEFT left of the riders' line: solid where the carriageway's edge is near, dashed out in the open junction.
+# white line LANE_LEFT left of the riders' line, where the carriageway's edge is on their side of it (the trim below).
 # ... and every piece between two tracks: a street's last metres before a junction and the piece across it are edges of their own, ridden
 # along the kerb. Where such a piece leads straight into a track or comes straight out of one, the lane goes on along it, and the rider
 # keeps MOUTH_IN off the kerb there as in a mouth (Nørre Voldgade's piece along the station plaza's corner, edge 26762).
@@ -195,35 +197,98 @@ for ei, a, b, line, *link in mouths:
     if link and not np.median(np.where(np.isnan(kerb[a:b]), np.inf, kerb[a:b] - f)) < LANE_KERB: continue  # a piece across the open junction gets no line: only one that runs along a kerb for most of its length
     for run in np.split(np.flatnonzero(bare), np.flatnonzero(np.diff(np.flatnonzero(bare)) > 1) + 1):
         if len(run) < 2 or s[run[-1]] - s[run[0]] < LANE_LEAST: continue
-        near = np.nanmin(np.where(np.isnan(kerb[a:b][run]), np.inf, kerb[a:b][run] - f[run])) < LANE_KERB
         row = []
         for k in run:
             x, z, rx, rz = route_point(pts, cum, s[k], 0); row += [int(round((x + rx * o[k]) * 100)), int(round((z + rz * o[k]) * 100))]
-        lanes.append({'p': row, **({} if near else {'d': 1})})
-# Paint lies on the carriageway: a point of a line that came to lie on paving (a kerb build-out between two samples of the street's
-# middle, an island) or on a track is left out, and the line is cut there. Read from the same picture of the ground.
+        lanes.append({'p': row})
+# Paint lies where a rider's lane is: on carriageway, with the carriageway's edge on the riders' side of it, and in no car's way. Every
+# stretch is looked at each half metre on the same picture of the ground, and kept only where
+#   the line itself is on asphalt or setts (not on a kerb build-out between two samples of the street's middle, not on an island);
+#   the carriageway ends LANE_EDGE[0] to LANE_EDGE[1] m to its right. Under 1.75 m is no lane for a rider. Over 5.25 m is the open
+#     junction, where nothing is painted, and a stretch that never comes within LANE_CLOSE of the edge is the kerb of a rounded
+#     corner seen across a mouth (Nørreport's west corner, 4 to 5 m off), not a lane along a kerb: ship201 drew the lines solid right across Nørreport's junction and across each other (the
+#     robot's helper, its pictures #6 and #13 on that build, and its count on the drawn ground: 34 pairs of crossing lines, 133 lines
+#     and 1.7 km with no edge near; one sample near a kerb had made a whole stretch solid);
+#   that edge is not a drawn cycle track (the riders have their track there; the line would double it);
+#   no car's driving line runs along it within LANE_CARS (the street's other lanes, which the edge's own lane does not know);
+#   the city's register has no white paint within LANE_PAINT of it (scripts/kk-markings.py paints the register into the ground: where
+#     the city has the lane's line, ours lay beside it as a double line: 40 cm from a hatched strip's border at (-318,631), 1.3 m
+#     from the city's line along the parked cars at (-1081,546); and no line runs over a zebra).
+# A stretch is cut where it turns more than LANE_KINK at a point (one doubled back on itself by 160 degrees at (-797,313)).
+# A gap of up to LANE_GAP in the edge rule alone is bridged (a pixel of the picture, a dropped kerb), and nothing under LANE_SHORT is
+# left: a few metres of white on their own read as a stray mark. No line is dashed any more.
+cars = {}
+for e in edges:
+    if e.get('crossing'): continue
+    for p, q in zip(e['points'], e['points'][1:]):
+        dx, dz = q[0] - p[0], q[1] - p[1]; L = math.hypot(dx, dz)
+        if L < .01: continue
+        rx, rz = -dz / L * e['lane'], dx / L * e['lane']; seg = (p[0] + rx, p[1] + rz, q[0] + rx, q[1] + rz, dx / L, dz / L)
+        for cx in range(int(min(seg[0], seg[2]) // 40), int(max(seg[0], seg[2]) // 40) + 1):
+            for cz in range(int(min(seg[1], seg[3]) // 40), int(max(seg[1], seg[3]) // 40) + 1): cars.setdefault((cx, cz), []).append(seg)
+def car_along(x, z, ux, uz):
+    for x0, z0, x1, z1, vx, vz in cars.get((int(x // 40), int(z // 40)), []):
+        if abs(vx * ux + vz * uz) < .866: continue  # a car's line that crosses the lane line is no matter
+        wx, wz = x1 - x0, z1 - z0; t = max(0.0, min(1.0, ((x - x0) * wx + (z - z0) * wz) / (wx * wx + wz * wz)))
+        if math.hypot(x - x0 - wx * t, z - z0 - wz * t) < LANE_CARS: return True
+    return False
+walk = []  # per stretch: x, z, the way it runs, metres along
+for l in lanes:
+    p = np.array(l['p'], float).reshape(-1, 2) / 100; d = np.hypot(*np.diff(p, axis=0).T); cum = np.concatenate([[0], np.cumsum(d)])
+    t = np.append(np.arange(0, cum[-1], LANE_STEP), cum[-1]); i = np.minimum(len(d) - 1, np.searchsorted(cum, t, side='right') - 1)
+    walk.append(np.column_stack([np.interp(t, cum, p[:, 0]), np.interp(t, cum, p[:, 1]), np.diff(p, axis=0)[i] / np.maximum(d[i], 1e-9)[:, None], t]))
 spots = {}
-for li, l in enumerate(lanes):
-    for k in range(0, len(l['p']), 2): spots.setdefault((int(math.floor(l['p'][k] / 100 / gr.TILE)), int(math.floor(l['p'][k + 1] / 100 / gr.TILE))), []).append((li, k))
-onroad = set()
+for li, w in enumerate(walk):
+    for k in range(len(w)): spots.setdefault((int(w[k, 0] // gr.TILE), int(w[k, 1] // gr.TILE)), []).append((li, k))
+onroad = [np.zeros(len(w), bool) for w in walk]; edge = [np.full(len(w), 99.0) for w in walk]; edge_is = [np.zeros(len(w), np.uint8) for w in walk]; painted = [np.zeros(len(w), bool) for w in walk]
+WHITE = np.array(gr.srgb('dedbcf'), np.float32); paint = {}  # the white paint of each surface chunk: triangles at the paint's height (kk-markings.py Y, PAINT)
+for rec in json.load(open(f'{OUT}/surface-index.json')):
+    t = np.frombuffer(gr.read(f"{OUT}/{rec['file']}.pack"), np.float32).reshape(-1, 6); t = t[:len(t) // 3 * 3].reshape(-1, 3, 6)
+    paint[rec['file']] = t[(np.abs(t[:, 0, 1] - .095) < 1e-4) & np.all(np.abs(t[:, 0, 3:] - WHITE) < 2e-3, axis=1)][:, :, [0, 2]].astype(np.float64)
+beside = np.arange(-LANE_PAINT, LANE_PAINT + 1e-9, gr.RES)
+across = np.arange(gr.RES, LANE_EDGE[1] + .75 + 1e-9, gr.RES)
 for kx, kz, x0, z0, N, cls in G.cells():
+    if (kx, kz) not in spots: continue
+    at = lambda X, Z: cls[np.clip(((Z - z0) / gr.RES).astype(int), 0, N - 1), np.clip(((X - x0) / gr.RES).astype(int), 0, N - 1)]
+    mask = np.zeros((N, N), np.uint8); tris = [paint[f] for f in (f'surfaces/{kx + i}_{kz + j}.bin' for i in (-1, 0, 1) for j in (-1, 0, 1)) if f in paint and len(paint[f])]
+    if tris: cv2.fillPoly(mask, list(np.round((np.concatenate(tris) - (x0, z0)) / gr.RES * 16).astype(np.int32)), 1, shift=4)
     for li, k in spots.get((kx, kz), []):
-        p = lanes[li]['p']; c = cls[min(N - 1, max(0, int((p[k + 1] / 100 - z0) / gr.RES))), min(N - 1, max(0, int((p[k] / 100 - x0) / gr.RES)))]
-        if c in (gr.ROAD, gr.SETTS): onroad.add((li, k))
-cut = []
-for li, l in enumerate(lanes):
-    run = []
-    for k in list(range(0, len(l['p']), 2)) + [None]:
-        if k is not None and (li, k) in onroad: run += l['p'][k:k + 2]; continue
-        if len(run) >= 4 and sum(math.hypot(run[i + 2] - run[i], run[i + 3] - run[i + 1]) for i in range(0, len(run) - 2, 2)) >= LANE_LEAST * 70: cut.append({**l, 'p': run})
-        run = []
-print(len(lanes), 'stretches,', len(cut), 'after the points off the carriageway are left out'); lanes = cut
-print(f"riders' line held off the kerb in a junction mouth at {stats['mouth']} samples and on {links} pieces that lead into or out of a track; {len(lanes)} stretches of lane line, {sum(1 for l in lanes if 'd' in l)} of them dashed, "
+        x, z, ux, uz, _ = walk[li][k]; onroad[li][k] = at(np.array([x]), np.array([z]))[0] in (gr.ROAD, gr.SETTS)
+        row = at(x - uz * across, z + ux * across); off = np.flatnonzero((row != gr.ROAD) & (row != gr.SETTS))  # to the right of the way it runs: the riders' side
+        if len(off): edge[li][k] = across[off[0]]; edge_is[li][k] = row[off[0]]
+        painted[li][k] = mask[np.clip(((z + ux * beside - z0) / gr.RES).astype(int), 0, N - 1), np.clip(((x - uz * beside - x0) / gr.RES).astype(int), 0, N - 1)].any()
+cut = []; left = {'off the carriageway': 0, "along a car's line": 0, "at the city's own paint": 0, 'in the open': 0, 'no room for a rider': 0, 'beside a drawn track': 0}
+for li, w in enumerate(walk):
+    car = np.array([car_along(*r[:4]) for r in w]); hard = onroad[li] & ~car & ~painted[li]; room = (edge[li] >= LANE_EDGE[0]) & (edge[li] <= LANE_EDGE[1]); keep = hard & room & (edge_is[li] != gr.TRACK)
+    for name, m in (('off the carriageway', ~onroad[li]), ("along a car's line", onroad[li] & car), ("at the city's own paint", onroad[li] & ~car & painted[li]), ('in the open', hard & (edge[li] > LANE_EDGE[1])), ('no room for a rider', hard & (edge[li] < LANE_EDGE[0])), ('beside a drawn track', hard & room & (edge_is[li] == gr.TRACK))): left[name] += int(m.sum())
+    idx = np.flatnonzero(keep)
+    for i, j in zip(idx, idx[1:]):
+        if j - i > 1 and (j - i) * LANE_STEP <= LANE_GAP and hard[i:j].all(): keep[i:j] = True
+    kink = np.zeros(len(w), bool); kink[1:] = (w[1:, 2] * w[:-1, 2] + w[1:, 3] * w[:-1, 3]) < math.cos(math.radians(LANE_KINK))
+    idx = np.flatnonzero(keep)
+    for run in (np.split(idx, np.flatnonzero((np.diff(idx) > 1) | kink[idx[1:]]) + 1) if len(idx) else []):
+        if w[run[-1], 4] - w[run[0], 4] < LANE_SHORT or np.min(np.where(room[run], edge[li][run], 99.0)) > LANE_CLOSE: continue
+        pick = sorted({int(run[0]), int(run[-1])} | {int(r) for r in run if abs(w[r, 4] / LANE_POINT - round(w[r, 4] / LANE_POINT)) < 1e-6})
+        cut.append({'p': [int(round(v * 100)) for r in pick for v in w[r, :2]]})
+# ...and no two of them cross: of two that do, the shorter goes.
+def crossing(a, b):
+    for i in range(0, len(a) - 2, 2):
+        for j in range(0, len(b) - 2, 2):
+            ax, az, bx, bz, cx, cz, dx, dz = *a[i:i + 4], *b[j:j + 4]; d = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx)
+            if d and 0 <= ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / d <= 1 and 0 <= ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / d <= 1: return True
+    return False
+span_of = lambda p: sum(math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) for i in range(0, len(p) - 2, 2))
+box = [(min(l['p'][0::2]), min(l['p'][1::2]), max(l['p'][0::2]), max(l['p'][1::2])) for l in cut]; kept, gone = [], set()
+for i in sorted(range(len(cut)), key=lambda i: -span_of(cut[i]['p'])):  # the longest first: it stays
+    if any(box[i][0] <= box[j][2] and box[j][0] <= box[i][2] and box[i][1] <= box[j][3] and box[j][1] <= box[i][3] and crossing(cut[i]['p'], cut[j]['p']) for j in kept): gone.add(i)
+    else: kept.append(i)
+print(len(lanes), 'stretches,', len(cut), 'after the trim; half metres left out:', ', '.join(f'{v} {k}' for k, v in left.items()), ';', len(gone), 'more that crossed a longer one'); lanes = [l for i, l in enumerate(cut) if i not in gone]
+print(f"riders' line held off the kerb in a junction mouth at {stats['mouth']} samples and on {links} pieces that lead into or out of a track; {len(lanes)} stretches of lane line, "
       f"{sum(math.hypot(l['p'][i + 2] - l['p'][i], l['p'][i + 3] - l['p'][i + 1]) for l in lanes for i in range(0, len(l['p']) - 2, 2)) / 100000:.1f} km")
 for e in edges: del e['_len']
 if not DRY:
     mob['bikeLine'] = lines; mob['bikeKerb'] = kerbs; mob = {k: mob[k] for k in keys + [k for k in mob if k not in keys]}
     open(f'{OUT}/mobility.json', 'w', encoding='utf8').write(json.dumps(mob, separators=(',', ':'), ensure_ascii=False))
     print('wrote', f'{OUT}/mobility.json')
-    json.dump({'note': "The riders' lane through junction mouths, where no cycle track is drawn: white lines, points in centimetres (x, z, x, z, ...), d: dashed. Written by scripts/bike-lines.py; drawn by src/copenhagen/cycle-lanes.js.", 'lines': lanes}, open(f'{OUT}/cycle-lanes.json', 'w', encoding='utf8'), separators=(',', ':'))
+    json.dump({'note': "The riders' lane through junction mouths, where no cycle track is drawn: white lines along the carriageway's edge, points in centimetres (x, z, x, z, ...). Written by scripts/bike-lines.py; drawn by src/copenhagen/cycle-lanes.js.", 'lines': lanes}, open(f'{OUT}/cycle-lanes.json', 'w', encoding='utf8'), separators=(',', ':'))
     print('wrote', f'{OUT}/cycle-lanes.json', len(lanes))

@@ -3,11 +3,12 @@
 // the player's ride (player-travel.js mode 'boat'): on the water only, off again where there is a quay to step onto.
 // A boat left more than 300 m behind goes back to its mooring (PlayerTravel.forgetFar -> release).
 // Hull sizes are the hulls of boats.js (sail, motor, wooden), times the mooring's own scale; top speeds in m/s: a
-// motor boat 6.5 (13 knots), a sailing boat under engine 4.2, a wooden two-master 3.6. The 1760 harbour's ships
+// motor boat 13 (25 knots, 47 km/h; it was 6.5), a sailing boat under engine 7 (was 4.2), a wooden two-master 5.5 (was 3.6):
+// reached in about 14, 8 and 6 seconds (player-travel.js TRAVEL_MODES.boat `ease`). The 1760 harbour's ships
 // (26 m and more) are not for taking. `stand`: where the player stands in the hull's own frame, [metres aft of the
 // middle, the deck's height, metres to starboard]: the cockpit of the two small ones; on the two-master the stern
 // quarter beside the mizzen boom (amidships the furled sails hang at head height, and the deckhouse hides the figure).
-export const BOAT_RIDE={reach:18,cell:24,kinds:{motor:{length:6.5,beam:2.2,speed:6.5,stand:[2.5,.7]},sail:{length:8,beam:2.4,speed:4.2,stand:[3,.8]},wooden:{length:13,beam:3.6,speed:3.6,stand:[5.7,1.62,.75]}}};
+export const BOAT_RIDE={reach:18,cell:24,kinds:{motor:{length:6.5,beam:2.2,speed:13,stand:[2.5,.7]},sail:{length:8,beam:2.4,speed:7,stand:[3,.8]},wooden:{length:13,beam:3.6,speed:5.5,stand:[5.7,1.62,.75]}}};
 // fleet: {moored:[[x,z,yaw,kind,scale]], take(b), putBack(b), model(kind) -> {geometry,material,sink}, moving() -> bodies}
 // -> {sources(x,z): ride sources of the boats moored within reach, bodies(x,z,reach): the hulls a boat can run into}
 export function createBoatRideSources(fleet){

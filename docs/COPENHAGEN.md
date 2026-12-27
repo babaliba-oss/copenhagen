@@ -2550,10 +2550,40 @@ corner to where the track begins. Three rules, all in bike-lines.py:
   track or comes straight out of one is part of the riders' lane: the rider keeps 1.2 m off the kerb there instead of
   0.9 m. 599 pieces.
 - Along both, a white line is painted `LANE_LEFT` (1.25 m) left of the riders' line, never nearer than 0.9 m to the
-  car lane's middle and left out where that leaves the rider under 0.7 m: solid where the kerb is within 4 m, dashed
-  out in the open junction; a piece that leads into a track gets its line only when it runs along a kerb for most
-  of its length. A point of a line that came to lie on paving or on a track is left out and the line cut there
-  (paint lies on the carriageway). cycle-lanes.json: 791 stretches, 10.6 km, points in centimetres.
+  car lane's middle and left out where that leaves the rider under 0.7 m; a piece that leads into a track gets its
+  line only when it runs along a kerb for most of its length. Then the trim below.
+
+The trim (round 46). That first version (ship201: 791 stretches, 10.6 km, "solid where the kerb is within 4 m,
+dashed out in the open junction") drew solid lines right across Nørreport's junction and across each other: one
+sample near a kerb made a whole stretch solid. It shipped after a look at the plaza's line only. The robot's
+helper saw it in the robot's pictures (#6 and #13 on that build) and counted on the drawn ground: 34 pairs of
+crossing lines, 133 lines (1.7 km) with no carriageway edge near, 12 partly on a pavement, 11 partly on a drawn
+track, 9 down a car's driving line. A street view in the junction (Aug 2011) has no line across the open asphalt:
+the riders' way across is a row of white squares, and the white crosses that lie there in the game are real (the
+city's register paints them). Now every stretch is looked at each half metre on the picture of the ground
+(ground_raster.py) and kept only where
+
+- the line is on asphalt or setts;
+- the carriageway ends `LANE_EDGE` (1.75 to 5.25 m) to its right, the riders' side: nearer is no lane for a rider,
+  further is the open junction; and the stretch comes within `LANE_CLOSE` (3 m) of that edge somewhere, or it is
+  the kerb of a rounded corner seen across a mouth, not a lane along a kerb;
+- that edge is not a drawn cycle track (the riders have their track there);
+- no car's driving line runs along it within `LANE_CARS` (0.8 m);
+- none of the city's own white paint lies within `LANE_PAINT` (2 m) to either side. kk-markings.py paints the
+  city's marking register into the ground, and where the city has the lane's line ours lay beside it as a double
+  line (40 cm from a hatched strip's border at (-318,631), 1.3 m from the city's line along the parked cars at
+  (-1081,546)); along 5 km of the 10.6 km the register had paint there already. A line also ends at a zebra this
+  way.
+
+A gap of up to `LANE_GAP` (3 m) in the edge rule alone is bridged, a stretch is cut where it turns more than
+`LANE_KINK` (20 degrees) at a point (one doubled back on itself), nothing under `LANE_SHORT` (6 m) is left, and of
+two stretches that still cross the shorter goes. No line is dashed. cycle-lanes.json: 75 stretches, 1.1 km, a point
+every 2.5 m, in centimetres. The helper's count on the result (its tools/lane-lines-audit.mjs, kept outside the
+repo): no crossing pair, none in the open, none on a pavement, a track or a car's line; 2 with under 1.9 m to the
+pavement; 21 whose ends meet neither a track nor a kerb (the track's end is across a zebra or a mouth from them).
+Seen from above after the trim: Nørreport's junction (only the plaza's line left of ours), (-318,631), (-695,1697),
+and four of the lines that stay, each a short line beside a kerb in a junction's mouth. Not solved: where cars
+park along the kerb the line lies at their outer side and reads as the parking strip's line.
 
 The game draws them as one mesh of strips 0.25 m wide, 9.7 cm over the terrain (the carriageway is at 7 cm, the
 city's own paint at 9.5), in pieces of 2.5 m so they lie on a slope. Paint only. Not done: the blue fields the city
@@ -3119,6 +3149,21 @@ stepping out of the car, knocked down, or already in the air. The figure is draw
 (player-travel-renderer.js); the camera does not follow the hop. It is a hop, not a way over things: what stops a
 walker stops a jumping one (a fence, a bench, a wall). On a bicycle or scooter Space is the brake as before.
 
+The pose in the air (people-poses.js `JUMP_POSE`, `jumpOffsets`, `jumpSpecFrom`; round 46). "Jumping feels weird,
+the characters should throw it's lets ahead of him, you know like a regular jumping motion" (Daniel, 27 Dec): the
+walk or idle clip went on playing in the air, so the figure rose and sank standing. Now the figure is told how far
+through the jump it is (`jumpPhase`: 0 as the feet leave the ground, a half at the top, 1 at the landing, from the
+speed upward) and takes a pose made of offsets from standing: the feet up (30 and 22 cm at the top) and ahead (36
+and 24 cm, one leg leading), reaching a further 18 cm ahead on the way down and back under him at the landing; the
+wrists 46 cm up and 30 cm forward, down again by the landing; a lean of 5 to 17 degrees; knees that give 6 cm at
+the landing. The rigged player is posed bone by bone from its own Idle stance (`pose`, as on a bicycle, with
+`grip:false`: its trunk leans by the pose's lean and no more; the loop that leans a rider until the hands reach the
+bars bent the jumper double, since hanging arms are at full stretch). The procedural figure (the player while he
+carries something, and before the rig has loaded) gets the same offsets in posePerson. No footfalls in the air.
+Seen in the dev page from the side at five moments (standing, 0.15, 0.5, 0.8, 0.97). Not done: a blend from the
+landing pose into the walk clip (it starts at its first frame), a running jump that reaches further.
+Tests: tests/jump-pose.test.mjs.
+
 ### Taking a bicycle from a rack (src/ride-sources.js `createNearRideSources`, mapped-furniture.js `rideSourcesNear`)
 
 "make it so you can steal bikes and busses and boats as well" (Daniel, 26 Dec 2026). On foot the player could take a
@@ -3218,8 +3263,16 @@ the bicycle and the scooter. Left more than 300 m behind it goes back to its moo
   "F · Take the boat", F took the motor boat, W and D took it off the quay and round; F mid-canal gave the message;
   back alongside, F put the walker on the quay and the prompt offered the boat again. A sailing boat at (579,446)
   and a two-master in Nyhavn (783,-53) were taken the same way.
+- Speed (round 46). "Boats should also pickup speed" (Daniel, 27 Dec): a motor boat was at its 6.5 m/s (23 km/h)
+  four seconds after W and stayed there. Top speeds are now 13 m/s for a motor boat (47 km/h), 7 for a sailing
+  boat under engine, 5.5 for a wooden two-master, and a boat picks up speed: `TRAVEL_MODES.boat.ease` (.7) takes
+  the pull from its full 1.6 m/s2 at rest down to 30% of that at top speed, so each second adds less than the one
+  before: a motor boat is at 5.4 m/s after four seconds, 9.3 after eight and at its top after fourteen.
+  Turning is as before (0.8 rad/s), so the circle is wider at speed. Unit-tested (tests/boat-rides.test.mjs); not
+  sailed in the dev page this round.
 - Not built: a wake, an engine sound, sails that set, mooring lines, the R key bringing the boat, people aboard,
-  boats on the lakes (no boats are moored there).
+  boats on the lakes (no boats are moored there), swimming (asked 27 Dec: "is it difficult to add swimming? so you
+  can just jump out"; mid-water F still answers that there is no quay within reach).
 
 ## Game layer (src/copenhagen)
 
