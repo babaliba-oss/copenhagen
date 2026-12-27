@@ -91,6 +91,7 @@ test('the wiring: houses hidden, ground levelled, folds as decks, furniture and 
  assert.match(main,/if\(city\.id==='copenhagen'\)houses\.push\(\.\.\.pladsFolds\(\)\.map\(F=>\(\{id:'israels-plads-'\+F\.id,rings:\[F\.outline\]\}\)\)\);/,'a footway across a fold is dropped from the walkers\' graph');
  assert.match(fur,/const p=pladsFurniture\(mapped\.items,\{loose:LOOSE,bowl:data\?\.parks\?\.find\(q=>q\.id===PLADS\.bowl\)\?\.rings\?\.\[0\],creek:data\?\.pladsCreek\?\.rings\?\.\[0\]\}\);mapped\.items=p\.items;/);assert.ok(fur.indexOf('pladsFurniture(mapped.items')<fur.indexOf('GROUND_LIFT.ro'),'before the loose pieces are set on the drawn ground');
  assert.ok(fs.existsSync('docs/places/israels-plads.md'));
+ assert.match(fs.readFileSync('public/cities/index.json','utf8'),/Israels Plads' ball court ring, its cage, its two folds and the stepping stones by its creek \(where they lie, read off the photograph\): contains data from Klimadatastyrelsen, GeoDanmark Ortofoto/,'the orthophoto is credited for what was read off it');
 });
 
 test('Israels Plads in the pack: the court and the bowl are mapped pitches, a tree stands at each of the twelve places, the four stair houses are there',()=>{
