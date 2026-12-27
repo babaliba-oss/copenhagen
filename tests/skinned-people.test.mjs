@@ -102,3 +102,16 @@ test('every source module parses',()=>{
  const bad=files.filter(f=>spawnSync(process.execPath,['--check',f],{encoding:'utf8'}).status!==0);
  assert.deepEqual(bad,[]);
 });
+
+// "people still switch skins when you talk with them" (Daniel, 27 Dec 2026). The figures are pooled by model; once `max` were made, a
+// walker whose model had no free figure got none, and the procedural figure drew him as soon as he waved or was spoken to.
+test('once every figure is made, one standing free for another model gives way: the nearest walker is drawn rigged whatever his model',()=>{
+ const a=fakeLibrary(),b=fakeLibrary();b.models[0].name='F_Test';const lib={models:[a.models[0],b.models[0]],material:a.material};
+ const crowd=createSkinnedCrowd(lib,{max:2,range:24,pick:w=>w.model}),w1=walker(1,1,0,{model:0}),w2=walker(2,2,0,{model:0}),w3=walker(3,1.5,0,{model:1,pose:'wave'});
+ assert.deepEqual([...crowd.update(.016,{x:0,z:0},[w1,w2],[])].map(w=>w.id).sort(),[1,2]);assert.equal(crowd.group.children.length,2,'both figures made, both of model 0');
+ // walker 2 walks off; walker 3, of the other model, comes close and waves
+ const drawn=crowd.update(.016,{x:0,z:0},[w1,{...w2,x:60},w3],[]);assert.ok([...drawn].some(w=>w.id===3),'the waving walker has a figure');assert.equal(drawn.size,2);
+ assert.equal(crowd.group.children.length,2,'still two figures: the free one made way');assert.equal(crowd.group.children.filter(c=>c.visible).length,2);
+ // and no figure is taken from a walker who is being drawn
+ const w4=walker(4,1.2,0,{model:1});const d2=crowd.update(.016,{x:0,z:0},[w1,w3,w4],[]);assert.equal(d2.size,2,'two figures for the two nearest');assert.equal(crowd.group.children.length,2);
+});

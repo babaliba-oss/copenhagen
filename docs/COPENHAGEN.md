@@ -2976,6 +2976,31 @@ them with its own rows of racks.
 Checked in the dev build: 185 people within 160 m of the station, none in a bed; the paving round the beds clear of
 racks and bicycles (pictures of beds 2 and 4 and the gap between beds 6 and 7). tests/bicycle-beds.test.mjs.
 
+### Loose furniture stands on the drawn ground (src/main-furniture.js, mapped-furniture.js `GROUND_LIFT`; round 47)
+
+"Bikes still sync in the ground" (Daniel, 26 Dec, and twice on 27 Dec). The first fix (ship201) reached the bicycle
+beds at the stations only; his third picture was at Torvehallerne. The cause is general: a knockable piece stands at
+the height field's level (`groundAt`), and the street is drawn over that. Read from the ground tiles under all 9,962
+racks of furniture.json: 7,037 on paving drawn 4.5 or 5 cm over the field, 784 on asphalt at 7, 688 on the pad under
+a roof at 8.5, 196 on setts at 7, 933 on bare ground (their own rule, main.js `bare`). A rack bicycle's tyres reach
+another 2.8 cm under its origin, so 7 to 11 cm of every wheel was in the ground, and a rack's low rail (7 cm up) lay
+under the paving.
+
+Now the tidy step gives every loose piece (`LOOSE`: racks, bins, benches, bollards, hydrants, drinking posts,
+cabinets) that has no height of its own a `drop` (the name is old: it is a height over the field): 7 cm on a
+carriageway (the pack's, or the file's `rd`), 4.5 on the pack's paving, 6.5 on a building's footprint (the pad;
+paving covers some), and a rack on none of these 4.5 cm too, since the pack's paving polygons cover a third of the
+drawn paving only and 7 racks in 10 stand on paving. Bicycles stand their rack's height plus `RACK_BIKE_LIFT`.
+The beds' racks keep `BED_FLOOR`.
+
+Measured: the heights the running game gives its 8,937 racks (dumped from the dev page) against the tiles under
+them: 6,662 within 1 cm of the drawn ground, 835 within 2, 139 up to 4 cm deep (setts, asphalt the pack does not
+know), 894 on bare ground by their own rule, 116 with nothing drawn under them. Of the other loose pieces only
+those on ground the pack knows are lifted (1,547); 4,756 still stand 4.5 cm deep in paving the pack does not know,
+which does not show on a bin or a bench. Seen at Torvehallerne and on a random pavement: tyres on the paving, the
+racks' rails over it. Not done: the lift read from the tiles themselves at build time (furniture-ground.mjs),
+which would make every piece exact. Tests: tests/furniture-lift.test.mjs.
+
 ### Lamp wire masts break away (src/mapped-furniture.js `WIRE_MAST`)
 
 The masts that carry a lamp's wire where no house stands are breakable posts of their chunk, as lamp posts and

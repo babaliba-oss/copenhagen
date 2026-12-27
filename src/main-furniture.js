@@ -3,7 +3,7 @@
 import {marketPlan,inMarket} from './copenhagen/market-halls.js';
 import {clearOfFences} from './copenhagen/fences.js';
 import {SpatialIndex,inWaterPolygons,trunksNear} from './geo.js';
-import {datedNow,placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore,dropClashing} from './mapped-furniture.js';
+import {datedNow,placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore,dropClashing,LOOSE,GROUND_LIFT} from './mapped-furniture.js';
 export const seenShelters=data=>(data?.seenShelters||[]).map(s=>({k:'shelter',x:s.x,z:s.z,yaw:s.yaw,src:'seen'}));
 export function tidyFurniture(mapped,city,data,sea){
    if(mapped?.items?.length&&city.id.startsWith('copenhagen')){ /* furniture placed from photos can land on the carriageway: drop what stands in a traffic lane, off the pavement */
@@ -56,5 +56,14 @@ export function tidyFurniture(mapped,city,data,sea){
     if(city.id==='copenhagen'&&data?.buildings){const plan=marketPlan(data.buildings);if(plan.stalls.length){const n=mapped.items.length;mapped.items=mapped.items.filter(it=>!/^(bench|bin|bike-rack)$/.test(it.k)||!inMarket(plan,it.x,it.z));if(n!==mapped.items.length)console.info('Street furniture:',n-mapped.items.length,'pieces where the market stalls stand left out');}}
     // A park's railing and its gateways (fences.json): a mapped bench, bin or rack standing in the bars is set clear of them on the street's
     // side, one in a gateway's way is left out (copenhagen/fences.js clearOfFences)
-    if(city.id==='copenhagen'&&data?.fences?.rows?.length){const c=clearOfFences(mapped.items,data.fences);mapped.items=c.items;if(c.moved||c.dropped)console.info('Street furniture:',c.moved,'pieces set clear of a park\'s railing,',c.dropped,'in a gateway\'s way left out');}}
+    if(city.id==='copenhagen'&&data?.fences?.rows?.length){const c=clearOfFences(mapped.items,data.fences);mapped.items=c.items;if(c.moved||c.dropped)console.info('Street furniture:',c.moved,'pieces set clear of a park\'s railing,',c.dropped,'in a gateway\'s way left out');}
+    // Loose furniture stands on what is drawn, not on the height field under it. Paving is drawn 4.5 cm over the field, asphalt 7, the pad
+    // under a roof 8.5 (mapped-furniture.js GROUND_LIFT), and every rack, bin and bench stood that deep in it, a bicycle's tyres 7 to 11 cm
+    // ("bikes still sync in the ground", Daniel, 26 and 27 Dec 2026: the first fix reached the station's beds only, his picture was at
+    // Torvehallerne). Read from the ground tiles under all 9,962 racks: 7,037 on paving, 784 on asphalt, 688 on a roof's pad, 196 on setts,
+    // 933 on bare ground (those keep their own rule, main.js `bare`). A piece that has its height already (a bed's, a place's) keeps it.
+    // The pack's own paving polygons cover a third of the drawn paving only, so a rack that is on none of the three is taken to be on
+    // paving, as 7 in 10 are; other pieces are lifted only where the pack knows the ground. Checked against the tiles for the game's
+    // 8,937 racks: 6,662 within 1 cm of the drawn ground, 835 within 2, 139 up to 4 cm deep (setts, asphalt the pack does not know).
+    {const pads=new SpatialIndex(data.buildings||[]);let n=0;for(const it of mapped.items){if(it.drop!=null||it.bare||!LOOSE.includes(it.k))continue;const up=it.rd||onRoad(it.x,it.z)?GROUND_LIFT.road:walk.at(it.x,it.z)?GROUND_LIFT.paving:pads.at(it.x,it.z)?GROUND_LIFT.pad:it.k==='bike-rack'?GROUND_LIFT.paving:0;if(up){it.drop=up;n++;}}console.info(`Street furniture: ${n} loose pieces lifted onto the drawn ground`);}}
 }

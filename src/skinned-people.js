@@ -213,7 +213,12 @@ export function createSkinnedCrowd(lib,{max=10,range=24,pick=a=>a.id??0,onWalker
  const group=new THREE.Group();group.name='Rigged pedestrians (nearest)';
  if(warmer)for(const model of lib.models)warmer(model.scene); // the clones share these materials: compiled now, not when the first walker comes within range
  const pools=lib.models.map(()=>[]),slots=new Map(),drawn=new Set(),order=[];let total=0;
- function slotFor(m){const pool=pools[m];let s=pool.find(s=>!s.actor);if(s)return s;if(total>=max)return null;
+ // A figure for model m: a free one of that model, else a new one; and once `max` are made, a figure standing free for another model
+ // gives way to it. The pools are by model, and without that a walker whose model had no free figure got none: he stayed the baked
+ // character while he walked and turned into the procedural figure the moment he waved, flinched or was spoken to ("people still
+ // switch skins when you talk with them", Daniel, 27 Dec 2026, after a minute's play had made all ten figures).
+ function slotFor(m){const pool=pools[m];let s=pool.find(s=>!s.actor);if(s)return s;
+  if(total>=max){const from=pools.find(p=>p.some(q=>!q.actor));if(!from)return null;const old=from.splice(from.findIndex(q=>!q.actor),1)[0];old.mixer.stopAllAction();old.mixer.uncacheRoot(old.root);group.remove(old.root);old.root.traverse(o=>{if(o.isSkinnedMesh)o.skeleton?.dispose();});total--;}
   const model=lib.models[m],root=cloneSkinned(model.scene),mixer=new THREE.AnimationMixer(root),actions={};
   for(const k of ['Walk','Run','Idle','Wave','HitRecieve'])if(model.clips[k])actions[k]=mixer.clipAction(model.clips[k]); /* Wave, HitRecieve: a reaction's wave and flinch */
   s={m,root,mixer,actions,actor:null,state:null,height:model.height,gait:{}};root.visible=false;group.add(root);pool.push(s);total++;return s;}
