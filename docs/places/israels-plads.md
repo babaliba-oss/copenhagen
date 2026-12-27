@@ -40,6 +40,14 @@ in ones and twos beside the trees' places, the stair houses as white huts. No st
 baskets and cage, the bowl, twelve round benches, the two folds as walked decks with sitting steps, the creek as a
 sheet of water with stepping stones, the four stair houses in glass.
 
+Seen on the live build since (the robot's helper, ship 208, 27 Dec 2026) and changed:
+
+- Black patches on the court from every side, in another pattern each time: the dark ring lay under the whole court,
+  a centimetre below it, each sheet cut into its own triangles. The ring now has the court as a hole.
+- The west fold's edge along Rømersgade stood 0.8 to 1.2 m over the pavement with no rail (the street lies lower than
+  the square's floor). A fold's edge has its rail wherever it stands half a metre or more over the ground beside it,
+  along the street too. In reality that side is the wall of the car park's ramp, glass with a steel rail on top.
+
 ## Not built
 
 - The dark ring's dip to the court: the ring is flat here.

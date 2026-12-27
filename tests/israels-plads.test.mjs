@@ -35,6 +35,9 @@ test('the square is built: court, cage with its ways in, bowl, a round bench at 
  for(const c of [C.rubber,C.court,C.line,C.concrete,C.gravel,C.wood,C.granite,C.riser,C.corten,C.steel,C.stone,C.bar,C.board,C.hoop])assert.ok(by(c),'drawn in '+c);
  // the court lies on the ground a little over the paving, inside the dark ring; the lines over the court
  const rubber=box(by(C.rubber)),court=box(by(C.court)),line=box(by(C.line));assert.ok(Math.abs(rubber.y0-3-PLADS.lift.ring)<1e-6&&Math.abs(court.y0-3-PLADS.lift.court)<1e-6);assert.ok(line.y0>court.y1&&rubber.y1<court.y0);
+ // a rail along a fold's street edge where the street lies well under the square's floor (Rømersgade lies 0.8 to 1.2 m lower: the rust edge stood there with no rail, ship 208)
+ {const steel=g=>createIsraelsPlads(structuredClone(DATA),g).group.children.find(m=>m.name==='Plads '+C.steel).geometry.attributes.position.count,flat=steel(()=>3),low=steel((x,z)=>x<-530?2:3),shallow=steel((x,z)=>x<-530?2.7:3);
+  assert.ok(low>flat+200,'the west fold\'s edge along the lower street has its rail: '+flat+' -> '+low+' steel corners');assert.ok(shallow<low&&shallow-flat<80,'none along a street 30 cm lower, a kerb\'s height (only the high end\'s rail reaches a little further): '+shallow);}
  // the ring is not laid under the court: a centimetre apart and each cut into its own triangles, the dark sheet came through the pale one in black patches (ship 208, a real graphics chip)
  {const p=by(C.rubber).geometry.attributes.position,ring=DATA.parks.find(q=>q.id===PLADS.court).rings[0];let under=0,n=0;for(let i=0;i<p.count;i+=3){const x=(p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,z=(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3;n++;if(inRing(x,z,ring))under++;}assert.ok(n>50,'the ring is there: '+n+' triangles');assert.equal(under,0,'none of them under the court');}
  assert.ok(rubber.x0<court.x0&&rubber.x1>court.x1&&rubber.z0<court.z0&&rubber.z1>court.z1,'the ring reaches beyond the court on every side');

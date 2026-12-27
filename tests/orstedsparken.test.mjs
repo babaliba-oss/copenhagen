@@ -3,7 +3,7 @@
 // lake in two, and the water stopped metres short of its shore behind a saw-toothed band of bank.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import zlib from 'node:zlib';
 import {encodeTerrain,decodeTerrain,setTerrain,groundAt,waterAt,sinkLakeBed,footAt,setRaisedDecks,addRaisedDecks,raisedDeckAt,isRaisedDeck,rideDeck,deckBlocks,flattenWaterBodies,raiseDryHollows,levelBanks} from '../src/terrain.js';
-import {PARK,parkLake,lakeLevel,sinkParkLake,parkBridge,createParkBridge,softShore,lakeLandings} from '../src/copenhagen/orstedsparken.js';
+import {PARK,parkLake,lakeLevel,sinkParkLake,parkBridge,createParkBridge,softShore,lakeLandings,createLakeBushes} from '../src/copenhagen/orstedsparken.js';
 import {inWaterPolygons} from '../src/geo.js';
 import {extractQuayEdges} from '../src/quay.js';
 
@@ -68,11 +68,20 @@ test('the bridge drawn: planks between two lattice girders, two trestles in the 
  setTerrain(null);
 });
 
+test('bushes along the shore: a little back from the water, none on a path, none at the bridge\'s ends',()=>{
+ lay();const d=data();d.pavement.push({id:'shore-path',kind:'Jalkakäytävä',rings:[[[31,10],[34,10],[34,30],[31,30]]]});sinkParkLake(d,{waterAt,sink:sinkLakeBed});
+ const b=createLakeBushes(d,groundAt),K=PARK.bushes;assert.ok(b.count>70&&b.count<160,'round a shore of 300 m: '+b.count);const mesh=b.group.children[0];assert.ok(mesh.isInstancedMesh&&mesh.count===b.count&&mesh.castShadow===false);
+ for(const q of b.spots){assert.ok(!inWaterPolygons(d.water,q.x,q.z),'on the bank');const out=Math.max(Math.abs(q.x)-30,Math.abs(q.z)-45);assert.ok(out>0&&out<K.out[1]+K.r[1]*.3+.01,'within '+K.out[1]+' m of the water: '+out.toFixed(2));
+  assert.ok(Math.abs(q.z)>2+K.clearBridge-.01||Math.abs(q.x)>40+K.clearBridge-.01,'none at the bridge');assert.ok(!(q.x>31-K.clearPath&&q.x<34+K.clearPath&&q.z>10-K.clearPath&&q.z<30+K.clearPath),'none on or beside the path');}
+ assert.ok(b.spots.some(q=>q.x>30&&q.z>32)&&b.spots.some(q=>q.x<-30),'on every side');assert.equal(createLakeBushes({water:[]},groundAt).count,0);setTerrain(null);
+});
+
 test('wired in: the bed before the ground is drawn, the deck before the sea, the walkers on footAt',()=>{
  const main=fs.readFileSync('src/main.js','utf8'),sp=fs.readFileSync('src/skinned-people.js','utf8'),pm=fs.readFileSync('src/person-model.js','utf8');
  const bed=main.indexOf('sinkParkLake(data,{waterAt,sink:sinkLakeBed})'),banks=main.indexOf('levelBanks((x,z)=>inWaterPolygons(data.water,x,z))'),bare=main.indexOf('cityModel.add(createTerrainGround('),deck=main.indexOf('cphParkBridge=city.id===\'copenhagen\'&&hasTerrain()?parkBridge(data,groundAt):null;if(cphParkBridge)addRaisedDecks([cphParkBridge]);'),sea=main.indexOf('sea=createSea(data.water,data,{helsinkiHarbour:helsinki');
  assert.ok(banks>0&&bed>banks&&bare>bed,'after the banks are levelled for the quays, before the bare ground is made');assert.ok(deck>bare&&sea>deck,'the deck is known before the sea builds its bridges');
  assert.match(main,/wet:\(soft=>\(x,z\)=>inWaterPolygons\(data\.water,x,z\)&&!soft\?\.\(x,z\)\)\(city\.id==='copenhagen'\?softShore\(data\):null\)/,'the bare ground beside the lake follows the bank');
+ assert.match(main,/const b=createLakeBushes\(data,groundAt\);if\(b\.count\)\{cityModel\.add\(b\.group\);/);
  assert.match(main,/createParkBridge\(cphParkBridge,\{water:lakeLevel\(parkLake\(data\),waterAt\),groundAt\}\);cityModel\.add\(b\.group\);addSolids\(b\.obstacles\);/);
  for(const s of [sp,pm])assert.match(s,/import \{footAt as groundAt\} from '\.\/terrain\.js';/,'the people are drawn on footAt');
  assert.match(fs.readFileSync('docs/COPENHAGEN.md','utf8'),/### Ørstedsparken: the lake, the bridge and the monuments/);assert.match(fs.readFileSync('docs/places/ørstedsparken.md','utf8'),/## The lake and the bridge/);
@@ -95,6 +104,9 @@ test('the pack: the real lake comes out to its shore and the real bridge crosses
  for(const e of [B.a,B.b])assert.ok(!wet(e[0],e[1])&&B.heightAt(e[0],e[1])-groundAt(e[0],e[1])<.45,'an end lies on its bank');
  const over=B.heightAt(-637,-74.5)-r.level;assert.ok(over>3&&over<5.5,'the deck '+over.toFixed(1)+' m over the water');
  const b=createParkBridge(B,{water:r.level,groundAt});assert.equal(b.count.trestles,2);assert.equal(b.count.piers,4);let tris=0;b.group.traverse(m=>{if(m.isMesh)tris+=m.geometry.attributes.position.count/3;});assert.ok(tris<12000,'triangles '+tris);
+ // bushes round the real shore: none in the water, none on a path
+ {const bu=createLakeBushes(d,groundAt);assert.ok(bu.count>220&&bu.count<360,'bushes '+bu.count);for(const q of bu.spots)assert.ok(!wet(q.x,q.z)&&groundAt(q.x,q.z)>r.level+.2,'on dry ground');
+  const paths=d.pavement.filter(p=>p.rings?.[0]?.length>2&&p.rings[0].some(([x,z])=>x>-700&&x<-520&&z>-250&&z<60)),on=bu.spots.filter(q=>paths.some(p=>{let c=false;const o=p.rings[0];for(let i=0,j=o.length-1;i<o.length;j=i++){const [xa,za]=o[i],[xb,zb]=o[j];if((za>q.z)!==(zb>q.z)&&q.x<(xb-xa)*(q.z-za)/(zb-za)+xa)c=!c;}return c;}));assert.equal(on.length,0,'none on a path');}
  // the walks of the game cross it: the walkers are drawn on the deck there
  const mob=JSON.parse(fs.readFileSync('public/cities/copenhagen/mobility.json','utf8'));let on=0;for(const e of mob.walks.edges){const P=e.points||[];for(let i=0;i+1<P.length;i++){const [x0,z0]=P[i],[x1,z1]=P[i+1];if((x0+637)*(x1+637)<0&&Math.abs(z0+(z1-z0)*(-637-x0)/(x1-x0)+74.5)<1.5)on++;}}assert.ok(on>0,'a walk goes over the bridge');
  setRaisedDecks([]);addRaisedDecks([B]);assert.ok(footAt(-637,-74.5)-groundAt(-637,-74.5)>5);setRaisedDecks([]);setTerrain(null);

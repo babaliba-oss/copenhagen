@@ -155,11 +155,12 @@ export function createIsraelsPlads(data,groundAt,P=PLADS){
   let prev=Cr;for(const q of S){tri(g,V(T,0),V(prev,prev===Cr?H:0),V(q,0));prev=q;}
   // the steps: each a wedge from the tip, its top rising with the crest
   for(let k=1;k<=n;k++){const a=F.base(k-1),b=F.base(k),h=H*k/n,h0=H*(k-1)/n;count.steps++;tri(g,V(T,0),V(a,h),V(b,h));tri('colour:'+C.riser,V(T,0),V(a,h0),V(a,h));quad('colour:'+C.riser,G(a),G(b),V(b,h),V(a,h));} // top, riser, and the step's far end
-  // the far end of the plane: a rust-coloured wall from the ground to the fold, a railing on it where it is high; and the edge along the street
+  // the far end of the plane: a rust-coloured wall from the ground to the fold, a railing on it where it stands half a metre or more over the ground beside it; and the edge along the street
+  const over=p=>Math.max(0,y0-G(p)[1]-.02-P.foldBase); // how far the street's own ground lies under the square's floor there
   const wall=(a,b,ha,hb,rail)=>{const m=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));for(let i=0;i<m;i++){const p=[a[0]+(b[0]-a[0])*i/m,a[1]+(b[1]-a[1])*i/m],q=[a[0]+(b[0]-a[0])*(i+1)/m,a[1]+(b[1]-a[1])*(i+1)/m],hp=ha+(hb-ha)*i/m,hq=ha+(hb-ha)*(i+1)/m;
     quad('colour:'+C.corten,G(p),G(q),V(q,hq+.03),V(p,hp+.03));
-    if(rail&&Math.min(hp,hq)>=P.rail.from){const R=P.rail,S2='colour:'+C.steel,l=Math.hypot(q[0]-p[0],q[1]-p[1]),u=[(q[0]-p[0])/l,(q[1]-p[1])/l];quad(S2,V(p,hp+R.h-.05),V(q,hq+R.h-.05),V(q,hq+R.h),V(p,hp+R.h));quad(S2,V(p,hp+R.h*.5-.02),V(q,hq+R.h*.5-.02),V(q,hq+R.h*.5+.02),V(p,hp+R.h*.5+.02));box(S2,p,u,[-u[1],u[0]],.025,.025,y0+hp,y0+hp+R.h,false);}}};
-  wall(Cr,S[0],H,0,true);wall(S.at(-1),T,0,0,false);for(let i=0;i+1<S.length;i++)wall(S[i],S[i+1],0,0,false);
+    if(rail&&Math.min(hp+over(p),hq+over(q))>=P.rail.from){const R=P.rail,S2='colour:'+C.steel,l=Math.hypot(q[0]-p[0],q[1]-p[1]),u=[(q[0]-p[0])/l,(q[1]-p[1])/l];quad(S2,V(p,hp+R.h-.05),V(q,hq+R.h-.05),V(q,hq+R.h),V(p,hp+R.h));quad(S2,V(p,hp+R.h*.5-.02),V(q,hq+R.h*.5-.02),V(q,hq+R.h*.5+.02),V(p,hp+R.h*.5+.02));box(S2,p,u,[-u[1],u[0]],.025,.025,y0+hp,y0+hp+R.h,false);}}};
+  wall(Cr,S[0],H,0,true);wall(S.at(-1),T,0,0,true);for(let i=0;i+1<S.length;i++)wall(S[i],S[i+1],0,0,true); // along the street too, where the pavement lies half a metre or more under the fold's edge (Rømersgade: 0.8 to 1.2 m, and no rail: seen on ship 208)
   if(F.mouth){const [f0,f1]=F.mouth,a=Cr,b=S[0],p=[a[0]+(b[0]-a[0])*f0,a[1]+(b[1]-a[1])*f0],q=[a[0]+(b[0]-a[0])*f1,a[1]+(b[1]-a[1])*f1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=(b[1]-a[1])/l*.03,nz=-(b[0]-a[0])/l*.03,top=Math.max(.6,H*(1-f1)-.35),O=(r,y)=>[r[0]+nx,y,r[1]+nz],O2=(r,y)=>[r[0]-nx,y,r[1]-nz];
    for(const K of [O,O2])quad('colour:'+C.dark,K(p,G(p)[1]),K(q,G(q)[1]),K(q,y0+top),K(p,y0+top));} // the way down to the car park, in under the fold
  }

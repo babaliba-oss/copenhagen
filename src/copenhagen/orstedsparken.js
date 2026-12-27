@@ -23,6 +23,7 @@ export const PARK={lake:'osm-way-4215466',bridge:'osm-way-26435304',
  girder:{above:1.12,below:.3,chord:[.1,.09],post:[.07,1.9],bar:[.035,.012,.45]}, // top chord over the deck, bottom chord under it; a post every 1.9 m; lattice bars [wide, thick, apart]
  trestle:{from:4.5,least:14,spread:.95,leg:.11,foot:[1.5,.45,.25]},              // from each shore; legs spread along the bridge at the water
  pier:[.55,1.7,.66,.12],                                                         // the stone piers at the ends [side, height, cap side, cap height]
+ bushes:{step:2.3,out:[.3,1.7],r:[.7,1.35],squash:.72,clearPath:1.1,clearBridge:5.5,clearLanding:5,colours:['#2f5a2a','#3a6a30','#2a5230','#456f2c']}, // along the shore: a bush every 2.3 m, 0.3 to 1.7 m back from the water
  colour:{iron:'#2c3833',wood:'#8c7e6c',stone:'#b9b3a4',foot:'#8f8b80'}};
 
 const open=r=>r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r.slice();
@@ -101,4 +102,28 @@ export function createParkBridge(B,{water=null,groundAt=()=>0}={},P=PARK){
  const material={iron:new THREE.MeshStandardMaterial({color:P.colour.iron,roughness:.6,metalness:.35}),wood:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),stone:new THREE.MeshStandardMaterial({color:P.colour.stone,roughness:.9}),foot:new THREE.MeshStandardMaterial({color:P.colour.foot,roughness:.95})};
  for(const [k,list] of Object.entries(parts)){if(!list.length)continue;const m=new THREE.Mesh(mergeGeometries(list.map(g=>{const o=g.index?g.toNonIndexed():g;o.deleteAttribute('uv');return o;})),material[k]);list.forEach(g=>g.dispose());m.name=`Ørstedsparken bridge ${k}`;m.castShadow=k!=='foot';m.receiveShadow=true;group.add(m);}
  return {group,obstacles,count};
+}
+
+// Bushes along the lake's shore. Its banks are planted down to the water (the street views along the shore path and
+// the photograph of the bridge); the game's were bare lawn with the bank's facets showing. Where each bush stands was
+// not measured: one every PARK.bushes.step metres of the mapped outline, a little back from the water, none on or
+// beside a path, none at the bridge's ends or the landing. One instanced mesh, no shadows cast, not solid.
+// -> {group, count}
+export function createLakeBushes(data,groundAt=()=>0,P=PARK){
+ const group=new THREE.Group();group.name='Ørstedsparken bushes';const lake=parkLake(data),K=P.bushes;if(!lake?.rings?.[0]?.length)return {group,count:0};
+ const ring=open(lake.rings[0]),bb=ring.reduce((q,[x,z])=>[Math.min(q[0],x),Math.min(q[1],z),Math.max(q[2],x),Math.max(q[3],z)],[Infinity,Infinity,-Infinity,-Infinity]),m=K.out[1]+K.r[1]+K.clearPath+2;
+ const near=(data.pavement||[]).filter(p=>p.rings?.[0]?.length>2).map(p=>{const r=p.rings[0];let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of r){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}return {p,r:open(r),b:[x0,z0,x1,z1]};}).filter(q=>q.b[2]>bb[0]-m&&q.b[0]<bb[2]+m&&q.b[3]>bb[1]-m&&q.b[1]<bb[3]+m);
+ const toRing=(x,z,r)=>{let d=Infinity;for(let a=0,b=r.length-1;a<r.length;b=a++){const [xa,za]=r[a],[xb,zb]=r[b],dx=xb-xa,dz=zb-za,t=Math.max(0,Math.min(1,((x-xa)*dx+(z-za)*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,Math.hypot(x-xa-dx*t,z-za-dz*t));}return d;};
+ const landings=new Set(lakeLandings(data,P)),bridge=parkBridge(data,groundAt,P);
+ const taken=(x,z,r)=>near.some(q=>{const c=q.p.id===P.bridge?K.clearBridge:landings.has(q.p)?K.clearLanding:K.clearPath+r*.6;if(x<q.b[0]-c||x>q.b[2]+c||z<q.b[1]-c||z>q.b[3]+c)return false;return pointInPolygon(x,z,q.p.rings)||toRing(x,z,q.r)<c;});
+ const rnd=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v);},spots=[];let walked=0,next=K.step/2,i=0;
+ for(let a=0;a<ring.length;a++){const p=ring[a],q=ring[(a+1)%ring.length],L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<1e-6)continue;const u=[(q[0]-p[0])/L,(q[1]-p[1])/L];let n=[-u[1],u[0]];if(pointInPolygon(p[0]+u[0]*L/2+n[0]*.4,p[1]+u[1]*L/2+n[1]*.4,lake.rings))n=[-n[0],-n[1]]; // away from the water
+  while(next<=walked+L){const s=next-walked;i++;next+=K.step*(.75+.5*rnd(i*3));const r=K.r[0]+(K.r[1]-K.r[0])*rnd(i*3+1),o=K.out[0]+(K.out[1]-K.out[0])*rnd(i*3+2)+r*.3,x=p[0]+u[0]*s+n[0]*o,z=p[1]+u[1]*s+n[1]*o;
+   if(pointInPolygon(x,z,lake.rings)||taken(x,z,r))continue;spots.push({x,z,r,i});}
+  walked+=L;}
+ if(!spots.length)return {group,count:0,bridge:!!bridge};
+ const geometry=new THREE.IcosahedronGeometry(1,1),mesh=new THREE.InstancedMesh(geometry,new THREE.MeshStandardMaterial({flatShading:true,roughness:.95}),spots.length),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),S=new THREE.Vector3(),c=new THREE.Color(),up=new THREE.Vector3(0,1,0);
+ spots.forEach((b,k)=>{const y=groundAt(b.x,b.z)||0,w=.85+.3*rnd(b.i*7+5);M.compose(V.set(b.x,y+b.r*K.squash*.45,b.z),Q.setFromAxisAngle(up,rnd(b.i*7+6)*6.28),S.set(b.r*w,b.r*K.squash,b.r/w));mesh.setMatrixAt(k,M);mesh.setColorAt(k,c.set(K.colours[Math.floor(rnd(b.i*7+4)*K.colours.length)%K.colours.length]));});
+ mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.name='Ørstedsparken bushes';mesh.castShadow=false;mesh.receiveShadow=true;mesh.computeBoundingSphere?.();group.add(mesh);
+ return {group,count:spots.length,spots};
 }

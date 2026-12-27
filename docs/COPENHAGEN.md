@@ -2562,6 +2562,11 @@ worst. It runs after the banks are levelled for the quays and before the bare gr
 ground's builder is told the lake is not water (`softShore`): by a quay it holds the ground level to the water's edge,
 and beside this lake that stood out of the sloping lawn as a band of pale slabs along the shore.
 
+The lake has no quay edge (`soft`: no wall, no bank of stones), and the landing at its north end keeps its ground (`keep`).
+`createLakeBushes` plants its banks, which in reality are grown with trees and bushes down to the water: a bush every
+2.3 m of the outline, 0.3 to 1.7 m back from the water, none on or beside a path, at the bridge's ends or the landing
+(295 on the real lake, one instanced mesh). Where each stands was not measured.
+
 **The bridge.** The mapped strip (`PARK.bridge`, a footway tagged as a bridge) had the treatment of every bridge: a deck
 plate, black handrails, and the ground raised under it. `parkBridge(data, groundAt)` makes it a raised deck instead
 (terrain.js, as Israels Plads' folds): its top runs from the ground at one end to the ground at the other, never less

@@ -49,14 +49,14 @@ Seen in a street view along it (Sep 2011) and in a photograph from the bank (Wik
 | | In reality | In the game |
 |---|---|---|
 | The water | Out to the banks all round, and under the bridge | Before: stopped some 9 m short of the mapped shore behind a band of bank with a saw-toothed edge, and a dam of lawn under the bridge cut the lake in two (the elevation model holds the banks as a long slope and the bridge as a ridge, and the lawn was draped over both). Now the ground inside the mapped outline is a bed under the water (`sinkLakeBed`): on average 1 m of bank is left inside the outline, 2.3 m at most |
-| The banks | Steep, 3 to 4 m, planted | The drop within the 3 m of ground the shore runs through: lawn, then the dark stones of a park's bank at the water. No bushes |
+| The banks | Steep, 3 to 4 m, planted | The drop within the 3 m of ground the shore runs through: lawn down into the water, no stones at its edge; 295 bushes along the shore, one every 2.3 m, none on a path or at the bridge (where each stands was not measured) |
 | The bridge's deck | Planks across, about 3 m wide, level, some 4 m over the water | Planks, 3.3 m between the girders, from the ground at its west end to the ground at its east end (0.9 m higher in the elevation model), 4.2 to 5 m over the water |
 | Its sides | The two girders are its parapets: about 1.1 m over the deck, a lattice of flat bars between upright posts, dark | Two lattice girders, top chord 1.12 m over the deck, a post every 1.9 m, 356 bars |
 | Its legs | Two iron trestles standing in the water, one near each bank, each with legs spread along the bridge and crossed bars, on a low footing | Two trestles 4.5 m in from each shore (where exactly they stand was not measured) |
 | Its ends | A pale stone pier with a cap at each corner, about 1.7 m | Four piers, solid |
 | Who crosses | People on foot and on bicycles | The player (on at an end, not off a side) and the city's walkers, drawn on the planks (`footAt`) |
 
-Not built: the bushes and willows on the banks; the bird raft in the lake; the sett terrace by the water at the lake's
+Not built: the willows on the banks; the bird raft in the lake; the sett terrace by the water at the lake's
 north end, which is paving cut at the shore.
 
 ## The monuments
