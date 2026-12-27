@@ -45,6 +45,27 @@
    "what": "The Botanical Garden's gardener's house at the Øster Farimagsgade gate: a brown-red brick villa with a dark roof; a dwelling, no shop on its ground floor",
    "seen": "street view, Apr 2026"
   },
+  "kk-190--834": {
+   "wall": "#bda273",
+   "roof": "#8a4a38",
+   "ground": "windows",
+   "what": "The gate of the barracks on Sølvgade, between the two wings: a wall of yellow-brown brick with an arched portal, red tiles over it (it stood under a near-black roof); no shop",
+   "seen": "street view, Aug 2011; a visitor's panorama at the gate, May 2018"
+  },
+  "kk-osm-way-40743268": {
+   "wall": "#bda273",
+   "roof": "#8a4a38",
+   "ground": "windows",
+   "what": "The barracks on Sølvgade, the wing east of the gate: yellow-brown brick under a red tile mansard roof; no shops",
+   "seen": "street view, Aug 2011; a visitor's panorama at the gate, May 2018"
+  },
+  "kk-osm-way-40743292": {
+   "wall": "#bda273",
+   "roof": "#8a4a38",
+   "ground": "windows",
+   "what": "The barracks on Sølvgade, the wing north of the gate: yellow-brown brick under a red tile mansard roof; no shops",
+   "seen": "street view, Aug 2011; a visitor's panorama at the gate, May 2018"
+  },
   "kk-osm-way-25658909": {
    "wall": "#b3b1aa",
    "ground": "glass",

@@ -57,6 +57,17 @@ test('a parked car faces the way the lane beside it runs: nose forward at the ri
  assert.ok(none<20,String(none)); // 0
 });
 
+test('no street tree stands in a parked car: the trunk rose through its roof (parked-lanes.mjs)',()=>{
+ // The trunk's middle (city.pack trees) inside the car's box (half 0.9 x 2.15 m, long axis (sin yaw, cos yaw)), the trunk's own 0.2 m added.
+ const C=10,trees=new Map();for(const t of city.trees){const k=Math.floor(t.p[0]/C)+','+Math.floor(t.p[1]/C);if(!trees.has(k))trees.set(k,[]);trees.get(k).push(t.p);}
+ assert.ok(city.trees.length>40000,String(city.trees.length)); // 45,743: the check has trees to check against
+ const bad=[];
+ for(const c of parked.cars){const [x,z,yaw]=c,ux=Math.sin(yaw),uz=Math.cos(yaw),gx=Math.floor(x/C),gz=Math.floor(z/C);
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [px,pz] of trees.get((gx+i)+','+(gz+j))||[]){const dx=px-x,dz=pz-z;if(Math.abs(dx*ux+dz*uz)<2.35&&Math.abs(dz*ux-dx*uz)<1.1)bad.push([x,z,px,pz]);}}
+ assert.equal(bad.length,0,JSON.stringify(bad.slice(0,5))); // 7 of 11,874 before: (-844,1017) on a sett lane in Vesterbro, the trunk 0.8 m from the car's middle; (1273,343), (482,-1391), (934,-893), (888,-909), (1643,1390), (2154,1601)
+ assert.ok(parked.cars.length>11800,String(parked.cars.length)); // 11,867: the trees took seven cars, not a street's worth
+});
+
 // Walkers and the bus shelters (scripts/shelter-walks.mjs): footways ran through 18 of the 125 shelters' boxes (within a
 // walker's reach, 1.15 m, of 29), and walkers stood against them until they were recycled.
 test('no walker\'s footway runs through a bus shelter, and those taken round one keep to the pavement',async()=>{

@@ -2,10 +2,11 @@
 // Second pass over parked.json (after scripts/parked-cars.py): drops the parked cars that stand in a traffic lane of
 // any road edge (parked-cars.py only kept clear of the lane of the edge it was placing along, so on multi-edge and
 // one-way streets some sat in the next lane: traffic drove through them and the player got stuck behind rows of them)
-// and the second of two parked cars that overlap. Then every car is turned to face the way the lane beside it runs
+// and the second of two parked cars that overlap, and the cars a street tree stands in. Then every car is turned to face the way the lane beside it runs
 // (right-hand traffic: nose forward at the right kerb; on a one-way street both kerbs face the way of travel).
 //   node scripts/parked-lanes.mjs copenhagen
 import {readFileSync,writeFileSync} from 'fs';
+import {gunzipSync} from 'zlib';
 import {expandMobility} from '../src/mobility-pack.js';
 import {prepareGraph,routePoint} from '../src/mobility.js';
 
@@ -34,9 +35,16 @@ const inLane=c=>{const [x,z,yaw]=c,ux=Math.sin(yaw),uz=Math.cos(yaw);return near
 const overlap=(a,b)=>{const axes=[a[2],b[2]].flatMap(y=>[[Math.sin(y),Math.cos(y)],[Math.cos(y),-Math.sin(y)]]),dx=b[0]-a[0],dz=b[1]-a[1];
  const r=(c,[ux,uz])=>HL*Math.abs(Math.sin(c[2])*ux+Math.cos(c[2])*uz)+HW*Math.abs(Math.cos(c[2])*ux-Math.sin(c[2])*uz);
  return axes.every(ax=>Math.abs(dx*ax[0]+dz*ax[1])<r(a,ax)+r(b,ax)+.1);};
-const before=parked.cars.length,kept=[],placed=new Map();let lanes=0,pairs=0;
+// A street tree of the pack (city.pack trees: the trunk's middle) inside the car's box, the trunk's own 0.2 m added: the
+// trunk rose through the roof or the bonnet. parked-cars.py keeps the cars off furniture.json, and the trees are not in
+// it: 7 of 11,874 cars stood so, one on the sett lane at (-844,1017) in the survey robot's picture, its centre 0.8 m
+// from the trunk. The car goes, the tree stays (the tree is the city's, the car is ours).
+const TRUNK=.2,trees=new Map();for(const t of JSON.parse(gunzipSync(readFileSync(`${dir}/city.pack`)).toString('utf8')).trees||[])if(t.p)add(trees,cell(t.p[0],t.p[1]),t.p);
+const inTree=([x,z,yaw])=>{const ux=Math.sin(yaw),uz=Math.cos(yaw);return near(trees,x,z).some(([px,pz])=>{const dx=px-x,dz=pz-z;return Math.abs(dx*ux+dz*uz)<HL+TRUNK&&Math.abs(dz*ux-dx*uz)<HW+TRUNK;});};
+const before=parked.cars.length,kept=[],placed=new Map();let lanes=0,pairs=0,treed=0;
 for(const c of parked.cars){
  if(inLane(c)){lanes++;continue;}
+ if(inTree(c)){treed++;continue;}
  if(near(placed,c[0],c[1]).some(o=>overlap(o,c))){pairs++;continue;}
  kept.push(c);add(placed,cell(c[0],c[1]),c);
 }
@@ -48,4 +56,4 @@ for(const c of kept){let best=null,bd=REACH;for(const m of near(movingGrid,c[0],
  if(!best){noLane++;continue;}
  if(Math.cos(c[2]-best[2])<0){const y=c[2]+Math.PI;c[2]=+(y>Math.PI?y-2*Math.PI:y).toFixed(3);turned++;}}
 parked.cars=kept;writeFileSync(`${dir}/parked.json`,JSON.stringify(parked));
-console.log(`parked cars: ${before} -> ${kept.length} (${lanes} in a traffic lane, ${pairs} overlapping another); ${turned} turned to face the way of their lane, ${noLane} with no lane along them within ${REACH} m`);
+console.log(`parked cars: ${before} -> ${kept.length} (${lanes} in a traffic lane, ${treed} with a tree standing in them, ${pairs} overlapping another); ${turned} turned to face the way of their lane, ${noLane} with no lane along them within ${REACH} m`);

@@ -112,6 +112,22 @@ export const STREETS=[{
  // square and the kerb goes round the step. Frame: s east, t south.
  name:'Refshalevej at number 14: the notch in the pavement',at:[2005,343],along:[1,0],
  paved:[[[-2,-1.4],[2.2,-1.4],[2.2,1.8],[1,1.8]]],
+},{
+ // The junction at Stormbroen (the robot helper's picture of 26 Dec 2026 at (-27,496): a kerb 4.6 m out into the junction
+ // from the pavement's corner). The cycle track along the pavement ends in a pad of track 6 m square, set on its corner,
+ // lying out in the junction beyond the pavement's tip; the ground has it 2 cm under the asphalt, so its outline showed
+ // as a thin square on the road and the kerb followed its north-west edge. In a visitor's panorama of Sep 2019 the
+ // junction is plain asphalt with zebra crossings. East of the pavement's line the pad is carriageway. Frame: s south,
+ // t west; the edge runs down the pavement's line and then off along the track's end.
+ name:'Stormbroen\'s junction: the cycle track\'s end pad',at:[-31.9,496.4],along:[0,1],
+ road:{edge:[[0,0],[3.2,0],[7.4,-2.3]],reach:7,track:true},
+},{
+ // Vesterbrogade at number 42 (the robot helper's picture of 27 Dec 2026 at (-1270,853), checked by it in a street view of
+ // May 2026): the cycle track from the south ends in a point at a zebra crossing and the track goes on 2.5 m to the east
+ // of it; between the two lay a sliver of carriageway, and kerb row 19215 (5.4 m) went round it, out in the roadway and
+ // across the track's approach. The sliver is cycle track. Frame: s south, t west.
+ name:'Vesterbrogade at number 42: the gap between two cycle tracks',at:[-1269.2,856.8],along:[0,1],
+ track:[[-1.6,-1.6,1.6],[1.6,-1.6,1.6]],
 }];
 
 const frame=st=>{const l=Math.hypot(...st.along),ux=st.along[0]/l,uz=st.along[1]/l;return {ux,uz,nx:-uz,nz:ux};};

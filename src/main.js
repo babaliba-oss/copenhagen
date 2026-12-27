@@ -44,6 +44,7 @@ import {Mobility,ROAD_EDGE_LISTS,signalGreen} from './mobility.js';
 import {createStreetLife} from './street-life.js';
 import {buildTileInWorker,materialiseBuilding} from './building-loader.js';
 import {addModelParts} from './model-parts.js';
+import {SHED,PAVILION,isShed,isColumn,columnGeometry} from './copenhagen/stand-ins.js';
 import {createBuildingBatches} from './building-batches.js';
 import {attachFacades,applyFacadeHeights,estimateFacades} from './facade-data.js';
 import {roofsInWorker,periodRoofMesh,slopeRampart} from './period-roofs.js';
@@ -491,7 +492,7 @@ function skywayUnderside(p,y){const b=data.buildings.find(b=>b.id===p.id.replace
 function addSolids(list){if(world.objects)world.objects.add(list);else(world.pendingSolids||=[]).push(...list);} // a prop that loads before world.objects exists queues its collision (the 1760 cannons threw 'reading add' and were never drawn)
 function undrawnFootprint(b){const bb=b.bbox;return b.gone||/^(roof|construction|carport|bridge)$/.test(b.kind||'')||city.era===1760&&(!!bb&&(bb[2]-bb[0])*(bb[3]-bb[1])<60&&!(b.cover>=.5)||isRampart(b)||placeHidden.has('kk-'+b.id)||placeHidden.has(b.id));} /* 1760: a small house the model draws (cover) stays solid (507 kiosks, sheds and booths were drive-through boxes); a building taken out of 1760 (HIDE_1760, GONE) leaves no wall where nothing is drawn (the Gothic Vor Frue drawn instead brings its own outline: landmarks.obstacles) */ /* 1760's ramparts: earthworks in the height field you drive over (ramparts.js), not walls */
 function createFallbackBuildings(buildings=data.buildings){
- const geoms=[],modelled=[];
+ const geoms=[],modelled=[],columns=[];
  const models=roofIndex.tiles.flatMap(t=>t.parts),ratus=new Set(models.filter(m=>m.ratu>0).map(m=>String(m.ratu))),index=new SpatialIndex(models);
  for(const b of buildings){
   if(b.station)continue; // drawn by station.js as what it is (stations.json): no brick box here, no stand-in house in the far city
@@ -504,12 +505,13 @@ function createFallbackBuildings(buildings=data.buildings){
   const shape=new THREE.Shape(b.rings[0].map(p=>new THREE.Vector2(p[0],-p[1])));
   for(const r of b.rings.slice(1))shape.holes.push(new THREE.Path(r.map(p=>new THREE.Vector2(p[0],-p[1]))));
   // OpenStreetMap's 10 m default (and a station's 12 m) stood a 3 m lift shaft or a metro stair up as a slim tower in the street (Nørreport)
-  const area=(bb[2]-bb[0])*(bb[3]-bb[1]),small=area<90,pavilion=/^(train_station|station|elevator|shelter|kiosk|toilets|service|guardhouse|transformer_tower|ticket_booth)$/.test(b.kind||'');
-  const h=pavilion||area<30?Math.min(b.height>2&&b.height!==10?b.height:3.5,4.5):b.height>2&&!(b.height===10&&area<60)?Math.min(60,b.height):small?3.5:15;
+  if(city.era!==1760&&isColumn(b)){columns.push(columnGeometry(b,footprintBase(b.rings)));continue;} // a column is no house (copenhagen/stand-ins.js: the Liberty Column stood as a grey house with windows)
+  const area=(bb[2]-bb[0])*(bb[3]-bb[1]),small=area<90,pavilion=PAVILION.test(b.kind||''),shed=city.era!==1760&&isShed(b); // shed: a small footprint with no height of its own, low and without windows
+  const h=shed?SHED.height:pavilion||area<30?Math.min(b.height>2&&b.height!==10?b.height:3.5,4.5):b.height>2&&!(b.height===10&&area<60)?Math.min(60,b.height):small?3.5:15;
   const base=.1+footprintBase(b.rings),g=new THREE.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,steps:1});g.rotateX(-Math.PI/2);g.translate(0,base,0);g.deleteAttribute('uv');
   // Houses without a 3D model: a plausible town-house colour, a darker roof and the shader's storey-and-bay
   // window grid (aRel = height above the base, total height), so they read as buildings, not blank boxes.
-  const k=Math.abs(Math.sin(bb[0]*12.9898+bb[1]*78.233)*43758.5453)%1,wall=new THREE.Color(b.wall||FALLBACK_WALLS[Math.floor(k*FALLBACK_WALLS.length)]),roof=new THREE.Color(small?'#4a4744':'#5a3a30'); // hex strings are already converted to linear
+  const k=Math.abs(Math.sin(bb[0]*12.9898+bb[1]*78.233)*43758.5453)%1,wall=new THREE.Color(b.wall||(shed?SHED.walls[Math.floor(k*SHED.walls.length)]:FALLBACK_WALLS[Math.floor(k*FALLBACK_WALLS.length)])),roof=new THREE.Color(shed?SHED.roof:small?'#4a4744':'#5a3a30'); // hex strings are already converted to linear
   const pos=g.attributes.position,nor=g.attributes.normal,col=new Float32Array(pos.count*3),rel=new Float32Array(pos.count*2),org=new Int16Array(pos.count*2).fill(Math.round((bb[0]+bb[2])/2)); /* org: the house's centre, where the window grid counts its bays from (facade-grain.js) */
   for(let i=0;i<pos.count;i++){const c=nor.getY(i)>.5?roof:wall;col.set([c.r,c.g,c.b],i*3);rel[i*2]=pos.getY(i)-base;rel[i*2+1]=h;org[i*2+1]=Math.round((bb[1]+bb[3])/2);}
   g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('aRel',new THREE.BufferAttribute(rel,2));g.setAttribute('aOrg',new THREE.BufferAttribute(org,2));geoms.push(g);
@@ -517,6 +519,7 @@ function createFallbackBuildings(buildings=data.buildings){
  if(geoms.length){const merged=mergeGeometries(geoms),material=facadeGrain(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}),{windows:true});console.info('Unmodelled houses',geoms.length);
   // from above they stand among the far city's stand-ins and take the same calming: facade-grain.js has it for every house it paints (FROM_ABOVE)
   for(const g of splitByCell(merged,500)){const mesh=new THREE.Mesh(g,material);mesh.name='Unmodelled houses';mesh.castShadow=true;mesh.receiveShadow=true;cityModel.add(mesh);} /* 500 m cells: as one city-wide mesh its 26k triangles were drawn on every street */merged.dispose();geoms.forEach(g=>g.dispose());}
+ if(columns.length){const merged=mergeGeometries(columns),mesh=new THREE.Mesh(merged,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}));mesh.name='Columns';mesh.castShadow=true;mesh.receiveShadow=true;cityModel.add(mesh);columns.forEach(g=>g.dispose());console.info('Columns drawn as columns',columns.length);}
  createFarCity(modelled);
 }
 // Beyond the measured tiles (TILE_LOD.visible) the skyline used to stop: the modelled houses get a plain

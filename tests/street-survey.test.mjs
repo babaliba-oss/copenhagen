@@ -200,3 +200,23 @@ test('Refshalevej at number 14: the notch of asphalt in the pavement is paving, 
  for(const [x,z] of [[2006.7,343.5],[2005.5,343.2]])assert.ok(!rows.find(r=>near(r,x,z,.35)),`no kerb left in the notch at ${x},${z}`);
  assert.equal(paintStreet(c,load,()=>{throw new Error('painted twice');},['6_0','6_1']).paved,0,'a second run paints nothing');
 });
+
+// The robot helper's pictures of 26 and 27 Dec 2026: a kerb 4.6 m out into the junction at Stormbroen along a pad of cycle track lying
+// beyond the pavement's tip, and a kerb round a sliver of carriageway between two cycle tracks on Vesterbrogade.
+test('Stormbroen\'s junction: the cycle track\'s end pad beyond the pavement is carriageway, no kerb runs out along it',()=>{
+ const c=STREETS.find(s=>/^Stormbroen/.test(s.name)),at=groundReader(load).at,kind=(x,z)=>{const g=at(x,z);return g?g[0]:null;};assert.ok(c&&c.road.track&&c.road.edge.length===3);
+ for(const [x,z] of [[-28.5,498],[-27,500.3],[-29.5,502],[-30,499.5],[-31,498.5]])assert.equal(kind(x,z),'road',`the pad at ${x},${z}`);
+ assert.equal(kind(-33,497),'paving');assert.equal(kind(-33,501.2),'paving','the pavement is untouched');assert.equal(kind(-34.5,503),'track','the track along the pavement stays');
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ const near=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;};
+ for(const [x,z] of [[-30.4,498.1],[-29.5,497.5]])assert.ok(!rows.find(r=>near(r,x,z,.35)),`no kerb out in the junction at ${x},${z}`);assert.ok(rows.find(r=>near(r,-32.2,499.3,.35)),'the pavement\'s corner keeps its kerb');
+ assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-1_1']),{track:0,road:0,paved:0},'a second run paints nothing');
+});
+test('Vesterbrogade at number 42: the sliver of carriageway between the two cycle tracks is track, the kerb does not go round it',()=>{
+ const c=STREETS.find(s=>/^Vesterbrogade at number 42/.test(s.name)),at=groundReader(load).at,kind=(x,z)=>{const g=at(x,z);return g?g[0]:null;};assert.ok(c&&c.track.length===2);
+ for(const [x,z] of [[-1269.5,856.5],[-1268.5,856],[-1270,857.5]])assert.equal(kind(x,z),'track',`the gap at ${x},${z}`);assert.equal(kind(-1269,854),'road','the roadway north of it');assert.equal(kind(-1268,859),'paving','the pavement');
+ const rows=JSON.parse(fs.readFileSync(`${root}/kerb-edges.json`,'utf8')).rows.map(unpackRow);
+ const near=(r,x,z,d)=>{for(let i=0;i+1<r.length;i++){const a=r[i],b=r[i+1],l2=(b[0]-a[0])**2+(b[1]-a[1])**2||1,k=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/l2));if(Math.hypot(a[0]+(b[0]-a[0])*k-x,a[1]+(b[1]-a[1])*k-z)<d)return true;}return false;};
+ assert.ok(!rows.find(r=>near(r,-1270.3,856.8,.35)),'no kerb across the track');assert.ok(rows.find(r=>near(r,-1268.8,857.3,.35)),'the pavement\'s corner has its kerb');
+ assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-5_2','-5_3']),{track:0,road:0,paved:0},'a second run paints nothing');
+});

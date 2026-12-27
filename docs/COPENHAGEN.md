@@ -1043,6 +1043,9 @@ q7, x1.25), then 29 fps on the 30 fps cap driving off (267 draws, 0.93M, x1.00).
   inside of a bend south of Nyhavn (747,87) was struck by the survey robot, which steers a lane to a few decimetres: it
   stood wedged in the junction for 35 minutes with the traffic jammed round it. Now 0.3 m of room is asked, on the
   straight and through bends (the moving car's box that much wider): 13,065 -> 11,874 parked cars.
+  Round 40: the cars a street tree of the pack stands in go too (the trunk's middle inside the car's box, 0.2 m added;
+  parked-cars.py keeps off furniture.json, and the trees are not in it): 7 cars, 11,874 -> 11,867. The robot's helper
+  saw one on the sett lane at (-844,1017).
 - **A parked car stands nose forward at its kerb** (scripts/parked-lanes.mjs, parked-cars.py). 10,753 of the 13,065
   parked cars faced the oncoming traffic of their own side: every row at the right kerb showed its headlamps to the
   car driving past. parked-cars.py picked the right way to face (the traffic of that side) and wrote it as
@@ -2343,6 +2346,17 @@ the notch led nowhere. 5.5 m2 of asphalt in tiles 6_0 and 6_1 are paving, the ed
 round the step (it was two rows ending in the notch). Refshalevej itself has gravel verges and no kerbs at all in
 reality: the game's slab pavements along it are the city's surface map, left as they are.
 
+A ninth, **Stormbroen's junction: the cycle track's end pad** ((-31.9,496.4), `road` with `track`; frame s south, t
+west). The cycle track along the pavement ended in a pad of track 6 m square, set on its corner, out in the junction
+beyond the pavement's tip. The ground has track 2 cm under asphalt, so its outline showed as a thin square on the
+road, and a kerb row followed its north-west edge 4.6 m out from the pavement's corner (the robot helper's picture of
+26 Dec 2026). East of the pavement's line the pad is carriageway now: 21.2 m2 in tile -1_1.
+
+A tenth, **Vesterbrogade at number 42: the gap between two cycle tracks** ((-1269.2,856.8), `track`). The track from
+the south ends in a point at a zebra crossing and goes on 2.5 m further east; a sliver of carriageway lay between,
+and kerb row 19215 (5.4 m) went round it, out in the roadway (the robot helper's picture of 27 Dec 2026, checked by
+it in a street view of May 2026). 5.9 m2 of it is cycle track now, tile -5_2.
+
 ### Riders and the player's standing car (src/copenhagen/city-cyclists.js)
 
 A rider waits behind the player's car while it moves. Once the car has stood three seconds (`PASS.wait`) the riders go
@@ -2485,6 +2499,27 @@ track stops for 6 m and its wall is at the car lane's edge. A street view of Væ
 buildings standing right at the roadway there with no pavement or track between. Left as it is. (Theirs are yellow
 plaster; the game's is brick.)
 
+### Footprints outside the model that are no house (src/copenhagen/stand-ins.js)
+
+The 3D model covers 19,636 of today's 21,146 footprints. main.js draws the other 1,423 itself ("Unmodelled houses"):
+a box on the footprint in a town-house colour, with the wall shader's windows. 809 of them are under 40 m2 and 688
+of those have no height of their own (OpenStreetMap's 10 m default). Two kinds are no house:
+
+- **A column.** The Liberty Column in the middle of Vesterbrogade (Frihedsstøtten, osm-way-27226058, a footprint 9 m
+  square) stood as a grey house 10 m high with windows (the robot helper's picture, 27 Dec 2026). A footprint whose
+  name ends in column or obelisk (`COLUMN.names`: støtte, søjle, obelisk) is drawn as one, `columnGeometry`: three
+  steps on the footprint, a pedestal, a square shaft that tapers to a point, 20 m unless the footprint has a height
+  (street view, Oct 2024: red sandstone on a pale stone base inside a railing; the four statues at its foot are not
+  drawn). It is the only one in the data. The footprint stays solid.
+- **A shed.** A footprint under 40 m2 with no name, a kind that says nothing more than building, shed, hut or garage,
+  and no house's height (`isShed`) is `SHED.height` 2.6 m high, under the 3.2 m from which the shader paints a row
+  of windows, in a shed's colours (tarred and weathered boards, grey, dark green). 700 and more. They stood 3.5 m
+  high in ochre, cream and brick red with windows: two at the school yard's corner on Bådsmandsstræde, where a street
+  view (Aug 2021) has a brick wall and nothing showing over it. Kiosks, toilets and the other pavilion kinds keep
+  their look. Not in 1760 (small footprints are not drawn there at all).
+
+tests/stand-ins.test.mjs; gtc-tools/standins.mjs counts them by kind, size and name.
+
 ### Volumes the 3D model lacks (model-parts.json, src/model-parts.js)
 
 The city's model holds the hotel on Torvegade (kk-osm-way-25658909, the former bank head office on Christianshavn) as
@@ -2550,6 +2585,13 @@ yard at (-48,-202)), so only houses that were looked at get it.
 A house in the file can also say `"ground": "glass"` (seen with a glazed ground floor: the guessed front's shop fronts
 with signs and awnings become plain glazing, `part.groundGlass`) and `"balconies": false` (seen to have none,
 `part.noBalconies`). The hotel on Torvegade has both.
+
+The barracks on Sølvgade (the two wings kk-osm-way-40743268 and -40743292 and the gate between them, kk-190--834,
+whose low roofs the model holds in all three parts) stood in cream with shop fronts and awnings under near-black
+roofs; the robot's helper took the gate's roof for a sloping slab. In a street view (Aug 2011) and a visitor's
+panorama at the gate (May 2018) it is yellow-brown brick under red tile mansard roofs, the gate a 5 m wall with an
+arched portal. All three have their wall and roof in the file since round 40, and no shops. Not built: the gate's
+wall and arch as such (the model has a low building there).
 
 The same round set the three rows of gunboat sheds across the street (kk-osm-way-28476594, -28476579, -28476565)
 in what they are: black-tarred boards under red tile roofs, no shops (they stood in brick, red-brown and pale green,
