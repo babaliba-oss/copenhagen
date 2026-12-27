@@ -35,6 +35,8 @@ test('the square is built: court, cage with its ways in, bowl, a round bench at 
  for(const c of [C.rubber,C.court,C.line,C.concrete,C.gravel,C.wood,C.granite,C.riser,C.corten,C.steel,C.stone,C.bar,C.board,C.hoop])assert.ok(by(c),'drawn in '+c);
  // the court lies on the ground a little over the paving, inside the dark ring; the lines over the court
  const rubber=box(by(C.rubber)),court=box(by(C.court)),line=box(by(C.line));assert.ok(Math.abs(rubber.y0-3-PLADS.lift.ring)<1e-6&&Math.abs(court.y0-3-PLADS.lift.court)<1e-6);assert.ok(line.y0>court.y1&&rubber.y1<court.y0);
+ // the ring is not laid under the court: a centimetre apart and each cut into its own triangles, the dark sheet came through the pale one in black patches (ship 208, a real graphics chip)
+ {const p=by(C.rubber).geometry.attributes.position,ring=DATA.parks.find(q=>q.id===PLADS.court).rings[0];let under=0,n=0;for(let i=0;i<p.count;i+=3){const x=(p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,z=(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3;n++;if(inRing(x,z,ring))under++;}assert.ok(n>50,'the ring is there: '+n+' triangles');assert.equal(under,0,'none of them under the court');}
  assert.ok(rubber.x0<court.x0&&rubber.x1>court.x1&&rubber.z0<court.z0&&rubber.z1>court.z1,'the ring reaches beyond the court on every side');
  // the cage: bars to 3.2 m, solid but for the ways in
  const cage=h.group.children.find(m=>m.name==='Plads cage');assert.ok(cage.material.transparent);assert.ok(Math.abs(box(cage).y1-3-PLADS.fence.h)<1e-6);

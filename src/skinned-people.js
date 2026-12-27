@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
-import {groundAt} from './terrain.js';
+import {footAt as groundAt} from './terrain.js'; // footAt: the ground, or the top of a footbridge the walkers cross (terrain.js)
 import {smoothHeading,PEOPLE_RANGE} from './person-model.js';import {PIVOT} from './impact-pose.js';
 import {rigOf,measure,pose,RIDE,SIT,POSE_HEIGHT,standSpecFrom} from './people-poses.js';
 import {MeshoptSimplifier} from 'meshoptimizer';

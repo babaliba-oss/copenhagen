@@ -2540,6 +2540,59 @@ walk stops at the edge.
 Not built: the dark ring's dip to the court, the car park's ramp under the west fold (a dark mouth in the end wall
 stands for it), the round thing at (-511,-278) by the creek's end, slab bands in the floor.
 
+### Ørstedsparken: the lake, the bridge and the monuments
+
+(src/copenhagen/orstedsparken.js, src/copenhagen/monuments.js, scripts/kk-monuments.py, docs/places/ørstedsparken.md)
+
+"fix the bridge in the park / water looks bad there / in the park there's some statues and stuff, pls make accurate"
+(Daniel, 27 Dec 2026).
+
+**The lake.** The elevation model blurs the lake's steep banks into a slope some 20 m long, half of it inside the mapped
+shore, and holds the footbridge as a ridge from bank to bank. The lawn under the surfaces (`Mapped lawns`) is one sheet
+over the whole park, lake and all, so it lay over that slope: the water showed only where the model itself is flat,
+9 m short of the shore all round, with a saw-toothed edge where the lawn's 10 m triangles came up through the water's
+sheet, and a dam of lawn under the bridge cut the lake in two. (It was not the bare ground: that is cut away over mapped
+water. Found by hiding one named mesh after another in the page.)
+
+`sinkLakeBed(rings, level, {shallow, fall, deep})` (terrain.js) lowers the samples inside the outline to a bed under the
+water: `shallow` (0.35 m) under the surface at the shore, `fall` (0.5 m) deeper for every metre in, to `deep` (1.2 m).
+Nothing outside the outline moves, so the paths along the shore keep their level, and the bank is the drop within the 3 m
+of ground the shore runs through: on the real lake 1 m of dry ground is left inside the outline on average, 2.3 m at
+worst. It runs after the banks are levelled for the quays and before the bare ground and the lawns are made. The bare
+ground's builder is told the lake is not water (`softShore`): by a quay it holds the ground level to the water's edge,
+and beside this lake that stood out of the sloping lawn as a band of pale slabs along the shore.
+
+**The bridge.** The mapped strip (`PARK.bridge`, a footway tagged as a bridge) had the treatment of every bridge: a deck
+plate, black handrails, and the ground raised under it. `parkBridge(data, groundAt)` makes it a raised deck instead
+(terrain.js, as Israels Plads' folds): its top runs from the ground at one end to the ground at the other, never less
+than 13 cm over the bank it lies on; the player comes on at an end and cannot step off a side (`rideDeck`,
+`deckBlocks`), and swims under it. It is registered before the sea is built, so the strip gets no plate, no handrails
+and no ground under it, and is no paving at ground level.
+
+The city's walkers cross it. They do not ride decks: a deck with `walk` set is their ground where they stand on it
+(`footAt(x,z)` in terrain.js: the deck's top inside its outline, `groundAt` everywhere else). The two people renderers
+import it in `groundAt`'s place (person-model.js, skinned-people.js), so a walker on the bridge is drawn on its planks
+and not on the lake's bed.
+
+`createParkBridge` draws it at its own heights: 126 planks, each a shade off the next; two beams under them; two
+lattice girders that are its parapets (chords, a post every 1.9 m, 356 flat bars crossing both ways); two trestles in the
+water 4.5 m from each shore; a pale stone pier at each corner of its ends (solid). 8,200 triangles.
+
+**The monuments.** `scripts/kk-monuments.py <monumenter.json> copenhagen` writes `monuments.json` from the city's register
+(k101 monumenter, CC BY 4.0): every monument inside the map by name and place (315), projected with the pack's own
+projection (a straight scale from degrees was 1.4 m off at the park). The register does not say what a monument looks
+like. The script's `KINDS` table gives a kind, by the register's id, to those that were looked at (17 of the 18 in
+Ørstedsparken; the park's page says how each was seen), and the turn that faces the nearest footpath. A monument
+without a kind is not drawn.
+
+`createMonuments(items, groundAt)` builds a stone plinth for each (solid) and, when the walkers' character models have
+loaded (`setModels(lib)`), its figures: a character model set in a pose by the same bone-turning that seats the café
+guests (people-poses.js `pose()`), its skinned vertices taken once as plain geometry (`bakeFigure`), welded so it shades
+smooth, thinned to 42% of its triangles and drawn in one weathered bronze. Poses: standing with the arms down, out, up,
+at the mouth, before the chest or on the hip; seated; chin on a hand; on the ground; crouching; lying; the two
+wrestlers; a bust is the top of a standing figure (`bustOf`). 26 figures on 17 plinths, 64,000 triangles in all, each
+monument's figures shown within 170 m (`THREE.LOD`). No skeleton is worked after the casting.
+
 ### Fences along the edges of parks (scripts/fences.mjs, fences.json, src/copenhagen/fences.js)
 
 The pack has no fences: every park was open lawn to the kerb ("there's like a fence there in reality, at the entrance

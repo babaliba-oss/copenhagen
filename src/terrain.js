@@ -234,6 +234,25 @@ export function levelGround(rings,level,{margin=9}={},f=field){
    if(!inside&&d>=margin)continue;const u=inside?0:d/margin;g[k]=level+(v-level)*u*u*(3-2*u);moved++;}}
  return moved;
 }
+// A lake with banks of earth (Ørstedsparken's, copenhagen/orstedsparken.js): the elevation model blurs its steep banks over
+// some 20 m, half of that inside the mapped shore, and holds its footbridge as a ridge from bank to bank. The lawn was
+// draped over all of it: the water stood 9 m short of its shore all round, behind a band of bank with a saw-toothed edge
+// (the lawn's 10 m triangles through the water's sheet), and a dam cut the lake in two under the bridge. Inside the
+// outline the ground goes down to a bed under the water: `shallow` under the surface at the shore, `fall` deeper a
+// metre, to `deep`. Nothing outside the outline moves (the paths along the shore keep their level), so the bank is the
+// drop within the 3 m cell the shore runs through. Never raised. keep: outlines of paving mapped out into the lake (a
+// landing with its handrail): the ground under and a cell round them stays, or the landing's plate and rails stand in the
+// water at the bed's height (seen). -> samples lowered
+export function sinkLakeBed(rings,level,{shallow=.35,fall=.5,deep=1.2,keep=[]}={},f=field){
+ if(!f||!rings?.[0]?.length||!Number.isFinite(level))return 0;const n=f.size,g=f.ground,cell=f.cell,E=f.extent,open=r=>r.length>1&&r[0][0]===r[r.length-1][0]&&r[0][1]===r[r.length-1][1]?r.slice(0,-1):r,R=rings.map(open).filter(r=>r.length>2);if(!R.length)return 0;
+ let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of R[0]){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);}
+ const i0=Math.max(0,Math.ceil((x0+E)/cell)),i1=Math.min(n-1,Math.floor((x1+E)/cell)),j0=Math.max(0,Math.ceil((z0+E)/cell)),j1=Math.min(n-1,Math.floor((z1+E)/cell));let moved=0;
+ const K=(keep||[]).map(open).filter(r=>r.length>2),reach=cell*1.45,held=(x,z)=>K.some(o=>{let c=false,near=false;for(let a=0,b=o.length-1;a<o.length;b=a++){const [xa,za]=o[a],[xb,zb]=o[b];if((za>z)!==(zb>z)&&x<(xb-xa)*(z-za)/(zb-za)+xa)c=!c;const dx=xb-xa,dz=zb-za,t=Math.max(0,Math.min(1,((x-xa)*dx+(z-za)*dz)/(dx*dx+dz*dz||1)));if(hypot(x-xa-dx*t,z-za-dz*t)<reach)near=true;}return c||near;}); // every corner of a cell the paving touches
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=-E+i*cell,z=-E+j*cell;let inside=false,d=Infinity;
+  for(const o of R){let c=false;for(let a=0,b=o.length-1;a<o.length;b=a++){const [xa,za]=o[a],[xb,zb]=o[b];if((za>z)!==(zb>z)&&x<(xb-xa)*(z-za)/(zb-za)+xa)c=!c;const dx=xb-xa,dz=zb-za,t=Math.max(0,Math.min(1,((x-xa)*dx+(z-za)*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,hypot(x-xa-dx*t,z-za-dz*t));}if(c)inside=!inside;} // the first ring is the shore, the others its islands
+  if(!inside||held(x,z))continue;const k=j*n+i,to=level-Math.min(deep,shallow+fall*d);if(g[k]>to+1e-4){g[k]=to;moved++;}} // (float32 samples: one set to `to` reads a hair off it)
+ return moved;
+}
 export function sinkBeds(rings,{depth=.4,slope=3}={},f=field){
  if(!f||!rings?.length)return 0;const n=f.size,g=f.ground,cell=f.cell;let moved=0;
  for(const ring of rings){const o=ring.length>1&&ring[0][0]===ring[ring.length-1][0]&&ring[0][1]===ring[ring.length-1][1]?ring.slice(0,-1):ring;if(o.length<3)continue;
@@ -284,7 +303,11 @@ export function raiseBridgeDecks(decks,isWet,f=field){
 // body that comes onto the deck where it meets the ground (its ends) rides it: body.deckY holds the deck's height
 // under it until it leaves the outline (at an end; the railings stop it at the sides). Nothing else goes up there.
 let raisedList=[],mappedDecks=[],builtDecks=[];const raisedSet=new WeakSet();
-export function setRaisedDecks(list){mappedDecks=list||[];raisedList=[...mappedDecks,...builtDecks].filter(d=>d.rings?.[0]?.length>2&&d.heightAt);for(const d of raisedList){d.bbox??=d.rings[0].reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);if(d.deck)raisedSet.add(d.deck);}return raisedList.length;}
+export function setRaisedDecks(list){mappedDecks=list||[];raisedList=[...mappedDecks,...builtDecks].filter(d=>d.rings?.[0]?.length>2&&d.heightAt);for(const d of raisedList){d.bbox??=d.rings[0].reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);if(d.deck)raisedSet.add(d.deck);}walkDecks=raisedList.filter(d=>d.walk);return raisedList.length;}
+// A deck the city's walkers cross (walk: a park's footbridge, built by its place): their ground there is the deck's top.
+// The people renderers ask this instead of groundAt (person-model.js, skinned-people.js); with no such deck it is groundAt.
+let walkDecks=[];
+export function footAt(x,z){for(let i=0;i<walkDecks.length;i++){const d=walkDecks[i],b=d.bbox;if(x<b[0]||x>b[2]||z<b[1]||z>b[3])continue;if(pointInPolygon(x,z,d.rings))return d.heightAt(x,z);}return groundAt(x,z);}
 // Decks a place builds itself (copenhagen/israels-plads.js: the square's two folds, walked like any raised deck): kept
 // through setRaisedDecks, which the sea sets later; one of the same id replaces the old; none outlive the ground field.
 export function addRaisedDecks(list){const ids=new Set((list||[]).map(d=>d.id));builtDecks=[...builtDecks.filter(d=>!ids.has(d.id)),...(list||[])];return setRaisedDecks(mappedDecks);}

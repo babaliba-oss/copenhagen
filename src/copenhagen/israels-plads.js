@@ -100,7 +100,7 @@ export function createIsraelsPlads(data,groundAt,P=PLADS){
  const solid=(kind,ring,height)=>{const xs=ring.map(q=>q[0]),zs=ring.map(q=>q[1]);obstacles.push({id:`plads-${kind}-${obstacles.length}`,kind,rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height});};
  const open=r=>r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r.slice();
  // a flat shape laid on the ground: its triangles split until no side is longer than `max`, every point at the ground's own height
- const surface=(k,ring,lift,max=3)=>{const pts=open(ring),faces=THREE.ShapeUtils.triangulateShape(pts.map(([x,z])=>new THREE.Vector2(x,z)),[]),out=get(k);
+ const surface=(k,ring,lift,max=3,holes=[])=>{const v2=([x,z])=>new THREE.Vector2(x,z),hs=holes.map(open),faces=THREE.ShapeUtils.triangulateShape(open(ring).map(v2),hs.map(h=>h.map(v2))),pts=[...open(ring),...hs.flat()],out=get(k); // holes: what another sheet covers is left out of this one
   const put=(a,b,c,depth)=>{const ab=Math.hypot(a[0]-b[0],a[1]-b[1]),bc=Math.hypot(b[0]-c[0],b[1]-c[1]),ca=Math.hypot(c[0]-a[0],c[1]-a[1]),m=Math.max(ab,bc,ca);
    if(depth<6&&m>max){const mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2];if(m===ab){const d=mid(a,b);put(a,d,c,depth+1);put(d,b,c,depth+1);}else if(m===bc){const d=mid(b,c);put(a,b,d,depth+1);put(a,d,c,depth+1);}else{const d=mid(c,a);put(a,b,d,depth+1);put(d,b,c,depth+1);}return;}
    for(const p of [a,b,c])out.push(p[0],gy(p[0],p[1])+lift,p[1]);};
@@ -115,7 +115,7 @@ export function createIsraelsPlads(data,groundAt,P=PLADS){
  const parks=data?.parks||[],courtRing=parks.find(p=>p.id===P.court)?.rings?.[0],bowlRing=parks.find(p=>p.id===P.bowl)?.rings?.[0];
  // the ball court: the dark rubber ring, the pale court on it, its lines, the cage, a basket over each of the two goals on its long line
  if(courtRing?.length>5){const ring=open(courtRing),c=ring.reduce((t,q)=>[t[0]+q[0]/ring.length,t[1]+q[1]/ring.length],[0,0]);count.court++;
-  surface('colour:'+C.rubber,P.ring,P.lift.ring);surface('colour:'+C.court,ring,P.lift.court);
+  surface('colour:'+C.rubber,P.ring,P.lift.ring,3,ring.every(q=>inRing(q[0],q[1],P.ring))?[ring]:[]);surface('colour:'+C.court,ring,P.lift.court); // the ring is not laid under the court: a centimetre apart and each cut into its own triangles, the dark sheet came through the pale one in black patches (seen on ship 208, from every side in another pattern)
   const e1=(()=>{const [a,b]=P.hoops,l=Math.hypot(b[0]-a[0],b[1]-a[1]);return [(b[0]-a[0])/l,(b[1]-a[1])/l];})(),e2=[-e1[1],e1[0]],at=(s,t)=>[c[0]+e1[0]*s+e2[0]*t,c[1]+e1[1]*s+e2[1]*t],reach=(dx,dz)=>Math.max(...ring.map(q=>(q[0]-c[0])*dx+(q[1]-c[1])*dz));
   const L=C.line,lw=.08,ll=P.lift.line,a=Math.min(reach(e1[0],e1[1]),reach(-e1[0],-e1[1])),b=Math.min(reach(e2[0],e2[1]),reach(-e2[0],-e2[1]));
   stripe('colour:'+L,ring.map(q=>{const d=Math.hypot(q[0]-c[0],q[1]-c[1]);return [c[0]+(q[0]-c[0])*(1-.6/d),c[1]+(q[1]-c[1])*(1-.6/d)];}),lw,ll,true); // the line round the court

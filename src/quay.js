@@ -115,7 +115,7 @@ export function extractQuayEdges(water,land={},{extent=WORLD_EXTENT}={}){
 
  // A shore mapped twice (Copenhagen's canals are polygons of their own inside the harbour's: 42 of 142 km) gets one wall.
  const done=new Set(),twice=(a,b)=>{const f=p=>Math.round(p[0]*10)+','+Math.round(p[1]*10),ka=f(a),kb=f(b),k=ka<kb?ka+'|'+kb:kb+'|'+ka;if(done.has(k))return true;done.add(k);return false;};
- for(const {rings} of water)(rings||[]).forEach((ring,ri)=>{
+ for(const {rings,soft} of water)(soft?[]:rings||[]).forEach((ring,ri)=>{ // soft: a lake with banks of earth has no wall and no stones at its edge: the lawn goes down into the water (copenhagen/orstedsparken.js)
   const r=refine(openRing(ring));if(r.length<3)return;
   // Outer ring: land is outside it; island holes: land is inside them.
   emit(r,ringNormals(r,ri?1:-1),(a,b,n)=>{

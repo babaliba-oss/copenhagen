@@ -46,10 +46,11 @@ export const FENCES=[
   gates:[
    {kind:'pillars',at:[-160.9,-527.2],width:4.2,side:2.1,what:'the corner of Gothersgade and Øster Voldgade: two stone pillars a good 3 m high with urns, 4 m apart, a lower pier 2 m to each side'},
    {kind:'piers',at:[-288.3,-792.5],width:3,what:'Øster Farimagsgade 2B: a gate between two short piers in the low railing'}]},
- {place:'Ørstedsparken',park:'osm-way-3098756',seen:'street views along Nørre Farimagsgade, Ahlefeldtsgade and Nørre Voldgade and at the four corner gates, Apr and May 2026, Sep 2024, Jan 2021, Aug and Sep 2011 (docs/places/ørstedsparken.md)',
+ {place:'Ørstedsparken',park:'osm-way-3098756',seen:'street views along Nørre Farimagsgade, Ahlefeldtsgade, the street Israels Plads and Nørre Voldgade and at the four corner gates, Apr and May 2026, Sep 2024, Jan 2021, Aug and Sep 2011 (docs/places/ørstedsparken.md)',
   runs:[
    {kind:'low-railing',from:[-746.3,11.8],to:[-598.5,-325.1],what:'Nørre Farimagsgade: a black iron railing about 1.3 m behind the slanted parking bays, from the west corner gate to the north corner gate (the gateways\' own stone walls, some 6 m to each side of a gate, are railing here)'},
    {kind:'low-railing',from:[-598.5,-325.1],to:[-558,-296.4],what:'Ahlefeldtsgade from the north corner gate to the way in at number 16: the same railing, bicycle racks before it'},
+   {kind:'low-railing',from:[-552.6,-292.9],to:[-439.5,-215.3],what:'the north-east end along the street Israels Plads, from the way in at Ahlefeldtsgade 16 to the east corner gate: the same railing, round the three bays where the park reaches into the square, straight along the square (the aerial photograph shows its line), with bicycle racks and parked cars before it at the Linnésgade end (street views at 4 Israels Plads and 2 Linnésgade, Sep 2024)'},
    {kind:'low-railing',from:[-439.5,-215.3],to:[-649.9,76.9],what:'Nørre Voldgade from the east corner gate to the south corner gate: the same railing all the way'}],
   gates:[
    {kind:'piers',at:[-748.9,3.3],width:2.6,stone:'#b9b3a4',high:2.2,what:'the west corner, Nørre Farimagsgade by Jarmers Plads: an iron gate between two stone piers in a pale stone gateway (a low wall and a big end pier with a carved relief to each side, not built); set where the game\'s footway goes in'},

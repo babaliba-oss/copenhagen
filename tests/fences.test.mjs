@@ -88,15 +88,18 @@ test('the file: every stretch is a place of the table, off the houses, and no fo
 });
 
 // Ørstedsparken lay open to the kerb on every side (the survey robot's pictures of Nørre Farimagsgade, 27 Dec 2026).
-test('Ørstedsparken: a low railing on its three street sides, a gate at each corner, none where houses or nothing was seen',()=>{
+test('Ørstedsparken: a low railing on its street sides and along Israels Plads, a gate at each corner, none where houses stand',()=>{
  const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/fences.json','utf8')),rows=file.rows.filter(r=>r.place==='Ørstedsparken'),gates=file.gates.filter(g=>g.place==='Ørstedsparken');
  assert.ok(rows.length>=5&&rows.every(r=>r.kind==='low-railing'),'the black iron railing, nothing else');
- const total=rows.reduce((t,r)=>t+len(r.pts),0);assert.ok(total>700&&total<850,Math.round(total)+' m'); // 781 m of an outline of 1,090 m
+ const total=rows.reduce((t,r)=>t+len(r.pts),0);assert.ok(total>900&&total<990,Math.round(total)+' m'); // 944 m of an outline of 1,090 m (781 m before the north-east end had its railing)
  // along a side: the share of the straight line between two corner points that has a row within 3 m
  const near=(p,r)=>r.pts.slice(1).some((b,i)=>{const a=r.pts[i],dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l2));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t)<3;});
  const share=(a,b)=>{let hit=0;const n=60;for(let i=0;i<=n;i++){const p=[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n];if(rows.some(r=>near(p,r)))hit++;}return hit/(n+1);};
  assert.ok(share([-734.1,-45],[-614,-321.1])>.95,'Nørre Farimagsgade');assert.ok(share([-445.4,-186.3],[-635.3,74.1])>.95,'Nørre Voldgade');assert.ok(share([-598.5,-325.1],[-558,-296.4])>.9,'Ahlefeldtsgade as far as the way in');
- assert.equal(share([-640,70.2],[-707,38.5]),0,'the south-west end: houses, no fence');assert.equal(share([-503.4,-254.7],[-475.6,-240.4]),0,'the north-east end beyond the way in: not seen, not guessed');
+ assert.equal(share([-640,70.2],[-707,38.5]),0,'the south-west end: houses, no fence');// the north-east end along the street Israels Plads ("for the park next to isral plads there are fences there too", Daniel, 27 Dec 2026): straight along the square, on to the east corner by Linnésgade, round the bays between; open where the game's footway goes in
+ assert.ok(share([-526.4,-270.5],[-503.4,-254.7])>.95,'straight along the square');assert.ok(share([-475.6,-240.4],[-439.5,-215.3])>.9,'the Linnésgade end, up to the east corner gate');
+ for(const q of [[-549.8,-292.7],[-538.1,-287.1],[-529.3,-282.9],[-496.9,-257.3]])assert.ok(rows.some(r=>near(q,r)),'round the bay at '+q);
+ for(const way of [[-557.09,-295.76],[-492.87,-255.69]])assert.ok(!rows.some(r=>r.pts.some(q=>Math.hypot(q[0]-way[0],q[1]-way[1])<1)),'open at the footway '+way);
  const piers=gates.filter(g=>g.kind==='piers');assert.equal(piers.length,4);
  for(const c of [[-748.9,3.3],[-606.3,-323.1],[-438.1,-207.2],[-642.6,75.5]]){const g=piers.find(g=>Math.hypot((g.posts[0][0]+g.posts[1][0])/2-c[0],(g.posts[0][1]+g.posts[1][1])/2-c[1])<1.5);assert.ok(g,'a gate at the corner '+c);
   const mid=[(g.posts[0][0]+g.posts[1][0])/2,(g.posts[0][1]+g.posts[1][1])/2],to=[-590-mid[0],-120-mid[1]];assert.ok(g.in[0]*to[0]+g.in[1]*to[1]>0,'its leaves open toward the middle of the park');

@@ -4,7 +4,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {applyImpactPose} from './impact-pose.js';
 import {jumpOffsets,swimOffsets} from './people-poses.js';
-import {groundAt} from './terrain.js';
+import {footAt as groundAt} from './terrain.js'; // footAt: the ground, or the top of a footbridge the walkers cross (terrain.js)
 import {flagInstances,flagRange} from './instance-upload.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
