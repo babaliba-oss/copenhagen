@@ -209,3 +209,21 @@ test('a shop bay on a wall whose foot rises begins at the wall\'s own foot under
  const an=analyseBuilding(a,p,null),spec=estimatedFacade(p,{});assert.equal(spec.ground.type,'shops');const made=createFacade(an.faces,spec,null,null).windows,keep=SHOP_RISE.max;SHOP_RISE.max=0;const before=createFacade(an.faces,spec,null,null).windows;SHOP_RISE.max=keep;
  assert.ok(made-before>=10,`bays the rising foot had left out: ${made-before}`); // 12 on the model's own heights (20 with the terrain's lift, gtc-tools/shopcount.mjs)
 });
+
+test('a café\'s tables keep off a station\'s stair in the pavement before it',async()=>{
+ // Daniel's helper, 27 Dec 2026: trapped between the metro stair's glass and the corner café's chairs in the pedestrian Frederiksborggade.
+ const {nearRing,SHOP:L}=await import('../src/copenhagen/shops.js');
+ const cafe={name:'KAFFE',kind:'cafe',a:[0,0],b:[18,0],out:[0,-1],door:.5},tables=sh=>sh.obstacles.filter(o=>o.part==='table');
+ const open=createShops({shops:[cafe]},()=>0),stair=[[14.6,-5.8],[19,-5.8],[19,-1.85],[14.6,-1.85]],shut=createShops({shops:[cafe]},()=>0,{clear:[stair]});
+ assert.ok(tables(open).length>=3);assert.ok(tables(shut).length<tables(open).length&&tables(shut).length>=1,'the tables beside the stair are left out, the others stay');
+ for(const t of tables(shut)){const [x0,z0,x1,z1]=t.bbox;assert.ok(!nearRing(stair,(x0+x1)/2,(z0+z1)/2,L.clear));assert.ok(x1<14.6-.6,'room to walk between a table and the stair');}
+ assert.ok(shut.people.filter(p=>p.seated).length<open.people.filter(p=>p.seated).length,'and nobody sits on a chair that is not there');
+ assert.ok(L.clear>=1.5);assert.ok(nearRing(stair,16,-3,0)&&nearRing(stair,14.1,-3,.6)&&!nearRing(stair,13,-3,.6));
+ const file=JSON.parse(fs.readFileSync(new URL('../public/cities/copenhagen/shops.json',import.meta.url),'utf8')),st=JSON.parse(fs.readFileSync(new URL('../public/cities/copenhagen/stations.json',import.meta.url),'utf8'));
+ const {createStationStructures,wellRings}=await import('../src/station.js'),rings=wellRings(createStationStructures(st,[],()=>0).obstacles);assert.equal(rings.length,st.wells.length,'every stair has an outline');
+ const w=st.wells.find(q=>q.open),ring=rings.find(r=>nearRing(r,w.at[0],w.at[1],0));assert.ok(ring,'the metro stair in the pedestrian street');
+ const real=createShops(file,()=>0,{clear:[ring]}),free=createShops(file,()=>0);
+ assert.ok(tables(free).some(t=>nearRing(ring,(t.bbox[0]+t.bbox[2])/2,(t.bbox[1]+t.bbox[3])/2,1)),'the corner café\'s tables did stand at the stair');
+ assert.ok(!tables(real).some(t=>nearRing(ring,(t.bbox[0]+t.bbox[2])/2,(t.bbox[1]+t.bbox[3])/2,L.clear)));
+ const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/createShops\(\{shops:data\.shops,arcades:data\.arcades\},groundAt,\{clear:wellRings\(data\.stationSolids\)\}\)/);
+});

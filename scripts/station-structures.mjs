@@ -77,7 +77,10 @@ export const PLACES=[{name:'Nørreport',at:[-250,-390],reach:185,tower:8.5,kiosk
   // The old telephone kiosk at the Fiolstræde corner: eight-sided, dark green, a copper roof with a lantern, a red awning; a coffee bar today
   // (photo sphere of Feb 2017, street view of Sep 2024). The city model has it as a white box with a pointed roof. Daniel, 25 Dec: "turn that
   // tower into a shop, like a mini bar that serves drinks". The name is made up.
-  bars:[{id:'osm-way-819116079',name:'TÅRNBAREN'}],
+  // Kultorvet's old kiosk (docs/places/kultorvet.md): the same kind of kiosk, with a clock under its spire; a bar with café tables round it
+  // today. The city model has it as a round pink tower with a pointed red roof (block kk--138--284, no mapped footprint), so it is given by
+  // that block: where it stands (the block's middle), how wide, the way it looks (toward the fountain). The name is made up.
+  bars:[{id:'osm-way-819116079',name:'TÅRNBAREN'},{part:'kk--138--284',name:'KLOKKEBAREN',at:[-138.4,-284.4],r:1.5,front:[.937,.349],clock:true}],
   // A low box of concrete beside the south-west roof, along the kerb of Nørre Voldgade (a shaft's cover: street view of Apr 2026 from the junction).
   // Its place and size are read off GeoDanmark's spring orthophoto of 2026: 10.1 m by 2.7 m, its shadow that of something about a metre high.
   // Read again on 25 Dec with the kerb rows drawn over the photograph: it lies along the street, a metre behind the kerb (it stood turned 9 degrees
@@ -190,7 +193,8 @@ export function stationStructures({buildings,parks,roads,index,tile,furniture=[]
   for(const [x,z,h] of sv.towers||[])towers.push({at:[x,z],r:sv.towerRadius,h,bench:true});
   for(const id of sv.stale||[]){const k=id.replace(/^kk-/,'');for(const o of byId.get(k)||[])hide.add(o.key);off.add(id);}
   const un=sv.under||{};
-  for(const q of sv.bars||[]){const b=buildings.find(o=>o.id===q.id),ring=b?.rings?.[0];if(!ring)continue;const c=centre(ring),[A0,B0]=sv.axis,ax=B0[0]-A0[0],az=B0[1]-A0[1],tt=((c[0]-A0[0])*ax+(c[1]-A0[1])*az)/(ax*ax+az*az),d=[A0[0]+ax*tt-c[0],A0[1]+az*tt-c[1]],l=Math.hypot(...d)||1,rc=rectOf(ring); /* it looks straight out on the plaza: toward the station's axis */
+  for(const q of sv.bars||[]){if(q.part){const own=byId.get(q.part.replace(/^kk-/,''))||[];for(const o of own)hide.add(o.key);off.add(q.part);const l=Math.hypot(...q.front);bars.push({id:q.part,name:q.name,at:q.at,r:q.r,front:[+(q.front[0]/l).toFixed(3),+(q.front[1]/l).toFixed(3)],...(q.clock?{clock:true}:{})});continue;}
+   const b=buildings.find(o=>o.id===q.id),ring=b?.rings?.[0];if(!ring)continue;const c=centre(ring),[A0,B0]=sv.axis,ax=B0[0]-A0[0],az=B0[1]-A0[1],tt=((c[0]-A0[0])*ax+(c[1]-A0[1])*az)/(ax*ax+az*az),d=[A0[0]+ax*tt-c[0],A0[1]+az*tt-c[1]],l=Math.hypot(...d)||1,rc=rectOf(ring); /* it looks straight out on the plaza: toward the station's axis */
    for(const o of byId.get(q.id)||[]){hide.add(o.key);off.add(o.p.id);}skip.add(q.id);gone.delete(q.id);bars.push({id:q.id,name:q.name,at:c.map(v=>+v.toFixed(2)),r:+Math.max(1.3,Math.min(1.6,rc?(rc.half[0]+rc.half[1])/2:1.4)).toFixed(2),front:[+(d[0]/l).toFixed(3),+(d[1]/l).toFixed(3)]});}
   if(sv.metro){const mt=sv.metro,[ax,az]=mt.along,yaw=Math.atan2(az,ax),rect=(c,[hl,ht])=>[[-hl,-ht],[hl,-ht],[hl,ht],[-hl,ht]].map(([l,t])=>[+(c[0]+ax*l-az*t).toFixed(2),+(c[1]+az*l+ax*t).toFixed(2)]);
    for(const o of byId.get(mt.box.part.replace(/^kk-/,''))||[])hide.add(o.key);off.add(mt.box.part);boxes.push({at:mt.box.at,yaw:+yaw.toFixed(4),half:mt.box.half,h:mt.box.h});

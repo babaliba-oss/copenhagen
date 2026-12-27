@@ -14,7 +14,7 @@ import * as THREE from 'three';
 // with one height taken a metre in front of the middle: a front's end up to 37 cm in the ground, another 29 cm over it.
 // here(t,o): the ground t metres along, o metres out. -> [base, how far below it the plinth goes]
 export function baseOf(len,here,y=null){let hi=-Infinity,lo=Infinity;for(const o of [.3,1])for(let i=0;i<=8;i++){const h=here(len*i/8,o);if(h>hi)hi=h;if(h<lo)lo=h;}const base=y??hi;return [base,Math.max(.1,base-lo+.15)];}
-export const SHOP={stands:.2,low:1.2,out:.07,sill:.5,head:2.6,band:[2.72,3.38],door:{w:1.5,h:2.3},pane:2.4,inside:2.2,outside:1.4,
+export const SHOP={clear:1.7, /* a table's middle from a stair's outline: the table, its chair and room to walk by */stands:.2,low:1.2,out:.07,sill:.5,head:2.6,band:[2.72,3.38],door:{w:1.5,h:2.3},pane:2.4,inside:2.2,outside:1.4,
  looks:{grocer:{band:'#d96b1f',ink:'#fff7e8',awning:'#e2e0d8'},tea:{band:'#2c8f86',ink:'#fdf6e3',awning:'#2c8f86'},burger:{band:'#243b2e',ink:'#f2e9d0'},market:{band:'#b5262b',ink:'#fff4dc'},juice:{band:'#e7a3ba',ink:'#2a1c22'},gadgets:{band:'#e9e7e1',ink:'#2b2b2b'},cafe:{band:'#3b2a22',ink:'#f3e6c8',awning:'#efe7d2'},coffee:{band:'#2f2620',ink:'#efe6d2'},gate:{band:'#2b2d30',ink:'#f4f1e6'},door:{band:'#2b2d30',ink:'#f4f1e6'}},
  gate:{h:2.7,bar:.14,post:.16,plate:[.9,.5]},housedoor:{w:1.4,h:2.35,frame:.2,light:.55},
  arcade:{column:.75,lamp:.22,lamps:3.2,floor:.02}};
@@ -44,7 +44,10 @@ export function board(text,bg,fg,wide=8){ // wide: the board's width over its he
 const flat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness,side:THREE.DoubleSide});
 
 // file: shops.json; groundAt(x,z). -> {group, people (records for createInstancedPeople), doors ({out,in,wall:true}), obstacles}
-export function createShops(file,groundAt){
+// clear: outlines a café's table keeps SHOP.clear metres from (a station's stair in the pavement before the front: the corner café's tables
+// stood 26 cm from the metro stair's glass in the pedestrian Frederiksborggade, and the player who walked in between was held there, 27 Dec 2026).
+export function nearRing(ring,x,z,reach){let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],q=ring[j];if((a[1]>z)!==(q[1]>z)&&x<a[0]+(q[0]-a[0])*(z-a[1])/(q[1]-a[1]))c=!c;const dx=q[0]-a[0],dz=q[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));if(Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<reach)return true;}return c;}
+export function createShops(file,groundAt,{clear=[]}={}){
  const group=new THREE.Group();group.name='Shops in house fronts';const people=[],doors=[],obstacles=[],lists=new Map(),get=k=>lists.get(k)||lists.set(k,[]).get(k),pictures=[];
  const quad=(k,a,b,c,d)=>get(k).push(...a,...b,...c,...a,...c,...d);
  for(const [n,s] of (file?.shops||[]).entries()){const L=SHOP,look={...(L.looks[s.kind]||L.looks.grocer),...(s.band?{band:s.band,ink:s.ink||'#f4f1e6'}:{}),...(s.awning?{awning:s.awning}:{}) /* and its own awning: a grocer's and a café's awnings kept their kind's pale cloth whatever the shop asked for (KURVEN's green, VOLDBAREN's dark, 26 Dec 2026) */}, /* a shop's own colours where its kind's would repeat a neighbour's (shops.json band, ink) */ [ax,az]=s.a,[bx,bz]=s.b,len=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/len,uz=(bz-az)/len,[ox,oz]=s.out,here=(t,o)=>groundAt(ax+ux*t+ox*o,az+uz*t+oz*o)||0,[g,skirt]=baseOf(len,here,s.y);
@@ -82,7 +85,7 @@ export function createShops(file,groundAt){
    person(free[0]+.9,1.75,-ox,-oz,{pose:'browse'});if(m>2)person(free[0]+(free[1]-free[0])*.62,1.8,-ox,-oz,{pose:'browse'});person(free[1]-.4,1.55,-ux,-uz,{pose:'chat',staff:true,talkable:true});}
   else if(s.kind==='tea'||s.kind==='burger'||s.kind==='cafe'||s.kind==='coffee'){const m=s.kind==='tea'?Math.min(2,Math.max(1,Math.floor((free[1]-free[0])/1.6))):Math.max(1,Math.min(s.kind==='cafe'||s.kind==='coffee'?4:3,Math.floor((free[1]-free[0])/2.2)));
    if(s.kind==='cafe'){const bays=Math.max(2,Math.round(len/4.2));for(let i=0;i<bays;i++){const t0=len*i/bays+.35,t1=len*(i+1)/bays-.35;quad('awning:'+look.awning,at(t0,L.out,2.7),at(t1,L.out,2.7),at(t1,1.35,2.3),at(t0,1.35,2.3));}}
-   for(let i=0;i<m;i++){const t=free[0]+(free[1]-free[0])*(i+.5)/m,o=1.25,c=at(t,o,0);const ring=[];for(let k=0;k<10;k++){const a=k/10*Math.PI*2;ring.push([c[0]+Math.cos(a)*.34,c[2]+Math.sin(a)*.34]);}
+   for(let i=0;i<m;i++){const t=free[0]+(free[1]-free[0])*(i+.5)/m,o=1.25,c=at(t,o,0);if(clear.some(r=>nearRing(r,c[0],c[2],L.clear)))continue;const ring=[];for(let k=0;k<10;k++){const a=k/10*Math.PI*2;ring.push([c[0]+Math.cos(a)*.34,c[2]+Math.sin(a)*.34]);}
     for(let k=0;k<10;k++){const p=ring[k],q=ring[(k+1)%10];get('wood').push(c[0],c[1]+.74,c[2],p[0],c[1]+.74,p[1],q[0],c[1]+.74,q[1]);}box('steel',t-.03,t+.03,o-.03,o+.03,0,.73);solid(t-.34,t+.34,o-.34,o+.34,.75,'table');
     for(const e of [-1,1]){box('frame',t+e*.62-.2,t+e*.62+.2,o-.2,o+.2,.42,.46);for(const [lt,lo] of [[-.17,-.17],[.17,-.17],[-.17,.17],[.17,.17]])box('frame',t+e*.62+lt-.015,t+e*.62+lt+.015,o+lo-.015,o+lo+.015,0,.42);box('frame',t+e*.815-.015,t+e*.815+.015,o-.2,o+.2,.46,.86); /* four legs and a back: the seat was a slab in the air */if((i+e)%2!==0||s.kind!=='tea'){const q=at(t+e*.62,o,0);people.push({x:q[0],z:q[2],heading:facing(-e*ux,-e*uz),pose:'cycle',bike:SEAT,seated:true,walking:false,talkable:true});}}}
    if(s.kind==='burger'){box('band:'+look.band,len-.55,len-.45,L.out,.85,3.5,4.2);pictures.push({text:s.name,bg:look.band,fg:look.ink,p:at(len-.44,.48,3.85),w:.72,h:.5,yaw:Math.atan2(ux,uz),both:at(len-.56,.48,3.85)});}}

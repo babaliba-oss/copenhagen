@@ -61,6 +61,9 @@ export const KINDS={
  bust:()=>({plinth:[.5,.5,1.85],figures:[{who:'gentleman',bust:true,scale:1.3}]}),
  'bust-group':()=>({plinth:[.62,.62,2.3],at:[0,-.5],slabs:[[1.9,.35,2.1,0,0,0]],
   figures:[{who:'woman',bust:true,scale:1.3},{who:'woman',pose:'seated',at:[-.28,.35-2.3,.72]},{who:'child',pose:'stand',arms:'down',at:[.4,.35-2.3,.8],scale:.66}],props:[{block:[.6,.5*S,.5,-.28,.35-2.3,.6]}]}),
+ // people on a bench, life size, with room to sit down beside them: no plinth, a thin slab let into the paving (Hyldemor on Kultorvet)
+ bench:()=>({plinth:[2.3,.95,.05],flat:true,figures:[{who:'gentleman',pose:'seated',at:[-.68,0,.08],scale:1},{who:'woman',pose:'seated',at:[-.12,0,.08],scale:.96}],
+  props:[{block:[2,.06,.46,0,.42,-.05]},{block:[2,.4,.05,0,.56,-.3]},{block:[.07,.92,.5,-.98,0,-.05]},{block:[.07,.92,.5,.98,0,-.05]}]}),
  monument:()=>({plinth:[1.3,1.3,4.1],slabs:[[3.2,.45,3.2,0,0,0],[2.3,1.2,2.3,0,0,0]],
   figures:[{who:'gentleman',pose:'stand',arms:'cradle',scale:1.4},
    ...[0,2*Math.PI/3,-2*Math.PI/3].map(a=>({who:'woman',pose:'seated',at:[Math.sin(a)*1.02,1.2-4.1-.5*1.2,Math.cos(a)*1.02],yaw:a,scale:1.2}))]}), // three seated on the step, facing out
@@ -120,9 +123,9 @@ export function createMonuments(items,groundAt=()=>0,M=MONUMENT){
   // stone: the plinth with a foot and a cap, and any slabs; each sunk a little so a slope does not show under it
   const box=(bw,bh,bd,x,y,z)=>{const low=y<=0?M.sunk:0,g=new THREE.BoxGeometry(bw,bh+low,bd);g.translate(x,y+(bh-low)/2,z);g.applyMatrix4(at);stone.push(plain(g));};
   for(const [bw,bh,bd,x,y,z] of spec.slabs||[])box(bw,bh,bd,x,y,z);
-  box(w+.16,.16,d+.16,px,0,pz);box(w,h-.26,d,px,.16,pz);box(w+.12,.1,d+.12,px,h-.1,pz);
-  const foot=(spec.slabs||[]).reduce((a,b)=>Math.max(a,b[0],b[2]),Math.max(w,d)+.16)/2,ring=[[-foot,-foot],[foot,-foot],[foot,foot],[-foot,foot]].map(([x,z])=>world(x+px*(spec.slabs?0:1),z+pz*(spec.slabs?0:1)));
-  const xs=ring.map(q=>q[0]),zs=ring.map(q=>q[1]);obstacles.push({id:`monument-${it.id??count.monuments}`,kind:'monument',name:it.name||'',rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height:h});
+  if(spec.flat)box(w,h,d,px,0,pz);else{box(w+.16,.16,d+.16,px,0,pz);box(w,h-.26,d,px,.16,pz);box(w+.12,.1,d+.12,px,h-.1,pz);}
+  const foot=(spec.slabs||[]).reduce((a,b)=>Math.max(a,b[0],b[2]),Math.max(w,d)+.16)/2,fw=spec.flat?w/2:foot,fd=spec.flat?d/2:foot,ring=[[-fw,-fd],[fw,-fd],[fw,fd],[-fw,fd]].map(([x,z])=>world(x+px*(spec.slabs?0:1),z+pz*(spec.slabs?0:1))); // flat: the bench's own outline, not a square of its length
+  const xs=ring.map(q=>q[0]),zs=ring.map(q=>q[1]);obstacles.push({id:`monument-${it.id??count.monuments}`,kind:'monument',name:it.name||'',rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height:spec.flat?.95:h});
   drawn.push({it,spec,top:[px,h,pz],x:it.x,y:y0,z:it.z,yaw});count.monuments++;}
  if(stone.length){const m=new THREE.Mesh(mergeGeometries(stone),stoneMaterial);m.name='Monument stone';m.castShadow=true;m.receiveShadow=true;group.add(m);stone.forEach(g=>g.dispose());}
  const figures=new THREE.Group();figures.name='Monument figures';group.add(figures);

@@ -159,6 +159,19 @@ export function kerbsRound(rows,x,z,reach=45){
  const segs=[];for(const row of rows||[]){let px=row[0]/100,pz=row[1]/100;for(let i=2;i+1<row.length;i+=2){const qx=px+row[i]/100,qz=pz+row[i+1]/100;if(Math.abs((px+qx)/2-x)<reach+Math.abs(qx-px)&&Math.abs((pz+qz)/2-z)<reach+Math.abs(qz-pz))segs.push(px,pz,qx,qz);px=qx;pz=qz;}}
  return (ax,az,r)=>{for(let i=0;i<segs.length;i+=4){const dx=segs[i+2]-segs[i],dz=segs[i+3]-segs[i+1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((ax-segs[i])*dx+(az-segs[i+1])*dz)/l)):0;if(Math.hypot(ax-segs[i]-dx*t,az-segs[i+1]-dz*t)<r)return true;}return false;};
 }
+// The driven car against a bicycle or kick scooter the player left standing: the ride is shoved out of the way, along the car's step and to
+// the side it stands on, where `free(place)` says it can stand; a car or a boat is not shoved. The car was put back and stopped dead by its
+// own kick scooter ("W for 14 s and S for 8 s moved it 0.17 m", the robot's helper by Nørreport's fourth roof, 27 Dec 2026). -> whether it moved
+export const SHOVE={keeps:.985,along:.04,aside:.5,least:.03};
+export function shoveRide(ride,from,to,free=()=>true){
+ if(ride?.travelMode!=='bike'&&ride?.travelMode!=='scooter')return false;
+ const dx=to.x-from.x,dz=to.z-from.z,d=Math.hypot(dx,dz);if(d<1e-4)return false;
+ const ux=dx/d,uz=dz/d,right=(ride.x-from.x)*-uz+(ride.z-from.z)*ux>=0?1:-1,sx=-uz*right,sz=ux*right,along=d+SHOVE.along,aside=Math.max(SHOVE.least,d*SHOVE.aside);
+ for(const [a,s] of [[along,aside],[along,0],[0,aside*2]]){const q={...ride,x:ride.x+ux*a+sx*s,z:ride.z+uz*a+sz*s};if(free(q)){ride.x=q.x;ride.z=q.z;return true;}}
+ return false;
+}
+// A walker held on every side: how far a clear spot is looked for, and the step that says a way is open.
+export const SQUEEZE={try:.35,from:.6,reach:3,step:.3,ways:16};
 export const RIDE_KERB=1.2; // a starter ride stands this far from any kerb when the pavement has the room: not astride one, and not on a cycle track (2.2 m between its kerbs)
 export function starterRides(car,world){
  const origin=exitPosition(car,'car',world),rides=[],kerb=world.kerbs?.length?kerbsRound(world.kerbs,car.x,car.z):null;
@@ -288,6 +301,21 @@ export class PlayerTravel{
  // On foot and on the ground: off it. -> true when the jump began. actor.air: metres over the ground; actor.rise: m/s upward.
  jump(){const p=this.actor;if(this.mode!=='walk'||p.knockdown||this.transition||p.air>0||p.swim)return false;p.air=1e-4;p.rise=JUMP.speed;return true;}
  advanceTransition(dt){if(this.transition){this.transition.elapsed+=Math.max(0,dt);if(this.transition.elapsed>=this.transition.duration)this.transition=null;}}
+ // On foot and held on every side (between the parked car, a stair's railing and a queue of traffic: 27 s of walking and turning moved
+ // nothing, the robot's helper by Nørreport's fourth roof, 27 Dec 2026): to the nearest clear spot within SQUEEZE.reach, ahead first. Past
+ // cars and rides only; past street furniture when there is no such spot; never through a house, a railing's well or water. Somebody who
+ // can still take a step any way (pressed to a wall, a fence) is not held, and stays. -> whether the walker was moved
+ squeeze(obstacles=[]){
+  const p=this.actor,S=SQUEEZE;if(this.mode!=='walk'||p.swim||p.air>0||p.knockdown||p.deckY!=null)return false;
+  const all=[...this.parked(),...obstacles],place=(a,r)=>({...p,x:p.x-Math.sin(a)*r,z:p.z-Math.cos(a)*r}),way=k=>p.heading+(k%2?-1:1)*Math.ceil(k/2)*2*Math.PI/S.ways;
+  for(let k=0;k<8;k++)if(!travelCollision(place(k*Math.PI/4,S.try),'walk',this.world,all,[],p))return false;
+  const ground=q=>{const c=travelCollision(q,'walk',this.world,[]);return c==='water'||c==='boundary'||!stepAcross(p,q,this.world);}; // a house or water between or there
+  for(const past of ['vehicles','furniture'])for(let r=S.from;r<=S.reach+1e-6;r+=S.step)for(let k=0;k<S.ways;k++){
+   const q=place(way(k),r);if(ground(q)||travelCollision(q,'walk',this.world,all))continue;
+   if(past==='vehicles'){let clear=true;for(let t=S.step;t<r-1e-6&&clear;t+=S.step)clear=!travelCollision(place(way(k),t),'walk',this.world,[]);if(!clear)continue;}
+   Object.assign(p,{x:q.x,z:q.z,speed:0});rideDeck(p);return true;}
+  return false;
+ }
  viewActor(){
   if(!this.transition)return this.actor;
   const {from,elapsed,duration}=this.transition,t=clamp(elapsed/duration,0,1),s=t*t*(3-2*t);

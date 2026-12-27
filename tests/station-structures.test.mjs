@@ -141,7 +141,8 @@ test('Copenhagen: Nørreport\'s six roofs, and the file the game loads is the on
  assert.equal(r.pavilions.find(p=>p.id==='osm-way-642561049').kind,'kiosk');assert.equal(r.pavilions.find(p=>p.id==='osm-way-642561015').kind,'kiosk');assert.equal(r.pavilions.find(p=>p.id==='osm-way-642561053').kind,'toilets');
  {const lift=r.pavilions.find(p=>p.id==='osm-way-642818720');assert.ok(lift.lift&&lift.h===PAVILION.car&&!lift.under,'the lift under the big roof is a box of its own');}
  {const ducts=r.towers.filter(t=>t.duct),roof=r.roofs.find(o=>o.id==='osm-relation-8904639');assert.equal(ducts.length,3,'three ventilation ducts through the fourth roof');for(const d of ducts){assert.ok(inside(roof.ring,d.at[0],d.at[1]));assert.ok(d.h>roof.clear+ROOF.deep+1,'they stand out of it');}}
- assert.equal(r.bars.length,1);{const b=r.bars[0];assert.equal(b.name,'TÅRNBAREN');assert.ok(file.skip.includes(b.id)&&file.off.includes('kk-'+b.id),'the old telephone kiosk is no white tower');const [A,B]=sv.axis,l=Math.hypot(B[0]-A[0],B[1]-A[1]),nx=-(B[1]-A[1])/l,nz=(B[0]-A[0])/l,side=(b.at[0]-A[0])*nx+(b.at[1]-A[1])*nz;assert.ok((b.front[0]*nx+b.front[1]*nz)*side<-.9,'it looks out on the plaza');}
+ assert.equal(r.bars.length,2);{const k=r.bars[1];assert.equal(k.name,'KLOKKEBAREN');assert.equal(k.id,'kk--138--284');assert.equal(k.clock,true);assert.ok(file.off.includes(k.id)&&!file.skip.includes(k.id),'Kultorvet\'s kiosk: the city model\'s round tower is not drawn and no longer solid (it has no mapped footprint to skip)');assert.ok(Math.abs(Math.hypot(...k.front)-1)<.01&&k.front[0]>.8,'it looks toward the fountain');assert.ok(Math.hypot(k.at[0]+138.4,k.at[1]+284.4)<.01&&k.r===1.5);}
+ {const b=r.bars[0];assert.equal(b.name,'TÅRNBAREN');assert.ok(file.skip.includes(b.id)&&file.off.includes('kk-'+b.id),'the old telephone kiosk is no white tower');const [A,B]=sv.axis,l=Math.hypot(B[0]-A[0],B[1]-A[1]),nx=-(B[1]-A[1])/l,nz=(B[0]-A[0])/l,side=(b.at[0]-A[0])*nx+(b.at[1]-A[1])*nz;assert.ok((b.front[0]*nx+b.front[1]*nz)*side<-.9,'it looks out on the plaza');}
  assert.deepEqual(file.bars,r.bars);assert.equal(file.kiosk,PLACES[0].kiosk);assert.ok(!/7|eleven/i.test(file.kiosk),'a made-up name');
  for(const w of r.wells.filter(q=>q.roof))assert.ok(!furniture.some(f=>inside(wellRing(w,WELL.clear),f[0],f[1])),'no stand, bin or lamp in a well');assert.ok(r.wells.some(w=>w.sign==='METRO'&&w.rail==='wall'),'and the metro\'s stair, in the middle of Frederiksborggade');assert.ok(r.pavilions.some(p=>p.id==='osm-way-599459261'&&p.lift&&p.h>5),'with its lift');
  for(const w of r.wells)for(const t of r.towers)assert.ok(!inside(wellRing(w,1.5),t.at[0],t.at[1]),'no tower in a well');
@@ -204,8 +205,8 @@ test('a kiosk is fitted out: a way in, a counter with staff, shelves, fridges, i
   const mid=[(d.in[0]+d.out[0])/2,(d.in[1]+d.out[1])/2];assert.ok(!kiosks.some(o=>inside(o.rings[0],mid[0],mid[1])),'through the door');assert.ok(k);}
  const staff=s.people.filter(p=>p.staff),guests=s.people.filter(p=>!p.staff);assert.ok(staff.length>=3&&guests.length>=6,staff.length+' staff, '+guests.length+' customers');assert.ok(s.people.every(p=>p.walking===false&&Number.isFinite(p.heading)));
  for(const p of s.people.filter(q=>q.staff))assert.ok(s.obstacles.some(o=>(o.part==='pavilion'||o.part==='bar')&&inside(o.rings[0],p.x,p.z)),'staff stand inside, behind the counter');
- const bar=s.obstacles.find(o=>o.part==='bar');assert.ok(bar&&bar.height>2.5);assert.equal(s.obstacles.filter(o=>o.part==='table').length,2,'two café tables beside the bar');
- const signs=s.group.children.filter(m=>m.name==='Kiosk name');assert.ok(signs.length===0||signs.length===9,'the names (none without a page to draw them on)');
+ const bar=s.obstacles.find(o=>o.part==='bar');assert.ok(bar&&bar.height>2.5);assert.equal(s.obstacles.filter(o=>o.part==='table').length,4,'two café tables beside each bar');assert.equal(s.obstacles.filter(o=>o.part==='bar').length,2);
+ const signs=s.group.children.filter(m=>m.name==='Kiosk name');assert.ok(signs.length===0||signs.length===12,'the names (none without a page to draw them on)');assert.match(fs.readFileSync('src/station.js','utf8'),/for\(const text of new Set\(signs\.filter\(q=>!!q\.bar===bar\)\.map\(q=>q\.text\)\)\)/,'a board for each name: the second bar carried the first one\'s');
 });
 
 // Daniel at Nørreport, 27 Dec 2026: "you need to make the other entry to the metro, going on stroget. And you also forgot to add the S train
@@ -229,4 +230,14 @@ test('the metro\'s way down in the pedestrian street, and a plain S and a plain 
    assert.ok(p.y-S.plate/2>2.3&&p.y+S.plate/2<=S.post+.01,'over the heads, on the post');assert.ok(Math.abs(p.out[0]-ux)<1e-9&&Math.abs(p.out[1]-uz)<1e-9,'read from both ways along the stair');}
   if(mine.length>1)assert.ok(mine[0].y-mine[1].y>=S.plate,'one over the other');}
  const src=fs.readFileSync('src/station.js','utf8');assert.match(src,/for\(const turn of \[0,Math\.PI\]\)\{const m=new THREE\.Mesh\(new THREE\.PlaneGeometry\(q\.size,q\.size\),material\)/,'a face to each side');assert.match(src,/g\.fillText\(letter,64,70\)/,'a plain letter, nothing else on the plate');
+});
+
+test('the stairs\' outlines: footways are led round them',async()=>{
+ // Daniel's helper, 27 Dec 2026: walkers crossed the head of the metro's stair in the pedestrian Frederiksborggade, half a metre inside its opening
+ const {wellRings}=await import('../src/station.js'),{walksRound}=await import('../src/mobility-pack.js');
+ assert.deepEqual(wellRings([{part:'well',rings:[[[0,0],[1,0],[1,1],[0,1]]]},{part:'pavilion',rings:[[[5,5],[6,5],[6,6]]]},{part:'well'}]),[[[0,0],[1,0],[1,1],[0,1]]]);assert.deepEqual(wellRings(null),[]);
+ const ring=[[-5.2,-1.9],[5.2,-1.9],[5.2,1.9],[-5.2,1.9]],edge=(from,to,points)=>({from,to,points,length:Math.hypot(points.at(-1)[0]-points[0][0],points.at(-1)[1]-points[0][1])});
+ const walks={edges:[edge(0,1,[[-4.7,-9],[-4.7,9]]),edge(1,0,[[-4.7,9],[-4.7,-9]])]};assert.ok(walksRound(walks,[ring])>=1,'the footway that clipped the stair\'s head is bent');
+ const inside=(x,z)=>x>-5.2&&x<5.2&&z>-1.9&&z<1.9;for(const e of walks.edges)for(let i=1;i<e.points.length;i++){const [a,b]=[e.points[i-1],e.points[i]];for(let t=0;t<=1;t+=.05)assert.ok(!inside(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t),'no part of it inside the stair');}
+ const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/walksRound\(walkerWalks,\[\.\.\.bedRings\(data\.stations\)\.map\(b=>b\.ring\),\.\.\.wellRings\(data\.stationSolids\)/);
 });

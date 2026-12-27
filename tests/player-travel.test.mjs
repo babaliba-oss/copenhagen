@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SpatialIndex,setPlayableRadius} from '../src/geo.js';
 import {makeCar} from '../src/physics.js';
-import {PlayerTravel,travelCollision,TRAVEL_MODES,exitPosition,slopeFactor,JUMP,starterRides,kerbsRound,RIDE_KERB} from '../src/player-travel.js';
+import {PlayerTravel,travelCollision,TRAVEL_MODES,exitPosition,slopeFactor,JUMP,starterRides,kerbsRound,RIDE_KERB,shoveRide,SHOVE,SQUEEZE} from '../src/player-travel.js';
 import {packRow} from '../src/kerb-join.js';
 import fs from 'node:fs';
 import {setTerrain} from '../src/terrain.js';
@@ -210,4 +210,35 @@ test('a starter ride stands clear of every kerb when the pavement has the room: 
  const narrow=()=>({buildings:new SpatialIndex([rect(5.6,-200,30,400),rect(-35.6,-200,30,400)]),roads:new SpatialIndex([rect(-4,-200,8,400)]),pavement:new SpatialIndex([rect(-5.6,-200,1.6,400),rect(4,-200,1.6,400)]),water:[]}),n=narrow();n.kerbs=[[[4,-100],[4,100]],[[-4,-100],[-4,100]]].map(packRow);
  const tight=starterRides(makeCar(2.6,0,0),n),same=starterRides(makeCar(2.6,0,0),narrow());assert.equal(tight.length,same.length);assert.deepEqual(tight.map(r=>[r.x,r.z]),same.map(r=>[r.x,r.z]),'no room: where it stood before');
  assert.match(fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/kerbs:laidKerbs\(/,'the game\'s world carries the rows');
+});
+
+test('the driven car shoves the player\'s own bicycle or kick scooter aside; a parked car still stops it',()=>{
+ // the robot's helper by Nørreport's fourth roof, 27 Dec 2026: "W for 14 s and S for 8 s moved it 0.17 m" against its own kick scooter
+ const ride={travelMode:'scooter',x:.6,z:-3,heading:0},from={x:0,z:0},to={x:0,z:-.1};
+ assert.equal(shoveRide(ride,from,to),true);assert.ok(ride.z<-3.1&&ride.x>.6,'along the car\'s step and to the side it stood on: '+JSON.stringify(ride));
+ const left={travelMode:'bike',x:-.6,z:-3};shoveRide(left,from,to);assert.ok(left.x<-.6&&left.z<-3.1);
+ let x=.6,z=-3;const r={travelMode:'scooter',x,z};for(let i=0;i<40;i++)shoveRide(r,{x:0,z:-i*.1},{x:0,z:-(i+1)*.1});assert.ok(r.x-x>1,'forty steps of the car and it is out of its way: '+r.x.toFixed(2));
+ assert.equal(shoveRide({travelMode:'car',x:.6,z:-3},from,to),false,'a car left standing is not shoved');assert.equal(shoveRide({travelMode:'boat',x:.6,z:-3},from,to),false);
+ assert.equal(shoveRide({travelMode:'scooter',x:.6,z:-3},from,from),false,'a car that did not move shoves nothing');
+ const held={travelMode:'scooter',x:.6,z:-3};assert.equal(shoveRide(held,from,to,()=>false),false,'against a wall it stays, and the car is stopped as before');assert.deepEqual([held.x,held.z],[.6,-3]);
+ const slide={travelMode:'scooter',x:.6,z:-3},wall=q=>q.z>-3.05;assert.equal(shoveRide(slide,from,to,wall),true,'a wall ahead: it goes aside alone');assert.ok(slide.z===-3&&slide.x>.6);
+ assert.ok(SHOVE.keeps<1&&SHOVE.keeps>.95,'the car loses a little speed on it');
+ const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(main,/if\(parkedHit&&shoveRide\(parkedHit,previous,car,q=>!travelCollision\(q,parkedHit\.travelMode,world,parked,\[parkedHit\]\)\)\)\{car\.speed\*=SHOVE\.keeps;\}/);
+ assert.match(main,/else if\(parkedHit\)\{Object\.assign\(car,\{x:previous\.x,z:previous\.z,heading:previous\.heading,speed:0\}\);/);
+});
+
+test('a walker held on every side is put on the nearest clear spot; one who can still step away stays',()=>{
+ // the robot's helper, 27 Dec 2026: on foot between his own car, a stair's railing and queued traffic, "27 s of W with turning moved 0.0 m"
+ const box=(x,z)=>({x,z,heading:0,halfWidth:1,halfLength:2.3,edge:{}}),ring=[box(-1.4,0),box(1.4,0),{x:0,z:-1.4,heading:Math.PI/2,halfWidth:1,halfLength:2.3,edge:{}},{x:0,z:1.4,heading:Math.PI/2,halfWidth:1,halfLength:2.3,edge:{}}];
+ const travel=new PlayerTravel(makeCar(60,60),world());travel.interact();assert.equal(travel.mode,'walk');travel.rides=[];Object.assign(travel.actor,{x:0,z:0,heading:0,speed:0});
+ assert.equal(travel.squeeze([]),false,'nothing round him: not held');assert.deepEqual([travel.actor.x,travel.actor.z],[0,0]);
+ assert.equal(travel.squeeze(ring.slice(0,3)),false,'three sides shut and one open: he can walk out himself');
+ assert.equal(travel.squeeze(ring),true);const p=travel.actor,d=Math.hypot(p.x,p.z);assert.ok(d>.5&&d<=SQUEEZE.reach+1e-6,'within reach: '+d.toFixed(2));
+ assert.equal(travelCollision(p,'walk',travel.world,ring),null,'on a clear spot');assert.equal(p.speed,0);
+ // never through a house: walled in with cars round, and the only clear ground is beyond the wall
+ const w=world({walls:[rect(-6,-6,12,3.4),rect(-6,2.6,12,3.4),rect(-6,-6,3.4,12),rect(2.6,-6,3.4,12)]}),inside=new PlayerTravel(makeCar(60,60),w);inside.interact();inside.rides=[];Object.assign(inside.actor,{x:0,z:0,heading:0,speed:0});
+ assert.equal(inside.squeeze(ring),false,'no way but through a house: he stays');assert.deepEqual([inside.actor.x,inside.actor.z],[0,0]);
+ const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(main,/footWatch\.update\(travel\.mode==='walk'&&\['KeyW','ArrowUp','KeyS','ArrowDown'\]\.some\(k=>keys\.has\(k\)\),car\.x,car\.z,step\)\)\{if\(travel\.squeeze\(travelObstacles\(\)\)\)/);
 });

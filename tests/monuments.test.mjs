@@ -15,8 +15,9 @@ const lib={models:await Promise.all(Object.values(MONUMENT.who).map(model))};
 test('the file: the register\'s monuments by name and place; those in Ørstedsparken that were looked at have a kind and face a path',()=>{
  assert.match(file.source,/Københavns Kommune, monumenter \(k101\), CC BY 4\.0/);assert.ok(file.items.length>300,'the whole register inside the map: '+file.items.length);
  for(const it of file.items){assert.ok(Number.isFinite(it.x)&&Number.isFinite(it.z)&&Math.abs(it.x)<=2750&&Math.abs(it.z)<=2750);for(const k of Object.keys(it))assert.ok(['x','z','id','name','kind','pose','yaw'].includes(k),'no other field: '+k);}
- assert.equal(drawn.length,17);const park=fs.readFileSync('docs/places/ørstedsparken.md','utf8');
- for(const it of drawn){assert.ok(KINDS[it.kind],'a kind the game draws: '+it.kind);assert.ok(Number.isFinite(it.yaw)&&Math.abs(it.yaw)<=Math.PI+.01,it.name+' faces a path');if(it.pose)assert.ok(ARMS[it.pose]||it.pose==='high',it.pose);
+ assert.equal(drawn.length,18);const park=fs.readFileSync('docs/places/ørstedsparken.md','utf8'),square=fs.readFileSync('docs/places/kultorvet.md','utf8');
+ {const h=drawn.find(i=>i.name==='Hyldemor');assert.ok(h&&h.kind==='bench'&&!h.pose,'Kultorvet\'s old couple on their bench');assert.ok(Math.abs(h.x+126.2)<.01&&Math.abs(h.z+305.3)<.01&&Math.abs(h.yaw-.167)<1e-9,'at the foot of the north wall, looking out over the square');assert.ok(square.includes('Hyldemor'));}
+ for(const it of drawn.filter(i=>i.kind!=='bench')){assert.ok(KINDS[it.kind],'a kind the game draws: '+it.kind);assert.ok(Number.isFinite(it.yaw)&&Math.abs(it.yaw)<=Math.PI+.01,it.name+' faces a path');if(it.pose)assert.ok(ARMS[it.pose]||it.pose==='high',it.pose);
   assert.ok(it.x>-760&&it.x<-430&&it.z>-330&&it.z<90,it.name+' stands in Ørstedsparken');assert.ok(park.includes(it.name),it.name+' is written up in the park\'s page');}
  const by=n=>drawn.find(i=>i.name===n);
  assert.equal(by('H.C. Ørsted').kind,'monument');assert.equal(by('Den døende galler').kind,'lying');assert.equal(by('Bryderne').kind,'group');assert.equal(by('Sliberen').kind,'crouching');assert.equal(by('Jeanne d\'Arc').kind,'ground');assert.equal(by('Natalie Zahle').kind,'bust-group');
@@ -32,9 +33,11 @@ test('the file: the register\'s monuments by name and place; those in Ørstedspa
 });
 
 test('plinths: one of stone under every drawn monument, solid, on the ground; nothing for a monument without a kind',()=>{
- const g=(x,z)=>3+x*.001,M=createMonuments(file.items,g);assert.equal(M.count.monuments,17);assert.equal(M.count.figures,0);assert.equal(M.obstacles.length,17);assert.equal(M.items.length,17);
+ const g=(x,z)=>3+x*.001,M=createMonuments(file.items,g);assert.equal(M.count.monuments,18);assert.equal(M.count.figures,0);assert.equal(M.obstacles.length,18);assert.equal(M.items.length,18);
+ // a bench with people on it has no plinth: a thin slab, and its own outline is what is solid (2.3 m by 0.95 m, a seat's height), not a square of its length
+ {const b=M.obstacles.find(o=>o.name==='Hyldemor'),r=b.rings[0],side=(i,j)=>Math.hypot(r[i][0]-r[j][0],r[i][1]-r[j][1]);assert.ok(Math.abs(side(0,1)-2.3)<1e-6&&Math.abs(side(1,2)-.95)<1e-6,'the bench\'s outline');assert.ok(b.height<1.2);const spec=KINDS.bench({});assert.ok(spec.flat&&spec.plinth[2]<.1&&spec.figures.length===2&&spec.figures.every(f=>f.pose==='seated'&&f.at[0]<0),'two seated at one end');assert.ok(spec.props.some(p=>p.block[0]>=2&&p.block[3]===0),'a seat that runs on past them');}
  const stone=M.group.getObjectByName('Monument stone');assert.ok(stone&&stone.geometry.attributes.position.count/3>=17*36,'three boxes at least to a plinth');assert.equal(M.group.getObjectByName('Monument figures').children.length,0,'no figures before the models are there');
- for(const o of M.obstacles){const it=drawn.find(i=>'monument-'+i.id===o.id);assert.ok(it,o.id);assert.equal(o.kind,'monument');assert.equal(o.name,it.name);const spec=KINDS[it.kind](it);assert.equal(o.height,spec.plinth[2]);
+ for(const o of M.obstacles){const it=drawn.find(i=>'monument-'+i.id===o.id);assert.ok(it,o.id);assert.equal(o.kind,'monument');assert.equal(o.name,it.name);const spec=KINDS[it.kind](it);assert.equal(o.height,spec.flat?.95:spec.plinth[2]);
   const c=o.rings[0].reduce((t,q)=>[t[0]+q[0]/4,t[1]+q[1]/4],[0,0]);assert.ok(Math.hypot(c[0]-it.x,c[1]-it.z)<.8,'round its place');assert.ok(o.bbox[2]-o.bbox[0]<5&&o.bbox[3]-o.bbox[1]<5);}
  stone.geometry.computeBoundingBox();const b=stone.geometry.boundingBox;assert.ok(b.min.y<3-.7&&b.min.y>3-1.3,'sunk a little into the ground, wherever it stands');assert.ok(b.max.y>3-.75+4,'the tall plinth of H.C. Ørsted');
  assert.equal(createMonuments([{x:0,z:0,name:'no kind'},{x:1,z:1,kind:'not a kind'},{kind:'figure'}],()=>0).count.monuments,0);assert.equal(createMonuments(null).count.monuments,0);
@@ -42,7 +45,7 @@ test('plinths: one of stone under every drawn monument, solid, on the ground; no
 });
 
 test('figures: cast from the character models in their poses, each on its plinth, thinned, shown near only',()=>{
- const M=createMonuments(file.items.map(i=>({...i,x:i.kind?0:i.x,z:i.kind?0:i.z,yaw:0})),()=>0),n=M.setModels(lib);assert.equal(n,17,'a figure mesh for each');assert.equal(M.count.figures,26,'26 figures on 17 plinths');assert.equal(M.setModels(lib),0,'cast once');
+ const M=createMonuments(file.items.map(i=>({...i,x:i.kind?0:i.x,z:i.kind?0:i.z,yaw:0})),()=>0),n=M.setModels(lib);assert.equal(n,18,'a figure mesh for each');assert.equal(M.count.figures,28,'28 figures: 26 on Ørstedsparken\'s 17 plinths, two on Kultorvet\'s bench');assert.equal(M.setModels(lib),0,'cast once');
  const lods=M.group.getObjectByName('Monument figures').children,box={};let tris=0;
  for(const lod of lods){assert.ok(lod.isLOD&&lod.levels.length===2&&lod.levels[1].distance===MONUMENT.reach,'gone beyond '+MONUMENT.reach+' m');const m=lod.levels[0].object,g=m.geometry;assert.ok(m.isMesh&&!m.isSkinnedMesh&&m.castShadow,'plain geometry, no skeleton to work every frame');
   const p=g.attributes.position;for(let i=0;i<p.count;i++)assert.ok(Number.isFinite(p.getX(i)+p.getY(i)+p.getZ(i)),lod.name+': no broken vertex');g.computeBoundingBox();box[lod.name.replace('Monument: ','')]=g.boundingBox;tris+=p.count/3;}

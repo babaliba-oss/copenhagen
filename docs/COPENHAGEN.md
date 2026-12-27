@@ -3517,6 +3517,42 @@ that ends in a pedestrian street: a lane whose far node no other street leaves, 
 pedestrian-street post within 30 m of that end. One street in the map is such a one; traffic and the police keep off
 its two lanes (pedestrian-streets.json, 16 spots), the player drives where he likes.
 
+### Kultorvet (src/copenhagen/kultorvet.js; docs/places/kultorvet.md)
+
+"work on that market next, before the round tower. In reality looks v different now. There's a flower shop, statue,
+etc" (Daniel, 27 Dec 2026). The square was bare pale paving with the city model's round tower on it.
+
+`createKultorvet(data, groundAt, {coarse})` builds what the photograph shows: the fountain (a floor of rings in two
+stones, 14 small jets, a rim a metre wide that is a seat, the line in the paving round it), the flower and fruit stall
+(six parasols, four tables of crates filled from the market's own pieces by `produceBatch`, 56 buckets of flowers on
+steps), a tall mast with two tiers of lamps, and a round bench at the mapped tree nearest each place in
+`KULTORVET.benches`. It returns `{group, obstacles, people, rings, count}`: the people (13 on the rim, a seller, the
+buyers, one on each round bench) go into the list the market's sellers are in (one instanced crowd), the obstacles
+are solid, and `rings` are what the walkers' footways are led round (`walksRound`, with the station's bicycle beds)
+and what `kultorvetFurniture` clears of mapped street furniture.
+
+Three things are other modules' work with a line of data each: the old kiosk is a bar in stations.json (`bars`, by the
+city model's block where the pack has no footprint: `{part, name, at, r, front, clock}`; station.js draws a clock face
+on four sides of the lantern, and a name board for each bar: both bars carried the first one's name until the list was
+grouped by text); the statue is a monument (kk-monuments.py gives "Hyldemor" the kind `bench` and a turn by hand;
+monuments.js `KINDS.bench` is `flat`: a thin slab for a plinth, the bench's own outline solid); the cafés' eighteen
+tables are in cafes.json.
+
+### What a drive on ship 212 turned up at Nørreport (27 Dec 2026)
+
+- **Footways go round the stairs.** A footway that clipped the head of the metro's stair in the pedestrian Frederiksborggade by half a metre was
+  walked as mapped (the walkers' line itself is never tested against houses). `wellRings(solids)` (station.js) gives every stair's outline and
+  main.js hands them to `walksRound` with the bicycle beds.
+- **A café's tables keep off a stair.** `createShops(file, groundAt, {clear})`: a table whose middle is within `SHOP.clear` (1.7 m) of one of the
+  outlines is left out with its chairs and guests. The corner café's last two tables stood 26 cm from the stair's glass and held the player.
+- **The car shoves the player's own bicycle or kick scooter.** `shoveRide(ride, from, to, free)` (player-travel.js) moves it along the car's step
+  and to the side it stands on, where it can stand; the car keeps `SHOVE.keeps` of its speed a step. A car left standing still stops the car, and
+  so does a ride with a wall behind it.
+- **A walker held on every side steps clear.** `PlayerTravel.squeeze(obstacles)`: when no step of 35 cm is open in any of eight ways, the walker
+  is put on the nearest clear spot within 3 m, ahead first: past cars and rides, past street furniture only when there is no other spot, never
+  through a house, a stair's well or water. main.js asks after two seconds of walking on the spot (`footWatch`, the car's stuck watch again).
+  Somebody pressed to a wall or a fence can still step back, so is not held and stays.
+
 ## Game layer (src/copenhagen)
 
 - `game.js`: delivery jobs, sagas, journal (J), treasure map (K), hidden nisser, the morning paper, GPS line.

@@ -245,3 +245,16 @@ game); the bicycles parked at the mouth; the benches and planters at Rosenborgga
 Seen by the robot's helper on the live build of 27 Dec, not fixed yet: the car's front corner meets the round bench of
 the glass tower at (-237.3,-392.5) while its nose is still 0.7 m short of it, which reads as being stopped by nothing;
 on foot the player went in between the bicycles of a rack row at (-229.5,-383.7) and stood there 50 s.
+
+## After the drive on ship 212 (27 Dec 2026)
+
+| What the helper found | What was done |
+|---|---|
+| Walkers crossed the head of the metro's stair in the pedestrian street, half a metre inside the opening | Footways are led round every stair's outline |
+| The player was held between the stair's glass and the corner café's chairs at (-204.6,-362.6) | The café's two tables beside the stair are gone; 2 m of clear paving between the front and the rail |
+| The car was held by its own kick scooter at (-211.1,-440.9) and by its cargo bike at (-214.0,-438.4) | The car shoves its own bicycle and scooter aside |
+| On foot at (-220.9,-435.0), wedged between the car, the fourth roof's stair railing and a queue | A walker with no open step any way is put on the nearest clear spot |
+| The unseen wall by the fourth roof | Gone on the two lines driven; the 0.9 m between x -213.0 and -212.1 was not driven |
+
+Not looked at on a real GPU yet: the S and M plates at the big roof's stair and the island's stair, the glass tower's bench with the car, the bicycle racks.
+

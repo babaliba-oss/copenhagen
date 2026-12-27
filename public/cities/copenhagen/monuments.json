@@ -166,7 +166,7 @@
 {"x":1076.2,"z":-721.3,"id":64981,"name":"Havhestebrønd"},
 {"x":-375.0,"z":467.4,"id":64982,"name":"Isbjørn"},
 {"x":118.4,"z":380.4,"id":64983,"name":"Quadriga"},
-{"x":-126.2,"z":-305.3,"id":64984,"name":"Hyldemor"},
+{"x":-126.2,"z":-305.3,"id":64984,"name":"Hyldemor","kind":"bench","yaw":0.167},
 {"x":-335.8,"z":32.2,"id":64985,"name":"Døden og moderen"},
 {"x":-706.2,"z":516.7,"id":64986,"name":"Zodiac"},
 {"x":122.4,"z":-699.0,"id":64987,"name":"Caroline Amalie"},

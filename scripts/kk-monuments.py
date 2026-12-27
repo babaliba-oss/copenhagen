@@ -50,6 +50,8 @@ KINDS = {
     61695: ('seated', None),       # Hvilende Hermes: seated on a rock
     64979: ('seated', 'high'),     # Anders Sandøe Ørsted: seated on a chair, in a toga, chin on his hand; on a high plinth
     64980: ('bust-group', None),   # Natalie Zahle: her bust, a teacher seated below it with a girl by the hand
+    64984: ('bench', None, 0.167), # Hyldemor on Kultorvet (Hanne Varming, 1980): an old couple seated on a bench, room for one more beside them;
+                                   # it stands against the square's north wall and looks out over the square (the wall's own direction)
 }
 
 paths = [f for f in city['pavement'] if (f.get('kind') or '').startswith('Jalkak') and f.get('rings') and f['rings'][0]]
@@ -103,10 +105,10 @@ for f in features:
     if name:
         it['name'] = name
     if rid in KINDS:
-        it['kind'], pose = KINDS[rid]
+        it['kind'], pose = KINDS[rid][:2]
         if pose:
             it['pose'] = pose
-        yaw = yaw_to_path(x, z)
+        yaw = KINDS[rid][2] if len(KINDS[rid]) > 2 else yaw_to_path(x, z)
         if yaw is not None:
             it['yaw'] = yaw
     items.append(it)
