@@ -131,3 +131,9 @@ the lowest guessed windows of the small signal building sit half in the floor.
   corner turrets, from 9.5 to 19.3 m. The plate stands 0.3 m out (the guessed windows' sills reach 0.2 m; the turrets 0.33 m).
 - The thirty-second helper on ship 217 (real GPU): the south-east end, its paving band, all corners seen, mouths, the signal
   building's roof and its walls' feet all hold.
+
+## Round 56 (28 Dec 2026): from the thirty-third helper's walk of ship 218
+
+- Held on a real GPU, car near and far: the round-headed windows, the small windows over them, no shop fronts, the pavilion's half-round window and band, the kiosk solid from two sides.
+- The porch roof under the pavilion was dark slate with the car within 70 m and paler grey with the car 180 m off. The model gives the station's two parts two roof colours (#5b6064 and #4b4f55). Both now carry one, `roof` #4b4f55 in house-colours.json, so the roofs are alike whichever part draws them. Not confirmed on a real GPU yet.
+- Not looked at from near: two pale boards on the station's east wall, seen from (-681, 678).

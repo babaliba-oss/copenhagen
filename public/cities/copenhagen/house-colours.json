@@ -539,6 +539,7 @@
   },
   "kk-osm-way-91260821": {
    "wall": "#94493a",
+   "roof": "#4b4f55",
    "ground": "windows",
    "front": {"storeys": 2, "groundStorey": 7.2, "windows": {"shape": "arch", "pitch": 4.6, "width": 2.6, "height": 5.0, "frame": "#ece8de"}, "storeyWindows": {"0": {"shape": "arch"}, "1": {"shape": "rect", "pitch": 2.3, "width": 1.0, "height": 1.5}}},
    "what": "The Central Station (1911): red brick, two floors. A tall ground floor of large round-headed windows in white frames, a low floor of small windows over it, steep slate roofs; no shops in its fronts. From its height to the spire's top it was guessed at thirteen floors of small square windows over shop fronts with signs",
@@ -546,10 +547,19 @@
   },
   "kk--649-839": {
    "wall": "#9c4f3a",
+   "roof": "#4b4f55",
    "ground": "windows",
    "front": {"storeys": 2, "groundStorey": 7.2, "windows": {"shape": "arch", "pitch": 4.6, "width": 2.6, "height": 5.0, "frame": "#ece8de"}, "storeyWindows": {"0": {"shape": "arch"}, "1": {"shape": "rect", "pitch": 2.3, "width": 1.0, "height": 1.5}}},
    "what": "The Central Station's wings, the same house as kk-osm-way-91260821 in the city's model: red brick, a tall ground floor of large round-headed windows, small windows over it, no shops",
    "seen": "street view from the forecourt's east end, Apr 2025"
+  },
+  "kk-osm-relation-52142": {
+   "wall": "#9a4533",
+   "roof": "#4b4f54",
+   "ground": "windows",
+   "front": {"storeys": 3, "groundStorey": 7.6, "windows": {"shape": "rect", "pitch": 4.5, "width": 2.3, "height": 4.2, "frame": "#3a3632"}, "storeyWindows": {"0": {"shape": "arch", "width": 1.6, "height": 2.9, "frame": "#e8e2d4"}, "1": {"shape": "rect", "width": 1.5, "height": 2.3, "frame": "#e8e2d4"}}},
+   "what": "The City Hall: dark red brick, three floors of windows (round-headed below, narrow in the middle, the large ones on top), a dark grey slate roof. Its tower's 98 m had made the guess 25 floors",
+   "seen": "street view from its steps, June 2017, and from H.C. Andersens Boulevard, Sep 2024; photo spheres from the square, Aug 2017 and Oct 2026"
   },
   "kk-osm-way-1319644670": {
    "is": "none",

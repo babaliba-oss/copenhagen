@@ -3594,6 +3594,28 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Rådhuspladsen: the City Hall's front and terrace, the Dragon Fountain, the metro's glass (round 56, 28 Dec 2026)
+
+Looked at first and written down in docs/places/raadhuspladsen.md.
+
+- **house-colours.json** `kk-osm-relation-52142`: the City Hall's `front` (three floors: round-headed windows, narrow ones, the large
+  ones on top) and a slate roof. Its tower's 98 m had made the guess 25 floors under a copper-green roof. The station's two parts
+  now carry one `roof` colour (the thirty-third helper: the porch roof changed colour with the car's distance).
+- **copenhagen/city-hall.js** `createCityHall(buildings, groundAt)` -> `{group, obstacles, decks, level, count}`: on the model's own
+  front wall the battlements, two bay windows with copper caps, a granite plinth, the door's arch, the balcony and a plain gilt
+  figure under a gilt canopy; before it the terrace in brick courses, the balustrade, two lamp columns (the lighting register's
+  masts) and five fanned steps. `HALL` holds the front's frame and every measure. `terraceRing`, `inTerrace`, `terraceLevel`,
+  `stepAt`, `terraceHeight`, `hallDecks` (the terrace as a raised deck: `addRaisedDecks`), `hallFurniture` (the registers'
+  pieces on the terrace left out). Tests: tests/city-hall.test.mjs.
+- **copenhagen/raadhuspladsen.js** `createRaadhuspladsen(groundAt, buildings)`: the Dragon Fountain (pool, rim with six small
+  creatures, basin, a group of plain shapes; solid) where the monument register has it; the metro's three roof lights as glass
+  wedges (`lightCorners`: the pointed corner low, the broad end 2.3 m) and its two lift houses as glass boxes, on the pack's
+  outlines. `hideSquareHouses` takes the model's huts on those outlines out (main.js, beside `hidePladsHouses`);
+  `squareWalkRings` keeps the city's walkers' footways out of them and the pool; `raadhusFurniture` leaves out the lamp the
+  photo detections put in the pool. Tests: tests/raadhuspladsen.test.mjs.
+- **main.js**: the two modules after Israels Plads; the walkers' `houses` get the terrace's outline and the square's rings.
+- Not built yet: the paving's zigzag bands, the metro's two open stairs, the Lur Blowers' column, the roof turrets, the flagpole.
+
 ### The Central Station's front, and what the thirty-second helper's walk turned up (round 55, 28 Dec 2026)
 
 - **house-colours.json `front`** (main-parts.js `seenColours` -> `p.seenFront`; facade-data.js `seenOver`, `SEEN_FRONT`): what was seen
