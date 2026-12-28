@@ -3594,6 +3594,50 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Strøget west of Amagertorv, the City Hall in dots, the road on Højbro Plads, lanes beside a red band (round 63, 28 Dec 2026)
+
+**The City Hall as a net of dots** (the helper on ship 226: robot pictures #80 to #116, and the High camera). The
+detailed model stood half see-through, a small plain hall whole inside it. Cause: `main-occlusion.js` fades what stands
+between the camera and the car, the Drive camera fades nothing in Copenhagen, and the loop over the detail batches was
+skipped altogether on the Drive camera. A part faded under the High or Follow camera kept its 28 % for as long as its
+tile stayed loaded once the player went back to Drive. Now the loop always runs and only the fading is switched off, so
+a faded part comes back within a second. `tests/occlusion-fade.test.mjs` fails on the old code with 0.28.
+
+**"The overflowing road"** (Daniel, 28 Dec; found by the same helper): a two-lane asphalt road with kerbs, white edge
+lines and a dashed middle line across the north end of Højbro Plads, from the east carriageway at (243,139) to
+Læderstræde's mouth at (224,160). The city's ground has a cycle track there and its register kerbs and lines along it.
+Street view at 5 and 11 Højbro Plads, Oct 2024: the whole north end is granite setts, flush, with bollards; no asphalt,
+no kerb, no line. `scripts/street-survey.mjs` has a new kind of correction, `square` (cycle track, asphalt and the paint
+on them turned to slab paving), and the entry "Højbro Plads: the way across to Læderstræde" on the track's own outline.
+Setts were tried first: to `kerb-edges.mjs` setts are carriageway, and the way stood kerbed on both sides as before. The
+game's square is slab paving, so the way is too, level with it. `kerb-edges.mjs` run again: seven rows gone, two new
+(the east carriageway's kerb now runs past the old mouth), nothing else in the city moved. The lanes stay: the way is
+open to bicycles and deliveries. `bike-lines.py` was not run again: the riders keep their line, now on paving.
+NOT DONE: the square's own floor is setts all over in the street view, slabs in the game.
+
+**Lanes beside a red middle band** (`scripts/red-band-lanes.mjs`, new). The helper on ship 224 saw the robot drive 350 m
+"on a red cycle strip" on Amager Fælledvej. It is not a cycle strip: the city's marking register has a band of red
+surfacing down the middle of the carriageway there (and in four other streets), one lane either side. The lane graph's
+line, from OpenStreetMap, lies a metre to one side of the band, so one direction drove with its left wheels on the red
+and the other a hand from its kerb. The script measures across the street where the red ends and where the carriageway
+ends, and moves the lane (its `lane` offset in mobility.json, a text edit; the points stay) to the middle of its own
+side: 20 lanes, 560 m on the red before, 12 m after. Two lanes are left where the red is the lane itself (a bus lane
+at (773,1821)). `bus-lanes.mjs` run after it (5 bus paths follow), `parked-lanes.mjs` found no parked car in the way.
+
+Two places the helper read as walking streets are car streets: Vendersgade by Torvehallerne (street view at 9 Nørre
+Voldgade, Oct 2024: asphalt, signed as a cycle street where driving is allowed) and Nytorv's east side. Nothing changed.
+
+**Strøget west of Amagertorv** (docs/places/vimmelskaftet.md): fourteen houses from street view, ten shops under
+made-up names, a new shop kind `clothes` (a rail of garments and three dressed figures; ten shops showed the gadget
+shop's tables). The cladding's lap at a corner is 8 mm (was 2 cm: it stood out of a cut corner's wall as a pale sliver).
+
+**What the helper measured on ship 226** (52 minutes on one load): heap 1.07 to 1.23 GB, textures 284 to 335,
+geometries 2056 to 2637, flat after ten minutes; programs 115, then 177 in one frame of 2.2 s when the quality stepped
+from level 4 to 5. The quality level only fell (0, 3, 4, 5, 7, 8) though the meter read 60 fps at most looks. The
+graphics were lost once more on ship 225, 1 min 50 s after a street-view tab in the same window was closed (the first
+loss, on ship 224, also followed one). NOT DONE: the stall at the quality step, a level that never climbs back, the
+card's "restart without shadows" that restarted with them.
+
 ### Amagertorv: ten houses, seven shops, patterned granite; a car pinned against another comes free (round 62, 28 Dec 2026)
 
 - **Amagertorv** (`docs/places/amagertorv.md`): ten houses from street view (`house-colours.json`), seven shops under made-up

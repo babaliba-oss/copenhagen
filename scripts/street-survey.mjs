@@ -9,6 +9,9 @@
 //           `track`, cycle track too (a track drawn out past its kerb).
 //   paved   carriageway that is paving: convex rings of [s, t]. Only asphalt is turned, to slab paving (an island the
 //           city's ground draws too narrow); with `stone`, setts too (a sett street's polygon lying over a pavement's corner)
+//   square  cycle track or asphalt that is a square's own floor, and the paint on it: convex rings of [s, t], turned to
+//           slab paving (a way across a square that the city's ground draws as a cycle track with lines along it:
+//           Højbro Plads); with `stone`, setts too. The kerbs along it go when kerb-edges.mjs is run again: the ground no longer changes level.
 //   noKerb  kerb points that are not laid: [s, t] of each, the row's own point nearest it (within SNAP, or the run fails)
 //   kerbs   rows laid instead. A point within SNAP of a row's own point is that point, to the centimetre: rows are one
 //           run by shared ends (street-furniture.js keepLongKerbs). Dropped points go first, so a new row may use one.
@@ -26,7 +29,7 @@ import fs from 'node:fs';import zlib from 'node:zlib';import {fileURLToPath} fro
 import {paintConvex,groundReader,TILE} from './ground-paint.mjs';
 
 export const SNAP=.35;
-export const TRACK=[.05195,.578,.479,.376],ROAD=[.0701,.283,.337,.314],SLABS=[.044,.051],RAISED=[.084,.086],PAVING=[.05,.7379,.7157,.6376]; // a class of ground is a height and a colour (kk-surfaces.py; station-structures.mjs PLAZA.track, PAVED)
+export const TRACK=[.05195,.578,.479,.376],ROAD=[.0701,.283,.337,.314],SLABS=[.044,.051],RAISED=[.084,.086],PAVING=[.05,.7379,.7157,.6376],PAINT_Y=.095; // a class of ground is a height and a colour (kk-surfaces.py; station-structures.mjs PLAZA.track, PAVED)
 export const STREETS=[{
  name:'Nørre Voldgade by the bus layover',at:[-381,-246],along:[.541,-.841],
  // the cycle track in front of the bays, pale with white bicycles on the photograph, between the track that ends behind
@@ -182,6 +185,15 @@ export const STREETS=[{
  // between two footways (grey patches in the game). The ring: the square between the two cycle tracks, the metro's corner and the City
  // Hall's front, read off the game's own ground; s east, t south (the game's metres). The stripes are drawn by the game
  // (src/copenhagen/raadhuspladsen.js), on this ring.
+ // "the overflowing road again" (Daniel, 28 Dec 2026): a two-lane asphalt road with kerbs, edge lines and a dashed middle
+ // line across the north end of Højbro Plads, from the east carriageway to Læderstræde's mouth (the helper on ship 226).
+ // The city's ground has a cycle track there, its registers kerbs and lines along it. Street view at 5 and 11 Højbro
+ // Plads, Oct 2024: granite setts all over, flush, bollards; no asphalt, no kerb, no painted line. The game's square is
+ // slab paving, so the way is too, level with it (setts would be carriageway to kerb-edges.mjs, kerbed both sides: tried). s east, t south.
+ name:'Højbro Plads: the way across to Læderstræde',at:[0,0],along:[1,0],stone:true,
+ square:[[[242.1,138],[242.9,140.8],[238.3,142],[239.3,139.8],[240.5,138.5]], // the mouth's flare of setts at the east carriageway: left alone it stood as a kerbed notch 4 m into the square
+  [[222.49,154.98],[223.74,153.38],[225.18,151.83],[236.35,141.18],[240.24,138.01],[240.73,137.71],[241.52,138.25],[242.87,140.64],[243.39,142.67],[228.7,158.97],[226.54,160.84],[225.88,160.94],[222.6,157.65],[222.56,157.55]]], // the track's own outline in the ground, 20 cm out
+},{
  name:'Rådhuspladsen: the square\'s floor',at:[0,0],along:[1,0],
  plaza:{colour:[.5,.495,.48],lay:1.5,under:.0442,rings:[[[-497,441],[-492,433],[-444,403],[-438,402],[-402,438],[-385,456],[-384.5,459],[-430.5,511.5],[-444,508]]]},
 }];
@@ -207,6 +219,10 @@ export function roadQuads(st){
 export function pavedRings(st){
  return (st.paved||[]).map((ring,i)=>{const q=ring.map(([s,t])=>toXZ(st,s,t));if(q.length<3||!convex(q))throw new Error(`${st.name}: the paved ring ${i} is not convex`);return q;});
 }
+// A square's floor where the ground has a cycle track or asphalt, as rings in the world
+export function squareRings(st){
+ return (st.square||[]).map((ring,i)=>{const q=ring.map(([s,t])=>toXZ(st,s,t));if(q.length<3||!convex(q))throw new Error(`${st.name}: the square's ring ${i} is not convex`);return q;});
+}
 // a bicycle painted at [s, t]: [x, z, yaw of a rider toward +s along the track's middle there]; it has to lie on the track
 export function onTrack(st,s,t){
  const l=st.track;for(let i=0;i+1<l.length;i++){if(s<l[i][0]||s>l[i+1][0])continue;const k=(s-l[i][0])/(l[i+1][0]-l[i][0]),lo=l[i][1]+(l[i+1][1]-l[i][1])*k,hi=l[i][2]+(l[i+1][2]-l[i][2])*k;if(t<lo+.6||t>hi-.6)break;
@@ -220,10 +236,11 @@ export function plazaRings(st){
 const inRing=(ring,x,z)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xa,za]=ring[i],[xb,zb]=ring[j];if((za>z)!==(zb>z)&&x<(xb-xa)*(z-za)/(zb-za)+xa)c=!c;}return c;};
 // The street's ground painted onto the tiles. get/set: key => tile (Float32Array). -> {track, road, paved} m2 turned (a square: also {plaza, laid})
 export function paintStreet(st,get,set,keys){
- const done={track:0,road:0,paved:0,...(st.plaza?{plaza:0,laid:0}:{})},isRoad=(y,r)=>y>=.0675&&y<=.0755&&!(y>.0705&&y<.0712)&&r<.35,isSlab=y=>y>=SLABS[0]&&y<=SLABS[1],isTrack=y=>Math.abs(y-TRACK[0])<.0006,isStone=(y,r)=>y>=.0675&&y<=.0705&&r>.38&&r<.43; // setts: 6.8 cm, grey-brown (kk-surfaces.py)
+ const done={track:0,road:0,paved:0,...(st.square?{square:0}:{}),...(st.plaza?{plaza:0,laid:0}:{})},isRoad=(y,r)=>y>=.0675&&y<=.0755&&!(y>.0705&&y<.0712)&&r<.35,isSlab=y=>y>=SLABS[0]&&y<=SLABS[1],isTrack=y=>Math.abs(y-TRACK[0])<.0006,isStone=(y,r)=>y>=.0675&&y<=.0705&&r>.38&&r<.43; // setts: 6.8 cm, grey-brown (kk-surfaces.py)
  for(const k of keys){let a=get(k);if(!a)continue;let changed=false;
   const run=(shape,pick,what)=>{const r=paintConvex(a,shape,pick);if(r.painted){a=r.array;changed=true;done[what]+=r.m2;}};
   for(const q of roadQuads(st))run(q,(t,i)=>isSlab(t[i+1])||st.road.raised&&t[i+1]>=RAISED[0]&&t[i+1]<=RAISED[1]||st.road.track&&isTrack(t[i+1])?ROAD:null,'road'); // first: what the track crosses is carriageway by then
+  for(const q of squareRings(st))run(q,(t,i)=>isTrack(t[i+1])||isRoad(t[i+1],t[i+3])||st.stone&&isStone(t[i+1],t[i+3])||Math.abs(t[i+1]-PAINT_Y)<1e-3?PAVING:null,'square'); // the paint on it too; with `stone`, setts
   for(const q of pavedRings(st))run(q,(t,i)=>isRoad(t[i+1],t[i+3])||st.stone&&isStone(t[i+1],t[i+3])?PAVING:null,'paved');
   trackQuads(st).forEach((q,j)=>{const mouth=st.mouth&&st.track[j][0]>=st.mouth[0]-1e-9&&st.track[j+1][0]<=st.mouth[1]+1e-9;run(q,(t,i)=>isRoad(t[i+1],t[i+3])||mouth&&isSlab(t[i+1])?TRACK:null,'track');});
   if(st.plaza){const c=st.plaza.colour,same=(t,i)=>Math.abs(t[i+3]-c[0])<.004&&Math.abs(t[i+4]-c[1])<.004&&Math.abs(t[i+5]-c[2])<.004;for(const q of plazaRings(st))run(q,(t,i)=>isSlab(t[i+1])&&!same(t,i)?[t[i+1],...c]:null,'plaza');}
@@ -252,8 +269,8 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  const gz=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return b;};
  const {expandCity}=await import('../src/city-pack.js'),{unpackRow}=await import('../src/kerb-join.js'),data=expandCity(JSON.parse(gz(`${root}/city.pack`))),rows=(data.kerbs||[]).map(unpackRow);
  const cache=new Map(),dirty=new Set(),load=k=>{if(!cache.has(k)){const f=`${dir}/${k}.bin.pack`;let a=null;if(fs.existsSync(f)){const b=gz(f);a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));}cache.set(k,a);}return cache.get(k);},store=(k,a)=>{cache.set(k,a);dirty.add(k);};
- for(const st of STREETS){const pts=[...trackQuads(st),...roadQuads(st),...pavedRings(st),...plazaRings(st)].flat(),keys=new Set();for(const [x,z] of pts)for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)keys.add((Math.floor(x/TILE)+dx)+'_'+(Math.floor(z/TILE)+dz)); // a tile's triangles reach out of it
-  const r=paintStreet(st,load,store,[...keys].sort());console.log(`${st.name}: ${r.track.toFixed(1)} m2 of carriageway ${WRITE?'turned':'to turn'} to cycle track, ${r.road.toFixed(1)} m2 of paving to carriageway${r.paved?`, ${r.paved.toFixed(1)} m2 of carriageway to paving`:''}${st.plaza?`, ${r.plaza.toFixed(0)} m2 of slab paving to the square's stone, ${r.laid.toFixed(0)} m2 laid where nothing was drawn`:''}`);}
+ for(const st of STREETS){const pts=[...trackQuads(st),...roadQuads(st),...pavedRings(st),...squareRings(st),...plazaRings(st)].flat(),keys=new Set();for(const [x,z] of pts)for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)keys.add((Math.floor(x/TILE)+dx)+'_'+(Math.floor(z/TILE)+dz)); // a tile's triangles reach out of it
+  const r=paintStreet(st,load,store,[...keys].sort());console.log(`${st.name}: ${r.track.toFixed(1)} m2 of carriageway ${WRITE?'turned':'to turn'} to cycle track, ${r.road.toFixed(1)} m2 of paving to carriageway${r.paved?`, ${r.paved.toFixed(1)} m2 of carriageway to paving`:''}${r.square?`, ${r.square.toFixed(1)} m2 of cycle track, asphalt and paint to the square's paving`:''}${st.plaza?`, ${r.plaza.toFixed(0)} m2 of slab paving to the square's stone, ${r.laid.toFixed(0)} m2 laid where nothing was drawn`:''}`);}
  const file=streetFile(STREETS,rows);console.log(`${file.noKerb.length} kerb points not laid, ${file.kerbs.length} rows laid (${file.kerbs.reduce((s,r)=>s+r.length/2,0)} points), ${file.marks.length} bicycles painted`);
  if(WRITE){fs.writeFileSync(`${root}/street-survey.json`,JSON.stringify(file));for(const k of dirty){const a=cache.get(k);fs.writeFileSync(`${dir}/${k}.bin.pack`,zlib.gzipSync(Buffer.from(a.buffer,a.byteOffset,a.byteLength),{level:9}));}console.log('written',`${root}/street-survey.json`,fs.statSync(`${root}/street-survey.json`).size,'bytes;',dirty.size,'ground tiles:',[...dirty].join(' '));}
 }

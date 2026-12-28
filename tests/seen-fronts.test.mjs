@@ -58,7 +58,7 @@ test('a wall in pieces: a stretch with no window gets its own, and a narrow stri
  const low=normaliseFacade(seenOver(GUESS,{storeys:4,groundStorey:4.4,wallLower:'#a19d95',lowerStoreys:1}),16),strip=wall(0,1.5,16,1,0,12);
  const has=(r,hex,test)=>{const c=new THREE.Color(hex),col=r.relief.attributes.color,pos=r.relief.attributes.position;for(let i=0;i<pos.count;i++)if(Math.abs(col.getX(i)-c.r)<1e-4&&Math.abs(col.getY(i)-c.g)<1e-4&&Math.abs(col.getZ(i)-c.b)<1e-4&&test(pos.getX(i),pos.getY(i),pos.getZ(i)))return true;return false;};
  const both=createFacade([whole,strip],low);assert.ok(has(both,'#a19d95',(x,y,z)=>x>11.9&&z<-.1&&y<4.5),'the strip is clad');assert.ok(!has(both,'#a19d95',(x,y)=>y>4.6),'only its lower floor');
- assert.ok(LOWER_LAP>0&&LOWER_LAP<=.06,'the cladding laps a corner by a couple of centimetres');
+ assert.ok(LOWER_LAP>0&&LOWER_LAP/2<.02*Math.tan(Math.PI/8)+.001,'the cladding laps a corner by no more than closes a cut corner\'s notch (the slab is 2 cm thick): further, its end stands out of the next wall as a sliver');
 });
 
 test('a house seen to be rendered is plaster whatever its colour: its walls say so to the wall shader',()=>{
@@ -83,7 +83,7 @@ test('the wall shader with the flag compiles in the right order: the glass varyi
 
 test('the houses of Højbro Plads\' east side and Gammel Strand\'s north side were looked at one by one',()=>{
  const H=JSON.parse(read('../public/cities/copenhagen/house-colours.json')).houses;
- const row=['132681573','132681577','132681574','132681578','132681344','132681341','132681345','132681350','132889907','132889939','132889944','132889911','132889953','132889935','132889936','132889956','132889925','132889947','132889919','36918351','132889958','132889963','132889931','132889961','132889946','132889915','133104519','133104501','133104545','133104510'].map(n=>'kk-osm-way-'+n); // six in round 61: the square's west side, the quay's west end, the corner of Amagertorv; the last ten in round 62: Amagertorv's two sides
+ const row=['132681573','132681577','132681574','132681578','132681344','132681341','132681345','132681350','132889907','132889939','132889944','132889911','132889953','132889935','132889936','132889956','132889925','132889947','132889919','36918351','132889958','132889963','132889931','132889961','132889946','132889915','133104519','133104501','133104545','133104510','132889951','132889933','132889909','132889937','132889913','132889954','132889940','132889952','132889942','132889934','132889965','133256542','28719500','133104538'].map(n=>'kk-osm-way-'+n); // six in round 61: the square's west side, the quay's west end, the corner of Amagertorv; the last ten in round 62: Amagertorv's two sides
  for(const id of row){const h=H[id];assert.ok(h&&/street view|photo sphere/.test(h.seen),id);assert.ok(h.front&&Number.isInteger(h.front.storeys),id+': its floors were counted');for(const k of Object.keys(h.front))assert.ok(SEEN_FRONT.includes(k),id+': '+k);}
  const ploug=H['kk-osm-way-132681350'].front;assert.ok(ploug.pilasters&&ploug.material==='render'&&ploug.wallLower,'no. 21: pilasters over a salmon ground floor');
  const old=H['kk-osm-way-132889936'].front;assert.ok(old.material==='brick'&&old.pilasters&&old.wallLower,'the house of 1904: red brick between sandstone piers over a granite ground floor');

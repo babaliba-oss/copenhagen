@@ -295,7 +295,7 @@ export function curvedWalls(faces,pitch,width){
 // over the pavement), while the house's ground floor is counted from the foot of the model's wall, which stands up
 // to a metre in the ground: on Nørre Voldgade the first floor's windows began inside the sign bands, and the string
 // course ran through them ("windows over the sign", "the brick wall goes through the sign", Daniel, 25 Dec 2026).
-export const LOWER_LAP=.04; // the lower floors' cladding runs 2 cm past either end of its wall: where two walls meet at a corner the two slabs left a notch, a thin dark line down the ground floor (Højbro Plads 21's cut corner, the helper on ship 224)
+export const LOWER_LAP=.016; // the lower floors' cladding runs 8 mm past either end of its wall: where two walls meet at a corner the two slabs (2 cm thick) left a notch, a thin dark line down the ground floor (Højbro Plads 21's cut corner, the helper on ship 224). 8 mm closes the notch of a cut corner (45 degrees) and stays inside the next wall's own slab; at 2 cm an end stood out of the cut corner's wall as a salmon sliver down the shop front there (the helper on ship 225)
 export const PILASTER={proud:.1,under:.84,flute:.74,apart:1.1,band:.34}; // a pilaster: 10 cm out of the wall, its head under the frieze, its flutes a quarter darker; no second one within 1.1 m on the same front
 // What a wall of a house seen to be rendered carries in aGlass (0 a wall, 1 glass; a fifth survives the byte the attribute is
 // packed into, compact-attributes.js): under the .5 from which a vertex is glass, and the wall shader (facade-grain.js

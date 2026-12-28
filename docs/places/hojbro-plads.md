@@ -135,3 +135,14 @@ Not built: the 1904 house's doorway and the ornament under its windows, the arca
 the corner house's bay windows, copper spires (the model has plain points) and awnings.
 - No. 17 has its souvenir shop (`scripts/shops.mjs`, a branch of the made-up DANSKE MINDER under a pale awning): the helper on
   ship 224 found four plain windows where this note said a shop.
+
+
+## The way across the north end (round 63, 28 Dec 2026)
+
+Daniel: "the overflowing road again". The city's ground draws a cycle track from the east carriageway at (243,139)
+across the square to Læderstræde's mouth at (224,160), and its registers have kerbs and white lines along it: it stood
+as a two-lane asphalt road with kerbs on the square. Street view at 5 and 11 Højbro Plads, Oct 2024: granite setts all
+over, flush, a row of black bollards, a hot dog wagon, bicycles; no asphalt, no kerb, no painted line. Now the square's
+own slab paving, level with it (`scripts/street-survey.mjs`, the `square` correction; `kerb-edges.mjs` run again, the
+kerbs along it gone). Setts were tried first and stood kerbed: to the kerb script setts are carriageway.
+NOT DONE: the whole square is setts in the street view and slabs in the game.

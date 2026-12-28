@@ -767,6 +767,92 @@
    "what": "Amagertorv's north side, east of the brick house: a white house with tall narrow dark windows, a silversmith's shop behind large panes; the part also holds the cream house east of it",
    "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
   },
+  "kk-osm-way-132889951": {
+   "wall": "#56703f",
+   "front": {"storeys": 3, "groundStorey": 3.8, "material": "render", "windows": {"shape": "rect", "pitch": 3.3, "width": 2.2, "height": 1.8, "frame": "#e9e6de"}},
+   "what": "Strøget west of Amagertorv, south side: a low house grown over with ivy from the pavement to the eaves, wide panes on its first floor, a shop below. It stood grey",
+   "seen": "street view at 15 Amagertorv (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-132889933": {
+   "wall": "#ecebe6",
+   "front": {"storeys": 4, "groundStorey": 3.9, "wallLower": "#1f2836", "lowerStoreys": 2, "material": "render", "storeyWindows": {"1": {"shape": "rect", "pitch": 5.0, "width": 4.0, "height": 2.3, "frame": "#1f2836"}}, "windows": {"shape": "rect", "pitch": 1.9, "width": 1.1, "height": 1.7, "frame": "#f3f1ec"}},
+   "what": "Strøget west of Amagertorv, south side: a narrow white house three windows wide under dormers; its two lowest floors are a shop front in dark blue with one great pane on the first floor",
+   "seen": "street view at 15 Amagertorv (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-132889909": {
+   "wall": "#d5d8d3",
+   "front": {"storeys": 4, "groundStorey": 3.9, "wallLower": "#3a3c40", "lowerStoreys": 1, "material": "render", "windows": {"shape": "rect", "pitch": 2.2, "width": 1.2, "height": 2.1, "frame": "#f3f1ec"}},
+   "what": "Strøget west of Amagertorv, south side: a narrow pale grey house two windows wide, French windows behind white railings, a set-back glazed floor on the roof; an anthracite shop front below",
+   "seen": "street view at 15 Amagertorv (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-132889937": {
+   "wall": "#e3c4c1",
+   "front": {"storeys": 5, "groundStorey": 4.2, "material": "render", "storeyWindows": {"1": {"shape": "rect", "pitch": 3.4, "width": 2.6, "height": 2.2, "frame": "#f3f1ec"}}, "windows": {"shape": "rect", "pitch": 2.0, "width": 1.1, "height": 1.7, "frame": "#f3f1ec"}},
+   "what": "Strøget west of Amagertorv, south side: pale pink render from the pavement up, five windows wide, three great windows with white balcony railings on the first floor, a fashion shop below in the same pink. It stood in red brick",
+   "seen": "street view at 17 Amagertorv (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-132889913": {
+   "wall": "#d3d8d0",
+   "front": {"storeys": 4, "groundStorey": 4.0, "wallLower": "#eeece6", "lowerStoreys": 1, "material": "render", "windows": {"shape": "rect", "pitch": 2.0, "width": 1.1, "height": 1.8, "frame": "#f3f1ec"}},
+   "what": "Strøget west of Amagertorv, south side: pale grey-green render, six windows wide, a mansard with dormers; a white ground floor of shop windows. It stood ochre",
+   "seen": "street view at 17 Amagertorv (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-132889954": {
+   "wall": "#e6e6e3",
+   "front": {"storeys": 5, "groundStorey": 4.2, "material": "render", "storeyWindows": {"1": {"shape": "rect", "pitch": 6.0, "width": 4.8, "height": 2.6, "frame": "#d8d8d4"}}, "windows": {"shape": "rect", "pitch": 2.0, "width": 1.1, "height": 1.6, "frame": "#f3f1ec"}},
+   "what": "Strøget west of Amagertorv, south side: white render, five windows wide; a shop front of glass two floors high in its middle",
+   "seen": "street view at 23 Amagertorv (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-132889940": {
+   "wall": "#808891",
+   "front": {"storeys": 4, "groundStorey": 4.2, "wallLower": "#4b5057", "lowerStoreys": 1, "cornice": "#5d646c", "material": "render", "storeyWindows": {"1": {"shape": "arch", "pitch": 2.0, "width": 1.3, "height": 2.3, "frame": "#3f454c"}}, "windows": {"shape": "rect", "pitch": 2.0, "width": 1.15, "height": 1.8, "frame": "#3f454c"}},
+   "what": "Strøget west of Amagertorv, south side: a house painted slate grey, five arched windows on its first floor, square ones over them under a heavy cornice; a dark grey shop front",
+   "seen": "street view at 23 Amagertorv (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-132889952": {
+   "wall": "#3c4149",
+   "front": {"storeys": 4, "groundStorey": 4.0, "material": "render", "windows": {"shape": "rect", "pitch": 1.7, "width": 1.05, "height": 1.8, "frame": "#f3f1ec"}},
+   "what": "Strøget west of Amagertorv, south side: a house painted anthracite with white window frames, five windows wide, a shop below",
+   "seen": "street view at 23 Amagertorv (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-132889942": {
+   "wall": "#e9e3d3",
+   "ground": "windows",
+   "front": {"storeys": 4, "groundStorey": 4.4, "cornice": "#d9d2c0", "material": "render", "windows": {"shape": "rect", "pitch": 2.6, "width": 1.2, "height": 2.0, "frame": "#f3f1ec"}},
+   "what": "Strøget west of Amagertorv, south side: a broad cream house of seven windows, stone bands with lettering between the floors, a tall double door under a pediment in the middle and a carriage gate at its west end; windows, not shops, on its ground floor",
+   "seen": "street view at 27 Amagertorv (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-132889934": {
+   "wall": "#e4e7ea",
+   "front": {"storeys": 4, "groundStorey": 4.0, "material": "render", "windows": {"shape": "rect", "pitch": 1.8, "width": 1.05, "height": 1.7, "frame": "#f3f1ec"}},
+   "what": "Strøget west of Amagertorv, south side: white render with a blue cast, five windows wide, dormers; a white shop front with a long sign band",
+   "seen": "street view at 33 Valkendorfsgade (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-132889965": {
+   "wall": "#d9c8a2",
+   "front": {"storeys": 4, "groundStorey": 4.4, "wallLower": "#eceae4", "lowerStoreys": 1, "material": "render", "storeyWindows": {"-1": {"shape": "rect", "pitch": 2.2, "width": 1.2, "height": 1.3, "frame": "#3a3f45"}}, "windows": {"shape": "arch", "pitch": 4.4, "width": 3.2, "height": 2.6, "frame": "#3a3f45"}},
+   "what": "Strøget at Badstuestræde, south side: yellow sandstone with three great arched windows on each of two floors, small windows under the eaves; white piers and a clothes shop below",
+   "seen": "street view at 33 Valkendorfsgade (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-133256542": {
+   "wall": "#b9bbbd",
+   "ground": "glass",
+   "front": {"storeys": 4, "groundStorey": 4.2, "material": "render", "windows": {"shape": "rect", "pitch": 3.2, "width": 2.2, "height": 1.8, "frame": "#4a4f55"}},
+   "what": "Strøget at Badstuestræde, the west corner: grey render with a rounded corner, wide dark windows, a glazed ground floor",
+   "seen": "street view at 24 Amagertorv (Vimmelskaftet), Jun 2017"
+  },
+  "kk-osm-way-28719500": {
+   "wall": "#e3bf6a",
+   "front": {"storeys": 4, "groundStorey": 4.2, "wallLower": "#f0eee9", "lowerStoreys": 1, "surround": "#f0eee9", "cornice": "#f0eee9", "material": "render", "windows": {"shape": "rect", "pitch": 1.9, "width": 1.15, "height": 1.9, "frame": "#f3f1ec"}},
+   "what": "Strøget by the Church of the Holy Ghost, north side: ochre yellow render with white bands and window surrounds, six windows wide, a white ground floor of tall shop windows between piers; its long side wall along the churchyard is the same yellow. The house east of it on the corner is greyish white with dark frames in the street view; the model has the two as one house, so it stands yellow too",
+   "seen": "street view at 17 Amagertorv (Vimmelskaftet), Jan 2021"
+  },
+  "kk-osm-way-133104538": {
+   "wall": "#8a4a3a",
+   "front": {"storeys": 5, "groundStorey": 4.6, "wallLower": "#8f8f8b", "lowerStoreys": 1, "material": "brick", "windows": {"shape": "rect", "pitch": 3.0, "width": 1.4, "height": 1.9, "frame": "#d8d4c8"}},
+   "what": "Strøget west of the Church of the Holy Ghost, north side: dark red brick over a ground floor of grey granite blocks with an arched shop window, a corner tower of bay windows, copper downpipes",
+   "seen": "street view at 24 Amagertorv (Vimmelskaftet), Jun 2017"
+  },
   "kk-osm-way-1319644670": {
    "is": "none",
    "what": "Nothing stands at the north corner of the railway cutting by Vesterbrogade but the balustrade, an advertising pillar and the pavement. The city model's part there is a broken scrap of 13 triangles, which stood as a grey slab 4 m high leaning over the pavement",

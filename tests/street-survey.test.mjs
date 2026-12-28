@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import zlib from 'node:zlib';
-import {STREETS,TRACK,ROAD,SLABS,SNAP,PAVING,toXZ,trackQuads,roadQuads,pavedRings,plazaRings,onTrack,paintStreet,streetFile} from '../scripts/street-survey.mjs';
+import {STREETS,TRACK,ROAD,SLABS,SNAP,PAVING,toXZ,trackQuads,roadQuads,pavedRings,squareRings,plazaRings,onTrack,paintStreet,streetFile} from '../scripts/street-survey.mjs';
 import {groundReader,TILE} from '../scripts/ground-paint.mjs';
 import {PLAZA,PAVED} from '../scripts/station-structures.mjs';
 import {unpackRow,packRow,dropKerbPoints,applyKerbJoins,applyStreetSurvey} from '../src/kerb-join.js';
@@ -16,7 +16,7 @@ test('a surveyed street: its track is cut across in rising order, its bicycles l
  assert.deepEqual(TRACK,PLAZA.track,'a cycle track is one height and colour everywhere');assert.deepEqual(SLABS,PAVED);assert.ok(ROAD[0]>TRACK[0]&&ROAD[0]>SLABS[1],'carriageway is drawn over what lies under it');
  for(const s of STREETS){
   assert.ok(Math.abs(Math.hypot(...s.along)-1)<.01,'the street\'s direction is a unit');
-  const q=trackQuads(s);assert.equal(q.length,s.track?s.track.length-1:0);assert.ok(s.track||s.road||s.paved||s.plaza,'a street has a track, a road edge or a piece of paving to set right (a square: its own stone)');
+  const q=trackQuads(s);assert.equal(q.length,s.track?s.track.length-1:0);assert.ok(s.track||s.road||s.paved||s.square||s.plaza,'a street has a track, a road edge or a piece of paving to set right (a square: its own stone)');
   for(let i=0;i+1<q.length;i++){assert.deepEqual(q[i][1],q[i+1][0],'pieces share their ends: no gap, no overlap');assert.deepEqual(q[i][2],q[i+1][3]);}
   for(const [at,a,b] of s.track||[])assert.ok(b-a>=1.9&&b-a<=5,`the track is ${(b-a).toFixed(2)} m wide at s ${at}`);
   for(const [at,t] of s.marks||[]){const [x,z,yaw]=onTrack(s,at,t),ride=[-Math.sin(yaw),-Math.cos(yaw)],l=Math.hypot(...s.along);assert.ok((ride[0]*s.along[0]+ride[1]*s.along[1])/l>.95,'read by those riding along the street, on its right side');assert.deepEqual([x,z],toXZ(s,at,t));}
@@ -136,7 +136,7 @@ test('its kerbs: no row through the turn lane or across the track, the island ha
  const data=expandCity(JSON.parse(gz(`${root}/city.pack`))),rows=data.kerbs.map(unpackRow),fresh=streetFile(STREETS,rows);
  assert.deepEqual(file,fresh,'street-survey.json is what scripts/street-survey.mjs --write makes');
  const own=new Set(rows.flatMap(r=>r.map(p=>Math.round(p[0]*100)+','+Math.round(p[1]*100))));
- assert.equal(file.noKerb.length,st.noKerb.length);for(const p of file.noKerb)assert.ok(own.has(Math.round(p[0]*100)+','+Math.round(p[1]*100)),'a dropped point is a row\'s own, to the centimetre');
+ assert.equal(file.noKerb.length,STREETS.reduce((n,x)=>n+(x.noKerb||[]).length,0) /* this street's eight, and Højbro Plads' 37 (round 63) */);assert.ok(st.noKerb.length===8);for(const p of file.noKerb)assert.ok(own.has(Math.round(p[0]*100)+','+Math.round(p[1]*100)),'a dropped point is a row\'s own, to the centimetre');
  const stations=JSON.parse(fs.readFileSync(`${root}/stations.json`,'utf8')),joins=JSON.parse(fs.readFileSync(`${root}/kerb-joins.json`,'utf8'));
  const before=dropKerbPoints(applyKerbJoins(data.kerbs,joins),stations.noKerb),laid=applyStreetSurvey(before,file).map(unpackRow);
  assert.equal(applyStreetSurvey(before,null),before);assert.equal(applyStreetSurvey(null,file),null);
@@ -286,4 +286,23 @@ test('Rådhuspladsen: the square is slab paving in its own grey all over, also w
  {const g=at(-480,404);assert.ok(g&&g[0]==='paving'&&Math.abs(g[2]-PAVING[1])<.01,'the metro\'s corner keeps its pale slabs');}assert.equal(at(-504,440)?.[0],'track');assert.equal(at(-392,432)?.[0],'road');
  assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-2_1']),{track:0,road:0,paved:0,plaza:0,laid:0},'a second run paints and lays nothing');
  assert.throws(()=>plazaRings({name:'x',at:[0,0],along:[1,0],plaza:{rings:[[[0,0],[4,0],[1,1],[0,4]]]}}),/not convex/);
+});
+
+// "the overflowing road again" (Daniel, 28 Dec 2026): the city's ground has a cycle track across the north end of Højbro
+// Plads, its registers kerbs and white lines along it; it stood as a two-lane asphalt road with kerbs on a walking square.
+test('Højbro Plads: the way across the square is the square\'s own floor, with no kerb and no painted line',()=>{
+ // made: a cycle track, asphalt, a painted line and slab paving under one ring: the first three turn to paving
+ const tri=(z,y,c)=>[0,y,z,...c, 10,y,z,...c, 10,y,z+10,...c],tile=k=>k==='0_0'?new Float32Array([...tri(0,TRACK[0],TRACK.slice(1)),...tri(10,ROAD[0],ROAD.slice(1)),...tri(20,.095,[.73,.71,.62]),...tri(30,.045,[.74,.72,.64])]):null;
+ let out=null;const made={name:'made',at:[0,0],along:[1,0],square:[[[0,0],[10,0],[10,40],[0,40]]]},r=paintStreet(made,tile,(k,a)=>{out=a;},['0_0']);assert.ok(Math.abs(r.square-150)<1,'three triangles of 50 m2: '+r.square);
+ const ys=new Set();for(let i=0;i<out.length;i+=6)ys.add(out[i+1].toFixed(3));assert.deepEqual([...ys].sort(),['0.045',PAVING[0].toFixed(3)].sort(),'paving, nothing else');
+ // the place itself
+ const c=STREETS.find(s=>/way across to Læderstræde/.test(s.name));assert.ok(c&&c.square.length===2&&c.stone&&!c.track&&!c.road&&!c.paved&&!c.noKerb);const ring=squareRings(c)[1];
+ const f='public/cities/copenhagen/surfaces/0_0.bin.pack';if(!fs.existsSync(f))return;const b=zlib.gunzipSync(fs.readFileSync(f)),a=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)),load=k=>k==='0_0'?a:null,at=groundReader(load).at;
+ for(const [x,z] of [[233,151],[238,142],[226,156],[236,144]]){const g=at(x,z);assert.equal(g&&g[0],'paving',`paving at ${x},${z}`);}
+ assert.equal(at(250,150)[0],'stone','the east carriageway keeps its setts');
+ const inRing=(x,z)=>{let s=0;for(let i=0;i<ring.length;i++){const p=ring[i],n=ring[(i+1)%ring.length],d=(n[0]-p[0])*(z-p[1])-(n[1]-p[1])*(x-p[0]);if(d>0)s++;else if(d<0)s--;}return Math.abs(s)===ring.length;};
+ let paint=0;for(let i=0;i+17<a.length;i+=18)if(Math.abs(a[i+1]-.095)<1e-3&&inRing(a[i],a[i+2])&&inRing(a[i+6],a[i+8])&&inRing(a[i+12],a[i+14]))paint+=Math.abs((a[i+6]-a[i])*(a[i+14]-a[i+2])-(a[i+12]-a[i])*(a[i+8]-a[i+2]))/2;assert.ok(paint<.01,'no painted line left on it: '+paint.toFixed(4)+' m2 (a sliver is not cut)');
+ assert.equal(paintStreet(c,load,()=>{throw new Error('painted twice');},['0_0']).square,0,'a second run paints nothing');
+ // and no kerb along it: the rows read off the ground (kerb-edges.json) have no point inside the old track's outline, 1 m in from its ends
+ const rows=JSON.parse(fs.readFileSync('public/cities/copenhagen/kerb-edges.json','utf8')).rows.map(unpackRow);let inside=0;for(const row of rows)for(const p of row)if(inRing(p[0],p[1])&&p[0]>224.5&&p[0]<241.5)inside++;assert.equal(inside,0,'kerb points left along the way');
 });
