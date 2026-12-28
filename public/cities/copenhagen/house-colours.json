@@ -844,7 +844,8 @@
   "kk-osm-way-28719500": {
    "wall": "#e3bf6a",
    "front": {"storeys": 4, "groundStorey": 4.2, "wallLower": "#f0eee9", "lowerStoreys": 1, "surround": "#f0eee9", "cornice": "#f0eee9", "material": "render", "windows": {"shape": "rect", "pitch": 1.9, "width": 1.15, "height": 1.9, "frame": "#f3f1ec"}},
-   "what": "Strøget by the Church of the Holy Ghost, north side: ochre yellow render with white bands and window surrounds, six windows wide, a white ground floor of tall shop windows between piers; its long side wall along the churchyard is the same yellow. The house east of it on the corner is greyish white with dark frames in the street view; the model has the two as one house, so it stands yellow too",
+   "stretches": [{"from": [123.6, 136.0], "to": [111.5, 140.2], "wall": "#dcdbd3", "what": "the corner house east of the yellow one: greyish white render, dark window frames"}],
+   "what": "Strøget by the Church of the Holy Ghost, north side: ochre yellow render with white bands and window surrounds, six windows wide, a white ground floor of tall shop windows between piers; its long side wall along the churchyard is the same yellow. The house east of it on the corner is greyish white with dark frames in the street view; the model has the two as one house: the corner house's stretch of the front has its own colour (`stretches`), its windows are still the yellow house's",
    "seen": "street view at 17 Amagertorv (Vimmelskaftet), Jan 2021"
   },
   "kk-osm-way-133104538": {
@@ -857,6 +858,12 @@
    "wall": "#a47b66",
    "front": {"storeys": 5, "groundStorey": 4.4, "wallLower": "#3a3c40", "lowerStoreys": 1, "material": "render", "windows": {"shape": "rect", "pitch": 2.4, "width": 1.7, "height": 2.3, "frame": "#2f3236"}},
    "what": "Amagertorv's north side at Niels Hemmingsens Gade: red-brown stone piers between tall dark windows, a dark shop floor with a clothes shop",
+   "seen": "street view at 16 Strøget (Amagertorv), Sep 2024"
+  },
+  "kk-157-69": {
+   "wall": "#cfd8c4",
+   "stretches": [{"from": [157.6, 127.75], "to": [144.74, 130.76], "wall": "#2b2c2e", "what": "the black house on Amagertorv's north side: dark cast-iron-like front, awnings, a shop and a passage door below"}],
+   "what": "The block behind Amagertorv's north side, one part in the city model. Its own pale grey-green kept; its front on the square is the black house, which stood pale (the helper on ship 228)",
    "seen": "street view at 16 Strøget (Amagertorv), Sep 2024"
   },
   "kk-osm-way-1319644670": {

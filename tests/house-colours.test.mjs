@@ -145,3 +145,21 @@ test('a house that was looked at carries what was seen of its floors and windows
  assert.ok(estimatedFacade(station,{era:1760}).storeys>2,'1760 has its own houses');
  const mp=fs.readFileSync('src/main-parts.js','utf8');assert.match(mp,/if\(h\.front&&typeof h\.front==='object'\)p\.seenFront=h\.front;/);
 });
+
+// A row of houses, or two houses, that the city model has as one part: each stretch of the front in the colour seen there.
+// The black house on Amagertorv stood pale (its front is a wall of the block behind, part kk-157-69), and the greyish
+// white corner house by the Church of the Holy Ghost stood yellow with its neighbour (the helper on ship 228).
+test('a part seen in stretches: a wall within reach of a stretch\'s line takes the colour seen there',async()=>{
+ const {stretchTint,shellColourAttribute}=await import('../src/shell-colors.js'),{seenColours,STRETCH_DEPTH}=await import('../src/main-parts.js');
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/house-colours.json','utf8')),withS=Object.entries(file.houses).filter(([,h])=>h.stretches);assert.ok(withS.length>=2);
+ for(const [id,h] of withS)for(const s of h.stretches){assert.match(s.wall,/^#[0-9a-f]{6}$/,id);assert.ok(s.from.length===2&&s.to.length===2&&Math.hypot(s.to[0]-s.from[0],s.to[1]-s.from[1])>3,id+': a stretch is a line along the front');assert.ok(s.what?.length>10,id+' says what stands in the stretch');}
+ const parts=[{id:'kk-157-69',start:0,count:9,color:[.5,.5,.5],roofColor:[.3,.3,.3]},{id:'kk-osm-way-28719500',start:9,count:3}];assert.equal(seenColours(parts,file),2);
+ const S=parts[0].stretches;assert.equal(S.length,1);assert.equal(S[0].depth,STRETCH_DEPTH);assert.ok(S[0].rgb[0]<.25,'the black house');assert.ok(parts[1].stretches[0].rgb[0]>.8,'the greyish white corner house');
+ // the middle of the black house's front, 0.5 m before it and 3 m behind it; past its east end
+ const mid=[(157.6+144.74)/2,(127.75+130.76)/2];assert.deepEqual(stretchTint(parts[0],mid[0],mid[1]+.5),S[0].rgb);assert.equal(stretchTint(parts[0],mid[0],mid[1]-3),null,'a wall 3 m behind the front is another house\'s');assert.equal(stretchTint(parts[0],160,127.2),null);assert.equal(stretchTint({},1,1),null);
+ // the far shell: a wall triangle on the stretch is black, one elsewhere keeps the part's grey-green, a roof keeps the roof's
+ const tri=(x,z,dx,dz,roof)=>roof?[x,20,z,0,0, x+2,20,z,0,0, x,20,z+2,0,0]:[x,0,z,0,0, x+dx,0,z+dz,0,0, x,6,z,0,0],array=new Float32Array([...tri(150,129.5,1,-.23),...tri(140,100,1,0),...tri(150,128,0,0,true)]);
+ const col=shellColourAttribute(array,[parts[0]],0,9),px=i=>[col.getX(i),col.getY(i),col.getZ(i)];assert.ok(px(0)[0]<.05&&px(0)[1]<.05,'on the stretch: '+px(0));assert.ok(px(3)[1]>.5,'elsewhere the part\'s own: '+px(3));assert.ok(Math.abs(px(6)[0]-px(3)[0])>.1,'the roof is the roof\'s');
+ const detail=fs.readFileSync('src/building-detail.js','utf8');assert.match(detail,/triangle\.tint=part\.recolour\?\.get\(\(i-part\.start\)\/3\)\|\|stretchTint\(part,/);assert.match(detail,/if\(f\.tint&&part\.stretches&&!pixels&&!corridor&&!clean\)f\.color=f\.tint;/);
+});
+

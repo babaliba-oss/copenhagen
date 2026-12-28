@@ -11,7 +11,7 @@ import {isPalaceRestaurantFront,createPalaceRestaurantFront} from './palace-rest
 import {isMarketHallSide,createMarketHallSides} from './market-hall-sides.js';
 import {corridorBuilding,corridorFront,createCorridorFacade,hexRGB} from './aleksanterinkatu-facades.js';
 import {createFacade,facadeMaterials,FaceFrame,PLASTER_FLAG} from './facade-renderer.js';
-import {creasedShellNormals,leanWall,partFoot} from './shell-colors.js';
+import {creasedShellNormals,leanWall,partFoot,stretchTint} from './shell-colors.js';
 
  // Photo-assisted interpretation, not surveyed LOD3. Measured shells retain their
 // photographic materials; physical reveals supplement them, never erase them.
@@ -58,7 +58,7 @@ export function analyseBuilding(array,part,pixels){
  for(let i=part.start;i<part.start+part.count;i+=3){
   const v=[0,1,2].map(j=>Array.from(array.slice((i+j)*5,(i+j)*5+5))),a=new THREE.Vector3(...v[0]),b=new THREE.Vector3(...v[1]),c=new THREE.Vector3(...v[2]),n=b.clone().sub(a).cross(c.clone().sub(a)).multiplyScalar(flip);
   const area=n.length()/2;if(area<.005)continue;n.normalize();
-  const triangle={v,n,area,samples:[sample(pixels,(v[0][3]+v[1][3]+v[2][3])/3,(v[0][4]+v[1][4]+v[2][4])/3)]};triangle.tint=part.recolour?.get((i-part.start)/3);triangles.push(triangle);
+  const triangle={v,n,area,samples:[sample(pixels,(v[0][3]+v[1][3]+v[2][3])/3,(v[0][4]+v[1][4]+v[2][4])/3)]};triangle.tint=part.recolour?.get((i-part.start)/3)||stretchTint(part,(v[0][0]+v[1][0]+v[2][0])/3,(v[0][2]+v[1][2]+v[2][2])/3);triangles.push(triangle);
   if(Math.abs(n.y)>.12&&!(foot!==null&&n.y>0&&leanWall(n.y,Math.min(a.y,b.y,c.y),Math.max(a.y,b.y,c.y),foot))){roof.push(triangle);continue;} // a wall leaning back on a house seen to have them is a face like any other wall's (the faces below carry `lean`), not roof
   const d=n.x*a.x+n.z*a.z,key=`${Math.round(n.x*40)},${Math.round(n.z*40)},${Math.round(d*5)}${triangle.tint?'|'+triangle.tint.join(','):''}`;
   if(!faces.has(key))faces.set(key,{tint:triangle.tint,normal:n,triangles:[],samples:[],s0:Infinity,s1:-Infinity,y0:Infinity,y1:-Infinity,windows:[]});
@@ -147,6 +147,7 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
   // Untextured meshes from a city's official model can carry their own wall and roof colours.
   if(!pixels&&!described&&!corridor&&!clean&&part.roofColor&&part.color)f.color=part.color;
   if(f.tint&&!pixels&&!described&&!corridor&&!clean)f.color=f.tint; // block wall completing a named building
+  if(f.tint&&part.stretches&&!pixels&&!corridor&&!clean)f.color=f.tint; // a stretch of a row seen in its own colour, on a looked-at house too
   triangles(f.triangles,clean?clean.wallRGB:part.ratu===324?[.65,.55,.47]:part.ratu===23?[.83,.8,.71]:f.color,walls,wallColours);
   for(const w of f.windows){const s=w.x+w.w/2,y=w.y+w.h/2,frame=.085;windows++;
    // Opaque glazing sits behind the raised reveal and frame, producing real depth.

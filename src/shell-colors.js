@@ -45,6 +45,15 @@ export const LEAN={slope:.55,rise:3,foot:2.5};
 export const leanWall=(ny,y0,y1,lo)=>Math.abs(ny)<=LEAN.slope&&y1-y0>=LEAN.rise&&y0<=lo+LEAN.foot;
 export function partFoot(array,part){let lo=Infinity;for(let v=part.start;v<part.start+part.count;v++){const y=array[v*5+1];if(y<lo)lo=y;}return lo;}
 // array: tile Float32Array (stride 5); parts: the parts covering vertices [start, end).
+// A part seen in stretches (house-colours.json `stretches`, main-parts.js seenColours): the city model has a whole row of
+// houses as one part, or two houses as one, and a part has one wall colour. A stretch is a line along the street front
+// [a, b] with the wall colour seen there; a wall triangle whose middle stands within `depth` of that line, between its
+// ends, takes it. -> the stretch's colour [r, g, b] (0 to 1, as part.color), or null. x, z: the triangle's middle on the map.
+export function stretchTint(part,x,z){
+ const S=part.stretches;if(!S)return null;
+ for(const s of S){const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],l2=dx*dx+dz*dz;if(!l2)continue;const t=((x-s.a[0])*dx+(z-s.a[1])*dz)/l2;if(t<0||t>1)continue;if(Math.abs((x-s.a[0])*dz-(z-s.a[1])*dx)/Math.sqrt(l2)<=s.depth)return s.rgb;}
+ return null;
+}
 export function shellColourAttribute(array,parts,start,end){
  const n=end-start,out=new Float32Array(n*3);
  for(const p of parts){
@@ -54,7 +63,7 @@ export function shellColourAttribute(array,parts,start,end){
    const i=v*5,ax=array[i],ay=array[i+1],az=array[i+2],bx=array[i+5],by=array[i+6],bz=array[i+7],cx=array[i+10],cy=array[i+11],cz=array[i+12];
    const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
    const pitched=Math.abs(ny/l)>.35&&!(lo!==null&&leanWall(ny/l,Math.min(ay,by,cy),Math.max(ay,by,cy),lo)); // a leaning wall of a house seen to have them is no roof
-   const tint=pitched?null:p.recolour?.get((v-p.start)/3); // block wall completing a named building (recolour.json)
+   const tint=pitched?null:p.recolour?.get((v-p.start)/3)||stretchTint(p,(ax+bx+cx)/3,(az+bz+cz)/3); // block wall completing a named building (recolour.json); a stretch of a row seen in its own colour
    const c=pitched?roof:tint?linArr(tint):wall; // same split as the shader's wall grain and window grid (facade-grain.js): a slightly twisted wall quad stays one colour
    for(let k=0;k<3;k++)out.set(c,(v-start+k)*3);
   }

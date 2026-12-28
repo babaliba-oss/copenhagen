@@ -30,7 +30,7 @@ north from each, and up at the upper floors. No street view of Google's own betw
 
 | house | what is there | in the game |
 |---|---|---|
-| 28719500 | ochre yellow with white bands, six windows, white shop floor; its side wall on the churchyard the same yellow. The corner house east of it is greyish white with dark frames | yellow, BLONDER. The model has the two as one house: the corner house stands yellow too. NOT DONE: a colour for part of a house |
+| 28719500 | ochre yellow with white bands, six windows, white shop floor; its side wall on the churchyard the same yellow. The corner house east of it is greyish white with dark frames | yellow, BLONDER. The model has the two as one house: the corner house's stretch of the front is greyish white (`stretches`, round 66); its windows are still the yellow house's |
 | the church | red brick behind an iron railing and trees | as it was |
 | 133104538 | dark red brick over grey granite blocks, a corner tower of bay windows | brick over granite |
 

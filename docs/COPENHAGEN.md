@@ -3594,6 +3594,26 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### A part seen in stretches; shop names in their plates' shape (round 66, 28 Dec 2026)
+
+**`stretches`** (house-colours.json; `main-parts.js` seenColours, `shell-colors.js` stretchTint, `building-detail.js`).
+The city model has whole rows of houses as one part (Østergade's north side is three parts over 240 m), and a part has
+one wall colour. A house entry may now carry `stretches`: lines along the street front, `from` and `to` on the map,
+each with the `wall` colour seen there and `what` stands in it. A wall triangle whose middle lies within 1.5 m of a
+stretch's line, between its ends, takes that colour: in the far shell (shellColourAttribute) and in the detailed build
+(the triangle's tint, the way recolour.json's block walls take theirs; faces part by tint, so a stretch is a face of
+its own). Roofs keep the part's roof. Windows and floors are still the part's own: NOT DONE, a front per stretch.
+First two: the black house on Amagertorv's north side (its front is a wall of the block behind, part kk-157-69, and
+stood pale grey-green) and the greyish white corner house east of the yellow one by the Church of the Holy Ghost (one
+part with it, and stood yellow). Østergade waits for this: its houses can now be coloured one by one.
+
+**Shop names** (`shops.js` board): every name was drawn on an 8-to-1 picture and squeezed or stretched to its plate, a
+four-letter name to two thirds its width. The picture now has the plate's own shape; a name too long for its plate is
+drawn smaller.
+
+NOT DONE: the black house's shop (scripts/shops.mjs looks for the wall in the outline's own part, kk-osm-way-133104501,
+whose wall stands 5.7 m behind the front; the guessed SMØRREBRØD stays).
+
 ### Lille Triangel's knot, the Stork Fountain's water (round 65, 28 Dec 2026)
 
 **Lille Triangel** (250,-1790): the forty-first helper found the robot held there eight minutes, 42 cars standing, the
