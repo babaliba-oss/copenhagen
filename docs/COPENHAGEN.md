@@ -3594,6 +3594,25 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Lille Triangel's knot, the Stork Fountain's water (round 65, 28 Dec 2026)
+
+**Lille Triangel** (250,-1790): the forty-first helper found the robot held there eight minutes, 42 cars standing, the
+longest 118 s. In the harness (gtc-tools/jamspot1.mjs, jamdump.mjs, jamcycles.mjs, junctionjam.mjs):
+- the traffic alone, six minutes, two seeds: cars wait at the triangle's three signals (25 to 45 s) and move on; at
+  five minutes eight stood, the longest 29 s. The harness's "deadlocks" there are chains of who-waited-for-whom over
+  the whole run, not cars locked at one moment;
+- with a car standing in the middle of the junction (the place the robot stood): 2 cars standing after 10 s, 16 after
+  90 s, 25 of 27 after 150 s. The car behind it has no way round: every offset to the left meets the standing car, every
+  one to the right is off the road within 1.5 m (the island).
+So the knot is the queue behind a car that stands in a one-lane link of the junction; it was the robot's own car, held
+by a traffic car touching it. A longer keep-clear block (mobility.js zoneLimit, 30 m to 45 and 60) changed nothing in
+either run and was not kept. NOT DONE: the robot's junction guard standing there; cars behind a standing car have
+nowhere to go by design (a car behind the player waits, goes round where there is room, never backs off).
+
+**The Stork Fountain's water** ("reads as a glass box round the stem", the helper on ship 226): the water off the
+bowl's rim was one even translucent veil. A picture of some ninety broken streaks (hojbro-plads.js `fallStrands`) now
+lies on the veil and runs down it (`onBeforeRender`, no hook in the game loop): strands with clear gaps between them.
+
 ### Højbro Plads in setts, a start without shadows, Amagertorv's last guessed shops (round 64, 28 Dec 2026)
 
 **Højbro Plads' floor** (`src/copenhagen/hojbro-floor.js`, docs/places/hojbro-plads.md). The square is granite setts

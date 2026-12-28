@@ -39,3 +39,12 @@ test('a start without shadows: the sun casts none from the first frame',()=>{
  assert.ok(on>0&&sun>on,'set after the renderer knows whether shadows are drawn');assert.ok(!/sun\.castShadow=true;/.test(main));
  assert.match(main,/\(\)=>\{if\(!sun\.shadow\.map\)\{sun\.castShadow=false;return;\}shadowsHeld=true;/,'the governor\'s step finds nothing to switch off there');
 });
+
+// "The Stork Fountain's water reads as a glass box round the stem" (the helper on ship 226): the water off the bowl's rim
+// was one even veil. Now a picture of broken streaks lies on it and runs down.
+test('the Stork Fountain\'s falling water is strands that run, where there is a page to draw them',async()=>{
+ const {HOJBRO,fallStrands,createHojbroPlads}=await import('../src/copenhagen/hojbro-plads.js');
+ assert.equal(fallStrands(),null,'no canvas here: the veil stays as it was');assert.ok(HOJBRO.fountain.strands>.5&&HOJBRO.fountain.strands<=1&&HOJBRO.fountain.fallSpeed>.4&&HOJBRO.fountain.fallSpeed<2);
+ const veil=createHojbroPlads(()=>0).group.getObjectByName('Højbro Plads: the fountain\'s falling water');assert.ok(veil&&veil.material.transparent&&veil.material.depthWrite===false);assert.equal(veil.material.opacity,HOJBRO.fountain.veil);
+ const src=fs.readFileSync('src/copenhagen/hojbro-plads.js','utf8');assert.match(src,/veil\.material\.map=strands;veil\.material\.opacity=F\.strands;/);assert.match(src,/veil\.onBeforeRender=\(\)=>\{strands\.offset\.y=/);
+});

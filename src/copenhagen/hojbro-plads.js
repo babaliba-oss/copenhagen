@@ -14,10 +14,16 @@ export const HOJBRO={
  absalon:{at:[249.2,226.6],yaw:.06,courses:[[4.4,6.2,.4,'#8f8b83'],[3.5,5.3,.4,'#999489'],[2.45,4.25,.9,'#a39e92'],[1.9,3.7,2.7,'#6b352b'],[2.08,3.88,.32,'#a7a193'],[2.5,4.3,.26,'#b0aa9b']],plate:[.9,1.25],bronze:'#5a8f79',dark:'#3f6a58',scale:1.6 /* the stand-in of plain shapes */,cast:1.5 /* the cast horse and rider: a heavy horse, so a little less */},
  // Storkespringvandet: a low round basin of granite people sit on, a bronze stem, three storks taking wing round it, a wide bowl over them
  // basin: [outer radius, inner radius, height], nine-sided; foot/stem: [radius below, radius above, height]; bowl: [radius, height over the ground]
- fountain:{at:[223.9,129.7],sides:9,basin:[4.3,3.7,.5],step:[4.95,.1],water:.36,foot:[1.45,1.15,.62],stem:[.42,.3,2.25],bowl:[1.75,3.35],storks:3,stork:1.45,frogs:3,veil:.26,bronze:'#3f5f50',dark:'#34503f',stone:'#8e8a80',cope:'#9c988d',pool:'#4d7f92',fall:'#cfe3ea'},
+ fountain:{at:[223.9,129.7],sides:9,basin:[4.3,3.7,.5],step:[4.95,.1],water:.36,foot:[1.45,1.15,.62],stem:[.42,.3,2.25],bowl:[1.75,3.35],storks:3,stork:1.45,frogs:3,veil:.26,strands:.8,fallSpeed:.9 /* the streaks' picture runs down its own height in 1.1 s */,bronze:'#3f5f50',dark:'#34503f',stone:'#8e8a80',cope:'#9c988d',pool:'#4d7f92',fall:'#cfe3ea'},
  // the city's register has the square's public toilets here: they lie under the ground (stairs down beside the fountain), and stood as a cabin on the square
  toilets:{at:[210.9,131.7],reach:3},
 };
+// Falling water as a picture: some ninety thin streaks broken into drops along their fall, white on clear; it repeats round the veil and down it.
+export function fallStrands(){
+ if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=256;c.height=256;const k=c.getContext('2d');let r=7;const rnd=()=>(r=r*16807%2147483647)/2147483647;
+ for(let i=0;i<90;i++){const x=rnd()*256,w=1+rnd()*2.4;for(let y=-rnd()*40;y<256;){const l=14+rnd()*58;k.fillStyle=`rgba(255,255,255,${(.3+rnd()*.6).toFixed(2)})`;k.fillRect(x,y,w,l);if(y+l>256)k.fillRect(x,y-256,w,l);y+=l+5+rnd()*28;}} // a streak cut by the picture's foot goes on at its head: no seam as it runs
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,1);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
 const paint=(g,hex)=>{const n=g.index?g.toNonIndexed():g;if(n!==g)g.dispose();for(const k of Object.keys(n.attributes))if(k!=='position'&&k!=='normal')n.deleteAttribute(k);const c=new THREE.Color(hex),a=new Float32Array(n.attributes.position.count*3);for(let i=0;i<a.length;i+=3)a.set([c.r,c.g,c.b],i);n.setAttribute('color',new THREE.BufferAttribute(a,3));return n;};
 // a limb from one point to another
 const limb=(a,b,r0,r1,hex,seg=7)=>{const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),d=vb.clone().sub(va),l=d.length(),g=new THREE.CylinderGeometry(r1,r0,l,seg);g.translate(0,l/2,0);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));g.translate(a[0],a[1],a[2]);return paint(g,hex);};
@@ -131,6 +137,8 @@ export function createHojbroPlads(groundAt,H=HOJBRO){
   for(let i=0;i<F.frogs;i++){const a=(i+.5)/F.frogs*tau+.5,r=f0-.02;bronze.push(at(frog(F.dark).scale(1.5,1.5,1.5).rotateY(Math.PI/2-a).translate(Math.cos(a)*r,F.water-.05,Math.sin(a)*r)));}
   // the water off the bowl's rim: a thin veil all round, a ring of foam where it meets the basin (nine pale rods stood here and read as a cage: the helper on ship 222)
   {const veil=new THREE.Mesh(new THREE.CylinderGeometry(br+.02,br+.3,by+.4-F.water,36,6,true).translate(x,y0+(by+.4+F.water)/2,z),new THREE.MeshStandardMaterial({color:F.fall,transparent:true,opacity:F.veil,roughness:.15,side:THREE.DoubleSide,depthWrite:false}));veil.name='Højbro Plads: the fountain\'s falling water';veil.renderOrder=2;group.add(veil);
+   // strands, not a sheet: the even veil read as a glass box round the stem (the helper on ship 226). Broken streaks of water in the veil's own colour, the gaps clear, running down.
+   const strands=fallStrands();if(strands){veil.material.map=strands;veil.material.opacity=F.strands;veil.material.needsUpdate=true;veil.onBeforeRender=()=>{strands.offset.y=(performance.now()/1000*F.fallSpeed)%1;};}
    plain.push(at(paint(new THREE.RingGeometry(br+.12,br+.5,36).rotateX(-Math.PI/2).translate(0,F.water+.012,0),'#dfeef2')));}
   const ring=[];for(let i=0;i<N;i++){const a=(i+.5)/N*tau;ring.push([x+Math.sin(a)*(ro+.12),z+Math.cos(a)*(ro+.12)]);}obstacles.push({id:'amagertorv-stork-fountain',kind:'monument',name:'Storkespringvandet',rings:[ring],bbox:[x-ro-.12,z-ro-.12,x+ro+.12,z+ro+.12],height:by+1.2});}
  for(const [name,list,mat,scan] of [['stone',stone,scanMaterial('ashlar',{side:THREE.DoubleSide}),true],['brick',brick,scanMaterial('brick'),true],['water',plain,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.35,side:THREE.DoubleSide}),false],['bronze',bronze,metal,false]]){if(!list.length)continue;const merged=mergeGeometries(list),mesh=new THREE.Mesh(scan?uvMetres(merged):merged,mat);mesh.name='Højbro Plads: '+name;mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);list.forEach(q=>q.dispose());}
