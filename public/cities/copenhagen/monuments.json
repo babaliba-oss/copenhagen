@@ -65,7 +65,7 @@
 {"x":-645.4,"z":41.1,"id":61623,"name":"Bryderne","kind":"group","yaw":-3.06},
 {"x":-739.4,"z":-5.9,"id":61627,"name":"Firbensdræberen","kind":"figure","pose":"up","yaw":0.7},
 {"x":223.9,"z":129.7,"id":61628,"name":"Storkespringvandet"},
-{"x":-5.7,"z":-146.6,"id":61629,"name":"Tycho Brahe"},
+{"x":-5.7,"z":-146.6,"id":61629,"name":"Tycho Brahe","kind":"bust","yaw":0.91},
 {"x":-27.1,"z":-158.9,"id":61630,"name":"Vandkunst"},
 {"x":-11.2,"z":25.0,"id":61631,"name":"Vandkunst"},
 {"x":-124.3,"z":1026.4,"id":61632,"name":"Spejl og fortætning"},

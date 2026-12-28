@@ -27,15 +27,16 @@ export function onTracks(data,reach=TRACK_REACH){const C=12,grid=new Map(),key=(
 // drawn up to where that begins.
 export function shownStretch(a,b,hidden){if(!hidden)return [a,b];const ha=hidden(a[0],a[1]),hb=hidden(b[0],b[1]);if(ha&&hb)return null;if(!ha&&!hb)return [a,b];
  let lo=ha?b:a,hi=ha?a:b;for(let k=0;k<14;k++){const m=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2];if(hidden(m[0],m[1]))hi=m;else lo=m;}return ha?[lo,b]:[a,lo];}
-export function createRails(data,{hidden=null}={}){
- const group=new THREE.Group();group.name='Railway tracks';
+// level(x,z): the height a track lies at where the ground's own is not it (a cutting's floor), or null.
+export function createRails(data,{hidden=null,level=null}={}){
+ const group=new THREE.Group(),H=(x,z)=>level?.(x,z)??groundAt(x,z);group.name='Railway tracks';
  const tracks=data?.tracks||[];if(!tracks.length)return {group};
  const bed=[],uv=[],steel=[],masts=[];
  for(const t of tracks){
   let run=0,since=40;
   for(let i=1;i<t.p.length;i++){
    const shown=shownStretch(t.p[i-1],t.p[i],hidden);if(!shown)continue;const [[ax,az],[bx,bz]]=shown,dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz);if(L<.05)continue;
-   const nx=-dz/L,nz=dx/L,ya=groundAt(ax,az)+.07,yb=groundAt(bx,bz)+.07,W=1.7;
+   const nx=-dz/L,nz=dx/L,ya=H(ax,az)+.07,yb=H(bx,bz)+.07,W=1.7;
    bed.push(ax+nx*W,ya,az+nz*W, bx+nx*W,yb,bz+nz*W, bx-nx*W,yb,bz-nz*W, ax+nx*W,ya,az+nz*W, bx-nx*W,yb,bz-nz*W, ax-nx*W,ya,az-nz*W);
    const v0=run/.65,v1=(run+L)/.65;uv.push(1,v0,1,v1,0,v1,1,v0,0,v1,0,v0);
    for(const o of [-.72,.72]){const g=new THREE.BoxGeometry(.08,.14,L+.02);g.rotateY(Math.atan2(dx,dz));g.translate((ax+bx)/2+nx*o,(ya+yb)/2+.1,(az+bz)/2+nz*o);steel.push(g);}
@@ -59,7 +60,7 @@ export function createRails(data,{hidden=null}={}){
   for(const mast of masts){const k=Math.floor(mast[0]/300)+','+Math.floor(mast[1]/300);if(!byCell.has(k))byCell.set(k,[]);byCell.get(k).push(mast);}
   for(const list of byCell.values()){
    const cx=list.reduce((a,b)=>a+b[0],0)/list.length,cz=list.reduce((a,b)=>a+b[1],0)/list.length,im=new THREE.InstancedMesh(mg,mat,list.length);
-   list.forEach(([x,z,yaw],i)=>im.setMatrixAt(i,m4.compose(v.set(x-cx,groundAt(x,z),z-cz),q.setFromAxisAngle(UP,yaw),one)));im.computeBoundingSphere();im.castShadow=true;im.name='Catenary masts';
+   list.forEach(([x,z,yaw],i)=>im.setMatrixAt(i,m4.compose(v.set(x-cx,H(x,z),z-cz),q.setFromAxisAngle(UP,yaw),one)));im.computeBoundingSphere();im.castShadow=true;im.name='Catenary masts';
    const lod=new THREE.LOD();lod.position.set(cx,0,cz);lod.addLevel(im,0);lod.addLevel(new THREE.Object3D(),450);lod.name='Catenary masts';group.add(lod);
   }
  }

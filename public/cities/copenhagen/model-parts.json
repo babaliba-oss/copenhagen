@@ -12,6 +12,17 @@
    "lower": [[196,23.9,0.2],[238,23.9,0.2]],
    "what": "The hotel on Torvegade (the former bank head office): the house stands at the pavement along the whole street, six floors over a stone base and a glazed ground floor. The model has only its tall block, 11 to 15 m back, and this part of the footprint flat at its foot",
    "seen": "street views, Oct 2024"
+  },
+  {
+   "id": "gtc-signal-building-roof",
+   "tile": "buildings3d/293.pack",
+   "of": "kk-osm-way-653184917",
+   "ring": [[-775.0,690.16],[-781.13,693.95],[-788.9,680.44],[-782.97,676.85]],
+   "top": -0.68,
+   "street": -5.8,
+   "open": [0,1,2,3],
+   "what": "The signal building down in the railway cutting north of the Central Station: a flat grey roof on its taller block as on its lower wing. The model has that block's four walls and no roof, so from the balustrade one looked into an open brick box. Only the roof is added, just under the walls' tops",
+   "seen": "the city's aerial photograph of spring 2026; the game's own pictures from the cutting's rim, 28 Dec 2026"
   }
  ],
  "pieces": [

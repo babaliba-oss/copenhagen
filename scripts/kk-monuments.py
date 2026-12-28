@@ -37,6 +37,7 @@ KINDS = {
     50104: ('bust', None),         # L.N. Hvidt
     50140: ('boy', None),          # Vinsugende satyrdreng: a small boy drinking from a jar through a tube
     61616: ('monument', None),     # H.C. Ørsted: standing on a high plinth, three seated women round its foot
+    61629: ('bust', None, 0.91),   # Tycho Brahe at the Round Tower's foot: his back to the tower's wall
     61623: ('group', None),        # Bryderne: two wrestlers
     61627: ('figure', 'up'),       # Firbensdræberen: a youth, a hand raised at a tree trunk
     61637: ('figure', 'cymbals'),  # Satyr med klangbækkener

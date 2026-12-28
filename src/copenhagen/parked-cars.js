@@ -11,6 +11,8 @@ const SHADE_MAX=200; // patches under the parked cars drawn in detail (60 m roun
 // simple low-poly car (~250 triangles instead of ~3,800) further out, nothing beyond view range. The batches are
 // city-wide pools refilled with the cars in range (CHUNK is the lookup grid). Each car is a box the player's car can push (step()); walkers get them as boxes (near()).
 // On foot the player can take any of them (sources(): player-travel.js): it leaves the kerb and is driven in its own body and paint.
+export const SCRAPE=1.2; // m/s into a parked car's side: under this it is a scrape (no spin)
+export const GLANCE=.4; // metres two cars lie beside each other when they meet end on: under this the corner is clipped, not rammed
 export const PARKED_REACH={scale:1}; // the draw range times this (main.js: the quality governor's last step)
 const CHUNK=150,PHONE=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches,NEAR=PHONE?60:110,RANGE=PHONE?320:420; /* the 3,800-triangle cars only this close: with the kerbs widened to the city's (kk-kerbs.py) there are 4x the cars, and within the old 90/170 m up to 113/277 detailed cars stood round one spot; at 60/110 m it is at most 62/142, about what the old radii drew before (71/144) */
 const paint=(g,hex)=>{const n=g.index?g.toNonIndexed():g;if(n!==g)g.dispose();n.deleteAttribute('uv');const c=new THREE.Color(hex),a=new Float32Array(n.attributes.position.count*3);for(let i=0;i<a.length;i+=3)a.set([c.r,c.g,c.b],i);n.setAttribute('color',new THREE.BufferAttribute(a,3));return n;};
@@ -71,11 +73,14 @@ export function createParkedCars(data,{bodies=[],skip=null}={}){ // skip(x,z): l
  const pose=i=>{m.compose(v.set(px[i],groundAt(px[i],pz[i]),pz[i]),q.setFromAxisAngle(UP,pyaw[i]),one).toArray(poses,i*16);};
  const nearby=(x,z,out)=>{out.length=0;const i=Math.floor(x/CHUNK),j=Math.floor(z/CHUNK);for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++)for(const c of cells.get((i+di)*100000+j+dj)||[])if(!hidden.has(c)&&Math.abs(px[c]-x)<8&&Math.abs(pz[c]-z)<8)out.push(c);for(const c of moved)if(!out.includes(c)&&Math.abs(px[c]-x)<8&&Math.abs(pz[c]-z)<8)out.push(c);return out;};
  // Separating axes for two boxes (centre, heading, half width, half length): null or {nx,nz,depth}, n from A to B.
- const sat=(ax,az,ah,aw,al,bx,bz,bh,bw,bl)=>{const dx=bx-ax,dz=bz-az;let best=null;
+ const sat=(ax,az,ah,aw,al,bx,bz,bh,bw,bl)=>{const dx=bx-ax,dz=bz-az;let best=null,side=null,k=0;
   for(const [ux,uz] of [[Math.sin(ah),Math.cos(ah)],[Math.cos(ah),-Math.sin(ah)],[Math.sin(bh),Math.cos(bh)],[Math.cos(bh),-Math.sin(bh)]]){
    const ra=al*Math.abs(Math.sin(ah)*ux+Math.cos(ah)*uz)+aw*Math.abs(Math.cos(ah)*ux-Math.sin(ah)*uz),rb=bl*Math.abs(Math.sin(bh)*ux+Math.cos(bh)*uz)+bw*Math.abs(Math.cos(bh)*ux-Math.sin(bh)*uz),d=dx*ux+dz*uz,o=ra+rb-Math.abs(d);
-   if(o<=0)return null;if(!best||o<best.depth)best={nx:d<0?-ux:ux,nz:d<0?-uz:uz,depth:o};}
-  return best;};
+   if(o<=0)return null;const c={nx:d<0?-ux:ux,nz:d<0?-uz:uz,depth:o,across:k%2===1};k++;if(!best||o<best.depth)best=c;if(c.across&&(!side||o<side.depth))side=c;}
+  // A corner clipped: the boxes meet end on (the least overlap is along a car's length) but lie beside each other by less than GLANCE. The
+  // contact is then taken across, as a scrape along the side: met end on, the player's car was stopped dead by 18 cm of a parked car's corner
+  // and the parked car was knocked round (the robot "pressed between a teal car and a brick wall", 27 Dec 2026).
+  return !best.across&&side&&side.depth<GLANCE?side:best;};
  const HW=.9,HL=2.15,PW=.98,PL=2.3,list=[],others=[];
  const solid=(world,x,z)=>world?.buildings?.at(x,z)||world?.collisionBuildings?.at(x,z)||wet(x,z),wet=(x,z)=>{const w=waterAt(x,z);return w!==null&&groundAt(x,z)<w+.3;},free=(i,x,z,world)=>!solid(world,x,z)&&!solid(world,x+Math.sin(pyaw[i])*HL,z+Math.cos(pyaw[i])*HL)&&!solid(world,x-Math.sin(pyaw[i])*HL,z-Math.cos(pyaw[i])*HL); // houses, the city model's own houses and the water
  const shove=(i,dx,dz,world)=>{if(!free(i,px[i]+dx,pz[i]+dz,world)){vx[i]=vz[i]=vw[i]=0;return false;}px[i]+=dx;pz[i]+=dz;moved.add(i);idle[i]=0;dirty=true;pose(i);return true;}; // posed at once: a slow creep never reaches the sliding pass
@@ -87,7 +92,7 @@ export function createParkedCars(data,{bodies=[],skip=null}={}){ // skip(x,z): l
     const pushed=shove(i,nx*depth*.7,nz*depth*.7,world),back=pushed?.3:1; // a car pinned against a wall stops you like a wall
     car.x-=nx*depth*back;car.z-=nz*depth*back;
     if(vn>0){const J=pushed?vn*.55:0;vx[i]+=nx*J;vz[i]+=nz*J;
-     const rx=car.x-px[i],rz=car.z-pz[i];vw[i]=Math.max(-1.5,Math.min(1.5,vw[i]+(rz*nx-rx*nz)*J*.06));
+     const rx=car.x-px[i],rz=car.z-pz[i];if(vn>SCRAPE)vw[i]=Math.max(-1.5,Math.min(1.5,vw[i]+(rz*nx-rx*nz)*J*.06)); // a scrape in passing moves a parked car over, it does not swing it round: brushed at one end at walking pace it stood askew with its other end in the lane, and the traffic stopped for it (the robot's pictures of 27 Dec 2026, some twenty spots in narrow streets)
      const keep=pushed?.5:1,nvx=pvx-nx*vn*keep,nvz=pvz-nz*vn*keep;car.speed=nvx*fx+nvz*fz;if(vn>hit){hit=vn;lastHit=i;}}}}
   // Sliding cars: tyre friction, then the next car along the kerb takes the push.
   for(const i of moved){const sp=Math.hypot(vx[i],vz[i]);

@@ -3587,9 +3587,32 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   `lane-ground.mjs --write` (its checksum is the terrain's). Tiles, kerbs, furniture and trees take their heights from the terrain at load.
 - **copenhagen/rail-cutting.js** `createRailCuttings(file, groundAt)`: the balustrade on the rim (instanced balusters and piers; one solid
   a side, pushed into `streetObstacles` because the world is made after the rails are), the wall's top (`CUTTING.ledge`: 4.6 m, see the
-  place file for why) and face, the ground inside as one mesh laid on the terrain (ballast up to `CUTTING.slope` over the floor, stone
-  above; its normals are the ground's own, so the slope is smooth), the end walls, mouths and decks. `hidden(x,z)`: under a deck, where
-  rails.js (`shownStretch`) draws no track. `cuttingFurniture` and main.js's tree filter keep the floor clear.
+  place file for why) and face straight down, the floor as one flat sheet at the floor's level, the end walls, mouths and decks. **The terrain's ground is
+  not drawn inside the rim** (`pits`: a convex outline `CUTTING.pit` inside it, to `ground-pits.js` `setCuts`); until round 53 the
+  ballast lay on the terrain and its slopes came through as pale peaks. `hidden(x,z)` (`trackHidden`): under a deck, under the
+  wall's top strip and within `CUTTING.track` outside the rim, where rails.js (`shownStretch`) draws no track; `level(x,z)`
+  (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
+  tree filter keep the floor clear.
+
+### The Round Tower, and what the thirtieth helper's walk turned up (round 53, 28 Dec 2026)
+
+- **copenhagen/round-tower.js** `createRoundTower(buildings, groundAt)`: on the model's plain drum six rows of seven window niches, the
+  porch on Købmagergade (solid), the rebus as plain gilt bars, a pale deck and an iron railing on top; on the square the bronze on its
+  slab and three granite blocks (solid). `TOWER.drum` is measured from the model's walls, not the mapped outline (half a metre off).
+  Tests: tests/round-tower.test.mjs. Place file: docs/places/rundetaarn.md.
+- **A part seen to have no windows gets no church windows** (building-detail.js): the rule for parts named kirke, kapel or tårn painted
+  tall windows flat across the Round Tower's curve. house-colours.json `windows:false` now stops it for such parts too.
+- **house-colours.json `is:"none"`** (main-parts.js `seenColours`): a part of the model that is nothing in reality is left out.
+- **ground-pits.js `setCuts(outlines)`**: the ground's materials leave out up to `MAX_CUTS` convex outlines of up to `CUT_EDGES` corners
+  (`inCut` is the same test in JS). The stair wells' rectangles (`setPits`) are as before; the two can be on together.
+- **rails.js `createRails(data, {hidden, level})`**: `level(x,z)` gives a track's height where the ground's is not it.
+- **A covered walk's piers and the walking camera** (main.js `walkPiers`): an index of its own, filled when the shops are built (which
+  can be before the world is), read by `world.travelCameraBuildings`.
+- **A parked car clipped at a corner** (copenhagen/parked-cars.js `GLANCE`, `SCRAPE`): the contact test took a clipped corner for an
+  end-on hit, so the passing car stopped dead and the parked one was spun into the lane. A shallow overlap across the car's side is
+  now a scrape along it, and the parked car is only turned by a blow faster than `SCRAPE`. The robot's pictures had parked cars
+  slanting into the lane at some twenty spots; the data has all but 22 of 11,867 parallel to their lanes.
+- model-parts.json `gtc-signal-building-roof`: a part with every edge `open` is a roof alone.
 
 ### What the twenty-ninth helper's walk turned up (28 Dec 2026)
 

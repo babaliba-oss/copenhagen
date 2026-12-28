@@ -532,13 +532,24 @@
    "seen": "street view at Vester Søgade 2, Oct 2024"
   },
   "kk-osm-way-45902028": {
-   "wall": "#8e4a38",
+   "wall": "#ab8a62",
    "roof": "#8a4735",
-   "what": "Trinitatis Kirke by the Round Tower: dark red brick under a long roof of red tiles. It stood under a copper-green roof",
-   "seen": "the city's orthophoto of spring 2026; street view at Købmagergade 52, Jun 2016"
+   "what": "Trinitatis Kirke by the Round Tower: yellow-brown brick under a long roof of red tiles. It stood in dark red under a copper-green roof",
+   "seen": "street views at Købmagergade 49 and Landemærket 3, Sep 2024; the city's orthophoto of spring 2026"
+  },
+  "kk-osm-way-1319644670": {
+   "is": "none",
+   "what": "Nothing stands at the north corner of the railway cutting by Vesterbrogade but the balustrade, an advertising pillar and the pavement. The city model's part there is a broken scrap of 13 triangles, which stood as a grey slab 4 m high leaning over the pavement",
+   "seen": "street view at Banegårdspladsen 4, Sep 2024"
+  },
+  "kk-osm-way-1011492033": {
+   "wall": "#ab8a62",
+   "windows": false,
+   "what": "The Round Tower: yellow-brown brick, the same as the church it stands against. It stood as a dark red drum with a church's tall windows painted across it; its own rows of windows are drawn on it (src/copenhagen/round-tower.js)",
+   "seen": "street views at Købmagergade 52 and 49, Sep 2024; a photo sphere from the square, Oct 2023"
   },
   "kk--10--156": {
-   "wall": "#8e4a38",
+   "wall": "#ab8a62",
    "windows": false,
    "what": "The city model's block over Trinitatis Kirke and the Round Tower: it takes the church's colours, and its guessed front put rows of flat windows and shop bays on the church's walls. A church wall: no house windows, no shop",
    "seen": "the dev build from the square north-west of the tower, 27 Dec 2026; street view at Krystalgade 2, Sep 2024"
