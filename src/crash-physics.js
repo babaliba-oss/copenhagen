@@ -7,7 +7,7 @@ import {inWaterPolygons} from './geo.js';
 import {trafficFootprintsOverlap} from './contact-geometry.js';
 const hypot=(x,z)=>Math.sqrt(x*x+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed)
 
-export const RESTITUTION=.3,FRICTION=6.5,SPIN_FRICTION=2.5,REST_SPEED=.15,REST_RECYCLE_AFTER=30,MIN_KNOCK_SPEED=.05,HALF_WIDTH=.98,HALF_LENGTH=2.36,PUSH_SPEED=2,PUSH_MAX=3,PUSH_HOLD=.15;
+export const RESTITUTION=.3,FRICTION=6.5,SPIN_FRICTION=2.5,REST_SPEED=.15,REST_RECYCLE_AFTER=30,MIN_KNOCK_SPEED=.05,HALF_WIDTH=.98,HALF_LENGTH=2.36,PUSH_SPEED=2,PUSH_MAX=3,PUSH_HOLD=.15,LEAN={from:.4,speed:.6};
 const unit=(x,z)=>{const l=hypot(x,z)||1;return [x/l,z/l];};
 // A knocked car slides, so its velocity is not along its heading; poses may carry an explicit vx/vz.
 const velocity=a=>{if(a.vx!==undefined)return [a.vx,a.vz];const s=a.speed||0;return [-Math.sin(a.heading||0)*s,-Math.cos(a.heading||0)*s];};
@@ -18,7 +18,12 @@ export function crashImpulse(from,car,npc){
  // Contact normal: from the player towards the other car, pulled towards the
  // player's travel direction so a glancing scrape still pushes it forward.
  const [tx,tz]=unit(pvx,pvz),[cx,cz]=unit(npc.x-car.x,npc.z-car.z),[nx,nz]=unit(cx+tx*.6,cz+tz*.6);
- const closing=(pvx-nvx)*nx+(pvz-nvz)*nz;
+ let closing=(pvx-nvx)*nx+(pvz-nvz)*nz;
+ // Leaning on it from a standstill. A player standing against another car has no speed at the contact, on any step, so
+ // nothing closed and nothing gave: nose to a wall with a car stopped behind, neither forwards nor reverse moved the car (the
+ // robot on ship 224 at (248.7,136.2), "W and S dead"; a car behind the player waits there as at a red light, mobility.js).
+ // Driving at a car from rest, forwards or in reverse, rolls it off at a slow walking pace (LEAN.speed), and the gap opens.
+ if(closing<MIN_KNOCK_SPEED&&Math.abs(from.speed||0)<LEAN.from){const [ix,iz]=velocity(car);if(ix*cx+iz*cz>1e-3)closing=LEAN.speed-(nvx*nx+nvz*nz);}
  if(closing<MIN_KNOCK_SPEED)return null;
  // Below PUSH_SPEED it is a shove, not a crash: the other car is rolled along at
  // the player's pace (per-frame impulses would never beat its friction and the

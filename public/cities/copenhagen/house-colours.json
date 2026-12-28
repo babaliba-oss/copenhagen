@@ -705,6 +705,68 @@
    "what": "The big corner house of 1896 at Amagertorv and Højbro Plads: pale grey-beige stone, wide windows in dark frames, gables and green copper spires; a café under dark awnings on its ground floor. Its windows are written narrower than they are: the model's west front is in slivers and took one window a floor at their real width",
    "seen": "a visitor's photograph (a photo sphere) by the Stork Fountain, Jul 2015; street view at 7 Højbro Plads, Oct 2024, its lower floors behind a hoarding"
   },
+  "kk-osm-way-132889958": {
+   "wall": "#e3cbbd",
+   "front": {"storeys": 4, "groundStorey": 3.9, "material": "render", "windows": {"shape": "rect", "pitch": 2.2, "width": 1.15, "height": 1.8, "frame": "#2f3d36"}},
+   "what": "Amagertorv's south side, the house at its east end (the corner toward Højbro Plads): pale pink render, plain, dark window frames",
+   "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
+  },
+  "kk-osm-way-132889963": {
+   "wall": "#2c2d2f",
+   "front": {"storeys": 4, "groundStorey": 3.9, "surround": "#f3f1ec", "cornice": "#f3f1ec", "material": "render", "windows": {"shape": "rect", "pitch": 2.8, "width": 1.5, "height": 1.9, "frame": "#f3f1ec"}},
+   "what": "Amagertorv's south side: a house painted black with white window frames and bands, three windows wide, a fashion shop with large show windows below",
+   "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
+  },
+  "kk-osm-way-132889931": {
+   "wall": "#c9cacd",
+   "front": {"storeys": 3, "groundStorey": 4.2, "material": "render", "windows": {"shape": "rect", "pitch": 1.75, "width": 1.25, "height": 1.9, "frame": "#e9e8e4"}},
+   "what": "Amagertorv's south side: pale grey render, two floors of wide windows between flat piers, dormers; an Irish pub over its whole ground floor, dark green front and awnings, tables before it",
+   "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
+  },
+  "kk-osm-way-132889961": {
+   "wall": "#cfd0d2",
+   "front": {"storeys": 4, "groundStorey": 3.9, "material": "render", "windows": {"shape": "rect", "pitch": 2.4, "width": 1.2, "height": 1.8, "frame": "#f3f1ec"}},
+   "what": "Amagertorv's south side: pale grey render, four windows wide, pediments over two first-floor windows; a jeans shop below. It stood in red brick",
+   "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
+  },
+  "kk-osm-way-132889946": {
+   "wall": "#c9a76d",
+   "front": {"storeys": 4, "groundStorey": 3.9, "material": "render", "windows": {"shape": "rect", "pitch": 2.6, "width": 1.2, "height": 1.8, "frame": "#f3f1ec"}},
+   "what": "Amagertorv's south side: ochre render, four windows wide, a shop under a red awning below. It stood grey",
+   "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
+  },
+  "kk-osm-way-132889915": {
+   "wall": "#a85a44",
+   "front": {"storeys": 4, "groundStorey": 3.9, "wallLower": "#e9e6de", "lowerStoreys": 1, "cornice": "#eeeae0", "material": "brick", "pilasters": {"colour": "#eeeae0", "from": 1, "width": 0.5}, "windows": {"shape": "rect", "pitch": 3.0, "width": 1.25, "height": 1.9, "frame": "#f3f1ec"}},
+   "what": "Amagertorv's south side: red brick between tall white pilasters, a white pediment over the middle, five windows wide, a white ground floor of shops. It stood cream",
+   "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
+  },
+  "kk-osm-way-133104519": {
+   "wall": "#efeeea",
+   "ground": "glass",
+   "front": {"storeys": 4, "groundStorey": 4.6, "material": "render", "windows": {"shape": "rect", "pitch": 2.6, "width": 1.4, "height": 2.1, "frame": "#23272a"}, "storeyWindows": {"-1": {"shape": "arch", "width": 1.4, "height": 2.1}}},
+   "what": "Amagertorv's north side: the design store's white house, tall dark windows on two floors, a row of round-headed windows on the top floor, a dark glazed shop front. It stood in red brick",
+   "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
+  },
+  "kk-osm-way-133104501": {
+   "wall": "#47494c",
+   "front": {"storeys": 5, "groundStorey": 4.0, "material": "render", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.2, "height": 1.7, "frame": "#e9e7e1"}},
+   "what": "Amagertorv's north side, west of the design store: a dark grey house, pale window frames, awnings over its windows. Seen from 40 m at a slant: its colour and floors only",
+   "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
+  },
+  "kk-osm-way-133104545": {
+   "wall": "#9a4a38",
+   "front": {"storeys": 4, "groundStorey": 4.4, "surround": "#cbbfa5", "cornice": "#cbbfa5", "material": "brick", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.4, "height": 1.9, "frame": "#2b3a33"}},
+   "what": "Amagertorv 6, the Dutch Renaissance house of 1616: red brick with bands and window frames of sandstone, stone-mullioned windows, two curved gables to the square; a porcelain shop below. The part is 17 m and also holds 3 m of its neighbour, which stood behind a scaffold in 2024. It stood white",
+   "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
+  },
+  "kk-osm-way-133104510": {
+   "wall": "#efeeea",
+   "ground": "glass",
+   "front": {"storeys": 4, "groundStorey": 4.4, "material": "render", "windows": {"shape": "rect", "pitch": 2.2, "width": 1.0, "height": 2.2, "frame": "#2a2d2f"}},
+   "what": "Amagertorv's north side, east of the brick house: a white house with tall narrow dark windows, a silversmith's shop behind large panes; the part also holds the cream house east of it",
+   "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
+  },
   "kk-osm-way-1319644670": {
    "is": "none",
    "what": "Nothing stands at the north corner of the railway cutting by Vesterbrogade but the balustrade, an advertising pillar and the pavement. The city model's part there is a broken scrap of 13 triangles, which stood as a grey slab 4 m high leaning over the pavement",

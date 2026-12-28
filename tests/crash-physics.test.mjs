@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {crashImpulse,knockCar,playerSpeedAfter,stepKnocked,FRICTION} from '../src/crash-physics.js';
+import {crashImpulse,knockCar,playerSpeedAfter,stepKnocked,FRICTION,LEAN,HALF_LENGTH} from '../src/crash-physics.js';
 import {ImpactSystem} from '../src/impacts.js';
 const world={roads:{at:()=>true},pavement:{at:()=>true},buildings:{at:()=>false},water:[]};
 test('a rear-end shove sends the other car forward and leaves the player some speed',()=>{
@@ -47,4 +47,20 @@ test('a shunted car bounces off a tram instead of passing through it',()=>{
  const tram={x:0,z:-6,heading:0,speed:0,edge:true,tram:true};
  for(let i=0;i<120;i++)stepKnocked(car,1/60,world,i/60,{cars:[car],obstacles:[tram]});
  assert.ok(car.z>-3,`held clear of the tram, got ${car.z}`);
+});
+
+test('standing against a car, driving at it rolls it off: forwards, and in reverse into the car behind',()=>{
+ // nose to tail at rest: the step before has no speed, the step now has the first of the throttle
+ const npc=()=>({id:1,x:0,z:0,heading:0,speed:0,edge:{}}),ahead={x:0,z:2*HALF_LENGTH+.02,heading:0,speed:0},behind={x:0,z:-2*HALF_LENGTH-.02,heading:0,speed:0};
+ const fwd=crashImpulse(ahead,{...ahead,speed:.07},npc());assert.ok(fwd&&fwd.push,'a shove, not a crash');assert.ok(Math.abs(fwd.dv-LEAN.speed)<1e-6&&fwd.nz<-.99,'the car ahead is rolled on, away from the player');
+ const back=crashImpulse(behind,{...behind,speed:-.05},npc());assert.ok(back&&back.push&&back.nz>.99,'in reverse: the car behind is rolled back');
+ assert.equal(crashImpulse(ahead,{...ahead,speed:0},npc()),null,'standing still against it pushes nothing');
+ assert.equal(crashImpulse(ahead,{...ahead,speed:-.07},npc()),null,'nor does driving away from it');
+ assert.equal(crashImpulse(ahead,{...ahead,speed:.07},{...npc(),knocked:{vx:0,vz:-LEAN.speed}, vx:0,vz:-LEAN.speed}),null,'one that already rolls at that pace is not pushed harder');
+ assert.ok(LEAN.speed<1&&LEAN.speed>.3&&LEAN.from<.6,'a slow walking pace, from a standstill only');
+ // the whole of it: pinned nose to a wall, a car stopped behind; held in reverse the player comes free
+ const sim=new ImpactSystem(),other={id:2,x:0,z:2*HALF_LENGTH+.02,heading:0,speed:0,edge:{}}; /* heading 0 looks along -z: behind is +z */sim.onVehicleHit=(f,c,a)=>{const i=crashImpulse(f,c,a);if(i)knockCar(a,i,t);return i;};
+ let t=0,car={x:0,z:0,heading:0,speed:0};const dt=1/60;
+ for(let i=0;i<240;i++){t=i*dt;const from={...car};car.speed=Math.max(-3,car.speed-3*dt);car.z-=car.speed*dt;sim.collide(from,car,[],[],[other]);stepKnocked(other,dt,world,t+dt);}
+ assert.ok(car.z>1.5,'four seconds of reverse: the player is '+car.z.toFixed(2)+' m back');assert.ok(other.z>car.z+2*HALF_LENGTH-.3,'the other car before it all the way');
 });

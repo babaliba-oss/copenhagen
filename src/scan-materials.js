@@ -16,6 +16,8 @@ export const SCANS={
  slab:{color:'granite-color.jpg',normal:'granite-normal.jpg',rough:'granite-roughness.jpg',size:[3.1,3.1],keep:.3,gain:9,relief:.8},
  // ...and, turned a quarter, as a wall's blocks 0.93 m long in courses of 0.62 m
  ashlar:{color:'granite-color.jpg',normal:'granite-normal.jpg',rough:'granite-roughness.jpg',size:[1.86,1.86],turn:true,keep:.3,gain:9,relief:1},
+ // ...and twice as large for a floor of cut stones of its own pattern (copenhagen/amagertorv.js): the scan's joints, 2 by 3 m apart then, are few under the pattern's own
+ granite:{color:'granite-color.jpg',normal:'granite-normal.jpg',rough:'granite-roughness.jpg',size:[5.8,5.8],keep:.3,gain:9,relief:.6},
  brick:{color:'brick-color.jpg',normal:'brick-normal.jpg',size:[2.04,1.02],keep:.3,gain:3.5,relief:1},
  plaster:{color:'slab-color.jpg',normal:'slab-normal.jpg',size:[2.3,2.3],keep:.5,gain:1.95,relief:.7},
 };

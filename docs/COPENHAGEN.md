@@ -3594,6 +3594,21 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Amagertorv: ten houses, seven shops, patterned granite; a car pinned against another comes free (round 62, 28 Dec 2026)
+
+- **Amagertorv** (`docs/places/amagertorv.md`): ten houses from street view (`house-colours.json`), seven shops under made-up
+  names (`scripts/shops.mjs`), and the square's granite in a pattern of our own (`src/copenhagen/amagertorv.js`,
+  `scan-materials.js` kind `granite`: the granite scan laid larger, for a floor of cut stones).
+- **Standing against a car, driving at it rolls it off** (`crash-physics.js` `LEAN`). A player standing against another car
+  has no speed at the contact on any step, so nothing closed and nothing gave: nose to a wall with a car stopped behind,
+  neither forwards nor reverse moved the car (the robot on ship 224 at (248.7,136.2), "W and S dead"). From rest the other
+  car is now rolled off at 0.6 m/s and the gap opens.
+- **The graphics were lost once**: the helper found the robot's tab on the game's own "Graphics is available again" card. The
+  context went at 16:49:12 UTC, 50 minutes and 14 km after the load of ship 224, at (-865,-336); the meter's last lines were
+  27 fps with eleven frames of 75 to 109 ms, heap 1361 MB, 111 programs, 304 textures, 2290 geometries. A Google Maps tab on
+  the same machine had been closed minutes before. One event, cause not known. The next helper writes the heap and the
+  renderer's counts down every five minutes.
+
 ### Six more houses; walls in pieces; the quay's benches hold a walker (round 61, 28 Dec 2026)
 
 - **Six houses from street view** (`house-colours.json`; tables in `docs/places`): the west side of Højbro Plads (the house of

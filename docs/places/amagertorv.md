@@ -1,0 +1,55 @@
+# Amagertorv
+
+The square on Strøget with the Stork Fountain at its east end. Daniel, 28 Dec 2026: "I think stroget also needs to be
+represented fairly, with accurate shops", "there arent any trees on stroget I think", "the overflowing road again".
+
+## Looked at (round 62, 28 Dec 2026)
+
+- Street view at 8 Strøget, Sep 2024, from the middle of the square: north-west, north-east, east, south and west.
+- The game from above over the square, over Strøget west of it (the Church of the Holy Ghost) and over Østergade.
+
+What is there: no trees on the square or in the street. The whole square is granite laid in a pattern, in greys and a
+red-grey, round the fountain too. Benches, lamps hung on wires across the street. Houses of four or five floors with shops
+in every ground floor.
+
+In the game before: plain pale paving, guessed fronts (most in red brick) with guessed shops, no trees on the square. West of
+the square six trees stand along the street before the Church of the Holy Ghost: they are the city's register's and the
+churchyard's real ones. I found no road surface on the walking street in the three views from above; which stretch "the
+overflowing road" is I do not know.
+
+## The houses (by each part's outline on the square's two rows of fronts)
+
+South side, east to west (fronts at z about 146):
+
+| part (kk-osm-way-) | x | what was seen | what it was |
+|---|---|---|---|
+| 132889958 | 201-213 | pale pink render, plain | grey |
+| 132889963 | 191-201 | painted black, white window frames, a fashion shop | cream |
+| 132889931 | 176-191 | pale grey, wide windows, an Irish pub over the whole ground floor | red brick |
+| 132889961 | 165-176 | pale grey, four windows wide, a jeans shop | red brick |
+| 132889946 | 154-165 | ochre, a shop under a red awning | grey |
+| 132889915 | 137-154 | red brick between white pilasters, a white ground floor | cream |
+
+North side, west to east (fronts from (144.7,130.8) to (224.5,112.1)):
+
+| part (kk-osm-way-) | x | what was seen | what it was |
+|---|---|---|---|
+| 133104501 | 145-158 | a dark grey house with awnings (seen at a slant from 40 m: colour and floors only) | cream |
+| 133104519 | 158-175 | the design store's white house, round-headed windows on its top floor | red brick |
+| 133104590 | 175-184 | behind a scaffold and a tarpaulin in 2024: not looked at | red brick (left) |
+| 133104545 | 184-201 | no. 6, the Dutch Renaissance house of 1616: red brick and sandstone, two curved gables | white |
+| 133104510 | 201-224 | a white house with tall narrow dark windows, and a cream one east of it (one part) | grey |
+
+The four houses west of 132889915 on the south side are not looked at.
+
+## Built
+
+- `house-colours.json`: the ten houses above, with their floors, windows, colours and material.
+- `scripts/shops.mjs`: seven shops under made-up names and colours, no logos: KLØVEREN (the pub), BLÅ DENIM, KØKKEN & GAVE,
+  SILKE on the south side; BOLIG & FORM, BLÅ PORCELÆN, SØLVSMEDEN on the north side.
+- `src/copenhagen/amagertorv.js`: the square's granite in a pattern. A pattern of our own, not the artist's: lozenges three
+  to a hexagon in three greys, every fourth hexagon's pale one red-grey, cut clean at the square's four edges, its long sides
+  half a metre inside the houses' fronts. 4,000 triangles in one mesh, in the granite scan.
+
+Not built: the brick house's two gables and stone bands (the model has its own roof), the pediment over the pilastered house,
+the pub's awnings and tables beyond what a bar front sets out, the scaffolded house, benches where the real ones stand.
