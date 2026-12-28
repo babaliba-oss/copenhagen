@@ -610,7 +610,7 @@
   },
   "kk-osm-way-132681341": {
    "wall": "#c6ccd6",
-   "front": {"storeys": 4, "groundStorey": 3.8, "material": "render", "windows": {"shape": "rect", "pitch": 1.8, "width": 1.15, "height": 1.8, "frame": "#f3f1ec"}},
+   "front": {"storeys": 4, "groundStorey": 4.2, "material": "render", "windows": {"shape": "rect", "pitch": 1.8, "width": 1.15, "height": 1.8, "frame": "#f3f1ec"}},
    "what": "Højbro Plads 17: pale blue-grey render, four windows wide, pediments over the outer windows of the first floor, a souvenir shop under awnings in its ground floor, dormers in the roof",
    "seen": "street view at 15 Højbro Plads, Oct 2024"
   },
@@ -663,6 +663,47 @@
    "front": {"storeys": 5, "groundStorey": 4.0, "wallLower": "#ecebe5", "lowerStoreys": 1, "windows": {"shape": "rect", "pitch": 2.4, "width": 1.35, "height": 1.9, "frame": "#f3f1ec"}},
    "what": "Gammel Strand 42: yellow-brown brick with large white windows, a white-painted ground floor with a round-headed gateway, restaurant tables before it. It stood salmon pink",
    "seen": "street view at 40 Gammel Strand, Aug 2024"
+  },
+  "kk-osm-way-132889936": {
+   "wall": "#a5523c",
+   "ground": "windows",
+   "front": {"storeys": 4, "groundStorey": 3.8, "wallLower": "#a19d95", "lowerStoreys": 1, "surround": "#cfc3aa", "cornice": "#cfc3aa", "material": "brick", "pilasters": {"colour": "#cfc3aa", "from": 1, "width": 0.6}, "windows": {"shape": "rect", "pitch": 2.8, "width": 1.35, "height": 2.1, "frame": "#f3f1ec"}, "storeyWindows": {"0": {"shape": "rect", "width": 1.3, "height": 1.2, "frame": "#4a4d4a"}}},
+   "what": "The corner house of Højbro Plads' west side and Gammel Strand (1904): red brick between tall sandstone piers, stone round the windows, a low ground floor of grey granite with small windows, a carved stone doorway on the square. Three floors over the granite",
+   "seen": "street view at 28 Gammel Strand, Apr 2026; street view at 8 Højbro Plads, Apr 2026"
+  },
+  "kk-osm-way-132889956": {
+   "wall": "#efeeea",
+   "ground": "windows",
+   "front": {"storeys": 4, "groundStorey": 4.0, "wallLower": "#cfcbc1", "lowerStoreys": 1, "material": "render", "windows": {"shape": "rect", "pitch": 2.6, "width": 1.2, "height": 1.8, "frame": "#f3f1ec"}, "storeyWindows": {"0": {"shape": "rect", "width": 1.6, "height": 2.0}}},
+   "what": "Højbro Plads' west side, next to the 1904 house: white render, four windows wide on three floors, a pale grey ground floor cut as stone with four large windows. It stood in red brick",
+   "seen": "street view at 8 Højbro Plads, Apr 2026"
+  },
+  "kk-osm-way-132889925": {
+   "wall": "#d8b470",
+   "ground": "windows",
+   "front": {"storeys": 4, "groundStorey": 4.0, "wallLower": "#d7917a", "lowerStoreys": 1, "material": "render", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.15, "height": 1.9, "frame": "#2c3b34"}},
+   "what": "Højbro Plads' west side, the next house north: ochre yellow render on three floors, dark green window frames, pediments over two first-floor windows, a salmon ground floor with a green door. The part is 22 m long and the yellow house about half of it: a white house on tall round arches stands north of it, which the part also holds. It stood in red brick",
+   "seen": "street view at 8 Højbro Plads, Apr 2026"
+  },
+  "kk-osm-way-132889947": {
+   "wall": "#b5705a",
+   "front": {"storeys": 5, "groundStorey": 3.8, "wallLower": "#ecebe5", "lowerStoreys": 1, "material": "brick", "windows": {"shape": "rect", "pitch": 2.2, "width": 1.2, "height": 1.8, "frame": "#f3f1ec"}},
+   "what": "Gammel Strand 44: light red brick, six windows wide on three floors and an attic floor under a small gable, a name in pale letters across it; a white-painted ground floor with green doors. It stood cream",
+   "seen": "street view at 46 Gammel Strand, Aug 2024"
+  },
+  "kk-osm-way-132889919": {
+   "wall": "#eef0f1",
+   "ground": "windows",
+   "front": {"storeys": 4, "groundStorey": 4.2, "material": "render", "windows": {"shape": "rect", "pitch": 1.8, "width": 1.05, "height": 1.9, "frame": "#f3f1ec"}},
+   "what": "Gammel Strand 46: white render, seven windows wide on two floors over a white ground floor cut as stone, a tall dark blue gateway in it, dormers. It stood cream",
+   "seen": "street view at 46 Gammel Strand, Aug 2024"
+  },
+  "kk-osm-way-36918351": {
+   "wall": "#d6cfbf",
+   "ground": "glass",
+   "front": {"storeys": 7, "groundStorey": 4.5, "material": "render", "windows": {"shape": "rect", "pitch": 2.5, "width": 1.3, "height": 1.9, "frame": "#3b3f3d"}},
+   "what": "The big corner house of 1896 at Amagertorv and Højbro Plads: pale grey-beige stone, wide windows in dark frames, gables and green copper spires; a café under dark awnings on its ground floor. Its windows are written narrower than they are: the model's west front is in slivers and took one window a floor at their real width",
+   "seen": "a visitor's photograph (a photo sphere) by the Stork Fountain, Jul 2015; street view at 7 Højbro Plads, Oct 2024, its lower floors behind a hoarding"
   },
   "kk-osm-way-1319644670": {
    "is": "none",

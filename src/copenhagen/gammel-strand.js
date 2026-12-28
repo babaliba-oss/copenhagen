@@ -53,8 +53,16 @@ export function quayRing(Q=STRAND.quay){const {P,L,corners}=quayFrame(Q),K=Q.sta
  return [P(m,-K.onto),P(K.landing,-K.onto),P(K.landing,f),...mid.map(s=>P(s,f)),P(L-K.landing,f),P(L-K.landing,-K.onto),P(L-m,-K.onto),P(L-m,w),...corners.slice().reverse().map(s=>P(s,w)),P(m,w)];}
 // The deck one walks: on at a landing from the quay (from the quay the water is no ground to step onto, player-travel.js: the
 // landings begin on the quay), down the steps, along the walk; its rim over the water and the wall hold a walker all along.
+// What stands on the walk holds a walker. On a deck the street's solids are not looked at (terrain.js deckBlocks: they are
+// below one who is up on a deck), so the benches and the rim's mooring posts are holes in the walked outline, a body's half
+// width wider than they are: stepping into one is stepping off the deck where it has no end. (The helper on ship 224: the
+// walker stood in a bench at (176.5,275.3), his feet in a post at (177.3,277.4).)
+const alongWalk=(lv,L,K)=>t=>K.landing+lv.ends[0].run+1.5+(L-2*K.landing-lv.ends[0].run-lv.ends[1].run-3)*t; // a share of the level walk -> metres along the quay
+export const STANDS={body:.3,bench:{half:.85,back:.6,front:.24},post:.18};
+export function quayStands(groundAt,Q=STRAND.quay,T=STANDS){const {P,L}=quayFrame(Q),at=alongWalk(quayLevels(groundAt,Q),L,Q.stair),r=T.body,box=(s,h,o0,o1)=>[P(s-h,o0),P(s+h,o0),P(s+h,o1),P(s-h,o1)];
+ return [...Q.benches.map(t=>box(at(t),T.bench.half+r,Q.wall.face+.5-T.bench.back,Q.wall.face+.5+T.bench.front+r)),...Array.from({length:Q.bollards},(_,i)=>box(at((i+.5)/Q.bollards),T.post+r,Q.width-.3-T.post-r,Q.width+.3))];}
 export function strandDecks(groundAt,Q=STRAND.quay){const {S,L}=quayFrame(Q),lv=quayLevels(groundAt,Q),K=Q.stair;
- return [{id:'gammel-strand-quay',rings:[quayRing(Q)],heightAt:(x,z)=>lv.at(Math.max(0,Math.min(L,S(x,z)[0]))),ends:(x,z)=>{const [s,o]=S(x,z);return o<Q.enter&&(s<K.landing||s>L-K.landing);},floor:true}];}
+ return [{id:'gammel-strand-quay',rings:[quayRing(Q),...quayStands(groundAt,Q)],heightAt:(x,z)=>lv.at(Math.max(0,Math.min(L,S(x,z)[0]))),ends:(x,z)=>{const [s,o]=S(x,z);return o<Q.enter&&(s<K.landing||s>L-K.landing);},floor:true}];}
 // The stations' file as it is read (main-parts.js): the stair as a way down in the open street, the lift as a glass box, the
 // map's two outlines not drawn. Done once, however often it is called.
 export function quayMetro(st,G=STRAND){if(!st)return st;const S=G.stair,L=G.lift,l=Math.hypot(...L.along),ax=L.along[0]/l,az=L.along[1]/l;
@@ -171,7 +179,7 @@ export function createGammelStrand(groundAt,G=STRAND){
    for(let i=0;i<pts.length;i++){const [ss,o,y]=pts[i],p=at(ss,o,y);bar(p,[p[0],y+Q.rail,p[2]]);if(i){const [s2,o2,y2]=pts[i-1],q=at(s2,o2,y2);bar([q[0],y2+Q.rail,q[2]],[p[0],y+Q.rail,p[2]],.026);bar([q[0],y2+Q.rail*.5,q[2]],[p[0],y+Q.rail*.5,p[2]],.016);}}
    {const a=at(s,W-.08,h),b=at(s,.1,h);bar([a[0],h+Q.rail,a[2]],[b[0],h+Q.rail,b[2]],.026);bar([a[0],h+Q.rail*.5,a[2]],[b[0],h+Q.rail*.5,b[2]],.016);bar(b,[b[0],h+Q.rail,b[2]]);}}
   // what stands on the walk
-  const flat=s=>K.landing+lv.ends[0].run+1.5+(L-2*K.landing-lv.ends[0].run-lv.ends[1].run-3)*s,yawAt=s=>{const a=P(s-.5,0),b=P(s+.5,0);return Math.atan2(-(b[1]-a[1]),b[0]-a[0]);}; // local +X along the quay, +Z to the water
+  const flat=alongWalk(lv,L,K),yawAt=s=>{const a=P(s-.5,0),b=P(s+.5,0);return Math.atan2(-(b[1]-a[1]),b[0]-a[0]);}; // local +X along the quay, +Z to the water
   for(const t of Q.benches){const s=flat(t),q=P(s,Q.wall.face+.5),m=new THREE.Matrix4().makeRotationY(yawAt(s)).setPosition(q[0],Q.level,q[1]); // iron ends, green slats, its back to the wall
    for(let k=0;k<5;k++)parts.push(paint(new THREE.BoxGeometry(1.7,.03,.07).translate(0,.44,-.16+k*.085),C.slat).applyMatrix4(m));for(let k=0;k<4;k++)parts.push(paint(new THREE.BoxGeometry(1.7,.07,.03).rotateX(-.2).translate(0,.56+k*.1,-.25-k*.02),C.slat).applyMatrix4(m));
    for(const e of [-1,1])parts.push(paint(new THREE.BoxGeometry(.05,.44,.42).translate(e*.8,.22,0),C.iron).applyMatrix4(m),paint(new THREE.BoxGeometry(.05,.5,.05).rotateX(-.2).translate(e*.8,.68,-.27),C.iron).applyMatrix4(m),paint(new THREE.BoxGeometry(.05,.04,.4).translate(e*.8,.62,-.02),C.iron).applyMatrix4(m));count.benches++;}

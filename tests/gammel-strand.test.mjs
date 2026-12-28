@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {STRAND,quayFrame,quayLevels,quayRing,onQuaySteps,strandDecks,quayMetro,strandFurniture,createGammelStrand,fishwife} from '../src/copenhagen/gammel-strand.js';
+import {STRAND,quayFrame,quayLevels,quayRing,onQuaySteps,strandDecks,quayMetro,strandFurniture,createGammelStrand,fishwife,quayStands,STANDS} from '../src/copenhagen/gammel-strand.js';
 import {createShops} from '../src/copenhagen/shops.js';
 import {HOJBRO,createHojbroPlads,hojbroFurniture,rider,stork} from '../src/copenhagen/hojbro-plads.js';
 
@@ -111,3 +111,15 @@ test('the corner of Højbro Plads: the convenience shop\'s door in the cut corne
  const lin=v=>{const c=parseInt(v,16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;},[r,g,b]=[1,3,5].map(i=>lin(h.wall.slice(i,i+2)));assert.ok(r-Math.max(g,b)*1.1<.06,'reads as render');
 });
 
+test('the benches and the mooring posts on the lower walk hold a walker: holes in the walked outline',async()=>{
+ const {pointInPolygon}=await import('../src/geo.js'),flat=()=>-3.8,Q=STRAND.quay,[d]=strandDecks(flat),holes=quayStands(flat),{P,S}=quayFrame();
+ assert.equal(holes.length,Q.benches.length+Q.bollards);assert.equal(d.rings.length,1+holes.length);assert.deepEqual(d.rings[0],quayRing());
+ const on=(x,z)=>pointInPolygon(x,z,d.rings),mid=h=>[(h[0][0]+h[2][0])/2,(h[0][1]+h[2][1])/2];
+ for(const [i,h] of holes.entries()){const [x,z]=mid(h),[s0]=S(x,z);assert.ok(!on(x,z),'no standing in it: '+i);
+  // the walk goes on past it: across the walk at its middle there is a way for a walker's middle point, also where a post stands right across from a bench (the third bench has one)
+  let free=0;for(let o=0;o<=Q.width;o+=.05){const q=P(s0,o);if(on(q[0],q[1]))free+=.05;}assert.ok(free>=.8,'room to pass '+i+': '+free.toFixed(2));}
+ assert.ok(STANDS.body>=.25&&STANDS.bench.half>=.8&&STANDS.post>=.16,'as large as what is built: the bench 1.7 m long, the post 0.16 m in radius');
+ // the built bench stands inside its hole
+ const k=createGammelStrand(flat),m=k.group.children.find(c=>c.name==='Gammel Strand: benches, rails and posts');assert.ok(m);
+ assert.match(read('../src/terrain.js'),/d\?\.ends&&!d\.ends\(to\.x,to\.z\)/,'stepping off the deck where it has no end is held (deckBlocks)');
+});

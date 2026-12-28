@@ -104,3 +104,34 @@ and no. 19 (lettering is not copied), the small iron balconies on no. 7, the bas
 The model's walls are lower than the real houses in places (no. 13-15's eaves stand 12.5 m over the ground), so its floors are
 low. The west side (the big red house of 1904 and its neighbour) is not looked at yet.
 
+## The west side and the corner of Amagertorv (round 61, 28 Dec 2026)
+
+Street view at 28 Gammel Strand (the square's south-west corner) and at 8 Højbro Plads (both Apr 2026); a visitor's photo
+sphere by the Stork Fountain (Jul 2015) for the corner of Amagertorv. All three parts of the west side stood in red brick.
+
+| part (kk-osm-way-) | front, z | what was seen |
+|---|---|---|
+| 132889936 | 201-235, and 21 m on the quay | the house of 1904: red brick between tall sandstone piers, stone round the windows, a low granite ground floor with small windows, a carved stone doorway |
+| 132889956 | 189-201 | white render, four windows wide, a pale grey ground floor cut as stone with four large windows |
+| 132889925 | 167-189 | ochre yellow render, dark green frames, a salmon ground floor. The part is 22 m and also holds the white house on tall round arches north of it: the whole part is yellow now, which is wrong for its north half |
+| 36918351 | the north-east corner | the corner house of 1896: pale grey-beige stone, wide windows in dark frames, six floors where the guess had nine rows of small windows; a glazed ground floor |
+
+The 1904 house's quay front is in pieces in the model (another volume stands against it), and the corner house's west front
+is in slivers. What that took:
+
+- Tried and taken back: laying the windows along each run of real wall wherever a wall has a gap. Over three tiles it left
+  more walls bare than it filled (26 houses with fewer windows, 13 with more).
+- Kept: the bays are laid over the whole wall as before, and a stretch of real wall that then got no window gets bays of its
+  own (`facade-renderer.js` `upperStorey`). Over the same three tiles: 31 houses with more windows, none with fewer, 1.6 %
+  more triangles in the fronts.
+- A strip of wall too narrow for a window wears the lower floors' cladding too (the granite stood in panels with red brick
+  between), and the cladding laps a corner by 2 cm (`LOWER_LAP`: a thin dark line down no. 21's cut corner, the helper on
+  ship 224).
+- A pilaster stands only beside a bay that takes a window.
+- The 1904 house has narrower bays (2.8 m) than the real ones (about 3.3 m), and the corner house of 1896 narrower windows
+  than its real ones: at their real width its west front took one window a floor.
+
+Not built: the 1904 house's doorway and the ornament under its windows, the arcade of the white house in part 132889925,
+the corner house's bay windows, copper spires (the model has plain points) and awnings.
+- No. 17 has its souvenir shop (`scripts/shops.mjs`, a branch of the made-up DANSKE MINDER under a pale awning): the helper on
+  ship 224 found four plain windows where this note said a shop.

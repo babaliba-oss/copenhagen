@@ -7,7 +7,7 @@ import * as THREE from 'three';
 
 const read=p=>fs.readFileSync(new URL(p,import.meta.url),'utf8');
 const {seenOver,SEEN_FRONT,normaliseFacade,estimatedFacade}=await import('../src/facade-data.js');
-const {createFacade,PILASTER,PLASTER_FLAG}=await import('../src/facade-renderer.js');
+const PILASTERS=await import('../src/facade-renderer.js'),{createFacade,PILASTER,PLASTER_FLAG}=PILASTERS;
 const wall=(s0,s1,h,nx=0,nz=1,d=0)=>({normal:{x:nx,y:0,z:nz},d,s0,s1,y0:0,y1:h,triangles:[{local:[[s0,0],[s1,0],[s1,h]]},{local:[[s0,0],[s1,h],[s0,h]]}]});
 const GUESS={wall:'#dcd9d2',storeys:5,groundStorey:3.5,estimated:true,material:'render',balconies:false,windows:{shape:'rect',pitch:2.5,width:1.2,height:1.9},ground:{type:'solid'}};
 
@@ -45,6 +45,22 @@ test('pilasters: a shaft either side of every window, from the first floor up to
  assert.ok(PILASTER.proud>=.06&&PILASTER.proud<.16,'out of the wall, behind the window surrounds\' 16 cm');
 });
 
+test('a wall in pieces: a stretch with no window gets its own, and a narrow strip wears the lower floors\' cladding',()=>{
+ const {LOWER_LAP}=PILASTERS;const rect=(a,b,h)=>[{local:[[a,0],[b,0],[b,h]]},{local:[[a,0],[b,h],[a,h]]}];
+ const broken={normal:{x:0,y:0,z:1},d:0,s0:0,s1:12,y0:0,y1:16,triangles:[...rect(0,2.6,16),...rect(3.6,12,16)]},whole=wall(0,12,16);
+ const spec=normaliseFacade(seenOver(GUESS,{storeys:4,groundStorey:4.4,windows:{shape:'rect',pitch:3,width:1.2,height:1.9}}),16);
+ const perFloor=f=>{const r=createFacade([f],{...spec,ground:{type:'solid'},estimated:false});return r.windows;};
+ // laid over the whole 12 m the bays stand at 3, 6 and 9 m: the first falls on the gap. The 2.6 m stretch left of it stood bare.
+ assert.equal(perFloor(whole)%3,0);assert.equal(perFloor(broken),perFloor(whole),'as many windows as the whole wall: the short stretch has one of its own on every floor');
+ // a whole wall is laid out as before: nothing is looked for where no bay was dropped
+ assert.match(read('../src/facade-renderer.js'),/if\(!only&&set\.length<centres\.length\)/);
+ // lower cladding on a strip 1.5 m wide beside a wide wall
+ const low=normaliseFacade(seenOver(GUESS,{storeys:4,groundStorey:4.4,wallLower:'#a19d95',lowerStoreys:1}),16),strip=wall(0,1.5,16,1,0,12);
+ const has=(r,hex,test)=>{const c=new THREE.Color(hex),col=r.relief.attributes.color,pos=r.relief.attributes.position;for(let i=0;i<pos.count;i++)if(Math.abs(col.getX(i)-c.r)<1e-4&&Math.abs(col.getY(i)-c.g)<1e-4&&Math.abs(col.getZ(i)-c.b)<1e-4&&test(pos.getX(i),pos.getY(i),pos.getZ(i)))return true;return false;};
+ const both=createFacade([whole,strip],low);assert.ok(has(both,'#a19d95',(x,y,z)=>x>11.9&&z<-.1&&y<4.5),'the strip is clad');assert.ok(!has(both,'#a19d95',(x,y)=>y>4.6),'only its lower floor');
+ assert.ok(LOWER_LAP>0&&LOWER_LAP<=.06,'the cladding laps a corner by a couple of centimetres');
+});
+
 test('a house seen to be rendered is plaster whatever its colour: its walls say so to the wall shader',()=>{
  assert.ok(PLASTER_FLAG>.1&&PLASTER_FLAG<.4,'under the half from which a vertex is glass');assert.ok(Math.abs(PLASTER_FLAG*255-Math.round(PLASTER_FLAG*255))<1e-4,'whole in the byte the attribute is packed into');
  const detail=read('../src/building-detail.js');assert.match(detail,/const wallFlag=described\.plaster\?PLASTER_FLAG:0;/);assert.match(detail,/flag\(relief,wallFlag\)/);assert.match(detail,/flag\(sg,wallFlag\)/,'the shell too: one mesh');
@@ -67,8 +83,9 @@ test('the wall shader with the flag compiles in the right order: the glass varyi
 
 test('the houses of Højbro Plads\' east side and Gammel Strand\'s north side were looked at one by one',()=>{
  const H=JSON.parse(read('../public/cities/copenhagen/house-colours.json')).houses;
- const row=['132681573','132681577','132681574','132681578','132681344','132681341','132681345','132681350','132889907','132889939','132889944','132889911','132889953','132889935'].map(n=>'kk-osm-way-'+n);
+ const row=['132681573','132681577','132681574','132681578','132681344','132681341','132681345','132681350','132889907','132889939','132889944','132889911','132889953','132889935','132889936','132889956','132889925','132889947','132889919','36918351'].map(n=>'kk-osm-way-'+n); // the last six in round 61: the square's west side, the quay's west end, the corner of Amagertorv
  for(const id of row){const h=H[id];assert.ok(h&&/street view|photo sphere/.test(h.seen),id);assert.ok(h.front&&Number.isInteger(h.front.storeys),id+': its floors were counted');for(const k of Object.keys(h.front))assert.ok(SEEN_FRONT.includes(k),id+': '+k);}
  const ploug=H['kk-osm-way-132681350'].front;assert.ok(ploug.pilasters&&ploug.material==='render'&&ploug.wallLower,'no. 21: pilasters over a salmon ground floor');
+ const old=H['kk-osm-way-132889936'].front;assert.ok(old.material==='brick'&&old.pilasters&&old.wallLower,'the house of 1904: red brick between sandstone piers over a granite ground floor');
  assert.equal(H['kk-osm-way-132681577'].front.material,'brick');assert.equal(H['kk-osm-way-132889939'].front.material,'brick','the 1937 house on the quay is red brick; it stood pale yellow');
 });

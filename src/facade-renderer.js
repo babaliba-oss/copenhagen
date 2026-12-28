@@ -112,11 +112,11 @@ function upperStorey(F,G,B,band,st,c,avoid=null,only=null,skip=null){ // only: t
   return n;
  }
  const deep=st.surround!==false&&st.shape!=='square';
- for(const s of only||bays(...span,st.pitch)){
+ const put=s=>{
   const arch=st.shape==='arch',w=st.shape==='square'?Math.min(ww,wh):ww,hh=st.shape==='square'?w:wh,m=only?.04:.2;
-  if(!F.rect(s-w/2-m,s+w/2+m,y-hh/2-.25,y+hh/2+.2))continue;
-  if(avoid&&Math.abs(s-avoid)<w/2+.21+1.0)continue; // the street door takes this bay (its sill would cross the door)
-  if(skip&&skip.some(([p,q])=>s+w/2+.2>p&&s-w/2-.2<q))continue; // a shop front takes this bay: a house with windows on its ground floor kept them, stone frames and all, in front of the shop's glass (Frederiksborggade's north-east side, 25 Dec 2026)
+  if(!F.rect(s-w/2-m,s+w/2+m,y-hh/2-.25,y+hh/2+.2))return false;
+  if(avoid&&Math.abs(s-avoid)<w/2+.21+1.0)return false; // the street door takes this bay (its sill would cross the door)
+  if(skip&&skip.some(([p,q])=>s+w/2+.2>p&&s-w/2-.2<q))return false; // a shop front takes this bay: a house with windows on its ground floor kept them, stone frames and all, in front of the shop's glass (Frederiksborggade's north-east side, 25 Dec 2026)
   if(arch||!deep)pane(F,G,s,y,w,hh,c.glass,arch);else dressedPane(F,G,s,y,w,hh,c.glass); // a flat's window: what hangs behind it
   const sideH=hh-(arch?w/2:0),sideY=y-(arch?w/4:0);
   if(deep){
@@ -139,8 +139,13 @@ function upperStorey(F,G,B,band,st,c,avoid=null,only=null,skip=null){ // only: t
    if(w>1.1&&!arch)flat(F,B,s,y,.1,.06,hh,c.frame);
    flat(F,B,s,y-hh/2-.05,.2,w+.3,.1,c.trim);B.add(F.place(new THREE.PlaneGeometry(w+.3,.18).rotateX(-Math.PI/2),s,y-hh/2,.11),c.trim);
   }
-  n++;
- }
+  n++;return true;
+ };
+ const centres=only||bays(...span,st.pitch),set=centres.filter(put);
+ // A stretch of real wall that got no window (the wall is in pieces, another volume standing against it, and the bays laid
+ // over its whole length fell in the gaps): that stretch's own bays. The 1904 house at Højbro Plads had three columns of
+ // windows on 16 m of quay front and bare brick between. Only looked for where a bay was dropped.
+ if(!only&&set.length<centres.length)for(const [p,q] of runs(F,y,span)){if(q-p<ww+1||set.some(s=>s>p-.01&&s<q+.01))continue;for(const s of bays(p,q,st.pitch))put(s);}
  return n;
 }
 
@@ -290,6 +295,7 @@ export function curvedWalls(faces,pitch,width){
 // over the pavement), while the house's ground floor is counted from the foot of the model's wall, which stands up
 // to a metre in the ground: on Nørre Voldgade the first floor's windows began inside the sign bands, and the string
 // course ran through them ("windows over the sign", "the brick wall goes through the sign", Daniel, 25 Dec 2026).
+export const LOWER_LAP=.04; // the lower floors' cladding runs 2 cm past either end of its wall: where two walls meet at a corner the two slabs left a notch, a thin dark line down the ground floor (Højbro Plads 21's cut corner, the helper on ship 224)
 export const PILASTER={proud:.1,under:.84,flute:.74,apart:1.1,band:.34}; // a pilaster: 10 cm out of the wall, its head under the frieze, its flutes a quarter darker; no second one within 1.1 m on the same front
 // What a wall of a house seen to be rendered carries in aGlass (0 a wall, 1 glass; a fifth survives the byte the attribute is
 // packed into, compact-attributes.js): under the .5 from which a vertex is glass, and the wall shader (facade-grain.js
@@ -332,11 +338,14 @@ export function createFacade(faces,spec,shops=null,walks=null){setShopFronts([..
  const shafts=[]; // pilasters set so far (where, and which way their wall looks): two faces of one front meet at a slight bend, and each end got its own
  for(const face of faces){
   const F=new FaceFrame(face),width=F.s1-F.s0,height=F.y1-F.y0;
-  if(width<2.5||height<2.4||Math.abs(face.normal.y)>.12)continue;
+  if(height<2.4||Math.abs(face.normal.y)>.12)continue;
+  // A strip of wall too narrow for a window (the side of a bay, a pier, what is left between two volumes) still wears the
+  // lower floors' cladding: the 1904 house on Gammel Strand stood on panels of grey granite with strips of red brick between.
+  if(width<2.5){if(c.lower&&width>=.2){const low=faceBands(levels,spec,F);if(low.length&&low[0].index===0){const top=low[Math.min(low.length-1,spec.lowerStoreys-1)].y1;if(top-F.y0>1&&F.rect(F.s0+.03,F.s1-.03,F.y0+.3,top-.1))slab(F,B,(F.s0+F.s1)/2,(F.y0+top)/2,.0,width+LOWER_LAP,top-F.y0,.02,c.lower);}}continue;}
   const bands=faceBands(levels,spec,F);
   let doorAt=null; // this face's street door: the plinth stops either side of it (it ran across the door, 1 cm in front of the leaves)
   // A differently clad base (granite, brick) over the lower storeys.
-  if(c.lower&&bands.length&&bands[0].index===0){const top=bands[Math.min(bands.length-1,spec.lowerStoreys-1)].y1;for(const [a,b] of runs(F,F.y0+1,[F.s0,F.s1]))slab(F,B,(a+b)/2,(F.y0+top)/2,.0,b-a,top-F.y0,.02,c.lower);}
+  if(c.lower&&bands.length&&bands[0].index===0){const top=bands[Math.min(bands.length-1,spec.lowerStoreys-1)].y1;for(const [a,b] of runs(F,F.y0+1,[F.s0,F.s1]))slab(F,B,(a+b)/2,(F.y0+top)/2,.0,b-a+LOWER_LAP,top-F.y0,.02,c.lower);}
   // Pilasters seen on a front (house-colours.json front.pilasters; Højbro Plads 21): a flat shaft between the windows from the
   // given floor up to the frieze, three flutes down it, a block for its foot and one for its head. They stand on the windows'
   // own bays (bays above), so every window has one either side.
@@ -344,7 +353,9 @@ export function createFacade(faces,spec,shops=null,walks=null){setShopFronts([..
   // measured to the wall's top stood only under the dormers and ran up into them (three of seven, the first picture).
   // Over the heads a plain band along the wall, which they carry.
   if(c.pilaster&&bands.length>spec.pilasters.from){const P=spec.pilasters,pitch=storeyStyle(spec,P.from,spec.storeys).pitch,n=bays(F.s0,F.s1,pitch).length,last=bands.filter(q=>q.index<spec.storeys).at(-1),y0=bands[P.from].y0+.12,y1=Math.min(F.y1-PILASTER.under,last.y1-.02),w=P.width,dark=c.pilaster.clone().multiplyScalar(PILASTER.flute);let set=0;
-   if(n&&y1-y0>3)for(let i=0;i<=n;i++){const s=Math.max(F.s0+w/2+.1,Math.min(F.s1-w/2-.1,(F.s0+F.s1)/2+(i-n/2)*pitch));if(!F.rect(s-w/2,s+w/2,y0,y1))continue;
+   // one only beside a bay that takes a window: on a wall in pieces (the 1904 house's quay front) shafts stood in pairs with bare brick between them
+   const ww=storeyStyle(spec,P.from,spec.storeys).width,ym=(bands[P.from].y0+bands[P.from].y1)/2,bay=k=>{if(k<0||k>=n)return false;const cc=(F.s0+F.s1)/2+(k-(n-1)/2)*pitch;return F.rect(cc-ww/2-.2,cc+ww/2+.2,ym-.9,ym+.9);};
+   if(n&&y1-y0>3)for(let i=0;i<=n;i++){const s=Math.max(F.s0+w/2+.1,Math.min(F.s1-w/2-.1,(F.s0+F.s1)/2+(i-n/2)*pitch));if(!F.rect(s-w/2,s+w/2,y0,y1)||!(bay(i-1)||bay(i)))continue;
     const x=F.nx*F.d+F.nz*s,z=F.nz*F.d-F.nx*s;if(shafts.some(q=>Math.hypot(q[0]-x,q[1]-z)<PILASTER.apart&&q[2]*F.nx+q[3]*F.nz>.9))continue;shafts.push([x,z,F.nx,F.nz]);set++;
     slab(F,B,s,(y0+y1)/2,0,w,y1-y0,PILASTER.proud,c.pilaster);slab(F,B,s,y0+.14,0,w+.14,.28,PILASTER.proud+.05,c.cornice);slab(F,B,s,y1-.17,0,w+.2,.34,PILASTER.proud+.07,c.cornice);
     for(const dx of [-w/4,0,w/4])flat(F,B,s+dx,(y0+y1)/2,PILASTER.proud+.004,.04,y1-y0-.95,dark);}

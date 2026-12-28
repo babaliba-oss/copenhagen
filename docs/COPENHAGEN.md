@@ -3594,6 +3594,25 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Six more houses; walls in pieces; the quay's benches hold a walker (round 61, 28 Dec 2026)
+
+- **Six houses from street view** (`house-colours.json`; tables in `docs/places`): the west side of Højbro Plads (the house of
+  1904 in red brick between sandstone piers over granite; a white house; an ochre one: all three stood in red brick), the
+  two westmost on Gammel Strand (no. 44 light red brick, no. 46 white), the corner house of 1896 at Amagertorv (six or seven
+  floors of windows where the guess had nine rows).
+- **Front builder** (`facade-renderer.js`): a stretch of real wall that got no window gets bays of its own (only looked for
+  where a bay was dropped; 1.6 % more front triangles over three tiles, no house with fewer windows); a strip of wall too
+  narrow for a window wears the lower floors' cladding; the cladding laps a corner by 2 cm (`LOWER_LAP`); a pilaster stands
+  only beside a bay that takes a window.
+- **The helper on ship 224**: 60 fps at Højbro Plads at quality level 8 and at level 0 (3.68 M triangles there). The
+  pilasters, the plaster ground floors, the glass close up and the quay wall hold. Its finds, fixed here: the lower quay's
+  benches and mooring posts did not hold a walker (`gammel-strand.js` `quayStands`); no. 17 had no shop; a thin dark line
+  down no. 21's cut corner.
+- **The two traffic knots** at (-233,705) and (-186,620): the traffic alone runs clean there (five minutes, two seeds each,
+  `gtc-tools/jamspot1.mjs`), and on ship 224 the robot passed both without a jam. At (-186,620) the "van across the
+  junction" stood at its own stop line: the north-east arm's lies 4 m into a 10 m stub (`10426>5199`). What knotted on ships
+  222 and 223 was round the robot's car standing in the crossing; what held the robot there is not known. No change.
+
 ### Fourteen houses looked at one by one; pilasters; render that stays render (round 60, 28 Dec 2026)
 
 - **Højbro Plads' east side (8 houses) and Gammel Strand's north side (6)**: each looked at in street view, matched to its

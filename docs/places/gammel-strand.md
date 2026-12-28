@@ -98,3 +98,18 @@ which of the fronts further west is which part. Not built: the restaurants' awni
   bend by (176.3,276.3), the game's own coping again. Not seen in a picture after the change: for the next helper to look at.
 - No. 38's wall in the model is 18.5 m high: with four floors its windows stood 4.7 m apart. Five floors.
 
+## The two westmost houses of the row (round 61)
+
+Street view at 46 Gammel Strand, Aug 2024, square on. Which is which by the house numbers: the art society's brick house with
+the curved gable is no. 48, so the white house east of it is no. 46 and the brick house with a name across it no. 44.
+
+| part (kk-osm-way-) | along the row | what was seen | what it was |
+|---|---|---|---|
+| 132889947 | 1-16 | no. 44: light red brick, six windows wide, a white ground floor with green doors | cream |
+| 132889919 | -12-1 | no. 46: white render, seven windows wide, a white ground floor cut as stone with a tall dark blue gateway | cream |
+
+- The benches and the rim's mooring posts on the lower walk hold a walker (`quayStands`: holes in the walked outline, a
+  body's half width wider than what stands there). On a deck the street's solids are not looked at, so he walked into them
+  (the helper on ship 224, at (176.5,275.3) and (177.3,277.4)). Where a post stands right across from a bench (the third
+  bench) 0.88 m is left for a walker's middle.
+
