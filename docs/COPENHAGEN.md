@@ -3594,6 +3594,31 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Højbro Plads in setts, a start without shadows, Amagertorv's last guessed shops (round 64, 28 Dec 2026)
+
+**Højbro Plads' floor** (`src/copenhagen/hojbro-floor.js`, docs/places/hojbro-plads.md). The square is granite setts
+from wall to wall in the street view (5 and 11 Højbro Plads, Oct 2024); it stood in the pale slabs of every pavement,
+with a hole in the drawn ground east of the Stork Fountain. One mesh in the setts scan, 8.5 cm over the terrain (the
+tiles' own setts lie at 7), from front to front: its sides are the two rows' fronts from the pack's outlines, half a
+metre inside the walls, and straight across the mouths of Østergade, Store Kirkestræde, Læderstræde and the lane by
+the bank. It takes the wedge east of Amagertorv's granite too, and ends at the quay street's kerb (z 235). The sides are
+lists of pieces [z0, x0, z1, x1]; rows every 2 m, a point on every whole 2 m line across, so rows share their points.
+About 4,700 m2 in some 2,600 triangles, one draw call. Kerbs, trees, bollards and Absalon's steps stand through it.
+
+**The 2.2 s freeze at the shadow step** (the helper on ship 226: 59 programs made in one frame as the quality went
+from level 4 to 5). Only at a start without shadows (after a crash or a lost graphics context the game starts without
+them for 30 days, `gpuLostRecently`): the renderer drew no shadow map, but the sun still cast, so every lit program
+carried the shadow code; the governor's shadow step, finding no map, then switched the casting off mid-game and three
+compiled every program again. Now the sun casts only where shadows are drawn from the first frame
+(`sun.castShadow=renderer.shadowMap.enabled`), and the step has nothing to switch.
+
+**Amagertorv's guessed shops** (the helper: "FRISØR in the pilastered brick house, and a second opposite"). Street view
+at 16 Strøget, Sep 2024: the brick house has a sports shoe shop in two of its three arches and a souvenir shop in the
+third; the black house opposite a shop and a passage door; the corner house west of it (red-brown stone piers, now in
+house-colours.json) a clothes shop. Two shops under made-up names: LØBESKO in the brick house, KYSTEN in the corner
+house. NOT DONE: the souvenir shop in the brick house's west arch and the black house's shop: the 3D model has no wall
+along those fronts where the outline has them (`scripts/shops.mjs` refuses them).
+
 ### Strøget west of Amagertorv, the City Hall in dots, the road on Højbro Plads, lanes beside a red band (round 63, 28 Dec 2026)
 
 **The City Hall as a net of dots** (the helper on ship 226: robot pictures #80 to #116, and the High camera). The

@@ -853,6 +853,12 @@
    "what": "Strøget west of the Church of the Holy Ghost, north side: dark red brick over a ground floor of grey granite blocks with an arched shop window, a corner tower of bay windows, copper downpipes",
    "seen": "street view at 24 Amagertorv (Vimmelskaftet), Jun 2017"
   },
+  "kk-osm-way-133104506": {
+   "wall": "#a47b66",
+   "front": {"storeys": 5, "groundStorey": 4.4, "wallLower": "#3a3c40", "lowerStoreys": 1, "material": "render", "windows": {"shape": "rect", "pitch": 2.4, "width": 1.7, "height": 2.3, "frame": "#2f3236"}},
+   "what": "Amagertorv's north side at Niels Hemmingsens Gade: red-brown stone piers between tall dark windows, a dark shop floor with a clothes shop",
+   "seen": "street view at 16 Strøget (Amagertorv), Sep 2024"
+  },
   "kk-osm-way-1319644670": {
    "is": "none",
    "what": "Nothing stands at the north corner of the railway cutting by Vesterbrogade but the balustrade, an advertising pillar and the pavement. The city model's part there is a broken scrap of 13 triangles, which stood as a grey slab 4 m high leaning over the pavement",

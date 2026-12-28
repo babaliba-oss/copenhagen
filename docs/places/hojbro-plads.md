@@ -146,3 +146,11 @@ over, flush, a row of black bollards, a hot dog wagon, bicycles; no asphalt, no 
 own slab paving, level with it (`scripts/street-survey.mjs`, the `square` correction; `kerb-edges.mjs` run again, the
 kerbs along it gone). Setts were tried first and stood kerbed: to the kerb script setts are carriageway.
 NOT DONE: the whole square is setts in the street view and slabs in the game.
+
+## The square's floor (round 64, 28 Dec 2026)
+
+Street view at 5 and 11 Højbro Plads, Oct 2024: granite setts everywhere, the carriageway and the ground under the
+trees alike, low kerbs along the carriageway, bicycles in racks on the setts. In the game: one mesh in the setts scan
+from front to front (`src/copenhagen/hojbro-floor.js`), from Østergade's mouth and the Stork Fountain's granite down to
+the quay street's kerb. NOT DONE: the bands of larger stones across the square, the tree pits' gratings.
+
