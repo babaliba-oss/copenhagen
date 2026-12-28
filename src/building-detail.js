@@ -10,7 +10,7 @@ import {isLasipalatsiFront,createLasipalatsiFront} from './lasipalatsi-building.
 import {isPalaceRestaurantFront,createPalaceRestaurantFront} from './palace-restaurant.js';
 import {isMarketHallSide,createMarketHallSides} from './market-hall-sides.js';
 import {corridorBuilding,corridorFront,createCorridorFacade,hexRGB} from './aleksanterinkatu-facades.js';
-import {createFacade,facadeMaterials,FaceFrame} from './facade-renderer.js';
+import {createFacade,facadeMaterials,FaceFrame,PLASTER_FLAG} from './facade-renderer.js';
 import {creasedShellNormals,leanWall,partFoot} from './shell-colors.js';
 
  // Photo-assisted interpretation, not surveyed LOD3. Measured shells retain their
@@ -261,12 +261,13 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
   const glassAll=r.glass?mergeGeometries([r.glass,...glass]):(glass.length?mergeGeometries(glass):null);if(r.glass)r.glass.dispose();glass.forEach(g=>g.dispose());glass=[];
   if(r.signs){const sm=new THREE.MeshStandardMaterial({roughness:.6});sm.userData.signs=true;mesh(r.signs,sm);meshes.at(-1).userData.role='signs';}
   // Glass and relief in one mesh (one draw call per building); aGlass marks the glazing for its roughness and night glow.
+  const wallFlag=described.plaster?PLASTER_FLAG:0; // a house seen to be rendered: its walls and relief say so to the wall shader (facade-grain.js), which lays bricks by colour
   const flag=(g,v)=>{if(g)g.setAttribute('aGlass',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(v),1));return g;};
-  const parts=[flag(glassAll,part.noFacade&&/kirke|kapel|tårn/i.test(part.name||'')?.45:1),flag(relief,0)].filter(Boolean); // church glass (<.5) stays dark at night: no lit-flat stripes on tall windowsm.glass.dispose();m.relief.dispose();
+  const parts=[flag(glassAll,part.noFacade&&/kirke|kapel|tårn/i.test(part.name||'')?.45:1),flag(relief,wallFlag)].filter(Boolean); // church glass (<.5) stays dark at night: no lit-flat stripes on tall windowsm.glass.dispose();m.relief.dispose();
   // Untextured: the wall/roof shell joins the same mesh (one draw call per building). It stays a shell for the
   // camera fade, shadows and LOD; the loader adds the wall grain and the window glow to its material.
   const shellIdx=!texture?meshes.findIndex(m=>m.userData.shell&&m.userData.role==='facade'&&!m.material.map):-1;
-  if(shellIdx>=0&&parts.length){const sh=meshes[shellIdx];const sg=same([sh.geometry])[0];flag(sg,0);parts.push(sg);meshes.splice(shellIdx,1);sh.material.dispose();}
+  if(shellIdx>=0&&parts.length){const sh=meshes[shellIdx];const sg=same([sh.geometry])[0];flag(sg,wallFlag);parts.push(sg);meshes.splice(shellIdx,1);sh.material.dispose();}
   if(parts.length){const g=parts.length>1?mergeGeometries(parts):parts[0];parts.forEach(x=>x!==g&&x.dispose());g.computeBoundingSphere();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78,side:shellIdx>=0?THREE.DoubleSide:THREE.FrontSide});mat.userData.facadeCombined=true;mesh(g,mat);const u=meshes.at(-1).userData;
    if(shellIdx>=0){u.shell=true;u.role='facade';u.provisional=false;}else{u.role='facade-detail';u.provisional=true;}} // a shell is always drawn near; window-only batches stay out to the tile edge
  }

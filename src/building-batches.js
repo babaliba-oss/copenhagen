@@ -21,7 +21,7 @@ function batchMaterial(part,source,textures,uniforms){
  const {textured,signs,combined,...values}=source.material;let material;
  if(signs){material=typeof document!=='undefined'?signMaterial():new THREE.MeshStandardMaterial({roughness:.6});material.transparent=true;material.forceSinglePass=true;} // shop signs: the shared sign atlas (drawn on a canvas), lit after dark
  else{material=new THREE.MeshStandardMaterial({...values,map:textured?textures.get(part.texture)||null:null});
-  if(source.shell&&!textured)facadeGrain(material,{stone:!!part.noFacade});
+  if(source.shell&&!textured)facadeGrain(material,{stone:!!part.noFacade,plaster:!!combined});
   if(combined)litWindows(material,{attribute:'aGlass'});
   else if((values.roughness===.19&&values.metalness===.55)||(values.roughness===.3&&values.metalness===.1&&values.vertexColors))litWindows(material);}
  const prev=material.onBeforeCompile,prevKey=material.customProgramCacheKey?.bind(material);

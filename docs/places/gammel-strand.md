@@ -73,3 +73,28 @@ and the orthophoto along the whole street.
 - **After the helper's walk on the live site** (ship 222, round 59): the walk works on foot from both landings, the wall holds
   from the street and by car. Fixed: the wall's face 0.34 m out over the water line (the quay's own coping showed through it
   at two bends), the walked outline 0.3 m clear of wall, rim and rails.
+
+## The north side's houses (round 60, 28 Dec 2026)
+
+Street view at no. 36 (Apr 2026) and no. 40 (Aug 2024), and a visitor's photo sphere at the quay's east end (Jul 2024).
+Which part is which: each part's side on the row's line, from (123.4,266.9) to (227.2,235.3), measured from the west end;
+matched to the houses by their order and their widths (the house with seven windows is the 14 m part, the house of 1937
+the 23 m one). East to west:
+
+| part (kk-osm-way-) | along the row | what was seen | what it was |
+|---|---|---|---|
+| 132889936 | 89-110 | the corner house of 1904: red brick and stone; under scaffolding in 2024 | brick (left as it is) |
+| 132889939 | 66-89 | the office house of 1937: red brick, five floors of wide white windows over a grey stone ground floor of shop windows | pale yellow |
+| 132889935 | 52-66 | no. 34: red-brown brick, seven wide windows a floor, a dark blue restaurant front | brick guess |
+| 132889953 | 44-52 | no. 36: plain grey-cream render, dark frames | cream |
+| 132889907 | 36-44 | no. 38: red brick, three windows wide, a white ground floor with a fish restaurant | white all over |
+| 132889944 | 27-36 | no. 40: tan yellow brick, four windows, a white ground floor | pale green |
+| 132889911 | 16-27 | no. 42: yellow-brown brick, large white windows, a white ground floor with a gateway | salmon pink |
+
+The two houses west of these (132889947, 132889919) are not done: from where the street views stand I could not tell
+which of the fronts further west is which part. Not built: the restaurants' awnings and terraces, the names on the fronts.
+
+- The quay wall's face stands 0.40 m out now (0.34): the helper on ship 223 found a pale hairline 0.6 m long on the wall at the
+  bend by (176.3,276.3), the game's own coping again. Not seen in a picture after the change: for the next helper to look at.
+- No. 38's wall in the model is 18.5 m high: with four floors its windows stood 4.7 m apart. Five floors.
+

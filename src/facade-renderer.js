@@ -290,6 +290,11 @@ export function curvedWalls(faces,pitch,width){
 // over the pavement), while the house's ground floor is counted from the foot of the model's wall, which stands up
 // to a metre in the ground: on Nørre Voldgade the first floor's windows began inside the sign bands, and the string
 // course ran through them ("windows over the sign", "the brick wall goes through the sign", Daniel, 25 Dec 2026).
+export const PILASTER={proud:.1,under:.84,flute:.74,apart:1.1,band:.34}; // a pilaster: 10 cm out of the wall, its head under the frieze, its flutes a quarter darker; no second one within 1.1 m on the same front
+// What a wall of a house seen to be rendered carries in aGlass (0 a wall, 1 glass; a fifth survives the byte the attribute is
+// packed into, compact-attributes.js): under the .5 from which a vertex is glass, and the wall shader (facade-grain.js
+// GRAIN_PLASTER) reads it as plaster whatever the colour.
+export const PLASTER_FLAG=.2;
 export const SHOP_CLEAR=.2;
 export const onFace=(F,s)=>{const sp=shopSpans(F,[s])[0];return !!sp&&Math.min(sp[1],F.s1)-Math.max(sp[0],F.s0)>.5;}; // the front lies along this wall, not only in its plane (the next house down the street stands in the same plane)
 export function overShops(faces,spec,shops,walks=null){
@@ -306,7 +311,7 @@ export function createFacade(faces,spec,shops=null,walks=null){setShopFronts([..
  const c={glass:linear(spec.windows.glass),frame:linear(spec.windows.frame),trim:linear(spec.trim||spec.windows.frame),
   shop:linear('#30363a'),band:linear(spec.ground?.band||'#2e3134'),groundFrame:linear(spec.ground?.frame||'#2b2d2f'),
   awning:linear(spec.ground?.awning||'#2b2d2f'),canopy:linear(spec.ground?.canopy||'#2b2d2f'),door:linear(spec.door||'#3a2a20'),lower:spec.wallLower&&linear(spec.wallLower),cornice:linear(spec.cornice||spec.trim||spec.wall)};
- c.plinth=linear(spec.plinth||'#5d5a55');c.rail=linear(spec.rail||'#3a3f42');c.shutter=spec.windows.shutters?linear(spec.windows.shutters):null;c.surround=linear(spec.surround||spec.cornice||spec.trim||spec.windows.frame);
+ c.plinth=linear(spec.plinth||'#5d5a55');c.pilaster=spec.pilasters?linear(spec.pilasters.colour):null;c.rail=linear(spec.rail||'#3a3f42');c.shutter=spec.windows.shutters?linear(spec.windows.shutters):null;c.surround=linear(spec.surround||spec.cornice||spec.trim||spec.windows.frame);
  const G=new Batch(),B=new Batch();let windows=0;c.signs=[];
  if(spec.small){
   // the door goes in the longest stretch of wall that can take it whole
@@ -324,6 +329,7 @@ export function createFacade(faces,spec,shops=null,walks=null){setShopFronts([..
  let lone=null;if(spec.storeys===1&&spec.estimated&&spec.ground?.type==='solid')for(const face of faces){if(Math.abs(face.normal.y)>.12)continue;const F=new FaceFrame(face);if(F.s1-F.s0<2.5||F.y1-F.y0<3.2)continue;
   for(const [a,b] of runs(F,F.y0+1.2,[F.s0,F.s1])){if(b-a<3.1||lone&&b-a<=lone.w)continue;const s=(a+b)/2;if(F.rect(s-.95,s+.95,F.y0+.1,F.y0+2.95))lone={face,s,w:b-a};}}
  const levels=buildingLevels(faces,spec); // the building's floors, the same on every wall (LEVELS above)
+ const shafts=[]; // pilasters set so far (where, and which way their wall looks): two faces of one front meet at a slight bend, and each end got its own
  for(const face of faces){
   const F=new FaceFrame(face),width=F.s1-F.s0,height=F.y1-F.y0;
   if(width<2.5||height<2.4||Math.abs(face.normal.y)>.12)continue;
@@ -331,6 +337,18 @@ export function createFacade(faces,spec,shops=null,walks=null){setShopFronts([..
   let doorAt=null; // this face's street door: the plinth stops either side of it (it ran across the door, 1 cm in front of the leaves)
   // A differently clad base (granite, brick) over the lower storeys.
   if(c.lower&&bands.length&&bands[0].index===0){const top=bands[Math.min(bands.length-1,spec.lowerStoreys-1)].y1;for(const [a,b] of runs(F,F.y0+1,[F.s0,F.s1]))slab(F,B,(a+b)/2,(F.y0+top)/2,.0,b-a,top-F.y0,.02,c.lower);}
+  // Pilasters seen on a front (house-colours.json front.pilasters; Højbro Plads 21): a flat shaft between the windows from the
+  // given floor up to the frieze, three flutes down it, a block for its foot and one for its head. They stand on the windows'
+  // own bays (bays above), so every window has one either side.
+  // Their head is the top floor's own top, not the wall's: the model's wall runs on up into the dormers' fronts, and shafts
+  // measured to the wall's top stood only under the dormers and ran up into them (three of seven, the first picture).
+  // Over the heads a plain band along the wall, which they carry.
+  if(c.pilaster&&bands.length>spec.pilasters.from){const P=spec.pilasters,pitch=storeyStyle(spec,P.from,spec.storeys).pitch,n=bays(F.s0,F.s1,pitch).length,last=bands.filter(q=>q.index<spec.storeys).at(-1),y0=bands[P.from].y0+.12,y1=Math.min(F.y1-PILASTER.under,last.y1-.02),w=P.width,dark=c.pilaster.clone().multiplyScalar(PILASTER.flute);let set=0;
+   if(n&&y1-y0>3)for(let i=0;i<=n;i++){const s=Math.max(F.s0+w/2+.1,Math.min(F.s1-w/2-.1,(F.s0+F.s1)/2+(i-n/2)*pitch));if(!F.rect(s-w/2,s+w/2,y0,y1))continue;
+    const x=F.nx*F.d+F.nz*s,z=F.nz*F.d-F.nx*s;if(shafts.some(q=>Math.hypot(q[0]-x,q[1]-z)<PILASTER.apart&&q[2]*F.nx+q[3]*F.nz>.9))continue;shafts.push([x,z,F.nx,F.nz]);set++;
+    slab(F,B,s,(y0+y1)/2,0,w,y1-y0,PILASTER.proud,c.pilaster);slab(F,B,s,y0+.14,0,w+.14,.28,PILASTER.proud+.05,c.cornice);slab(F,B,s,y1-.17,0,w+.2,.34,PILASTER.proud+.07,c.cornice);
+    for(const dx of [-w/4,0,w/4])flat(F,B,s+dx,(y0+y1)/2,PILASTER.proud+.004,.04,y1-y0-.95,dark);}
+   if(set&&F.y1-y1>PILASTER.band+.1)for(const [a,b2] of runs(F,y1+PILASTER.band/2,[F.s0,F.s1]))if(b2-a>1&&F.rect(a+.05,b2-.05,y1,y1+PILASTER.band))slab(F,B,(a+b2)/2,y1+PILASTER.band/2,0,b2-a,PILASTER.band,PILASTER.proud+.1,c.cornice);}
   for(const band of bands){
    if(band.index===0&&(spec.storeys>1||lone?.face===face)&&spec.ground?.type==='solid'&&spec.estimated){
     // Estimated fronts: windows on the ground floor too, and a street door in the widest run.

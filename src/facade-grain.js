@@ -20,7 +20,9 @@ function grainTextures(){
 // From above (the start overview, main.js sets it to 1 and back) a roof is the whole house: a flat roof under the sun was
 // near black and a tiled one blood red on the pale map. A quarter less colour, and a fifth of it given as light.
 export const FROM_ABOVE={value:0};
-export function facadeGrain(material,{windows=false,stone=false}={}){
+// options.plaster: the material's geometry carries aGlass (a combined front; litWindows declares the varying), and a wall whose
+// aGlass is PLASTER_FLAG (facade-renderer.js: a house seen to be rendered) is plaster whatever its colour.
+export function facadeGrain(material,{windows=false,stone=false,plaster=false}={}){
  const prev=material.onBeforeCompile;
  material.onBeforeCompile=(shader,renderer)=>{prev?.(shader,renderer);
   shader.vertexShader=shader.vertexShader
@@ -31,6 +33,7 @@ export function facadeGrain(material,{windows=false,stone=false}={}){
    .replace('#include <common>',`#include <common>
 #define GRAIN_WINDOWS ${windows?1:0}
 #define GRAIN_STONE ${stone?1:0}
+#define GRAIN_PLASTER ${plaster?1:0}
 uniform float uNight,uAbove;uniform sampler2D tBrickC,tBrickN,tPlasterC,tPlasterN,tRoofC,tRoofN;${windows?'varying vec2 vRel;varying vec3 vLocal;':''}
 varying vec3 vGrainPos;varying vec3 vGrainNormal;
 float gHash(vec2 p){return fract(sin(mod(dot(p,vec2(1.,57.)),997.)*1.371)*4375.85);}
@@ -50,6 +53,9 @@ float vWinLit=0.;vec3 fN=vec3(0.,0.,1.),fT=vec3(1.,0.,0.),fB=vec3(0.,1.,0.);floa
  vec3 c=diffuseColor.rgb;
  if(abs(n.y)<.35){
   float brick=smoothstep(.04,.16,c.r-max(c.g,c.b)*1.1);
+#if GRAIN_PLASTER
+  brick*=1.-step(.1,vGlassW)*step(vGlassW,.4); // a house seen to be rendered (PLASTER_FLAG): plaster, whatever its colour
+#endif
   // brick: scanned Bricks104 (2.04 x 1.02 m per tile), recoloured to this wall's colour
   vec2 bu=vec2(along/2.04,p.y/1.02);
   vec3 brickCol=textureGrad(tBrickC,bu,vec2(dot(PDX.xz,tg)/2.04,PDX.y/1.02),vec2(dot(PDY.xz,tg)/2.04,PDY.y/1.02)).rgb/vec3(.406,.2535,.2)*c;
@@ -122,6 +128,6 @@ float vWinLit=0.;vec3 fN=vec3(0.,0.,1.),fT=vec3(1.,0.,0.),fB=vec3(0.,1.,0.);floa
    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.62,.28)*vWinLit*.65;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),.25*uAbove);totalEmissiveRadiance+=diffuseColor.rgb*(.2*uAbove);');
  };
  const key=material.customProgramCacheKey?.bind(material);
- material.customProgramCacheKey=()=>(key?key():'')+'|facade-grain4'+(windows?'-w':'')+(stone?'-s':'');
+ material.customProgramCacheKey=()=>(key?key():'')+'|facade-grain4'+(windows?'-w':'')+(stone?'-s':'')+(plaster?'-p':'');
  return material;
 }

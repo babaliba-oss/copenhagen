@@ -67,3 +67,40 @@ equestrian statue on Kongens Nytorv could be cast the same way.
 - The fronts round the square have glass that mirrors the sky and curtains behind the panes (`docs/COPENHAGEN.md`, round 59).
 - Open, seen by the helper: the corner house reads grey in the shade (a salmon render turns to brick in the wall shader: it
   needs a way to say "render" for a house); two parked cars stand slanted on the square's setts.
+
+## The east side's houses, one by one (round 60, 28 Dec 2026)
+
+Looked at in street view from three spots on the square's east carriageway (at no. 7, no. 15 and no. 21, all Oct 2024),
+looking at each front square on and along the row. Which model part is which house: each part's outline from the pack, its
+side on the row's line (from (253.7,144) to (276.5,236)). Written into `house-colours.json`, each with its floors counted,
+its windows' number, its colours, and what it is made of. North to south:
+
+| part (kk-osm-way-) | front, z | what was seen | what it was |
+|---|---|---|---|
+| 132681573 | 141-147 | narrow white house, two windows wide, a coffee bar below | white, guessed floors |
+| 132681577 | 147-156 | dark red brick, Dutch Renaissance, sandstone round paired windows, a tall grey ground floor with a round-headed opening | brick guess |
+| 132681574 | 156-164 | no. 7: plain white, four windows in near-black frames, a tall glazed ground floor | cream guess |
+| 132681578 | 164-175 | no. 9-11, the bank: blue-grey render on two tall floors over a pink-beige ground floor of round-headed windows | grey guess, four floors |
+| (Store Kirkestræde) | 175-184 | | |
+| 132681344 | 184-200 | no. 13-15: white on three floors, six windows wide, a pale pink high ground floor over a half basement | pale guess |
+| 132681341 | 200-208 | no. 17: pale blue-grey, four windows wide, a souvenir shop below | cream guess |
+| 132681345 | 208-219 | no. 19: pale grey on three floors, a sand ground floor of four round-headed windows | red brick, a guessed sandwich shop |
+| 132681350 | 219-235 | no. 21: pale grey between seven terracotta pilasters, six windows, a salmon ground floor under low arches | salmon all over, five floors, a guessed hairdresser |
+
+New for this, in the front builder:
+
+- A looked-at front can now say the colour of its lower floors (`wallLower`, `lowerStoreys`), of its surrounds, cornice and
+  plinth, its `material`, and `pilasters` (`facade-data.js` `seenOver`).
+- **Pilasters** (`facade-renderer.js`): a flat fluted shaft either side of every window, from the given floor to under the
+  frieze, with a foot and a head. No. 21 has its seven.
+- **Render stays render.** The wall shader lays bricks by colour, so a salmon ground floor and terracotta pilasters were pink
+  brick. A front with `material: "render"` marks its walls (a fifth in the attribute that marks glass) and the shader keeps
+  them plaster whatever the colour.
+- No. 21's ground floor has no guessed shops any more (`ground: "windows"`): the hairdresser Daniel pointed at ("in there
+  there's not a frisor") was a guess beside the built corner shop.
+
+Not built: no. 5's gable and its sandstone bands, the bank's stone balconies and pediments, the names in letters on no. 13-15
+and no. 19 (lettering is not copied), the small iron balconies on no. 7, the basement shops of no. 13-19, the dormers.
+The model's walls are lower than the real houses in places (no. 13-15's eaves stand 12.5 m over the ground), so its floors are
+low. The west side (the big red house of 1904 and its neighbour) is not looked at yet.
+

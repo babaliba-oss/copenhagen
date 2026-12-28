@@ -143,9 +143,17 @@ export function estimatedFacade(p,{era=null}={}){
  },era===1760?null:seen),p.height);
 }
 // What was seen of a front, laid over the guess: storeys, groundStorey, windows (its fields over the guessed ones), storeyWindows
-// (by storey: 0 the ground floor, -1 the top). Nothing else of the guess is touched.
-export const SEEN_FRONT=['storeys','groundStorey','windows','storeyWindows'];
-export function seenOver(b,seen){if(!seen)return b;const out={...b};if(seen.storeys>0)out.storeys=Math.round(seen.storeys);if(seen.groundStorey>0)out.groundStorey=seen.groundStorey;if(seen.windows)out.windows={...b.windows,...seen.windows};if(seen.storeyWindows)out.storeyWindows={...seen.storeyWindows};if(out.storeys<4)out.balconies=false;return out;}
+// (by storey: 0 the ground floor, -1 the top); the colour of its lower floors (wallLower over lowerStoreys), of its window
+// surrounds, cornice and plinth; pilasters ({colour, from: the floor they rise from, width}); and material: 'brick', or
+// 'render', which also marks the house `plaster` (its walls are plaster whatever their colour: the wall shader lays bricks
+// by colour, and a salmon or terracotta render stood in pink brick; building-detail.js, facade-grain.js). Nothing else of
+// the guess is touched.
+export const SEEN_FRONT=['storeys','groundStorey','windows','storeyWindows','wallLower','lowerStoreys','surround','cornice','plinth','material','pilasters'];
+const SEEN_HEX=['wallLower','surround','cornice','plinth'],isHex=v=>/^#[0-9a-f]{6}$/i.test(v||'');
+export function seenOver(b,seen){if(!seen)return b;const out={...b};if(seen.storeys>0)out.storeys=Math.round(seen.storeys);if(seen.groundStorey>0)out.groundStorey=seen.groundStorey;if(seen.windows)out.windows={...b.windows,...seen.windows};if(seen.storeyWindows)out.storeyWindows={...seen.storeyWindows};for(const k of SEEN_HEX)if(isHex(seen[k]))out[k]=seen[k];if(seen.lowerStoreys>0)out.lowerStoreys=Math.round(seen.lowerStoreys);
+ if(seen.material==='render'){out.material='render';out.plaster=true;}else if(seen.material==='brick')out.material='brick';
+ if(seen.pilasters&&isHex(seen.pilasters.colour))out.pilasters={colour:seen.pilasters.colour,from:seen.pilasters.from>0?Math.round(seen.pilasters.from):1,width:seen.pilasters.width>0?+seen.pilasters.width:.5};
+ if(out.storeys<4)out.balconies=false;return out;}
 // A part under 4 m got no front at all: a shed, a garage, a kiosk, a small house of unknown height stood as a blank box
 // (2,035 of them stand alone inside today's Copenhagen; the beige sheds on Christianshavn and the grey box before
 // Kommunehospitalet in the screenshots of 23 and 24 Dec). They get a quiet front of their own (facade-renderer.js

@@ -574,10 +574,95 @@
    "what": "The corner house west of the tower's square (Købmagergade 50): red-brown brick over a grey stone ground floor of shop windows, tall round-headed windows on the floors above, a small copper spire on the corner. It stood in pale yellow render",
    "seen": "a visitor's photograph (a photo sphere) from the square before the tower, Oct 2023"
   },
+  "kk-osm-way-132681573": {
+   "wall": "#efece6",
+   "front": {"storeys": 5, "groundStorey": 3.8, "windows": {"shape": "rect", "pitch": 1.9, "width": 1.0, "height": 1.7, "frame": "#f3f1ec"}},
+   "what": "Højbro Plads, the narrow house at the north end of the east side, by the lane to Nikolaj Plads: white render, two windows wide, a coffee bar in its ground floor",
+   "seen": "street view at 7 Højbro Plads, Oct 2024"
+  },
+  "kk-osm-way-132681577": {
+   "wall": "#8f4f3e",
+   "ground": "windows",
+   "front": {"storeys": 4, "groundStorey": 5.2, "wallLower": "#bdbab2", "lowerStoreys": 1, "surround": "#cbbd9f", "cornice": "#cbbd9f", "material": "brick", "windows": {"shape": "rect", "pitch": 2.2, "width": 1.3, "height": 1.8, "frame": "#ece8de"}, "storeyWindows": {"0": {"shape": "arch", "pitch": 4.4, "width": 2.6, "height": 3.0}}},
+   "what": "Højbro Plads, the second house of the east side: dark red brick in the Dutch Renaissance manner, sandstone round its paired windows, a curved gable; a tall ground floor in grey render with a wide round-headed opening. Four windows wide, three floors over the ground floor",
+   "seen": "street view at 7 Højbro Plads, Oct 2024"
+  },
+  "kk-osm-way-132681574": {
+   "wall": "#f0eee9",
+   "ground": "glass",
+   "front": {"storeys": 5, "groundStorey": 4.6, "surround": "#f0eee9", "windows": {"shape": "rect", "pitch": 1.75, "width": 1.2, "height": 1.9, "frame": "#22302b"}},
+   "what": "Højbro Plads 7: plain white render, four windows wide in near-black frames, two small iron balconies; a tall glazed ground floor",
+   "seen": "street view at 7 Højbro Plads, Oct 2024"
+  },
+  "kk-osm-way-132681578": {
+   "wall": "#aab3c3",
+   "ground": "windows",
+   "front": {"storeys": 3, "groundStorey": 4.6, "wallLower": "#dcc3ae", "lowerStoreys": 1, "surround": "#e4dccb", "cornice": "#d9cdb8", "material": "render", "windows": {"shape": "rect", "pitch": 2.1, "width": 1.25, "height": 2.1, "frame": "#f1efe9"}, "storeyWindows": {"0": {"shape": "arch", "width": 1.5, "height": 2.6, "frame": "#22302b"}}},
+   "what": "Højbro Plads 9-11, the bank's house at the corner of Store Kirkestræde: blue-grey render on two tall floors, a ground floor in pink-beige render cut as stone with round-headed windows and a gateway, stone balconies under the outer windows, a mansard roof",
+   "seen": "street view at 7 Højbro Plads, Oct 2024"
+  },
+  "kk-osm-way-132681344": {
+   "wall": "#f1f0ec",
+   "ground": "windows",
+   "front": {"storeys": 4, "groundStorey": 4.3, "wallLower": "#e4d3c8", "lowerStoreys": 1, "material": "render", "windows": {"shape": "rect", "pitch": 2.1, "width": 1.3, "height": 1.65, "frame": "#f3f1ec"}, "storeyWindows": {"0": {"shape": "rect", "width": 1.5, "height": 2.0}}},
+   "what": "Højbro Plads 13-15 at the south corner of Store Kirkestræde: white render on three floors, six windows wide, its name in letters between the top floors; below a band, a high ground floor over a half basement in pale pink render",
+   "seen": "street view at 15 Højbro Plads, Oct 2024"
+  },
+  "kk-osm-way-132681341": {
+   "wall": "#c6ccd6",
+   "front": {"storeys": 4, "groundStorey": 3.8, "material": "render", "windows": {"shape": "rect", "pitch": 1.8, "width": 1.15, "height": 1.8, "frame": "#f3f1ec"}},
+   "what": "Højbro Plads 17: pale blue-grey render, four windows wide, pediments over the outer windows of the first floor, a souvenir shop under awnings in its ground floor, dormers in the roof",
+   "seen": "street view at 15 Højbro Plads, Oct 2024"
+  },
+  "kk-osm-way-132681345": {
+   "wall": "#ced0d7",
+   "ground": "windows",
+   "front": {"storeys": 4, "groundStorey": 4.8, "wallLower": "#dcc7a8", "lowerStoreys": 1, "material": "render", "windows": {"shape": "rect", "pitch": 2.4, "width": 1.25, "height": 1.9, "frame": "#f3f1ec"}, "storeyWindows": {"0": {"shape": "arch", "width": 1.5, "height": 2.6}}},
+   "what": "Højbro Plads 19: pale grey render on three floors with an old game and fish dealer's name across it, four windows wide; a sand-coloured ground floor of four round-headed windows over basement shops",
+   "seen": "street view at 21 Højbro Plads, Oct 2024"
+  },
   "kk-osm-way-132681350": {
-   "wall": "#ecdccf",
-   "what": "The corner house at the south-east end of Højbro Plads (Højbro Plads / Fortunstræde): pale salmon render, tall fluted pilasters through the upper floors, a convenience shop in the ground floor on the corner. It stood in pink brick",
-   "seen": "street view at 20 Fortunstræde, Sep 2024"
+   "wall": "#dcd9d2",
+   "ground": "windows",
+   "front": {"storeys": 4, "groundStorey": 4.4, "wallLower": "#dfc5b5", "lowerStoreys": 1, "cornice": "#ecebe6", "material": "render", "pilasters": {"colour": "#b98b74", "from": 1, "width": 0.55}, "windows": {"shape": "rect", "pitch": 2.5, "width": 1.2, "height": 1.9, "frame": "#aab3b9"}, "storeyWindows": {"0": {"shape": "arch", "width": 1.7, "height": 2.5, "frame": "#3a2f29"}}},
+   "what": "Højbro Plads 21, the corner house at the south-east end (Højbro Plads / Ved Stranden / Fortunstræde): three floors in pale grey render between tall fluted pilasters in terracotta, seven of them and six windows on the square, a toothed cornice; a salmon ground floor of shops under low arches, a convenience shop on the cut corner. It stood in pink brick, then all in pale salmon with no pilasters",
+   "seen": "street view at 20 Fortunstræde, Sep 2024; street view at 21 Højbro Plads, Oct 2024"
+  },
+  "kk-osm-way-132889907": {
+   "wall": "#a4553f",
+   "front": {"storeys": 5, "groundStorey": 3.8, "wallLower": "#ecebe5", "lowerStoreys": 1, "material": "brick", "windows": {"shape": "rect", "pitch": 2.0, "width": 1.2, "height": 1.8, "frame": "#f3f1ec"}},
+   "what": "Gammel Strand 38: red brick, three windows wide in white frames, a white-painted ground floor with a fish restaurant under a blue awning. It stood white all over",
+   "seen": "street view at 36 Gammel Strand, Apr 2026; at 40 Gammel Strand, Aug 2024"
+  },
+  "kk-osm-way-132889953": {
+   "wall": "#cfc9bb",
+   "front": {"storeys": 5, "groundStorey": 3.6, "material": "render", "windows": {"shape": "rect", "pitch": 2.0, "width": 1.15, "height": 1.8, "frame": "#3b423f"}},
+   "what": "Gammel Strand 36: plain grey-cream render, narrow, dark window frames",
+   "seen": "street view at 36 Gammel Strand, Apr 2026"
+  },
+  "kk-osm-way-132889935": {
+   "wall": "#a6604a",
+   "front": {"storeys": 5, "groundStorey": 4.2, "material": "brick", "windows": {"shape": "rect", "pitch": 1.9, "width": 1.3, "height": 1.6, "frame": "#f3f1ec"}},
+   "what": "Gammel Strand 34: red-brown brick, seven wide windows a floor in white frames under white blinds, a name in pale letters across it; a dark blue restaurant front under a striped awning",
+   "seen": "street view at 36 Gammel Strand, Apr 2026"
+  },
+  "kk-osm-way-132889939": {
+   "wall": "#a65741",
+   "front": {"storeys": 6, "groundStorey": 4.4, "wallLower": "#b9b4a8", "lowerStoreys": 1, "material": "brick", "windows": {"shape": "rect", "pitch": 2.6, "width": 1.7, "height": 1.7, "frame": "#f1efe9"}},
+   "what": "Gammel Strand, the office house of 1937 next to the corner of Højbro Plads: red brick, five floors of wide white windows over a ground floor of grey stone with large shop windows and a gateway. It stood pale yellow",
+   "seen": "a visitor's photo sphere at the quay's east end, Jul 2024; street view at 36 Gammel Strand, Apr 2026"
+  },
+  "kk-osm-way-132889944": {
+   "wall": "#c2a67f",
+   "front": {"storeys": 5, "groundStorey": 3.8, "wallLower": "#ecebe5", "lowerStoreys": 1, "windows": {"shape": "rect", "pitch": 2.1, "width": 1.25, "height": 1.8, "frame": "#f3f1ec"}},
+   "what": "Gammel Strand 40: tan yellow brick, four windows wide in white frames, a white-painted ground floor with a round-headed door. It stood pale green",
+   "seen": "street view at 40 Gammel Strand, Aug 2024"
+  },
+  "kk-osm-way-132889911": {
+   "wall": "#b8956a",
+   "front": {"storeys": 5, "groundStorey": 4.0, "wallLower": "#ecebe5", "lowerStoreys": 1, "windows": {"shape": "rect", "pitch": 2.4, "width": 1.35, "height": 1.9, "frame": "#f3f1ec"}},
+   "what": "Gammel Strand 42: yellow-brown brick with large white windows, a white-painted ground floor with a round-headed gateway, restaurant tables before it. It stood salmon pink",
+   "seen": "street view at 40 Gammel Strand, Aug 2024"
   },
   "kk-osm-way-1319644670": {
    "is": "none",

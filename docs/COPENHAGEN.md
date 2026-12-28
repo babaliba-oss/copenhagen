@@ -3594,6 +3594,46 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Fourteen houses looked at one by one; pilasters; render that stays render (round 60, 28 Dec 2026)
+
+- **Højbro Plads' east side (8 houses) and Gammel Strand's north side (6)**: each looked at in street view, matched to its
+  model part by the part's outline, and written into `house-colours.json` with its floors, windows, colours and material.
+  Tables in `docs/places/hojbro-plads.md` and `docs/places/gammel-strand.md`. Four houses stood in a wrong colour (the 1937
+  office house pale yellow for red brick, no. 38 white for red brick, no. 40 pale green and no. 42 pink for yellow brick,
+  no. 19 on the square red brick for pale grey).
+- **A looked-at front says more** (`facade-data.js` `SEEN_FRONT`, `seenOver`): `wallLower`/`lowerStoreys`, `surround`,
+  `cornice`, `plinth`, `material`, `pilasters`.
+- **Pilasters** (`facade-renderer.js` `PILASTER`): shafts either side of every window from a given floor to the frieze, three
+  flutes, a foot and a head; one front's two faces in a line share the shaft at their joint. About 30 triangles each.
+- **`material: "render"`** marks the house `plaster`: its walls and relief carry `PLASTER_FLAG` (.2) in `aGlass`
+  (`building-detail.js`), and the wall shader (`facade-grain.js`, `GRAIN_PLASTER`) lays no bricks there. One `step` pair in
+  the shader, only in the programme of combined fronts. A house nobody looked at is untouched: salmon and pale yellow guesses
+  are still brick to the shader. Whether those should all be render is open (it would change thousands of houses).
+- **The glass's mirror** (`night-windows.js`) is taken off the pane's own normal (`nonPerturbedNormal`), not the shaded one
+  the wall's grain turns, and the far fronts' window rows in it fade to their mean where a screen point holds half a row.
+  The helper on ship 223: "close up the mirror is coarse-grained, like frosted glass", from 8 m at a low drawing size.
+- **Frame rate, ship 222 against 223** (the helper, on Daniel's GPU, the car standing at (257.5,239) looking at Absalon):
+  60 fps on both at the same quality level (8) and 2.06 M triangles. 60 is the screen's rate, so a cost smaller than the
+  spare room under it does not show; none was seen.
+
+### "Slanted parked cars": looked into, no fault in the rows (round 60, 28 Dec 2026)
+
+The robot's helpers listed slanted parked cars in every report (110 pictures on ship 219, 35 on ship 221; "reads as angled
+parking" at (-647,232)). Checked three ways:
+
+- The data (`parked.json`, 11,867 cars): of the 10,191 with a neighbour within 9 m, 9,803 stand within 10 degrees of their
+  row's line; at every place the helpers named ((-647,232), (-601,54), (67,1557), (717,1432), (-59,-612)) the cars' headings
+  are their row's to a degree.
+- The lanes (`mobility.json`): no parked car stands nearer than 2.25 m to a driven line (median 4.6 m), so a car on its lane
+  does not touch them.
+- Straight-down pictures of three of the rows, untouched (r83/b): the cars lie along the kerb. In a slanting view from behind
+  the car, and in a twelfth-size thumbnail, a row seen at an angle reads as slanted: I read it so myself in r83/a/01 until the
+  straight-down picture.
+
+What is left is real but small: cars the robot itself knocks when it leaves its lane (a jam, a way round). They stay askew
+until the player is 120 m off for a minute (`TIDY`). No change made. The helper's brief now asks for a straight-down look
+before a row is called slanted.
+
 ### Built fronts, first step: glass that mirrors the sky, curtains behind the panes (round 59, 28 Dec 2026)
 
 Daniel sent a page with one street of Zürich built in the same library ("this is also in browser, how did they make it so

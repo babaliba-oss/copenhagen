@@ -26,7 +26,9 @@ test('the mirror is a few lines in the fronts\' own shader: before the fragment 
  for(const u of ['uGlassZenith','uGlassHorizon','uGlassSun','uGlassMirror','uNight'])assert.ok(shader.uniforms[u],u);assert.equal(shader.uniforms.uGlassZenith,GLASS_SKY.uGlassZenith,'shared: one sky for every front');
  const at=f.indexOf('outgoingLight=mix(outgoingLight,gRefl,gK)'),out=f.indexOf('#include <opaque_fragment>');assert.ok(at>0&&out>at,'mixed in before the colour is written out');
  assert.ok(f.includes('if(vGlassW>.5&&uGlassMirror>0.)'),'on glass only: walls, frames and church glass (flagged under a half) are left alone');
- assert.ok(!/texture2D\([^)]*uGlass|sampler2D uGlass/.test(f),'no picture is read for it');assert.ok(f.includes('reflect(-gV,normal)')&&f.includes('viewMatrix'),'the mirror image\'s way, turned into the world');
+ assert.ok(!/texture2D\([^)]*uGlass|sampler2D uGlass/.test(f),'no picture is read for it');assert.ok(f.includes('reflect(-gV,gN)')&&f.includes('viewMatrix'),'the mirror image\'s way, turned into the world');
+ assert.ok(f.includes('vec3 gN=nonPerturbedNormal')&&!f.includes('reflect(-gV,normal)')&&f.includes('dot(gV,gN)'),'off the pane\'s own normal: the wall\'s grain turns the shaded one, and the mirror was frosted glass (the helper on ship 223, from 8 m)');
+ assert.ok(/gFine=1\.-smoothstep\([^;]*fwidth\(gR\.y\)\*38\./.test(f)&&f.includes('mix(.82,.74+.26*step(.5,fract(gR.y*38.))'),'the far fronts\' window rows fade to their mean where they are finer than the screen');
  assert.match(m.customProgramCacheKey(),/lit-windows-mirror/,'its own program, shared by every front');
  assert.ok(read('../src/main.js').includes('linkGlassSky(sky.uniforms)'),'the game hands its sky over');
 });
