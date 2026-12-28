@@ -14,7 +14,8 @@ export const clearOfLanes=(tables,lane)=>lane?(tables||[]).filter(([x,z])=>lane(
 export function createCafes(data){
  const group=new THREE.Group();group.name='Café tables';const tables=data?.tables||[];if(!tables.length)return {group};
  const parts=[paint(new THREE.CylinderGeometry(.42,.42,.04,14).translate(0,.74,0),'#e9e6dc'),paint(new THREE.CylinderGeometry(.04,.05,.72,6).translate(0,.37,0),'#2b2d2f'),paint(new THREE.CylinderGeometry(.03,.03,2.3,5).translate(0,1.15,0),'#d9d6cc')];
- for(let k=0;k<4;k++){const a=k*Math.PI/2+.4,x=Math.cos(a)*.75,z=Math.sin(a)*.75;parts.push(paint(new THREE.BoxGeometry(.42,.04,.42).rotateY(-a).translate(x,.46,z),'#3b2e22'),paint(new THREE.BoxGeometry(.42,.45,.04).translate(0,.7,.2).rotateY(-a+Math.PI/2).translate(x,0,z),'#3b2e22'));}
+ for(let k=0;k<4;k++){const a=k*Math.PI/2+.4,x=Math.cos(a)*.75,z=Math.sin(a)*.75;parts.push(paint(new THREE.BoxGeometry(.42,.04,.42).rotateY(-a).translate(x,.46,z),'#3b2e22'),paint(new THREE.BoxGeometry(.42,.45,.04).translate(0,.7,.2).rotateY(-a+Math.PI/2).translate(x,0,z),'#3b2e22'));
+  for(const [lx,lz] of [[-.18,-.18],[.18,-.18],[.18,.18],[-.18,.18]])parts.push(paint(new THREE.BoxGeometry(.035,.44,.035).translate(lx,.22,lz).rotateY(-a).translate(x,0,z),'#2b2d2f'));} // four legs under each seat: seats and backs alone hung in the air ("chairs are levitating here", Daniel, 28 Dec 2026)
  const furniture=mergeGeometries(parts),shade=paint(new THREE.ConeGeometry(1.55,.55,4,1,true).rotateY(Math.PI/4).translate(0,2.2,0),'#ffffff');
  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,side:THREE.DoubleSide});
  const a=new THREE.InstancedMesh(furniture,mat,tables.length),b=new THREE.InstancedMesh(shade,mat,tables.length);a.castShadow=b.castShadow=true;

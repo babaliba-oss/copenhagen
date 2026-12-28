@@ -3594,6 +3594,40 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### The Round Tower's open door, stalls under the arches, the bookshop and the students' house (round 57, second ship, 28 Dec 2026)
+
+Daniel, 28 Dec 2026: "chairs are levitating here"; "the gates to roundtower should be open and you shouuld see inside, how it goes
+up"; "in there there's a library, not a bike shop"; "in here there's a student bar, not nothing"; then "the hotdog stand was ok
+there. But there are other stands as well in the arches. And can we replicate the details of the roundtower entrance?"
+The place's notes: docs/places/rundetaarn.md ("Round 57").
+
+- **Café chairs** (`copenhagen/cafes.js`): four legs under each seat. A chair was a seat and a back in the air.
+- **The Round Tower's porch** (`copenhagen/round-tower.js`): moved onto the model's own flat wall (it is not on the drum's axis: flush
+  with the drum on the right, 0.7 m proud on the left), and drawn in relief: gable with finial and obelisks, rusticated arch and
+  jambs, herms, keystone, cartouche with crown between two busts, wreaths, tablets, urns, a band under the peak. Plain shapes; no
+  letters, no arms. A pale plinth round the drum's foot, wider under the model's lesenes.
+- **The open door**: fanlight, transom, two leaves swung in. Behind them a passage and the spiral ramp rising to the left round
+  the core, whitewashed and lit, a lit panel standing on it. The model's wall behind the doorway is cut out with the covered
+  walks' cut (`towerDoorCut`; `doorCuts` in main-parts.js writes it onto the part after `shopParts`). That cut exists only in a
+  part's detailed build. main.js hands the door the part's state when it lands (`roundTowerDoor.state`), and the door shows
+  its inside only while `state.detailed` is true; otherwise a dark doorway stands before the uncut wall. Lesson: a part is drawn
+  as its plain shell beyond `TILE_LOD.building` from the player (140 m; 45 m once the quality governor has taken every step),
+  and whatever is cut out of a part is cut only in the detailed build.
+- **Regensen's arches**: 4.6 m high, not 3.8 (`scripts/shops.mjs`); they spring at 2.7 m now. Four stalls in four of the nine
+  bays (`copenhagen/arcade-stalls.js`): a roasted-almonds cart out before one arch, tables of scarves, prints and knitwear in
+  others, a seller at each, small lights. The hot dog wagon stays before the church.
+- **Shops** (`scripts/shops.mjs`, `copenhagen/shops.js`): kinds `books` (shelves in the windows, tables of books outside) and `bar`
+  (a dim room with bottles, benches with cushions outside). TÅRNETS BØGER along the corner house's whole front (the guessed
+  bays' sign CYKLER is gone with them); LÆSEFERIEN in the students' house. Both names are made up.
+- **Seen houses** (`house-colours.json`): the students' house pale render, the corner house beside it red-brown brick.
+
+Seen on the way, not done: where a house is drawn as its plain shell, a covered walk under it is not cut out and its arches
+stand bricked up (Regensen from beyond the detail range; this is what Daniel's screenshot of the arches shows). The door's way
+(a part's state handed to what stands in its wall) would serve the walks too. Landemærket's end on the tower's square is asphalt
+between kerbs; the photo sphere shows setts and no kerb at the square. In the picture daemon the car is put on the nearest
+road node (88 m from the tower) and the governor takes every step, so the tower is drawn as its shell there: pictures of the
+open door are taken with capture mode on (key V), which holds the governor.
+
 ### Rådhuspladsen's floor, the Lur Blowers, the terrace's edge (round 57, 28 Dec 2026)
 
 - **scripts/street-survey.mjs** `plaza` (a square's own stone): `rings` (convex, [s, t]), `colour`, `lay` (cell size), `under` (height).

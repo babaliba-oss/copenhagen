@@ -4,7 +4,8 @@
 // Done where the houses are built (building-worker.js), on the part's own triangles: stride 5 (x, y, z, u, v).
 //
 // arcade: {a:[x,z], b:[x,z], out:[x,z] (the way the front looks), depth, h, top (the ceiling, absolute), ends:[at a, at b]
-// (an open end: how far back from the front the house's side wall is cut out there, metres; none or 0: the end is a wall)}.
+// (an open end: how far back from the front the house's side wall is cut out there, metres; none or 0: the end is a wall),
+// door (true: only the hole in the front, no ceiling, no wall set back, no ends)}.
 // -> {array, start, count} for the part alone.
 export const ARCADE={reach:.8,turn:.94};
 const sub=(p,q)=>[p[0]-q[0],p[1]-q[1],p[2]-q[2]],normal=t=>{const e=sub(t[1],t[0]),f=sub(t[2],t[0]);return [e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]];};
@@ -27,9 +28,11 @@ export function cutArcades(array,part,arcades){
    for(const poly of [clip(t,v=>v[1]-y1),clip(clip(t,v=>y1-v[1]),v=>-ends[e]-O(v))])for(let k=1;k+1<poly.length;k++)out.push([poly[0],poly[k],poly[k+1]]);}
   for(const t of front)for(const poly of [clip(t,v=>v[1]-y1),clip(clip(t,v=>y1-v[1]),v=>-S(v)),clip(clip(t,v=>y1-v[1]),v=>S(v)-len)])for(let k=1;k+1<poly.length;k++)out.push([poly[0],poly[k],poly[k+1]]);
   const sg=turn>0?1:-1,P=(s,o,y)=>[ax+ux*s+ox*o,y,az+uz*s+oz*o,0,0],quad=(p,q,r,w,N)=>{for(const t of [[p,q,r],[p,r,w]]){const n=normal(t);out.push((n[0]*N[0]+n[1]*N[1]+n[2]*N[2])*sg>0?t:[t[0],t[2],t[1]]);}};
+  if(!a.door){ // a doorway (the Round Tower's, main-parts.js doorCuts) is a hole and no more: what stands behind it is drawn by its own place
   quad(P(0,0,y1),P(len,0,y1),P(len,-d,y1),P(0,-d,y1),[0,-1,0]); // the ceiling
   quad(P(0,-d,y0),P(len,-d,y0),P(len,-d,y1),P(0,-d,y1),[ox,0,oz]); // the wall set back
   for(const [e,s,N] of [[0,0,[ux,0,uz]],[1,len,[-ux,0,-uz]]]){const w=ends[e]||0;if(w<d-.05)quad(P(s,-w,y0),P(s,-d,y0),P(s,-d,y1),P(s,-w,y1),N);} // the two ends: a wall, or what is left of one behind an open end
+  }
   tris=out;cuts++;}
  if(!cuts)return {array,start:part.start,count:part.count,cuts:0};
  const res=new Float32Array(tris.length*15);tris.forEach((t,i)=>t.forEach((v,k)=>res.set(v,i*15+k*5)));return {array:res,start:0,count:tris.length*3,cuts};

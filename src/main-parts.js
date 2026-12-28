@@ -6,6 +6,7 @@ import {markSunk} from './model-sunk.js';
 import {markAddedParts} from './model-parts.js';
 import {seenFootprints} from './copenhagen/stand-ins.js';
 import {notchRing} from './arcade-cut.js';
+import {towerDoorCut} from './copenhagen/round-tower.js';
 import polygonClipping from 'polygon-clipping';
 
 import {SpatialIndex,inWaterPolygons} from './geo.js';
@@ -43,6 +44,9 @@ export function shopParts(tiles,shops,{grow=2,arcades=null}={}){let n=0;const wi
  for(const t of tiles)for(const p of t.parts){const b=p.bbox;if(!b)continue;const own=(shops||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,top:s.top})),walks=(arcades||[]).filter(s=>within(b,s)).map(s=>({a:s.a,b:s.b,out:s.out,depth:s.depth,h:s.h,top:s.top,...(s.ends?{ends:s.ends}:{}),...(s.look?{look:s.look}:{}) /* look: a walk in the house's own brick has a plain wall set back (facade-renderer.js plainBacks) */})); /* ends: the walk's open ends (arcade-cut.js) */
   if(own.length){p.shops=own;n++;}else delete p.shops;if(walks.length)p.arcades=walks;else delete p.arcades;}
  return n;}
+// A doorway that stands open in a wall of the 3D model (the Round Tower's): its cut is written onto the part by its id, after
+// the shops and walks (shopParts sets a part's `arcades` afresh). cuts: [{part, cut}] (arcade-cut.js cuts it where the houses are built).
+export function doorCuts(tiles,cuts){let n=0;for(const c of cuts||[])for(const t of tiles)for(const p of t.parts)if(p.id===c.part){p.arcades=[...(p.arcades||[]).filter(a=>!a.door),{...c.cut,door:true}];n++;}return n;}
 // A covered walk is open to feet: the house's mapped outline gets the walk notched out of it (before the outlines become walls).
 // A covered walk open at an end: the outline loses the walk and, past an open end, what stands before the opening (the
 // mapped corner lies up to a metre outside the model's: left in, it was an unseen wall across the way out). -> the new
@@ -102,7 +106,7 @@ export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWA
   data.cuttings=city.id==='copenhagen'?(await json(dataUrl('cuttings.json')).catch(()=>null))?.cuttings||null:null; // the railway cutting by the Central Station (scripts/rail-cuttings.mjs; copenhagen/rail-cutting.js draws it, main.js)
   data.monuments=city.id==='copenhagen'?await json(dataUrl('monuments.json')).catch(()=>null):null; // the city's register of monuments (scripts/kk-monuments.py; copenhagen/monuments.js draws those that were looked at, main.js)
   data.cycleLanes=city.id==='copenhagen'?await json(dataUrl('cycle-lanes.json')).catch(()=>null):null; // the riders' lane through junction mouths, as white lines (scripts/bike-lines.py; copenhagen/cycle-lanes.js draws them, main.js)
-  const shopFile=city.id==='copenhagen'?await json(dataUrl('shops.json')).catch(()=>null):null;data.shops=shopFile?.shops||null;data.arcades=city.id==='copenhagen'?shopFile?.arcades||null:null;if(data.shops){const n=shopParts(roofIndex.tiles,data.shops,{arcades:data.arcades});console.info('Shops in house fronts',data.shops.length,'on',n,'parts of the 3D model; covered walks',notchArcades(data.buildings,data.arcades));} // copenhagen/shops.js draws them; the house's guessed shop bays give way (facade-renderer.js)
+  const shopFile=city.id==='copenhagen'?await json(dataUrl('shops.json')).catch(()=>null):null;data.shops=shopFile?.shops||null;data.arcades=city.id==='copenhagen'?shopFile?.arcades||null:null;if(data.shops){const n=shopParts(roofIndex.tiles,data.shops,{arcades:data.arcades});console.info('Shops in house fronts',data.shops.length,'on',n,'parts of the 3D model; covered walks',notchArcades(data.buildings,data.arcades));}if(city.id==='copenhagen')doorCuts(roofIndex.tiles,[towerDoorCut()]); /* the Round Tower's wall behind its open doorway (copenhagen/round-tower.js) */ // copenhagen/shops.js draws them; the house's guessed shop bays give way (facade-renderer.js)
   if(city.id==='copenhagen'){const n=paintPieces(roofIndex.tiles,await json(dataUrl('pieces.json')).catch(()=>null));if(n)console.info('Pieces of a named building the model holds apart, in its colours',n);}
   // A small piece built onto a house (a shed, a stair tower, a lean-to) is drawn in the house's colours, not as a box of
   // another brick glued to it (annexes.json, scripts/building-annexes.py; the low boxes nothing can bump into are in duplicates.json).

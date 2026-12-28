@@ -95,7 +95,7 @@ test('the house\'s guessed shop bays give way to a shop with a front of its own'
  assert.deepEqual(cutRuns([[0,30]],[[3.75,14.25]]),[[0,3.75],[14.25,30]]);assert.deepEqual(cutRuns([[0,4.2],[5,9]],[[3.75,14.25]]),[[0,3.75]],'what is left of a run under 0.8 m goes');assert.deepEqual(cutRuns([[0,30]],[]),[[0,30]]);
  // the parts of the 3D model carry their shops: the houses are built in a worker, and the part is what reaches it
  const index=JSON.parse(fs.readFileSync('public/cities/copenhagen/buildings3d-index.json','utf8')),n=shopParts(index.tiles,file.shops),with_=index.tiles.flatMap(t=>t.parts.filter(p=>p.shops).map(p=>({t,p})));
- assert.equal(n,with_.length);assert.ok(n>=6&&n<=10,n+' parts');for(const sp of file.shops)assert.ok(with_.some(({p})=>p.shops.some(q=>q.a[0]===sp.a[0]&&q.a[1]===sp.a[1])),sp.name+' is on a part (a part takes every front within its box; only a wall on the front\'s plane is cut)');for(const {p} of with_)for(const q of p.shops)assert.deepEqual(Object.keys(q),['a','b','out','top']);
+ assert.equal(n,with_.length);assert.ok(n>=6&&n<=12,n+' parts'); // 11 with the bookshop's and the students' house's by the Round Tower (28 Dec 2026)for(const sp of file.shops)assert.ok(with_.some(({p})=>p.shops.some(q=>q.a[0]===sp.a[0]&&q.a[1]===sp.a[1])),sp.name+' is on a part (a part takes every front within its box; only a wall on the front\'s plane is cut)');for(const {p} of with_)for(const q of p.shops)assert.deepEqual(Object.keys(q),['a','b','out','top']);
  assert.equal(shopParts(index.tiles,null),0);assert.ok(!index.tiles.some(t=>t.parts.some(p=>p.shops)),'and off again');shopParts(index.tiles,file.shops);
  const detail=fs.readFileSync('src/building-detail.js','utf8');assert.match(detail,/createFacade\(analysis\.faces,described,part\.shops,part\.arcades\)/);
  const parts=fs.readFileSync('src/main-parts.js','utf8');assert.match(parts,/const shopFile=city\.id==='copenhagen'\?await json\(dataUrl\('shops\.json'\)\)\.catch\(\(\)=>null\):null;data\.shops=shopFile\?\.shops\|\|null;/,'before the houses are drawn');
@@ -115,7 +115,7 @@ test('the house\'s guessed shop bays give way to a shop with a front of its own'
   assert.ok(own.length>=3,id+': '+own.length+' shops on its own walls');assert.ok(foot+spec.groundStorey<top+.05,id+': as the game guessed it, the first floor began at '+(foot+spec.groundStorey).toFixed(2)+' m, in or right on the band that ends at '+top+' (its string course through the sign)');
   assert.ok(Math.abs(foot+raised.groundStorey-(top+SHOP_CLEAR))<.01,id+': now at '+(foot+raised.groundStorey).toFixed(2));assert.equal(overShops(an.faces,spec,null).groundStorey,spec.groundStorey,'a house without shops keeps its floors');
   assert.equal(overShops(an.faces,spec,[{a:[0,0],b:[5,0],out:[0,1],top:99}]).groundStorey,spec.groundStorey,'a neighbour\'s shop, on none of its walls, does not lift them');}
- for(const s of file.shops)assert.ok(Number.isFinite(s.top)&&s.top>5&&s.top<9,s.name+' top '+s.top);
+ for(const s of file.shops)assert.ok(Number.isFinite(s.top)&&s.top>s.y+3&&s.top<s.y+4.6&&s.top<9,s.name+' top '+s.top); // over its own ground: 3.4 m and a little (by the Round Tower the ground lies at 0.6 m, and a top of 5 would be a storey too high)
 });
 
 test('a covered walk: the model\'s ground storey cut out along the front, the outline notched, columns and a floor',()=>{
@@ -181,7 +181,7 @@ test('a front stands level at the highest ground along it, its plinth down to th
  // ground rising 4 cm a metre along the front: 10 m of front, 40 cm
  const [base,skirt]=baseOf(10,(t,o)=>3+t*.04);assert.ok(Math.abs(base-3.4)<1e-9,'the highest');assert.ok(Math.abs(skirt-.55)<1e-9,'40 cm down to the lowest, and 15 cm into the ground');
  assert.deepEqual(baseOf(10,()=>3),[3,.15]);assert.deepEqual(baseOf(10,(t,o)=>3+t*.04,3.5).map(v=>+v.toFixed(2)),[3.5,.65],'the height shops.json gives is the base');
- const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8'));for(const s of file.shops){assert.ok(Number.isFinite(s.y)&&s.y>1&&s.y<6,s.name+' y '+s.y);assert.ok(s.top>=s.y+SHOP.band[1]-.005,s.name+': its band ends under its top');}
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8'));for(const s of file.shops){assert.ok(Number.isFinite(s.y)&&s.y>.3&&s.y<6,s.name+' y '+s.y); /* the ground by the Round Tower lies at 0.6 to 1.1 m, Nørreport's at 2 to 4 */assert.ok(s.top>=s.y+SHOP.band[1]-.005,s.name+': its band ends under its top');}
  // drawn: the plinth of a shop on a slope reaches below its base, and a table outside stands on the ground where it is
  const ground=(x,z)=>3+x*.04,sh=createShops({shops:[{name:'SKRÅ',kind:'cafe',a:[0,0],b:[10,0],out:[0,1],door:.5,y:3.4,top:6.78}]},ground);let lo=Infinity;
  sh.group.traverse(o=>{const p=o.geometry?.attributes?.position;if(p)for(let i=0;i<p.count;i++)lo=Math.min(lo,p.getY(i));});assert.ok(lo<3-.1&&lo>3-.25,'down to '+lo.toFixed(2)+' (the lowest ground is 3.0)');
@@ -234,7 +234,7 @@ test('Regensen opposite the Round Tower: a covered walk of brick arches along K�
  const row=ARCADES.find(a=>a.house==='osm-relation-240545');assert.ok(row&&row.look==='brick'&&row.model&&row.real&&row.seen&&!row.open&&row.shops.length===0);
  const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')),a=file.arcades.find(q=>q.look==='brick');assert.ok(a);assert.equal(file.arcades.length,2);
  const len=Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]),ux=(a.b[0]-a.a[0])/len,uz=(a.b[1]-a.a[1])/len;assert.ok(len>36&&len<40,len.toFixed(1)+' m, the whole front');assert.ok(Math.abs(a.out[0]*ux+a.out[1]*uz)<.01,'out is square to the wall');
- assert.ok(a.out[0]*(-13-a.a[0])+a.out[1]*(-152-a.a[1])>5,'it looks toward the tower');assert.match(a.wall,/^#[0-9a-f]{6}$/);assert.equal(a.ends,undefined,'both ends are walls');assert.ok(a.depth>=3&&a.depth<=3.5&&a.h>=3.5&&a.h<=4);
+ assert.ok(a.out[0]*(-13-a.a[0])+a.out[1]*(-152-a.a[1])>5,'it looks toward the tower');assert.match(a.wall,/^#[0-9a-f]{6}$/);assert.equal(a.ends,undefined,'both ends are walls');assert.ok(a.depth>=3&&a.depth<=3.5&&a.h>=4.3&&a.h<=4.8,'tall arches: at 3.8 m they were squat and the walk read as bricked up (Daniel\'s screenshot, 28 Dec 2026; the panorama of Oct 2023)');
  assert.deepEqual(modelOut([[0,0],[10,0]],[0,-1]),[0,-1]);assert.deepEqual(modelOut([[0,0],[10,0]],[.1,.9]),[0,1]);
  // the model's wall is cut along it: the line lies on the model's own wall (the mapped outline is up to 0.9 m off it)
  const index=JSON.parse(fs.readFileSync('public/cities/copenhagen/buildings3d-index.json','utf8'));shopParts(index.tiles,file.shops,{arcades:file.arcades});const hit=index.tiles.flatMap(t=>t.parts.filter(p=>p.id==='kk-osm-relation-240545').map(p=>({t,p})))[0];
@@ -267,3 +267,20 @@ test('Regensen opposite the Round Tower: a covered walk of brick arches along K�
  const wall=(d)=>({nx:a.out[0],nz:a.out[1],d:a.out[0]*a.a[0]+a.out[1]*a.a[1]+d});assert.equal(shopSpans(wall(-a.depth),[back]).length,1,'the wall set back');assert.equal(shopSpans(wall(0),[back]).length,0,'not the front above the arches');
  const fr=fs.readFileSync('src/facade-renderer.js','utf8');assert.match(fr,/setShopFronts\(\[\.\.\.\(shops\|\|\[\]\),\.\.\.plainBacks\(walks\)\]\);/);
 });
+
+// Daniel, 28 Dec 2026: "in there there's a library, not a bike shop"; "in here there's a student bar, not nothing".
+test('by the Round Tower: a bookshop along the corner house\'s whole front, and the students\' bar on the square',()=>{
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')),books=file.shops.find(s=>s.kind==='books'),bar=file.shops.find(s=>s.kind==='bar');assert.ok(books&&bar);
+ const rowB=SHOPS.find(s=>s.name===books.name),rowS=SHOPS.find(s=>s.name===bar.name);assert.equal(rowB.house,'osm-relation-163335');assert.equal(rowS.house,'osm-way-45902034');assert.equal(rowB.place,'Rundetårn');
+ const len=s=>Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]);assert.ok(len(books)>26,'the whole Købmagergade front: beside half of it the house\'s guessed bays kept the sign CYKLER ('+len(books).toFixed(1)+' m)');assert.ok(len(bar)>10&&len(bar)<20);
+ // both look at the tower's square from their own sides of it
+ const tower=[-12.87,-152.13],toward=s=>s.out[0]*(tower[0]-(s.a[0]+s.b[0])/2)+s.out[1]*(tower[1]-(s.a[1]+s.b[1])/2);assert.ok(toward(books)>10&&toward(bar)>10);
+ assert.ok(SHOP.looks.books&&SHOP.looks.bar&&bar.awning,'a dark awning over the bar\'s door');
+ // drawn: tables of books on the pavement, benches before the bar, people at both
+ const k=createShops({shops:[{...books},{...bar}]},()=>1),names=k.group.children.map(m=>m.name).join('|');assert.match(names,/wood/);assert.match(names,/paper/);assert.match(names,/cushion/);
+ assert.ok(k.obstacles.some(o=>o.part==='stand')&&k.obstacles.some(o=>o.part==='bench'));assert.ok(k.people.filter(q=>q.seated).length>=2&&k.people.some(q=>q.pose==='browse'));
+ // the houses as seen: the students' house pale, the corner house beside it brick
+ const seen=JSON.parse(fs.readFileSync('public/cities/copenhagen/house-colours.json','utf8')).houses,lum=h=>{const n=parseInt(h.slice(1),16);return ((n>>16)*.3+((n>>8)&255)*.59+(n&255)*.11)/255;};
+ assert.ok(lum(seen['kk-osm-way-45902034'].wall)>.8&&seen['kk-osm-way-45902034'].seen&&seen['kk-osm-way-45902034'].what);assert.ok(lum(seen['kk-osm-way-45902029'].wall)<.5&&seen['kk-osm-way-45902029'].front.windows.shape==='arch');
+});
+

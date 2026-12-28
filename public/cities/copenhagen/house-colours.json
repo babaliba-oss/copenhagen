@@ -561,6 +561,19 @@
    "what": "The City Hall: dark red brick, three floors of windows (round-headed below, narrow in the middle, the large ones on top), a dark grey slate roof. Its tower's 98 m had made the guess 25 floors",
    "seen": "street view from its steps, June 2017, and from H.C. Andersens Boulevard, Sep 2024; photo spheres from the square, Aug 2017 and Oct 2026"
   },
+  "kk-osm-way-45902034": {
+   "wall": "#e3ddcd",
+   "ground": "windows",
+   "front": {"storeys": 4, "groundStorey": 4.2, "windows": {"shape": "rect", "pitch": 2.9, "width": 1.2, "height": 1.9, "frame": "#f4f1e8"}},
+   "what": "The students' house on the small square beside the Round Tower (Købmagergade 52): pale cream render, four floors of plain windows in white frames, a café and bar on the ground floor under a dark awning. It stood in red brick with six rows of windows",
+   "seen": "a visitor's photograph (a photo sphere) from the square before the tower, Oct 2023; street view at Købmagergade 52, Jun 2016"
+  },
+  "kk-osm-way-45902029": {
+   "wall": "#96503a",
+   "front": {"storeys": 4, "groundStorey": 4.8, "windows": {"shape": "arch", "pitch": 3.2, "width": 1.5, "height": 2.3, "frame": "#e8e2d4"}},
+   "what": "The corner house west of the tower's square (Købmagergade 50): red-brown brick over a grey stone ground floor of shop windows, tall round-headed windows on the floors above, a small copper spire on the corner. It stood in pale yellow render",
+   "seen": "a visitor's photograph (a photo sphere) from the square before the tower, Oct 2023"
+  },
   "kk-osm-way-1319644670": {
    "is": "none",
    "what": "Nothing stands at the north corner of the railway cutting by Vesterbrogade but the balustrade, an advertising pillar and the pavement. The city model's part there is a broken scrap of 13 triangles, which stood as a grey slab 4 m high leaning over the pavement",
