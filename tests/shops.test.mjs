@@ -284,3 +284,13 @@ test('by the Round Tower: a bookshop along the corner house\'s whole front, and 
  assert.ok(lum(seen['kk-osm-way-45902034'].wall)>.8&&seen['kk-osm-way-45902034'].seen&&seen['kk-osm-way-45902034'].what);assert.ok(lum(seen['kk-osm-way-45902029'].wall)<.5&&seen['kk-osm-way-45902029'].front.windows.shape==='arch');
 });
 
+
+// "ROSA's and TRØJEN's names are in thin small letters, hard to read across the street" (the helper on ship 228): every
+// name was drawn on an 8-to-1 picture and squeezed or stretched to its plate; a four-letter name to two thirds its width.
+test('a shop\'s name plate has a picture in its own shape',()=>{
+ const src=fs.readFileSync('src/copenhagen/shops.js','utf8');
+ assert.match(src,/const name=\{text:s\.name,[^}]*w:nameW,h:nameH,wide:Math\.round\(nameW\/nameH\*10\)\/10,/);
+ assert.match(src,/const nameW=Math\.min\(len\*\.8,s\.name\.length\*\.42\+\.6\),nameH=\(L\.band\[1\]-L\.band\[0\]\)\*\.72;/);
+ assert.match(src,/if\(tw>c\.width-10\)g\.font=/,'a name too long for its plate is drawn smaller, not cut');
+ const h=(SHOP.band[1]-SHOP.band[0])*.72,short=4*.42+.6;assert.ok(short/h>4&&short/h<6,'ROSA: a plate about five to one, not eight to one: '+(short/h).toFixed(1));
+});
