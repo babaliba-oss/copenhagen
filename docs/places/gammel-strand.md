@@ -70,3 +70,6 @@ and the orthophoto along the whole street.
   coping, edge stones and steps in granite slabs (`src/scan-materials.js`), each with its relief. The landings are a low sill
   over the street (the quay's own edge stone stood up through them). The metro hall under the street reaches 3.6 m to either
   side of its stair, not 6: its dark end stood out of the wall onto the lower quay as a black box (seen in the same picture).
+- **After the helper's walk on the live site** (ship 222, round 59): the walk works on foot from both landings, the wall holds
+  from the street and by car. Fixed: the wall's face 0.34 m out over the water line (the quay's own coping showed through it
+  at two bends), the walked outline 0.3 m clear of wall, rim and rails.

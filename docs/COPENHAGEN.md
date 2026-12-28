@@ -3594,6 +3594,34 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Built fronts, first step: glass that mirrors the sky, curtains behind the panes (round 59, 28 Dec 2026)
+
+Daniel sent a page with one street of Zürich built in the same library ("this is also in browser, how did they make it so
+qualitative?") and said yes to a test on Gammel Strand and Højbro Plads. Looked at the page and its files: every window is
+built (surround, sill, recessed frame, glass that mirrors the sky, a curtain or blind behind it), every surface is a photograph
+with relief, one sun throws soft shadows, and it is one street. Our detailed fronts already had the built parts (surrounds
+16 cm proud, sills, hoods, string courses, cornices, plinths: `facade-renderer.js`) and scanned brick and plaster
+(`facade-grain.js`); what they lacked was the glass and what is behind it.
+
+- **Glass** (`src/night-windows.js`, in `litWindows`, the patch every detailed front's material already takes): each pane
+  mirrors the sky where its mirror image looks up, a row of house fronts under a changing skyline where it looks across, the
+  street below, and the sun's glint; little of it square on (`GLASS_MIRROR.least`), nearly all along the glass; a bright room,
+  a curtain or a shop's display shows through (`through`); dimmed after dark. The sky's colours and the sun's place are the
+  sky's own objects (`linkGlassSky(sky.uniforms)` in `main.js`), so the glass follows weather and hour. No texture, no pass,
+  no draw call more: a dozen lines of arithmetic on glass pixels.
+- **Behind the panes** (`facade-renderer.js` `DRESS`, `dressOf`, `dressedPane`): of ten flat windows about four have curtains
+  drawn back, one a blind part down, one nets. The pane is cut in pieces in its own plane (no layer before the glass, nothing
+  to flicker); about two triangles more a window on a window of 58.
+- **Frame cost**: not measured. The sandbox draws in software at a fixed pace (600 ms a frame before and after), and a direct
+  loop of draws there timed nothing usable. By construction: no new texture, pass or draw call. To be measured on a real GPU.
+- Also, from the thirty-sixth helper's walk on ship 222: the lower quay's wall face stands 0.34 m out (at two bends the
+  quay's own coping showed through it), the walked outline keeps 0.3 m from the wall, the rim and the rails (a walker stood
+  half in the wall, and with the rail through him), the Stork Fountain's water is a thin veil with foam (nine rods read as a
+  cage) and its step shows all round.
+- Not done of the test: the ten houses one by one (pilasters and the balcony on the corner house, each front's own window
+  rows and colours from street view), stone grain of its own on surrounds, real shadows checked on a GPU.
+- Tests: `tests/glass-mirror.test.mjs`.
+
 ### Højbro Plads, Gammel Strand, the Stork Fountain; statues cast from the game's models (round 58, 28 Dec 2026)
 
 Daniel's list of 28 Dec: "also the statue in gammel strand, cmon bro... looks like shit / that building does not exist there in

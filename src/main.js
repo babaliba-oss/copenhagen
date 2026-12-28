@@ -6,7 +6,7 @@ import './style.css';
 import './loading-screen.css';
 import './speedometer.css';
 import {createSpeedometer} from './speedometer.js';
-import {createFpsMeter} from './fps-meter.js';
+import {createFpsMeter} from './fps-meter.js';import {linkGlassSky} from './night-windows.js';
 import {releaseAfterUpload} from './release-cpu.js';
 import {createFramePacer} from './frame-pacer.js';
 import {createBigMap} from './copenhagen/big-map.js';
@@ -289,7 +289,7 @@ const sun=new THREE.DirectionalLight('#fff4e2',2.0);sun.position.set(-160,260,-1
 {const n=matchMedia('(pointer:coarse)').matches?1024:renderer.capabilities.maxTextureSize>=4096?4096:2048;sun.shadow.mapSize.set(n,n);if(n>2048)sun.shadow.radius=1.6;} /* a computer: 4096 (2026-12-23: with 2048 over the old 400 m box a texel was 20 cm of street, and every shadow edge lying along the texel grid was a row of scallops half a metre long, "patches of shade"; see SHADOW_HALF below) */ /* phones: a quarter of the shadow memory (the Pixel's driver lost the context over the shadow pass) */Object.assign(sun.shadow.camera,{left:-150,right:150,top:150,bottom:-150,near:1,far:750}); /* 300 m square: fewer casters per frame, sharper shadows */
 sun.shadow.bias=-.0002;sun.shadow.normalBias=.3; // was swallowed by the comment above: no bias at all (acne)
 scene.add(sun,sun.target);
-const sky=createSky({renderer,scene,camera});sky.applyLighting(hemi,sun);
+const sky=createSky({renderer,scene,camera});sky.applyLighting(hemi,sun);linkGlassSky(sky.uniforms); /* the fronts' glass mirrors this sky (night-windows.js) */
 // One sky PMREM shared by car paint/glass, chrome and tram glazing; rebuilt only when the sky changes.
 const skyEnvironment=createSkyEnvironment(renderer,sky.mesh);
 // The edge of the city from above (2026-12-23). The houses stop at the side of the square the city is drawn on, cut

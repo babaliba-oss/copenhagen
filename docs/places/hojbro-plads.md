@@ -60,3 +60,10 @@ island's black drum; the bicycles by the bridge; "Moving the World" (register, 2
 Open: the house's pilasters and balcony; the other shops up the square's east side; the rest of the square's statues and the
 equestrian statue on Kongens Nytorv could be cast the same way.
 
+## Round 59
+
+- The Stork Fountain's water is a thin veil off the bowl's rim with a ring of foam, and its step stands on the highest ground
+  round it (the helper on ship 222: nine rods read as a cage, the step showed on one side only).
+- The fronts round the square have glass that mirrors the sky and curtains behind the panes (`docs/COPENHAGEN.md`, round 59).
+- Open, seen by the helper: the corner house reads grey in the shade (a salmon render turns to brick in the wall shader: it
+  needs a way to say "render" for a house); two parked cars stand slanted on the square's setts.

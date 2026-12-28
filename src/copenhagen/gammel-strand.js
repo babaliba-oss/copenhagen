@@ -28,7 +28,7 @@ export const STRAND={
  // how far its face stands out over the water line; stair: the landing at street level, a step's going and rise, how far the landing
  // reaches onto the quay (where one steps on).
  quay:{line:[[134,298.1],[146,290.25],[158,283.3],[174,275.57],[190,269.13],[204,264.47],[220,260.08],[234,256.51]],width:3.2,level:-5.12,foot:-6.9,
-  wall:{w:.55,h:.45,face:.16 /* its face stands this far out over the water line: the quay's own coping (quay.js) overhangs the line and showed as a flat pale band across the blocks */},stair:{landing:2.4,going:.32,rise:.17,onto:1.3,sill:.16 /* the landing a low step over the street: the quay's own edge stone stood up through it */},enter:.35,edge:.5,rail:.95,
+  wall:{w:.55,h:.45,face:.34 /* (0.16 at first: at two bends the coping still stood out of the blocks, the helper on ship 222) */ /* its face stands this far out over the water line: the quay's own coping (quay.js) overhangs the line and showed as a flat pale band across the blocks */},clear:.3 /* the walked outline keeps this far from the wall's face, the rim and the rails: a walker stood half in the wall and with the rail through him */,stair:{landing:2.4,going:.32,rise:.17,onto:1.3,sill:.16 /* the landing a low step over the street: the quay's own edge stone stood up through it */},enter:.35,edge:.5,rail:.95,
   benches:[.16,.3,.44,.58,.72,.86],buoys:[.24,.65],bollards:8,colour:{setts:'#7e7c77',edge:'#b4b0a6',tread:'#aaa69c',riser:'#8d897f',wall:'#b3afa5',cope:'#c4c0b5',side:'#96928a',iron:'#2b2e30',slat:'#3f6a4c',buoy:'#d8452b'}},
 };
 // Along the water line: P(s, o) the point s metres along it from its west end and o metres out over the water (the offsets of
@@ -49,8 +49,8 @@ export function quayLevels(groundAt,Q=STRAND.quay){const {P,L}=quayFrame(Q),K=Q.
 // What lies in the lower quay's way: the walk, its wall and its landings (moored boats, the registers' furniture)
 export function onQuaySteps(x,z,margin=0,Q=STRAND.quay){const {S,L}=quayFrame(Q),[s,o]=S(x,z);return s>=-margin&&s<=L+margin&&o>=-Q.wall.w-.1-margin&&o<=Q.width+margin;}
 // its outline: the walk over the water, and the two landings' reach onto the quay
-export function quayRing(Q=STRAND.quay){const {P,L,corners}=quayFrame(Q),K=Q.stair,mid=corners.filter(s=>s>K.landing+.01&&s<L-K.landing-.01);
- return [P(0,-K.onto),P(K.landing,-K.onto),P(K.landing,0),...mid.map(s=>P(s,0)),P(L-K.landing,0),P(L-K.landing,-K.onto),P(L,-K.onto),P(L,Q.width),...corners.slice().reverse().map(s=>P(s,Q.width)),P(0,Q.width)];}
+export function quayRing(Q=STRAND.quay){const {P,L,corners}=quayFrame(Q),K=Q.stair,m=Q.clear||0,f=Q.wall.face+m,w=Q.width-m,mid=corners.filter(s=>s>K.landing+.01&&s<L-K.landing-.01);
+ return [P(m,-K.onto),P(K.landing,-K.onto),P(K.landing,f),...mid.map(s=>P(s,f)),P(L-K.landing,f),P(L-K.landing,-K.onto),P(L-m,-K.onto),P(L-m,w),...corners.slice().reverse().map(s=>P(s,w)),P(m,w)];}
 // The deck one walks: on at a landing from the quay (from the quay the water is no ground to step onto, player-travel.js: the
 // landings begin on the quay), down the steps, along the walk; its rim over the water and the wall hold a walker all along.
 export function strandDecks(groundAt,Q=STRAND.quay){const {S,L}=quayFrame(Q),lv=quayLevels(groundAt,Q),K=Q.stair;

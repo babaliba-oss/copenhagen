@@ -58,6 +58,19 @@ function shopTone(s,y,h){const r=hash(s,y*1.7),light=SHOP_LIGHT[Math.floor(r*4)%
 // few millimetres before the glass, in the houses' own batch: vertex colours, no texture, no draw call of their own.
 const GOODS=['#b5483a','#d9a441','#3f6f8f','#6f8f55','#e3dccb','#7a5a8c','#c7773c','#2f5f5a'].map(linear),SHELF=linear('#cfc4ae'),SKIN=linear('#d8b79a'),COUNTER=linear('#6b4f38'),LAMP=linear('#fff0c4'),BOARD=linear('#22262a');
 export const DISPLAY={lit:.82,out:.088,inset:.16};
+// What is behind a flat's window (the fronts of the Zürich page Daniel sent, 28 Dec 2026, have curtains and blinds behind
+// every pane; ours were all the same dark glass): of every ten windows about four have curtains drawn back at the sides, one
+// a blind part of the way down, one net curtains over the whole pane. In the pane's own plane (the pane is cut in pieces, no
+// layer before it to flicker), in the glass batch: the sky is mirrored over them and they glow with the room at night.
+export const DRESS={curtains:.42,blind:.54,nets:.64,cloth:['#e9e4d8','#d9cfb8','#c8ccd0','#a9b6bf','#c9b7a2','#e3d9c6'].map(linear),blindTone:linear('#dcd8cc'),netTone:linear('#cfd3d2')};
+export function dressOf(s,y,D=DRESS){const r=hash(s*1.31+7.7,y*2.17+3.1);return r<D.curtains?'curtains':r<D.blind?'blind':r<D.nets?'nets':null;}
+function dressedPane(F,G,s,y,w,h,glass){
+ const kind=dressOf(s,y),at=(cs,cy,cw,ch,color,tone)=>G.add(F.place(new THREE.PlaneGeometry(cw,ch),cs,cy,.08),color,tone||null);
+ if(!kind||w<.6||h<.9){pane(F,G,s,y,w,h,glass);return kind&&null;}
+ if(kind==='curtains'){const cw=w*(.15+.12*hash(y*1.9,s*.7)),col=DRESS.cloth[Math.floor(hash(s*3.3,y*.9)*DRESS.cloth.length)%DRESS.cloth.length],fold=(c,wy)=>{c.multiplyScalar(.9+.1*Math.sin(wy*31.));};
+  at(s-w/2+cw/2,y,cw,h,col,fold);at(s+w/2-cw/2,y,cw,h,col,fold);at(s,y,w-2*cw,h,glass,glassTone(s,y,h,glass));return kind;}
+ if(kind==='blind'){const bh=h*(.28+.4*hash(s*.37,y*1.3));at(s,y+h/2-bh/2,w,bh,DRESS.blindTone);at(s,y-bh/2,w,h-bh,glass,glassTone(s,y,h,glass));return kind;}
+ at(s,y,w,h,DRESS.netTone,(c,wy)=>{c.lerp(glass,.35+.25*Math.max(0,Math.min(1,(wy-y)/h+.5)));});return kind;}
 export function display(F,G,s,base,w,h,y=base+h/2){ // y: the pane's middle, which its light is drawn from (an arched pane's is higher than the middle of what is on show)
  if(!(hash(s,y*1.7)<DISPLAY.lit))return 0; // shopTone's own draw: a window that is dark shows nothing
  const kind=Math.floor(hash(s*1.31,base+2.7)*3),inner=w-2*DISPLAY.inset,n=inner>2.4?4:inner>1.5?3:2,step=inner/n,x0=s-inner/2;let q=0;if(inner<.6)return 0;
@@ -104,7 +117,7 @@ function upperStorey(F,G,B,band,st,c,avoid=null,only=null,skip=null){ // only: t
   if(!F.rect(s-w/2-m,s+w/2+m,y-hh/2-.25,y+hh/2+.2))continue;
   if(avoid&&Math.abs(s-avoid)<w/2+.21+1.0)continue; // the street door takes this bay (its sill would cross the door)
   if(skip&&skip.some(([p,q])=>s+w/2+.2>p&&s-w/2-.2<q))continue; // a shop front takes this bay: a house with windows on its ground floor kept them, stone frames and all, in front of the shop's glass (Frederiksborggade's north-east side, 25 Dec 2026)
-  pane(F,G,s,y,w,hh,c.glass,arch);
+  if(arch||!deep)pane(F,G,s,y,w,hh,c.glass,arch);else dressedPane(F,G,s,y,w,hh,c.glass); // a flat's window: what hangs behind it
   const sideH=hh-(arch?w/2:0),sideY=y-(arch?w/4:0);
   if(deep){
    // A real reveal: the surround stands 16 cm proud of the wall, so the glass sits back in a recess that

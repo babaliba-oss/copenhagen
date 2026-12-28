@@ -14,7 +14,7 @@ export const HOJBRO={
  absalon:{at:[249.2,226.6],yaw:.06,courses:[[4.4,6.2,.4,'#8f8b83'],[3.5,5.3,.4,'#999489'],[2.45,4.25,.9,'#a39e92'],[1.9,3.7,2.7,'#6b352b'],[2.08,3.88,.32,'#a7a193'],[2.5,4.3,.26,'#b0aa9b']],plate:[.9,1.25],bronze:'#5a8f79',dark:'#3f6a58',scale:1.6 /* the stand-in of plain shapes */,cast:1.5 /* the cast horse and rider: a heavy horse, so a little less */},
  // Storkespringvandet: a low round basin of granite people sit on, a bronze stem, three storks taking wing round it, a wide bowl over them
  // basin: [outer radius, inner radius, height], nine-sided; foot/stem: [radius below, radius above, height]; bowl: [radius, height over the ground]
- fountain:{at:[223.9,129.7],sides:9,basin:[4.3,3.7,.5],step:[4.95,.1],water:.36,foot:[1.45,1.15,.62],stem:[.42,.3,2.25],bowl:[1.75,3.35],storks:3,stork:1.45,frogs:3,jets:9,bronze:'#3f5f50',dark:'#34503f',stone:'#8e8a80',cope:'#9c988d',pool:'#4d7f92',fall:'#cfe3ea'},
+ fountain:{at:[223.9,129.7],sides:9,basin:[4.3,3.7,.5],step:[4.95,.1],water:.36,foot:[1.45,1.15,.62],stem:[.42,.3,2.25],bowl:[1.75,3.35],storks:3,stork:1.45,frogs:3,veil:.26,bronze:'#3f5f50',dark:'#34503f',stone:'#8e8a80',cope:'#9c988d',pool:'#4d7f92',fall:'#cfe3ea'},
  // the city's register has the square's public toilets here: they lie under the ground (stairs down beside the fountain), and stood as a cabin on the square
  toilets:{at:[210.9,131.7],reach:3},
 };
@@ -118,8 +118,8 @@ export function createHojbroPlads(groundAt,H=HOJBRO){
   obstacles.push({id:'hojbro-absalon',kind:'monument',name:'Absalon',rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height:y+3.3*A.scale});}
  // the Stork Fountain: a nine-sided basin of granite with a broad coping on a low step; out of the water a bronze foot with frogs,
  // a slender stem, three storks taking wing round it, a wide bowl with reeds over them, water falling from the bowl's rim
- {const F=H.fountain,[x,z]=F.at,y0=g(x,z)-.04,[ro,ri,h]=F.basin,N=F.sides,at=q=>q.translate(x,y0,z),tau=Math.PI*2;
-  stone.push(at(paint(new THREE.CylinderGeometry(F.step[0],F.step[0]+.06,F.step[1],N).translate(0,F.step[1]/2,0),'#a09c92')));
+ {const F=H.fountain,[x,z]=F.at,tau=Math.PI*2,y0=Math.max(...Array.from({length:8},(_,i)=>g(x+Math.cos(i/8*tau)*F.step[0],z+Math.sin(i/8*tau)*F.step[0])))-.03 /* on the highest ground round it: on the middle's, the square's fall buried the step on the upper side */,[ro,ri,h]=F.basin,N=F.sides,at=q=>q.translate(x,y0,z);
+  stone.push(at(paint(new THREE.CylinderGeometry(F.step[0],F.step[0]+.06,F.step[1]+.6,N).translate(0,F.step[1]/2-.3,0),'#a09c92'))); // and down into the ground on the lower side
   stone.push(at(paint(new THREE.CylinderGeometry(ro-.06,ro,h-.1,N,1,true).translate(0,(h-.1)/2,0),F.stone)),at(paint(new THREE.CylinderGeometry(ri,ri,h,N,1,true).translate(0,h/2,0),'#7f7b72')));
   stone.push(at(paint(new THREE.CylinderGeometry(ro+.07,ro+.07,.1,N,1,true).translate(0,h-.05,0),F.cope)),at(paint(new THREE.RingGeometry(ri-.04,ro+.07,N).rotateX(-Math.PI/2).rotateY(Math.PI/2-Math.PI/N).translate(0,h,0),F.cope)),at(paint(new THREE.RingGeometry(ri-.04,ro+.07,N).rotateX(Math.PI/2).rotateY(Math.PI/2-Math.PI/N).translate(0,h-.1,0),F.stone)));
   plain.push(at(paint(new THREE.CircleGeometry(ri,N).rotateX(-Math.PI/2).rotateY(Math.PI/2-Math.PI/N).translate(0,F.water,0),F.pool)));
@@ -129,7 +129,9 @@ export function createHojbroPlads(groundAt,H=HOJBRO){
   for(let i=0;i<9;i++){const a=i/9*tau,l=.7+(i%3)*.16;bronze.push(at(limb([Math.cos(a)*.12,by+.5,Math.sin(a)*.12],[Math.cos(a)*(.3+(i%2)*.14),by+.5+l,Math.sin(a)*(.3+(i%2)*.14)],.02,.008,F.dark,4)));} // reeds in the bowl
   for(let i=0;i<F.storks;i++){const a=i/F.storks*tau+.5,r=f1-.22,k=F.stork;bronze.push(at(patina(stork().scale(k,k,k),{base:F.bronze,light:'#5d8672',dark:F.dark,grain:.07}).rotateY(Math.PI/2-a).translate(Math.cos(a)*r,top+.03,Math.sin(a)*r)));count.storks++;}
   for(let i=0;i<F.frogs;i++){const a=(i+.5)/F.frogs*tau+.5,r=f0-.02;bronze.push(at(frog(F.dark).scale(1.5,1.5,1.5).rotateY(Math.PI/2-a).translate(Math.cos(a)*r,F.water-.05,Math.sin(a)*r)));}
-  for(let i=0;i<F.jets;i++){const a=(i+.5)/F.jets*tau;plain.push(at(limb([Math.cos(a)*br,by+.4,Math.sin(a)*br],[Math.cos(a)*(br+.35),F.water,Math.sin(a)*(br+.35)],.022,.03,F.fall,4)));} // the water off the bowl's rim
+  // the water off the bowl's rim: a thin veil all round, a ring of foam where it meets the basin (nine pale rods stood here and read as a cage: the helper on ship 222)
+  {const veil=new THREE.Mesh(new THREE.CylinderGeometry(br+.02,br+.3,by+.4-F.water,36,6,true).translate(x,y0+(by+.4+F.water)/2,z),new THREE.MeshStandardMaterial({color:F.fall,transparent:true,opacity:F.veil,roughness:.15,side:THREE.DoubleSide,depthWrite:false}));veil.name='Højbro Plads: the fountain\'s falling water';veil.renderOrder=2;group.add(veil);
+   plain.push(at(paint(new THREE.RingGeometry(br+.12,br+.5,36).rotateX(-Math.PI/2).translate(0,F.water+.012,0),'#dfeef2')));}
   const ring=[];for(let i=0;i<N;i++){const a=(i+.5)/N*tau;ring.push([x+Math.sin(a)*(ro+.12),z+Math.cos(a)*(ro+.12)]);}obstacles.push({id:'amagertorv-stork-fountain',kind:'monument',name:'Storkespringvandet',rings:[ring],bbox:[x-ro-.12,z-ro-.12,x+ro+.12,z+ro+.12],height:by+1.2});}
  for(const [name,list,mat,scan] of [['stone',stone,scanMaterial('ashlar',{side:THREE.DoubleSide}),true],['brick',brick,scanMaterial('brick'),true],['water',plain,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.35,side:THREE.DoubleSide}),false],['bronze',bronze,metal,false]]){if(!list.length)continue;const merged=mergeGeometries(list),mesh=new THREE.Mesh(scan?uvMetres(merged):merged,mat);mesh.name='Højbro Plads: '+name;mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);list.forEach(q=>q.dispose());}
  return {group,obstacles,count,cast};
