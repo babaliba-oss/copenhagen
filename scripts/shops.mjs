@@ -15,7 +15,7 @@ import fs from 'node:fs';import zlib from 'node:zlib';import {fileURLToPath} fro
 // kind: grocer (stands of fruit outside under an awning), tea (a small counter shop with two tables), burger (tables
 // outside and seen inside), gadgets (tables of devices seen inside), juice (a counter; a bench outside), cafe (an
 // awning over each bay, tables outside), market (a supermarket: shelves seen inside, baskets by the door). door: where
-// along the front the door is (0 to 1).
+// along the front the door is (0 to 1). windows: a front of windows only, with no doorway (a corner shop's side whose door is in the cut corner).
 export const SHOPS=[
  {place:'Nørreport',name:'BOBLE TE',kind:'tea',real:'a bubble tea shop beside the gate of no. 80',house:'osm-relation-11231696',from:[-259.9,-327.3],to:[-257.3,-330.4],door:.72,seen:'street view, Sep 2024'},
  // The green supermarket Daniel asked for ("theres a supermarket there in reality, please add. Green like 365 discount", 26 Dec 2026) is this shop, beside
@@ -65,6 +65,13 @@ export const SHOPS=[
  // By the Round Tower (Daniel, 28 Dec 2026: "in there there's a library, not a bike shop"; "in here there's a student bar, not nothing")
  {place:'Rundetårn',name:'TÅRNETS BØGER',kind:'books',real:'a large bookshop in the pale green corner house opposite the tower, along its whole front on the street: books in the windows of a dark ground floor, tables of books on the pavement',house:'osm-relation-163335',from:[-5.66,-131.26],to:[18.43,-117.88] /* the whole Købmagergade front: with half of it, the house's guessed bays beside it kept their sign CYKLER */,door:.5,seen:'a visitor\'s panorama from the church square, Oct 2016; street view from Store Kannikestræde, Jul 2022'},
  {place:'Rundetårn',name:'LÆSEFERIEN',kind:'bar',awning:'#2b2d31',real:'the students\' house on the square beside the tower: a café and bar in a pale rendered house, a dark awning over the door, benches with dark cushions and planters outside',house:'osm-way-45902034',from:[-23,-183.2],to:[-35.2,-174.5],door:.4,seen:'a visitor\'s panorama from the square, Oct 2023; street view at Købmagergade 52, Jun 2016'},
+ // Højbro Plads (Daniel, 28 Dec 2026: "in there there's not a frisor, but a 7eleven"; of the first try, its door in the side wall and the cut corner
+ // blank: "that bricked off corner should be the entrance to the store. I told you to check maps. Make it 1:1"). The door is in the cut corner, wide,
+ // its two wooden leaves folded back; one window of the shop on the square's side, three on Fortunstræde; next on the square, souvenir shops.
+ {place:'Højbro Plads',name:'KVIKKØB',branch:true /* the convenience chain: the made-up name its shop in Frederiksborggade's covered walk has */,kind:'market',real:'a convenience shop of a chain in the corner house at the square\'s south-east end: its door in the cut corner, two wooden leaves folded back, a striped band over it, boards with offers either side',house:'osm-way-132681350',from:[277.2,237.3],to:[274.1,234.9],door:.5,seen:'street view at 20 Fortunstræde, Sep 2024'},
+ {place:'Højbro Plads',name:'KVIKKØB',second:true /* the corner shop's window on the square */,windows:true,kind:'market',real:'the convenience shop\'s one window on the square, filled with posters',house:'osm-way-132681350',from:[274.0,234.3],to:[273.45,230.9],door:.5,seen:'street view at 20 Fortunstræde, Sep 2024'},
+ {place:'Højbro Plads',name:'KVIKKØB',second:true /* and its windows on Fortunstræde */,windows:true,kind:'market',real:'the convenience shop\'s three tall windows along Fortunstræde, posters in each, its sign on a bracket',house:'osm-way-132681350',from:[278.17,237.07],to:[286.0,235.25],door:.5,seen:'street view at 20 Fortunstræde, Sep 2024'},
+ {place:'Højbro Plads',name:'DANSKE MINDER',kind:'gadgets',band:'#9c1f2b',ink:'#ffffff',real:'souvenir shops in the corner house\'s front on the square, next to the convenience shop: racks of postcards and flags outside, a round red sign with a white cross on a bracket',house:'osm-way-132681350',from:[273.4,230.6],to:[272.3,223.9],door:.5,seen:'street view at 20 Fortunstræde, Sep 2024'},
 ];
 // A covered walk under a building's front (an arcade): the ground storey stands back behind columns. from/to along the
 // named house's outline; depth and height of the walk; its shops are given by their stretch along it (span, metres
@@ -93,7 +100,7 @@ const onRing=(r,x,z)=>{let best=null;for(let i=0;i+1<r.length;i++){const a=r[i],
 export function shopFront(shop,ring){const A=onRing(ring,...shop.from),B=onRing(ring,...shop.to);if(!A||!B||A.d>SNAP||B.d>SNAP)return null;
  const dx=B.p[0]-A.p[0],dz=B.p[1]-A.p[1],len=Math.hypot(dx,dz);if(len<2)return null;let ox=-dz/len,oz=dx/len;const mx=(A.p[0]+B.p[0])/2,mz=(A.p[1]+B.p[1])/2;
  if(inside(ring,mx+ox*.6,mz+oz*.6)){ox=-ox;oz=-oz;}if(inside(ring,mx+ox*.6,mz+oz*.6))return null; // not a front: a house on both sides
- return {name:shop.name,kind:shop.kind,a:A.p.map(v=>+v.toFixed(2)),b:B.p.map(v=>+v.toFixed(2)),out:[+ox.toFixed(3),+oz.toFixed(3)],door:shop.door,...(shop.band?{band:shop.band,ink:shop.ink}:{}),...(shop.awning?{awning:shop.awning}:{}),...(shop.plate?{plate:shop.plate}:{})};}
+ return {name:shop.name,kind:shop.kind,a:A.p.map(v=>+v.toFixed(2)),b:B.p.map(v=>+v.toFixed(2)),out:[+ox.toFixed(3),+oz.toFixed(3)],door:shop.door,...(shop.band?{band:shop.band,ink:shop.ink}:{}),...(shop.awning?{awning:shop.awning}:{}),...(shop.plate?{plate:shop.plate}:{}),...(shop.windows?{windows:true}:{})};}
 
 // The wall the game draws is the city's 3D model, and it stands off the mapped outline (10 to 20 cm out at Nørreport: the
 // first shop fronts were laid 7 cm off the outline and lay inside the wall). The front is moved onto the model's wall: of the

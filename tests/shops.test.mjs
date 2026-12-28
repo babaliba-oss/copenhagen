@@ -181,7 +181,7 @@ test('a front stands level at the highest ground along it, its plinth down to th
  // ground rising 4 cm a metre along the front: 10 m of front, 40 cm
  const [base,skirt]=baseOf(10,(t,o)=>3+t*.04);assert.ok(Math.abs(base-3.4)<1e-9,'the highest');assert.ok(Math.abs(skirt-.55)<1e-9,'40 cm down to the lowest, and 15 cm into the ground');
  assert.deepEqual(baseOf(10,()=>3),[3,.15]);assert.deepEqual(baseOf(10,(t,o)=>3+t*.04,3.5).map(v=>+v.toFixed(2)),[3.5,.65],'the height shops.json gives is the base');
- const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8'));for(const s of file.shops){assert.ok(Number.isFinite(s.y)&&s.y>.3&&s.y<6,s.name+' y '+s.y); /* the ground by the Round Tower lies at 0.6 to 1.1 m, Nørreport's at 2 to 4 */assert.ok(s.top>=s.y+SHOP.band[1]-.005,s.name+': its band ends under its top');}
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8'));for(const s of file.shops){assert.ok(Number.isFinite(s.y)&&s.y>-4.5&&s.y<6,s.name+' y '+s.y); /* the ground by the Round Tower lies at 0.6 to 1.1 m, Nørreport's at 2 to 4, Højbro Plads by the canal at -3.8 (round 58: the bound was 0.3, from the first two places) */assert.ok(s.top>=s.y+SHOP.band[1]-.005,s.name+': its band ends under its top');}
  // drawn: the plinth of a shop on a slope reaches below its base, and a table outside stands on the ground where it is
  const ground=(x,z)=>3+x*.04,sh=createShops({shops:[{name:'SKRÅ',kind:'cafe',a:[0,0],b:[10,0],out:[0,1],door:.5,y:3.4,top:6.78}]},ground);let lo=Infinity;
  sh.group.traverse(o=>{const p=o.geometry?.attributes?.position;if(p)for(let i=0;i<p.count;i++)lo=Math.min(lo,p.getY(i));});assert.ok(lo<3-.1&&lo>3-.25,'down to '+lo.toFixed(2)+' (the lowest ground is 3.0)');

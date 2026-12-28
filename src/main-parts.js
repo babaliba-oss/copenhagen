@@ -7,6 +7,7 @@ import {markAddedParts} from './model-parts.js';
 import {seenFootprints} from './copenhagen/stand-ins.js';
 import {notchRing} from './arcade-cut.js';
 import {towerDoorCut} from './copenhagen/round-tower.js';
+import {quayMetro} from './copenhagen/gammel-strand.js';
 import polygonClipping from 'polygon-clipping';
 
 import {SpatialIndex,inWaterPolygons} from './geo.js';
@@ -100,7 +101,7 @@ export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWA
   // A piece of a named building that the model holds as a part of its own (a wing, a tower, the block over the street)
   // had colours picked by its own id: the Black Diamond's middle a cream slab against its black walls, Rigshospitalet's
   // tower in another stone than its base (pieces.json, scripts/building-pieces.mjs). Before the annexes: a lean-to follows.
-  if(city.id==='copenhagen'){const st=await json(dataUrl('stations.json')).catch(()=>null),n=markStations(roofIndex.tiles,st,data.buildings);data.stations=st;if(st?.roofs?.length&&data.parks){const roofs=new Set(st.roofs.map(r=>r.id));data.parks=data.parks.filter(p=>!roofs.has(p.id));} /* a station roof is mapped as a lawn (its top is planted): it is no lawn on the ground (it was drawn under the paving and showed in the stair wells; steps under the roof sounded of grass) */if(n)console.info('Station roofs, pavilions, stair heads and towers drawn as such: parts of the 3D model left out',n);}
+  if(city.id==='copenhagen'){const st=quayMetro(await json(dataUrl('stations.json')).catch(()=>null)) /* and Gammel Strand's metro stair and lift, where the map has two outlines the game drew as houses (copenhagen/gammel-strand.js) */,n=markStations(roofIndex.tiles,st,data.buildings);data.stations=st;if(st?.roofs?.length&&data.parks){const roofs=new Set(st.roofs.map(r=>r.id));data.parks=data.parks.filter(p=>!roofs.has(p.id));} /* a station roof is mapped as a lawn (its top is planted): it is no lawn on the ground (it was drawn under the paving and showed in the stair wells; steps under the roof sounded of grass) */if(n)console.info('Station roofs, pavilions, stair heads and towers drawn as such: parts of the 3D model left out',n);}
   if(city.id==='copenhagen'){const n=markSunk(roofIndex.tiles,await json(dataUrl('model-sunk.json')).catch(()=>null));if(n)console.info('Model tiles with low pieces on a car lane sunk',n);} // model-sunk.js: before any tile is loaded
   data.fences=city.id==='copenhagen'?await json(dataUrl('fences.json')).catch(()=>null):null; // railings, hedges and gates along the edges of parks (scripts/fences.mjs; copenhagen/fences.js draws them, main.js)
   data.cuttings=city.id==='copenhagen'?(await json(dataUrl('cuttings.json')).catch(()=>null))?.cuttings||null:null; // the railway cutting by the Central Station (scripts/rail-cuttings.mjs; copenhagen/rail-cutting.js draws it, main.js)

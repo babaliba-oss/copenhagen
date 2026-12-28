@@ -227,7 +227,7 @@ export function createStationStructures(file,buildings,groundAt){
   // strip and its lamps running on both ways into the dim; on the pale wall faced, low enough to be seen from the street (the wall over the way
   // on hides all but its lowest metre and a half), lit poster boards with made-up adverts; the board that points both ways hangs on the wall over
   // the way on, where it is read coming down. To look into, not to walk (an idea for later: platforms and trains).
-  {const T=L.landing,W=L.cross,y0=g-D,e=end+T,t0=-b-W,t1=b+W,m=end+T/2;
+  {const T=L.landing,W=w.cross??L.cross /* a well's own reach where the usual one would come out of a quay's wall (Gammel Strand) */,y0=g-D,e=end+T,t0=-b-W,t1=b+W,m=end+T/2;
    P.quad('passFloor',at(end,t0,y0),at(end,t1,y0),at(e,t1,y0),at(e,t0,y0));P.quad('passage',at(end,t0,lintel),at(end,t1,lintel),at(e,t1,lintel),at(e,t0,lintel));
    P.quad('hallWall',at(e,t0,y0),at(e,t1,y0),at(e,t1,lintel),at(e,t0,lintel));P.quad('riser',at(e-.01,t0,y0),at(e-.01,t1,y0),at(e-.01,t1,y0+.12),at(e-.01,t0,y0+.12)); // the wall faced, a dark skirting
    for(const sd of [-1,1]){P.quad('passage',at(end,sd*b,y0),at(end,sd*(b+W),y0),at(end,sd*(b+W),lintel),at(end,sd*b,lintel));P.quad('dark',at(end,sd*(b+W),y0),at(e,sd*(b+W),y0),at(e,sd*(b+W),lintel),at(end,sd*(b+W),lintel)); // the near wall of each way, and the dim it ends in

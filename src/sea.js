@@ -140,7 +140,7 @@ export function settleBridgeDecks(group,{drop=.3}={}){
   p.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere();o.geometry.computeBoundingBox?.();});
  return lowered;
 }
-export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,deckColor='#4a4b4d',deckTexture=null}={}){
+export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,deckColor='#4a4b4d',deckTexture=null,skipBollards=null /* (x,z): no mooring post of the quay's own here (a place that builds its own edge: Gammel Strand's wall) */}={}){
  const group=new THREE.Group();group.name='Helsinki harbour water and quays';
  const time={value:0},geometries=[];
  for(const {rings} of water){
@@ -184,7 +184,7 @@ export function createSea(water,land={},{helsinkiHarbour=true,groundExtent=0,dec
  // where Helsinki's flat bare ground lies: here the ground comes to the water at street height, and since the paving
  // ends at the water's edge (clipToShore) the sea showed through the slot between the two as a thin blue line.
  const wallEdges=hasTerrain()?fitEdgesToGround(edges.map(e=>e.kind==='bare'?{...e,kind:'park'}:e),groundAt):edges;
- const {geometry,skirt}=buildQuayGeometry(wallEdges,helsinkiHarbour?{skipBollards:kauppatoriBollards,pontoons:[{x:ALLAS.x,z:ALLAS.z,w:81.9,d:42.9,yaw:ALLAS.yaw,top:-.2}]}:{});
+ const {geometry,skirt}=buildQuayGeometry(wallEdges,helsinkiHarbour?{skipBollards:kauppatoriBollards,pontoons:[{x:ALLAS.x,z:ALLAS.z,w:81.9,d:42.9,yaw:ALLAS.yaw,top:-.2}]}:skipBollards?{skipBollards}:{});
  if(geometry.attributes.position.count){
   // Split into 400 m cells so the quays behind the camera are frustum-culled (one city-wide mesh never is).
   const quayMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide});

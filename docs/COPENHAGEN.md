@@ -3594,6 +3594,48 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Højbro Plads, Gammel Strand, the Stork Fountain; statues cast from the game's models (round 58, 28 Dec 2026)
+
+Daniel's list of 28 Dec: "also the statue in gammel strand, cmon bro... looks like shit / that building does not exist there in
+gammel strand, there's a metro entry / And on that street at the end there's a statue / in there there's not a frisor, but a
+7eleven / In there there's a big statue / also in gammel strand you can go down on some stairs closer to the water". And of the
+first build's pictures, the same day: "it's not like this, check maps. It goes on the whole length / that bricked off corner
+should be the entrance to the store. I told you to check maps. Make it 1:1 / the statues is good, but make them more realistic
+pls... not like this playdough stuff". Places: `docs/places/hojbro-plads.md`, `docs/places/gammel-strand.md`.
+
+- `src/copenhagen/gammel-strand.js`. `quayMetro(stations)` adds the metro's stair (an open well, 13 steps) and lift to the
+  stations file as it is read and marks the map's two outlines there as not houses (`main-parts.js`, before `markStations`);
+  the place is not in `scripts/station-structures.mjs`, which would repaint its ground tiles. `STRAND.quay`: the lower quay
+  along the whole street, a raised deck out from the game's water line (`quayFrame`: along and out, mitred at the corners;
+  `quayLevels`: the two flights; `quayRing`; `strandDecks`), its wall a solid, benches, buoys, mooring posts. `onQuaySteps`
+  keeps moored boats (`main.js`) and the registers' furniture (`strandFurniture`, `main-furniture.js`) out of it.
+- `src/copenhagen/hojbro-plads.js`: Absalon's pedestal and the Stork Fountain (`createHojbroPlads`), `hojbroFurniture` (the
+  toilets' cabin on Amagertorv, whatever stands in the basin or on the pedestal's steps), `skin` (a rounded skin through
+  sections, for the storks), `castAbsalon`.
+- `src/statue-cast.js`: `castFigure(model, {spec, keep})` poses a character (people-poses.js) and takes its skin as a plain
+  geometry with creased normals and marks at the wrists, shoulders, head and hips; `castHorse(horse, {swing, knee})` turns the
+  armoured horse's legs about the pivots its model carries (the same turns its trot's shader makes); `saddleOf`; `patina`
+  (lighter where a face looks up, darker under). `main.js` loads `M_King`, `W_Casual` and the horse behind the ready gate
+  (`blenderLoads.casts`) and calls `cast(models)` on both places; before that, and without models, plain shapes stand.
+- Shops: `windows:true` in `scripts/shops.mjs` and `shops.js` is a front of windows with no doorway (a corner shop's sides).
+- **Scanned stone on what is built by hand** (`src/scan-materials.js`). Daniel, of the lower quay's first picture, built in
+  flat colours: "this pattern is just killing me, looks so bland. Can we find better more realistic patterns? And in general
+  in everything we do, can we make it more realistic, more convincing? This looks like roblox shitty texture. And, in general,
+  more details, more textures. Ofc without compromising on speed and fluidity". The game already holds photographs of stone
+  for its streets and houses (`public/materials`, ambientCG, CC0); the places built by hand did not use them. `scanMaterial(kind)`
+  is a plain material with the scan's colour picture, relief and gloss under the faces' own colours (the scan's hue mostly
+  taken out, its mean brought to one, so a face keeps the colour its builder gave it); kinds `setts`, `slab` (the granite as
+  paving slabs), `ashlar` (the same granite turned a quarter: blocks 0.93 m long in courses of 0.62 m), `brick`, `plaster`.
+  `uvMetres(geometry)` lays any flat-faced geometry in metres; the quay lays its own along the water. On it now: the lower
+  quay's walk (setts), its wall, coping, edge and steps, the fishwife's plinth, Absalon's pedestal (granite and brick), the
+  fountain's basin. Three texture lookups a pixel, as a street: nothing new is loaded. **A rule from here on: nothing built
+  by hand ships in a flat colour where a scan fits.** Open: the same for what earlier rounds built (Rådhuspladsen's terrace,
+  Israels Plads, Nørreport's benches and wells, the Round Tower's plinth, Kultorvet); wood, concrete, copper and sandstone have
+  no scan yet (a download, to be asked for).
+- Checked in sandbox pictures (r81/a before; c, d, g, h after) and off-line drawings of the casts; tests
+  `tests/gammel-strand.test.mjs`, `tests/statue-cast.test.mjs` (the casts are made from the real model files),
+  `tests/scan-materials.test.mjs`.
+
 ### The Round Tower's open door, stalls under the arches, the bookshop and the students' house (round 57, second ship, 28 Dec 2026)
 
 Daniel, 28 Dec 2026: "chairs are levitating here"; "the gates to roundtower should be open and you shouuld see inside, how it goes
