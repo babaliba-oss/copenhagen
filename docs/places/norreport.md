@@ -257,4 +257,11 @@ on foot the player went in between the bicycles of a rack row at (-229.5,-383.7)
 | The unseen wall by the fourth roof | Gone on the two lines driven; the 0.9 m between x -213.0 and -212.1 was not driven |
 
 Not looked at on a real GPU yet: the S and M plates at the big roof's stair and the island's stair, the glass tower's bench with the car, the bicycle racks.
+## After the helper's walk on ship 214 (28 Dec 2026)
 
+Works: the café's tables by the metro stair are gone and both sides can be walked; no walker in the first metre inside the stair's head
+in 4.4 minutes; the car shoves its own kick scooter (3.4 m while the car went 5.8 m); S and M plates readable at the big roof's stair and
+the island's stair; in the bicycle racks the player is stopped by a row but turns and backs out.
+
+- Two walkers crossed the stair's far end inside its outline, at about (-209.4,-363.9): the stairs are now no walker's place.
+- Not looked at: the glass tower's bench with the car's corner; driving into the cargo bike.

@@ -14,6 +14,9 @@ export const RIDE={hipY:1.02,hipZ:-.2,lean:.5,crank:{y:.36,z:-.08,r:.17,x:.13},h
 // On a café chair (main.js, the guests; cafes.js: seat .48 m, table top .76 m, both on the ground): hips just above
 // the seat, feet under the table, forearms on its top.
 export const SIT={hipY:.56,hipZ:-.04,lean:.1,feet:[[.13,.09,.42],[.13,.09,.36]],hands:[[.2,.79,.34],[.2,.79,.34]]};
+// On a bench, a wall or a fountain's rim, with no table: the hands rest on the thighs. With the café pose "the sitters on the rim hold both
+// arms straight out in front" (the robot's helper at Kultorvet, 28 Dec 2026).
+export const REST={...SIT,lean:.06,hands:[[.17,.63,.24],[.17,.63,.24]]};
 // The same poses from the procedural rider's anchors (player-ride-models.js: forward is -Z there, +Z here), for the
 // player's own bike (a = the crank angle, as the bike's cranks turn) and e-scooter (one foot ahead of the other).
 export const rideSpec=(b,a=0)=>({hipY:b.hipY,hipZ:-(b.hipZ||0),lean:.35,crank:{y:b.crankY,z:-(b.crankZ||0),r:b.crankR,x:b.pedalX??.13,a},hands:[[b.barX,b.barY,-b.barZ],[b.barX,b.barY,-b.barZ]]});

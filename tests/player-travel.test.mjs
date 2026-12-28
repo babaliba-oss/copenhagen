@@ -242,3 +242,16 @@ test('a walker held on every side is put on the nearest clear spot; one who can 
  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  assert.match(main,/footWatch\.update\(travel\.mode==='walk'&&\['KeyW','ArrowUp','KeyS','ArrowDown'\]\.some\(k=>keys\.has\(k\)\),car\.x,car\.z,step\)\)\{if\(travel\.squeeze\(travelObstacles\(\)\)\)/);
 });
+
+test('a walker pressed against a wall can still turn round: his body does not turn with him',()=>{
+ // the robot's helper at the arcade's end wall, 28 Dec 2026: "3 s of A turned the heading 0.31 rad; one metre back it turned 1.1 rad in 0.5 s"
+ const w=world({walls:[rect(-6,-3,12,2)]}),travel=new PlayerTravel(makeCar(40,40),w);travel.interact();travel.rides=[];Object.assign(travel.actor,{x:0,z:1,heading:0,speed:0,steer:0});
+ for(let i=0;i<120;i++)travel.step(press('KeyW'),1/60);const p=travel.actor;assert.ok(p.z<-.5&&p.z>-.75,'walked up to the wall and stands against it: '+p.z.toFixed(2));
+ const h0=p.heading;for(let i=0;i<30;i++)travel.step(press('KeyA'),1/60);assert.ok(Math.abs(p.heading-h0)>.9,'half a second of A turns him as it does in the open: '+(p.heading-h0).toFixed(2)+' rad');
+ for(let i=0;i<90;i++)travel.step(press('KeyA'),1/60);assert.ok(Math.abs(p.heading-h0)>3,'and he comes right round');assert.ok(p.z<-.4,'without leaving the wall');
+ // the same answer whichever way he faces
+ for(const [x,z] of [[0,-.7],[0,-.62],[3,-.75],[0,0]]){const first=travelCollision({x,z,heading:0},'walk',w);for(let h=.3;h<6.3;h+=.3)assert.equal(travelCollision({x,z,heading:h},'walk',w),first,`at ${x}, ${z} facing ${h.toFixed(1)}`);}
+ assert.equal(TRAVEL_MODES.walk.halfWidth,TRAVEL_MODES.walk.halfLength,'as wide as he is long');
+ // a bicycle's body still turns with it
+ assert.notEqual(travelCollision({x:0,z:-.35,heading:0},'bike',w),travelCollision({x:0,z:-.35,heading:Math.PI/2},'bike',w));
+});

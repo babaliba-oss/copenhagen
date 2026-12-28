@@ -99,7 +99,7 @@ export function createInstancedPeople(records,options={}){
  function drawModel(m,p){
   if(p.knockdown||(p.height??1.7)<.6)return false;
   const y=(p.groundY??.13)+groundAt(p.x,p.z);
-  if(p.seated)return !!m.sit&&m.sit.draw(p,p,0,1,0,0,{y:(p.groundY??0)+groundAt(p.x,p.z),heading:p.heading||0}); // the chairs stand on the ground, not the pavement's lift
+  if(p.seated)return !!m.sit&&m.sit.draw(p,p,p.bench?1:0,1,0,0,{y:(p.groundY??0)+groundAt(p.x,p.z),heading:p.heading||0}); /* on a bench or a rim: the pose with the hands on the thighs, not on a table that is not there */ // the chairs stand on the ground, not the pavement's lift
   const speed=Math.abs(p.speed||0);if(speed<.15)return m.walk.draw(p,p,FR,1,0,0,{y,heading:p.heading||0});
   const k=m.walk.kindOf(p);if(!k)return false;let st=phases.get(p);if(!st)phases.set(p,st={ph:hash(p.id??'')%1000/1000,t:time});
   st.ph=(st.ph+(time-st.t)*THREE_CLAMP(speed/(1.25*(p.height||1.72)/k.height),.55,2.2)/k.D)%1;st.t=time;

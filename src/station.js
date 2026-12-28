@@ -125,6 +125,8 @@ export const BED_ROUND=10;
 export const BED_FLOOR=.08;
 // The stairs' outlines (their rail and the 20 cm round it), from the solids createStationStructures gave: what a footway is led round and a café's tables keep off.
 export function wellRings(solids){return (solids||[]).filter(o=>o.part==='well'&&o.rings?.[0]?.length>2).map(o=>o.rings[0]);}
+// Where no walker has a place: the bicycle beds and roofs, and more outlines given (the stairs, Kultorvet's fountain and stall): each with its box.
+export function noWalkRings(file,more=[]){return [...bedRings(file),...bedRings({beds:more})];}
 export function bedRings(file){return [...(file?.beds||[]),...(file?.shelters||[])].filter(r=>r?.length>2).map(ring=>{let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(const [x,z] of ring){if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z;}return {ring,box:[x0,z0,x1,z1]};});}
 // Is the point in a bed, or within `reach` metres of its outline?
 export function inBeds(beds,x,z,reach=0){

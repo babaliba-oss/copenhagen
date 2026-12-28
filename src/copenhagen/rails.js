@@ -23,14 +23,18 @@ export function onTracks(data,reach=TRACK_REACH){const C=12,grid=new Map(),key=(
  for(const t of data?.tracks||[]){const p=t.p||[];for(let i=1;i<p.length;i++){const kx0=Math.floor((Math.min(p[i][0],p[i-1][0])-reach)/C),kx1=Math.floor((Math.max(p[i][0],p[i-1][0])+reach)/C),kz0=Math.floor((Math.min(p[i][1],p[i-1][1])-reach)/C),kz1=Math.floor((Math.max(p[i][1],p[i-1][1])+reach)/C);
    for(let a=kx0;a<=kx1;a++)for(let b=kz0;b<=kz1;b++){const q=a+','+b;let l=grid.get(q);if(!l)grid.set(q,l=[]);l.push(p[i-1],p[i]);}}}
  return (x,z)=>{const l=grid.get(key(x,z));if(!l)return false;for(let i=0;i<l.length;i+=2){const a=l[i],b=l[i+1],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));if(Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<reach)return true;}return false;};}
-export function createRails(data){
+// hidden(x,z): where a track is not drawn (under the street's deck at a cutting's end, copenhagen/rail-cutting.js): a stretch is
+// drawn up to where that begins.
+export function shownStretch(a,b,hidden){if(!hidden)return [a,b];const ha=hidden(a[0],a[1]),hb=hidden(b[0],b[1]);if(ha&&hb)return null;if(!ha&&!hb)return [a,b];
+ let lo=ha?b:a,hi=ha?a:b;for(let k=0;k<14;k++){const m=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2];if(hidden(m[0],m[1]))hi=m;else lo=m;}return ha?[lo,b]:[a,lo];}
+export function createRails(data,{hidden=null}={}){
  const group=new THREE.Group();group.name='Railway tracks';
  const tracks=data?.tracks||[];if(!tracks.length)return {group};
  const bed=[],uv=[],steel=[],masts=[];
  for(const t of tracks){
   let run=0,since=40;
   for(let i=1;i<t.p.length;i++){
-   const [ax,az]=t.p[i-1],[bx,bz]=t.p[i],dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz);if(L<.05)continue;
+   const shown=shownStretch(t.p[i-1],t.p[i],hidden);if(!shown)continue;const [[ax,az],[bx,bz]]=shown,dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz);if(L<.05)continue;
    const nx=-dz/L,nz=dx/L,ya=groundAt(ax,az)+.07,yb=groundAt(bx,bz)+.07,W=1.7;
    bed.push(ax+nx*W,ya,az+nz*W, bx+nx*W,yb,bz+nz*W, bx-nx*W,yb,bz-nz*W, ax+nx*W,ya,az+nz*W, bx-nx*W,yb,bz-nz*W, ax-nx*W,ya,az-nz*W);
    const v0=run/.65,v1=(run+L)/.65;uv.push(1,v0,1,v1,0,v1,1,v0,0,v1,0,v0);

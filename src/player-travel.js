@@ -96,7 +96,11 @@ export function swimSpot(boat,world,obstacles=[]){
 export function travelCollision(p,mode,world,obstacles=[],ignore=[],from=null){
  if(mode==='boat')return boatCollision(p,world,obstacles,ignore);
  if(mode==='walk'&&p.swim)return swimCollision(p,world,obstacles,ignore);
- const spec=TRAVEL_MODES[mode],w=spec.halfWidth,l=spec.halfLength;
+ const spec=TRAVEL_MODES[mode],w=spec.halfWidth,l=spec.halfLength,self=p;
+ // A walker's body does not turn with him: as wide as he is long, it is tried square to the map whichever way he faces. Turned with him, its
+ // corners swung into whatever he stood against, so pressed to a wall, a stand or a bench he could hardly turn ("3 s of A turned the heading
+ // 0.31 rad", the robot's helper at the arcade's end wall, 28 Dec 2026).
+ if(mode==='walk'){p={...p,heading:0};if(from)from={...from,heading:0};}
  const buildings=world.collisionBuildings||world.buildings,level=from||p; // level: the body before the step, on a raised deck or not (terrain.js)
  if(deckBlocks(level,p,mode==='walk'?'walk':'bike'))return 'building'; // a raised deck's railing, or its ramp in the way below
  for(const [sx,sz] of [[0,0],[-w,-l],[w,-l],[-w,l],[w,l],[0,-l],[0,l]]){
@@ -109,7 +113,7 @@ export function travelCollision(p,mode,world,obstacles=[],ignore=[],from=null){
  if(level.deckY!=null)return null; // up on a raised deck: the street furniture, parked cars and traffic are below
  const dimensions={halfWidth:w,halfLength:l,ignore};
  if(from&&world.objects?.blocksStep?world.objects.blocksStep(from,p,dimensions):world.objects?.overlap(p,dimensions))return 'building';
- if(obstacles.some(b=>b!==p&&!b.disabled&&!b.playerTaken&&b.edge!==null&&!ignore.includes(b)&&bodyContains(b,p.x,p.z,spec.halfWidth)))return 'vehicle';
+ if(obstacles.some(b=>b!==self&&!b.disabled&&!b.playerTaken&&b.edge!==null&&!ignore.includes(b)&&bodyContains(b,p.x,p.z,spec.halfWidth)))return 'vehicle';
  return null;
 }
 export function clearTravelPath(from,to,world,obstacles=[],ignore=[]){

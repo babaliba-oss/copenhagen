@@ -3,7 +3,7 @@
 import {marketPlan,inMarket} from './copenhagen/market-halls.js';
 import {pladsFurniture,PLADS} from './copenhagen/israels-plads.js';
 import {monumentFurniture} from './copenhagen/monuments.js';
-import {kultorvetFurniture} from './copenhagen/kultorvet.js';
+import {kultorvetFurniture} from './copenhagen/kultorvet.js';import {cuttingFurniture} from './copenhagen/rail-cutting.js';
 import {clearOfFences} from './copenhagen/fences.js';
 import {SpatialIndex,inWaterPolygons,trunksNear} from './geo.js';
 import {datedNow,placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore,dropClashing,LOOSE,GROUND_LIFT} from './mapped-furniture.js';
@@ -61,6 +61,7 @@ export function tidyFurniture(mapped,city,data,sea){
     // piece on one of the square's two folds stands on the fold
     if(city.id==='copenhagen'){const p=pladsFurniture(mapped.items,{loose:LOOSE,bowl:data?.parks?.find(q=>q.id===PLADS.bowl)?.rings?.[0],creek:data?.pladsCreek?.rings?.[0]});mapped.items=p.items;if(p.dropped||p.lifted)console.info('Street furniture:',p.dropped,'benches by Israels Plads\' round benches and on its court left out,',p.lifted,'loose pieces set on its folds');}
     if(city.id==='copenhagen'&&data?.monuments?.items){const p=monumentFurniture(mapped.items,data.monuments.items);mapped.items=p.items;if(p.dropped)console.info('Street furniture:',p.dropped,'pieces standing in a monument\'s foot left out');}
+    if(city.id==='copenhagen'&&data?.cuttings?.length){const n=cuttingFurniture(mapped.items,data.cuttings);if(n)console.info('Street furniture:',n,'pieces down in a railway cutting left out');} // docs/places/hovedbanegaarden.md
     if(city.id==='copenhagen'){const n=kultorvetFurniture(mapped.items);if(n)console.info('Street furniture:',n,'pieces in Kultorvet\'s fountain or stall, or the pole where its mast stands, left out');} // docs/places/kultorvet.md
     // A park's railing and its gateways (fences.json): a mapped bench, bin or rack standing in the bars is set clear of them on the street's
     // side, one in a gateway's way is left out (copenhagen/fences.js clearOfFences)

@@ -3,7 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {footAt as groundAt} from './terrain.js'; // footAt: the ground, or the top of a footbridge the walkers cross (terrain.js)
 import {smoothHeading,PEOPLE_RANGE} from './person-model.js';import {PIVOT} from './impact-pose.js';
-import {rigOf,measure,pose,RIDE,SIT,POSE_HEIGHT,standSpecFrom} from './people-poses.js';
+import {rigOf,measure,pose,RIDE,SIT,REST,POSE_HEIGHT,standSpecFrom} from './people-poses.js';
 import {MeshoptSimplifier} from 'meshoptimizer';
 let simplifier=null;MeshoptSimplifier.ready.then(()=>{simplifier=MeshoptSimplifier;}).catch(()=>{});
 import {safeFlatShading} from './safe-flat.js';
@@ -79,7 +79,7 @@ export function defineFigure(root,{lift=3,warm=[.007,.005,.003]}={}){
 // at FRAMES frames plus one Idle frame; `ride`, CRANK frames of pedalling a bike; `sit`, sitting on a café chair (the
 // last two posed from Idle in people-poses.js). Each renderer has one InstancedMesh per model, whose per-instance morph
 // weights blend two frames (or show one). Flat shading (screen-space normals), so the frames need no normals.
-const FRAMES=12,CRANK=8,SETS={walk:FRAMES+1,ride:CRANK,sit:1};
+const FRAMES=12,CRANK=8,SETS={walk:FRAMES+1,ride:CRANK,sit:2}; // sit: at a table, and with the hands on the thighs (people-poses.js SIT, REST)
 export const WALK_FRAMES=FRAMES; // the Idle frame follows them
 const baked=new WeakMap(),queue=[];let ticking=false;
 const tick=()=>{const t0=performance.now();while(queue.length&&performance.now()-t0<8){const job=queue.shift();try{job();}catch(e){console.warn('Baked person not made:',e?.message||e);}}if(!queue.length){ticking=false;return;}setTimeout(tick,30);}; // jobs back to back for up to 8 ms a tick (a crowd's renderer only makes meshes from bakes already done)
@@ -121,7 +121,7 @@ export function bakeModel(model,set){
   mixer.clipAction(model.clips.Idle).play();mixer.setTime(0);root.updateMatrixWorld(true);
   const bones=rigOf(root);if(!bones){mixer.stopAllAction();return null;}
   const m=measure(bones),s=model.height/POSE_HEIGHT,saved=[];root.traverse(o=>{if(o.isBone)saved.push([o,o.position.clone(),o.quaternion.clone()]);});
-  const specs=set==='ride'?Array.from({length:CRANK},(_,k)=>({...RIDE,crank:{...RIDE.crank,a:k/CRANK*Math.PI*2}})):[SIT];
+  const specs=set==='ride'?Array.from({length:CRANK},(_,k)=>({...RIDE,crank:{...RIDE.crank,a:k/CRANK*Math.PI*2}})):[SIT,REST];
   for(const spec of specs){for(const [o,p,q] of saved){o.position.copy(p);o.quaternion.copy(q);}root.updateMatrixWorld(true);frames.push(capture(pose(root,bones,m,spec,s)));}
  }
  mixer.stopAllAction();

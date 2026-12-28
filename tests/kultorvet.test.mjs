@@ -81,3 +81,14 @@ test('the stall leaves the two sign posts of the city\'s register standing in th
  const [a,b]=S.blocks;assert.ok(b[0]-(a[0]+a[2]*pw)>1,'a gap to walk through between the blocks');
  const items=posts.map(([x,z])=>({k:'sign',x,z}));kultorvetFurniture(items);assert.equal(items.length,2,'and neither post is taken away');
 });
+
+test('people on the rim and on the round benches sit with their hands on their thighs, and walkers have no place in the fountain or the stall',async()=>{
+ // the robot's helper, 28 Dec 2026: "the sitters on the rim hold both arms straight out in front"; "one walker crossed the north row" of the flowers
+ const {SIT,REST}=await import('../src/people-poses.js'),{noWalkRings,inBeds}=await import('../src/station.js');
+ assert.ok(REST.hands[0][1]<SIT.hands[0][1]-.1&&REST.hands[0][2]<SIT.hands[0][2],'lower and nearer than a table top');assert.ok(REST.hands[0][1]>REST.hipY,'on the thighs, not hanging');assert.deepEqual(REST.feet,SIT.feet);
+ const sp=fs.readFileSync(new URL('../src/skinned-people.js',import.meta.url),'utf8'),ml=fs.readFileSync(new URL('../src/market-life.js',import.meta.url),'utf8');
+ assert.match(sp,/SETS=\{walk:FRAMES\+1,ride:CRANK,sit:2\}/);assert.match(sp,/:\[SIT,REST\];/);assert.match(ml,/m\.sit\.draw\(p,p,p\.bench\?1:0,1,0,0,/);
+ const k=createKultorvet({trees},()=>0);assert.ok(k.people.filter(p=>p.seated).every(p=>p.bench),'every sitter of the square is on a rim or a bench');
+ const rings=noWalkRings({beds:[[[0,0],[4,0],[4,4],[0,4]]]},kultorvetRings());assert.equal(rings.length,1+kultorvetRings().length);for(const r of rings)assert.ok(r.ring.length>2&&r.box.length===4);
+ const F=K.stall.flowers;assert.ok(inBeds(rings,F.at[0]+.7,F.at[1]+.3),'the flowers\' north row');assert.ok(inBeds(rings,K.fountain.at[0],K.fountain.at[1])&&inBeds(rings,2,2)&&!inBeds(rings,K.fountain.at[0]+12,K.fountain.at[1]));
+});

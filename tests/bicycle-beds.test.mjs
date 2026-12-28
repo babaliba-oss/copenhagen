@@ -55,7 +55,7 @@ test('the game leaves those racks out, bends the footways and has no walker\'s p
  assert.ok(main.indexOf('inBeds(round,it.x,it.z,BED_ROUND)')<main.indexOf("mapped.items.push(...data.stations.racks.map("),'before the station\'s own racks are added');
  assert.match(main,/walkerWalks=c\.walks;if\(data\.stations\)\{const bent=walksRound\(walkerWalks,\[\.\.\.bedRings\(data\.stations\)\.map\(b=>b\.ring\),/); /* and the stairs and Kultorvet's fountain and stall after them (27 Dec 2026) */
  assert.ok(main.indexOf('walksRound(walkerWalks')<main.indexOf('dropWalksThroughBuildings(walkerWalks,houses)'),'bent before the footways through houses go');
- assert.match(main,/noWalk:data\.stations\?\(rings=>\(x,z\)=>inBeds\(rings,x,z\)\)\(bedRings\(data\.stations\)\):null/);
+ assert.match(main,/noWalk:data\.stations\?\(\(\)=>\{let rings=null;return \(x,z\)=>inBeds\(rings\|\|=noWalkRings\(data\.stations,\[\.\.\.wellRings\(data\.stationSolids\),\.\.\.\(data\.kultorvetRings\|\|\[\]\)\]\),x,z\);\}\)\(\):null/); /* and the stairs and Kultorvet's fountain and stall (28 Dec 2026) */
  assert.match(mob,/v=w\.buildings\.at\(px,pz\)\|\|w\.noWalk\?\.\(px,pz\)\?0/);
 });
 

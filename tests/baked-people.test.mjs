@@ -42,9 +42,9 @@ test('at the café table the feet rest on the ground under it', () => {
  }
 });
 
-test('a model is baked once per set: 13 walking frames (Idle last), 8 round the crank, 1 seated', () => {
+test('a model is baked once per set: 13 walking frames (Idle last), 8 round the crank, 2 seated (at a table, and with the hands on the thighs)', () => {
  const m=models[0],walk=bakeModel(m,'walk'),ride=bakeModel(m,'ride'),sit=bakeModel(m,'sit');
- assert.equal(walk.morphAttributes.position.length,13);assert.equal(ride.morphAttributes.position.length,8);assert.equal(sit.morphAttributes.position.length,1);
+ assert.equal(walk.morphAttributes.position.length,13);assert.equal(ride.morphAttributes.position.length,8);assert.equal(sit.morphAttributes.position.length,2);{const [table,rest]=sit.morphAttributes.position;let moved=0,low=0;for(let i=0;i<table.count;i++){const d=Math.hypot(table.getX(i)-rest.getX(i),table.getY(i)-rest.getY(i),table.getZ(i)-rest.getZ(i));if(d>.05){moved++;if(rest.getY(i)<table.getY(i))low++;}}assert.ok(moved>20,'the two poses differ: '+moved+' of '+table.count+' corners');assert.ok(low>moved*.6,'and they are lower: on the thighs, not on a table');}
  assert.equal(bakeModel(m,'ride'),ride,'cached');
  const far=walk.userData.far;assert.ok(far,'a far version');assert.ok(far.index.count<walk.index.count*.45,`${far.index.count/3} of ${walk.index.count/3} triangles far off`);
  assert.equal(far.attributes.position,walk.attributes.position,'sharing the vertices');assert.equal(far.morphAttributes.position,walk.morphAttributes.position,'and the frames');

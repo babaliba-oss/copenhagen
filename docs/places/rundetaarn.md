@@ -45,3 +45,12 @@ Købmagergade runs from (-47.7, -153.2) to (-12.7, -135.8).
   house windows and shop bays on the church's walls beside the tall arched ones. house-colours.json now marks it `windows:false`; seen
   gone from the square and from the church's east end.
 - A check picture of a wall needs the car near: houses are built in detail round the car, and 370 m off the wall stood uncut.
+
+## After the helper's walk on ship 214 (28 Dec 2026)
+
+Works on a real GPU: the nine arches walked in and out, ten solid piers, no unseen wall, no hole or flicker; the hot dog stand solid and
+clear; no house windows on the church from the square.
+
+- At the walk's south-east end the camera goes into the brick (the whole screen is brick faces). **Not fixed.**
+- Pressed against the end wall the player could hardly turn: fixed for every wall (a walker's body no longer turns with him).
+- The church's roof shows dark grey on the start-screen map. **Not looked into.**

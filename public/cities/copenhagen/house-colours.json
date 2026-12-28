@@ -586,6 +586,13 @@
    "height": 2.6,
    "what": "The garden shed on Wesselsgade beside no. 23: a low shed of dark brown boards under a roof of grey-brown tiles, behind the garden's grey board fence. It stood as a pale tan box on open paving",
    "seen": "street views at Wesselsgade 23, Sep 2024"
+  },
+  "osm-way-653184914": {
+   "wall": "#e5c27a",
+   "roof": "#7a7873",
+   "height": 5.1,
+   "what": "The signal building down in the railway cutting north of the Central Station: one low house of yellow brick under a flat grey roof, its roof about level with the street. The city model has two thirds of it, 5.1 m high; the rest of its mapped outline stood on it as a red box 10 m high",
+   "seen": "the city's aerial photograph of spring 2026; the dev build from the cutting's east rim, 28 Dec 2026"
   }
  }
 }

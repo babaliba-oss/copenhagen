@@ -1,0 +1,80 @@
+import * as THREE from 'three';
+// A railway cutting (cuttings.json, scripts/rail-cuttings.mjs): the open cutting north of the Central Station, 6.5 m under the
+// street. It stood as a pale paved bowl with rails on it, three trees and bicycle racks, open to walk and drive into ("the area
+// in front of it looks weird ... we can make it much nicer", Daniel, 27 Dec 2026). In reality (street views at Banegårdspladsen 2,
+// Apr 2026, and Vesterbrogade 7, Oct 2024; the city's orthophoto): a pale stone balustrade runs round its rim, the tracks lie on
+// ballast and leave under the streets at both ends. docs/places/hovedbanegaarden.md.
+//
+// Drawn here: the balustrade on the rim (solid: nobody walks or drives in); behind it the top of the retaining wall, a strip of stone
+// 4.6 m wide, and the wall's face under the strip's inner edge; inside the wall the floor as ballast and what slope is left as a stone
+// revetment (one mesh laid on the ground, coloured by how high over the floor it lies); a wall across each end with a dark mouth where
+// a track meets it, and the street's deck beyond that wall (a lid at the street's level, which hides the track's last metres).
+export const CUTTING={
+ cell:1.5,lift:.035,slope:.35 /* higher than this over the floor: the revetment */,
+ // the wall's top: a flat strip of stone from the rim `w` metres in, and the wall's face under its inner edge. The ground stays at the
+ // street's level up to a cell (3 m) inside the rim and drops from there in a sawtooth on the height field's grid; the strip covers that.
+ ledge:{w:4.6,lift:.05,step:2,foot:.4},
+ colour:{ballast:'#5d5851',stone:'#89857d',ledge:'#a09c93',wall:'#8d8981',mouth:'#0c0b0a',arch:'#6b675f',lid:'#b7b3a8',balustrade:'#cdc7b8'},
+ balustrade:{h:1.08,base:[.36,.22],rail:[.38,.16],baluster:[.14,.27] /* width, spacing */,pier:[.48,1.24],every:3.3,solid:.42},
+ mouth:{w:4.6,h:5,arch:.35,proud:.07,over:.7 /* wall left over the mouth */,seg:10},
+ wall:{step:2,thick:.5,foot:.4}
+};
+// A ring moved inward by d: each side moved along its inward normal, neighbours met.
+export function insetRing(ring,d){const n=ring.length,A=ring.reduce((s,q,i)=>{const r=ring[(i+1)%n];return s+q[0]*r[1]-r[0]*q[1];},0),sg=A>0?1:-1,lines=[];
+ for(let i=0;i<n;i++){const a=ring[i],b=ring[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/l*sg,nz=(b[0]-a[0])/l*sg;lines.push({p:[a[0]+nx*d,a[1]+nz*d],u:[(b[0]-a[0])/l,(b[1]-a[1])/l]});}
+ return lines.map((L,i)=>{const K=lines[(i+n-1)%n],den=K.u[0]*L.u[1]-K.u[1]*L.u[0];if(Math.abs(den)<1e-6)return L.p;const t=((L.p[0]-K.p[0])*L.u[1]-(L.p[1]-K.p[1])*L.u[0])/den;return [K.p[0]+K.u[0]*t,K.p[1]+K.u[1]*t];});}
+export const inRing=(r,x,z)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++)if((r[i][1]>z)!==(r[j][1]>z)&&x<(r[j][0]-r[i][0])*(z-r[i][1])/(r[j][1]-r[i][1])+r[i][0])c=!c;return c;};
+// Is the point under one of the cuttings' lids (the tracks are not drawn there: copenhagen/rails.js).
+export const underLid=cuttings=>(x,z)=>(cuttings||[]).some(c=>(c.lids||[]).some(l=>inRing(l,x,z)));
+// Mapped street furniture and trees inside a rim are left out (bicycle racks and three trees stood down on the tracks). -> how many
+export function cuttingFurniture(items,cuttings){if(!cuttings?.length)return 0;let n=0;for(let i=items.length-1;i>=0;i--)if(cuttings.some(c=>inRing(c.ring,items[i].x,items[i].z))){items.splice(i,1);n++;}return n;}
+
+export function createRailCuttings(file,groundAt,C=CUTTING){
+ const group=new THREE.Group();group.name='Railway cuttings';const obstacles=[],lists=new Map(),get=k=>lists.get(k)||lists.set(k,{p:[],c:[]}).get(k),count={cells:0,balusters:0,piers:0,mouths:0,lids:0};
+ const col=Object.fromEntries(Object.entries(C.colour).map(([k,v])=>[k,new THREE.Color(v)]));
+ const tri=(k,a,b,c,colour)=>{const L=get(k);L.p.push(...a,...b,...c);if(colour)for(let i=0;i<3;i++)L.c.push(colour.r,colour.g,colour.b);},quad=(k,a,b,c,d,colour)=>{tri(k,a,b,c,colour);tri(k,a,c,d,colour);};
+ // a beam between two points: w wide, from `low` to `high` over each end's own level (its ends are upright, so it follows a slope)
+ const beam=(k,[x0,y0,z0],[x1,y1,z1],w,low,high)=>{const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2,P=(e,s,h)=>e?[x1+nx*s,y1+h,z1+nz*s]:[x0+nx*s,y0+h,z0+nz*s];
+  quad(k,P(0,1,low),P(1,1,low),P(1,1,high),P(0,1,high));quad(k,P(1,-1,low),P(0,-1,low),P(0,-1,high),P(1,-1,high));quad(k,P(0,1,high),P(1,1,high),P(1,-1,high),P(0,-1,high));
+  quad(k,P(0,-1,low),P(0,1,low),P(0,1,high),P(0,-1,high));quad(k,P(1,1,low),P(1,-1,low),P(1,-1,high),P(1,1,high));};
+ const balusters=[],piers=[];
+ for(const [n,c] of (file?.cuttings||[]).entries()){const ring=c.ring,lids=c.lids||[],g=(x,z)=>groundAt(x,z)||0;
+  const rim=ring.map(p=>g(p[0],p[1])).sort((a,b)=>a-b)[ring.length>>1],inner=insetRing(ring,C.ledge.w),under=(x,z)=>lids.some(l=>inRing(l,x,z));
+  // the ground inside the wall: ballast on the floor, a stone revetment on what slope is left. Smooth: each corner's normal is the ground's own
+  {const xs=inner.map(p=>p[0]),zs=inner.map(p=>p[1]),S=C.cell,tone=h=>h<=c.floor+C.slope?col.ballast:col.stone,e=.6,normal=(x,z)=>{const nx=g(x-e,z)-g(x+e,z),nz=g(x,z-e)-g(x,z+e),l=Math.hypot(nx,2*e,nz);return [nx/l,2*e/l,nz/l];};
+   for(let x=Math.floor(Math.min(...xs)/S)*S;x<Math.max(...xs);x+=S)for(let z=Math.floor(Math.min(...zs)/S)*S;z<Math.max(...zs);z+=S){
+    const q=[[x,z],[x+S,z],[x+S,z+S],[x,z+S]];if(!q.some(p=>inRing(inner,p[0],p[1]))||!q.every(p=>inRing(ring,p[0],p[1]))||under(x+S/2,z+S/2))continue; // out to the wall's face (and under the strip a little), never past the rim
+    const v=q.map(p=>[p[0],g(p[0],p[1])+C.lift,p[1]]),L=get('ground');for(const i of [0,2,1,0,3,2]){L.p.push(...v[i]);const t=tone(v[i][1]-C.lift);L.c.push(t.r,t.g,t.b);(L.n||=[]).push(...normal(v[i][0],v[i][2]));}count.cells++;}}
+  // the wall's top and face along each side of the rim (not where a lid lies: the street's deck is the top there)
+  {const E=C.ledge;for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],ia=inner[i],ib=inner[(i+1)%ring.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.ceil(L/E.step));
+    for(let k=0;k<m;k++){const t0=k/m,t1=(k+1)/m,o0=[a[0]+(b[0]-a[0])*t0,a[1]+(b[1]-a[1])*t0],o1=[a[0]+(b[0]-a[0])*t1,a[1]+(b[1]-a[1])*t1],n0=[ia[0]+(ib[0]-ia[0])*t0,ia[1]+(ib[1]-ia[1])*t0],n1=[ia[0]+(ib[0]-ia[0])*t1,ia[1]+(ib[1]-ia[1])*t1];
+     if(under((o0[0]+o1[0]+n0[0]+n1[0])/4,(o0[1]+o1[1]+n0[1]+n1[1])/4))continue;const y0=g(o0[0],o0[1])+E.lift,y1=g(o1[0],o1[1])+E.lift;
+     quad('ledge',[o0[0],y0,o0[1]],[o1[0],y1,o1[1]],[n1[0],y1,n1[1]],[n0[0],y0,n0[1]]);quad('wall',[n0[0],Math.min(y0,g(n0[0],n0[1])-E.foot),n0[1]],[n1[0],Math.min(y1,g(n1[0],n1[1])-E.foot),n1[1]],[n1[0],y1,n1[1]],[n0[0],y0,n0[1]]);count.ledge=(count.ledge||0)+1;}}}
+  // the balustrade on the rim: piers, a base course and a top rail between them, balusters under the rail
+  {const B=C.balustrade;for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.5)continue;const m=Math.max(1,Math.round(L/B.every)),ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,yaw=Math.atan2(ux,uz);
+    const at=s=>{const x=a[0]+ux*s,z=a[1]+uz*s;return [x,g(x,z),z];};
+    for(let k=0;k<m;k++){const p=at(L*k/m),q=at(L*(k+1)/m);piers.push([p[0],p[1],p[2],yaw]);beam('balustrade',p,q,B.base[0],-.05,B.base[1]);beam('balustrade',p,q,B.rail[0],B.h-B.rail[1],B.h);
+     const span=L/m,nb=Math.max(1,Math.floor((span-B.pier[0])/B.baluster[1]));for(let j=0;j<nb;j++){const s=L*k/m+B.pier[0]/2+(span-B.pier[0])*(j+.5)/nb,o=at(s);balusters.push([o[0],p[1]+(q[1]-p[1])*((s-L*k/m)/span)+B.base[1],o[2],yaw]);}}
+    const nx=-uz*B.solid/2,nz=ux*B.solid/2,r=[[a[0]+nx,a[1]+nz],[b[0]+nx,b[1]+nz],[b[0]-nx,b[1]-nz],[a[0]-nx,a[1]-nz]],X=r.map(p=>p[0]),Z=r.map(p=>p[1]);
+    obstacles.push({id:`cutting-${n}-rim-${i}`,kind:'cutting',name:'balustrade',rings:[r],bbox:[Math.min(...X),Math.min(...Z),Math.max(...X),Math.max(...Z)],height:B.h});}}
+  // the end walls, their tunnel mouths, the street's deck beyond
+  for(const w of c.walls||[]){const [ax,az]=w.a,[bx,bz]=w.b,L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,[ox,oz]=w.out,W=C.wall,M=C.mouth,top=w.top+.02,steps=Math.max(1,Math.ceil(L/W.step));
+   const P=(s,o,y)=>[ax+ux*s+ox*o,y,az+uz*s+oz*o],foot=s=>Math.min(top,g(ax+ux*s+ox*.3,az+uz*s+oz*.3)-W.foot);
+   for(let i=0;i<steps;i++){const s0=L*i/steps,s1=L*(i+1)/steps;quad('wall',P(s0,0,foot(s0)),P(s1,0,foot(s1)),P(s1,0,top),P(s0,0,top));quad('wall',P(s0,0,top),P(s1,0,top),P(s1,-W.thick,top),P(s0,-W.thick,top));}
+   for(const m of w.mouths||[]){const s=(m[0]-ax)*ux+(m[1]-az)*uz,y0=g(m[0]+ox*.5,m[1]+oz*.5)-.05,H=Math.min(M.h,top-M.over-y0);if(H<2.2)continue;count.mouths++;
+    const fan=(k,half,h,proud)=>{const r=Math.min(half,h*.45),pts=[[-half,0],[half,0],[half,h-r]];for(let j=1;j<M.seg;j++){const t=j/M.seg*Math.PI;pts.push([half*Math.cos(t),h-r+r*Math.sin(t)]);}pts.push([-half,h-r]);
+     const c0=P(s,proud,y0+h/2);for(let j=0;j<pts.length;j++){const p=pts[j],q=pts[(j+1)%pts.length];tri(k,c0,P(s+p[0],proud,y0+p[1]),P(s+q[0],proud,y0+q[1]));}};
+    fan('arch',M.w/2+M.arch,H+M.arch,M.proud/2);fan('mouth',M.w/2,H,M.proud);}}
+  for(const l of lids){if(l.length<3)continue;const wall=(c.walls||[])[lids.indexOf(l)],y=(wall?.top??rim)+.03,sh=new THREE.Shape(l.map(([x,z])=>new THREE.Vector2(x,z))),t=THREE.ShapeUtils.triangulateShape(sh.getPoints(),[]);
+   for(const [i,j,k] of t)tri('lid',[l[i][0],y,l[i][1]],[l[j][0],y,l[j][1]],[l[k][0],y,l[k][1]]);count.lids++;}
+ }
+ const flat=(color,rough=.95)=>new THREE.MeshStandardMaterial({color,roughness:rough,side:THREE.DoubleSide});
+ const mats={ground:new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),balustrade:flat(C.colour.balustrade,.85),ledge:flat(C.colour.ledge),wall:flat(C.colour.wall),arch:flat(C.colour.arch),mouth:new THREE.MeshBasicMaterial({color:C.colour.mouth,side:THREE.DoubleSide}),lid:flat(C.colour.lid)};
+ for(const [k,L] of lists){if(!L.p.length)continue;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(L.p,3));if(L.c.length)geo.setAttribute('color',new THREE.Float32BufferAttribute(L.c,3));if(L.n)geo.setAttribute('normal',new THREE.Float32BufferAttribute(L.n,3));else geo.computeVertexNormals();
+  const m=new THREE.Mesh(geo,mats[k]);m.name='Railway cutting '+k;m.receiveShadow=true;m.castShadow=k==='balustrade'||k==='wall';group.add(m);}
+ const B=C.balustrade,instanced=(name,list,geo)=>{if(!list.length)return;const im=new THREE.InstancedMesh(geo,mats.balustrade,list.length),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),UP=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1),v=new THREE.Vector3();
+  list.forEach(([x,y,z,yaw],i)=>im.setMatrixAt(i,m4.compose(v.set(x,y,z),q.setFromAxisAngle(UP,yaw),one)));im.instanceMatrix.needsUpdate=true;im.computeBoundingSphere();im.name='Railway cutting '+name;im.castShadow=true;im.receiveShadow=true;group.add(im);};
+ {const h=B.h-B.rail[1]-B.base[1];instanced('balusters',balusters,new THREE.BoxGeometry(B.baluster[0],h,B.baluster[0]).translate(0,h/2,0));instanced('piers',piers,new THREE.BoxGeometry(B.pier[0],B.pier[1]+.05,B.pier[0]).translate(0,(B.pier[1]-.05)/2,0));}
+ count.balusters=balusters.length;count.piers=piers.length;
+ return {group,obstacles,rings:(file?.cuttings||[]).map(c=>c.ring),hidden:underLid(file?.cuttings),count};
+}

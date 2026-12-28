@@ -30,3 +30,10 @@ English Wikipedia's articles on Kultorvet and on Hanne Varming and an auction ho
 
 Not done: the setts; the houses' ground floors; the stalls at the south side; the advertising columns; the benches
 along the west wall; the tubs with small trees at the north-east corner; water that moves.
+
+## After the helper's walk on ship 214 (28 Dec 2026)
+
+- The sitters on the rim held both arms straight out in front (the café pose, with no table): a second seated pose, hands on the thighs.
+- One walker crossed the flowers' north row: the fountain, the stall and the flowers are now no walker's place.
+- The player was held among the twelve café tables at the south-west, at (-133.8,-273.0), and could not turn there: a walker can now
+  turn round where he stands. The tables are as close as they were; whether a way through is needed is still open.

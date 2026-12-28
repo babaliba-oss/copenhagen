@@ -3572,6 +3572,34 @@ tables are in cafes.json.
 - **Seeing a cut wall in a check picture:** houses are built in detail round the car, not round the camera. With the car 370 m off the wall
   stood uncut with painted windows, and the piers were drawn in it.
 
+### The railway cutting by the Central Station (docs/places/hovedbanegaarden.md)
+
+"the area in front of it looks weird. Also we can make it much nicer" (Daniel, 27 Dec 2026). The cutting stood as a pale paved bowl with
+rails on it, open to walk and drive into, and the streets round it tilted down to its rim.
+
+- **scripts/rail-cuttings.mjs** reads a cutting off the game's own data and writes cuttings.json: `ring` (the rim: the outline of the
+  unpainted ground round a seed, `rowOutline` then `simplifyRing`), `floor`, `walls` (one across each end, where the mapped tracks stop on
+  the slope and a train has `CUT.clear` under the street: `endsOf`; a mapped stretch's end that another stretch shares is a joint, not an
+  end) with their tunnel `mouths`, and `lids` (the rim's outline beyond each wall).
+- **It carves terrain.pack** (`carve`): every sample outside the rim within `CUT.street`, and every sample inside that has the rim in one
+  of its four cells, comes up to the street's level, read `CUT.far` further out square to the rim's nearest side. A sample on the rim
+  itself has to come up too (left low it was a pit 9 m2 wide and 4 m deep, and terrain-pits.mjs filled one of the three). After it:
+  `lane-ground.mjs --write` (its checksum is the terrain's). Tiles, kerbs, furniture and trees take their heights from the terrain at load.
+- **copenhagen/rail-cutting.js** `createRailCuttings(file, groundAt)`: the balustrade on the rim (instanced balusters and piers; one solid
+  a side, pushed into `streetObstacles` because the world is made after the rails are), the wall's top (`CUTTING.ledge`: 4.6 m, see the
+  place file for why) and face, the ground inside as one mesh laid on the terrain (ballast up to `CUTTING.slope` over the floor, stone
+  above; its normals are the ground's own, so the slope is smooth), the end walls, mouths and decks. `hidden(x,z)`: under a deck, where
+  rails.js (`shownStretch`) draws no track. `cuttingFurniture` and main.js's tree filter keep the floor clear.
+
+### What the twenty-ninth helper's walk turned up (28 Dec 2026)
+
+- **A walker's body does not turn with him** (player-travel.js `travelCollision`): tried square to the map whichever way he faces. Turned
+  with him, its corners swung into what he stood against and the turn was refused: pressed to a wall he turned 0.1 rad a second.
+- **Sitting without a table** (people-poses.js `REST`): the rigged figures had one seated pose, forearms on a table top. People with
+  `bench:true` (a fountain's rim, a round bench, a tower's bench) now take the second frame of the `sit` set, hands on the thighs.
+- **No walker's place** (`noWalkRings`): the stairs' outlines and Kultorvet's fountain, stall and flowers join the bicycle beds in the
+  world's `noWalk`, so a walker stepping aside does not go into them. Listed at the first asking: they are built after the world is made.
+
 ## Game layer (src/copenhagen)
 
 - `game.js`: delivery jobs, sagas, journal (J), treasure map (K), hidden nisser, the morning paper, GPS line.
