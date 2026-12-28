@@ -19,8 +19,9 @@ test('the floor runs from front to front, with no hole and no overlap',()=>{
  const at=(side,z)=>{const s=side.filter(p=>z>=p[0]-1e-9&&z<=p[2]+1e-9);return s.map(p=>p[1]+(p[3]-p[1])*(z-p[0])/(p[2]-p[0]));};
  for(const t of tris)for(const [x,z] of t){assert.ok(x>=Math.min(...at(F.west,z))-1e-6&&x<=Math.max(...at(F.east,z))+1e-6,`inside at ${x},${z}`);}
  // the patterned granite keeps its square: nothing of the setts west of its east edge north of its south edge
- const east=AMAGERTORV.quad[1][0];for(const t of tris){const cx=(t[0][0]+t[1][0]+t[2][0])/3,cz=(t[0][1]+t[1][1]+t[2][1])/3;assert.ok(!(cx<east&&cz<146.3),'on the granite at '+cx.toFixed(1)+','+cz.toFixed(1));}
- assert.ok(F.west[1][1]>=east&&F.west[1][1]-east<.5,'the wedge begins at the granite\'s east edge');
+ const east=AMAGERTORV.quad[1][0];for(const t of tris)for(const [x,z] of t)assert.ok(!(x<east-.11&&z<146.3-1e-6),'on the granite at '+x.toFixed(1)+','+z.toFixed(1));
+ assert.ok(F.west[1][1]<east&&east-F.west[1][1]<=.15,'the wedge begins a hand onto the granite\'s east edge: with a gap of 20 cm between them a strip of pale slabs showed (the helper on ship 228)');
+ const lane=F.east.find(p=>p[0]===175.3);assert.ok(lane[1]>267&&lane[3]>267,'into the lane\'s mouth by the bank, past the two houses\' pavement corners');
  // under the fronts (the pack's outlines): the west row at z 180 stands at x 220.1, the east row at z 195 at x 267.0
  const w=rows.find(r=>Math.abs(r.z-180)<1.1),e=rows.find(r=>Math.abs(r.z-195)<1.1);assert.ok(w.w<220.1-.3*1&&w.w>218.5);assert.ok(e.e>267.0&&e.e<268.6);
 });

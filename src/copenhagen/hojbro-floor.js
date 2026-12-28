@@ -16,7 +16,7 @@ import {scanMaterial,uvMetres} from '../scan-materials.js';
 // a corner. lift: over the ground tiles' own setts, which lie 7 cm over the terrain (slab paving 5 cm).
 export const HOJBRO_FLOOR={lift:.085,cell:2,tone:'#6f7074', // tone: the scan is a warm sandstone grey; at #8d8a83 the square stood sandy and a quarter brighter than the tiles' own setts in the street beside it (measured in two pictures)
 
- west:[[106.9,240.5,109,233.2],[109,233.2,146.3,233.2], // Østergade's mouth, then the granite's east edge
+ west:[[106.9,240.5,109,232.9],[109,232.9,146.3,232.9], // Østergade's mouth, then the granite's east edge (x 233), 10 cm onto it: at 233.2 a strip of the pale slabs showed between the two floors (the helper on ship 228)
   [146.3,213.4,147.8,214.4],[147.8,214.4,155.8,215.7],[155.8,215.7,158.7,213.8], // the pink corner house
   [158.7,214.3,165.1,215.2], // Læderstræde's mouth
   [165.1,214.7,167.3,217.8],[167.3,217.8,189.4,220.9],[189.4,220.9,201.4,222.7],[201.4,222.7,235,228.4]], // the ochre house, the white one, the house of 1904
@@ -24,7 +24,7 @@ export const HOJBRO_FLOOR={lift:.085,cell:2,tone:'#6f7074', // tone: the scan is
   [117.6,242.2,119.6,241.4],[119.6,241.4,132.9,247.8],[132.9,247.8,134,249.4], // the corner house of 1896
   [134,249.4,141,254.1], // Store Kirkestræde's mouth
   [141,254.1,142.8,253.4],[142.8,253.4,147.2,255.1],[147.2,255.1,156.2,258.3],[156.2,258.3,163.6,261.3],[163.6,261.3,175.3,264.8], // the east row down to the bank
-  [175.3,264.3,186.4,265.2], // the lane by the bank
+  [175.3,267.4,186.4,267.8], // the lane by the bank, 2.5 m into its mouth: straight from corner to corner the two houses' pavement corners stayed pale slabs
   [186.4,265.7,200.1,268.6],[200.1,268.6,208.2,269.9],[208.2,269.9,218.6,271.9],[218.6,271.9,229.2,273.7],[229.2,273.7,235,274.6]]}; // to no. 21's cut corner
 
 const sideAt=(side,z,zm)=>{const s=side.find(p=>zm>=p[0]&&zm<=p[2]);return s?s[1]+(s[3]-s[1])*(z-s[0])/(s[2]-s[0]):null;};
