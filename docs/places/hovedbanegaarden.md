@@ -72,8 +72,44 @@ walked in. Three things failed, all from drawing the cutting on the height field
 Read off the orthophoto again (positions only), **not built**:
 
 - The south-east end: the deck's edge with its balustrade lies 3 to 4 m inside my rim's south-east side (through about (-776, 751.5)
-  and (-734, 725.5)). The game has the balustrade on the rim and the wall 8.5 m inside it, with a strip of deck between that nobody
-  can reach. To move it the script has to place the end walls at the rim again and carve the terrain anew.
+  and (-734, 725.5)). The game had the balustrade on the rim and the wall 8.5 m inside it, with a strip of deck between that nobody
+  could reach. **Built in round 54**, see below.
 - The ribbed covers along both side walls are a plain strip of stone here.
 - The helper measured Reventlowsgade's pavement 0.23 m lower at the balustrade than in the lane 9 m out. No step is seen.
 - The model's parapet tops on the signal building are drawn in the wall's brick.
+
+## Round 54 (28 Dec 2026): the ends
+
+- `PLACES[0].edges`: the rim is cut back to the line read off the orthophoto at the south-east end. The rim's south-east corners are
+  now (-777.5, 752.4) and (-728.6, 722.2). The terrain was carved again for the new rim (29 samples up to the street; terrain-pits
+  fills nothing; lane-ground.json unchanged).
+- `endsOf`: an end wall stands under its side of the rim, 0.45 m in (under the balustrade). With the floor drawn flat the height
+  field no longer decides where a train has room, so the search inward for 4.4 m of clearance is gone. Where the map stops a track
+  short of the rim (the north-west end, 1.5 m in) the wall stands 0.3 m short of that track end instead and a narrow deck lies
+  beyond it (`lid` on the wall, 1.8 m wide here; before, 6 m). cuttings.json has no top-level `lids` any more.
+- A track the map stops is carried on 15 m to find where it meets the wall: five mouths south-east, two north-west, as before.
+- rail-cutting.js: no top strip along an end side; the ground is left out up to 0.1 m outside the end wall's face (`pitRing`), so
+  no ground stands out over the mouths; `innerRing` is what lies inside the walls (tracks are drawn up to the end wall).
+- What the cut-back rim leaves outside the balustrade was bare unpainted ground, dark, 2 to 4 m wide, and the drawn ground had left
+  a dark wedge at the east corner before (the thirtieth helper's "dark teal triangle"). `aprons` in cuttings.json: the piece cut
+  off, grown by 2.2 m, drawn as one pale band of paving on the ground. I first drew it as 1 m cells; that left a sawtooth of dark
+  triangles along the slabs' slanted edge.
+- Trees and mapped furniture between the old and the new rim are back (bicycle racks and a tree on the forecourt's edge): they stand
+  on the forecourt in reality.
+
+What the thirty-first helper saw on ship 216 (real GPU), fixed in the same round:
+
+- **An opening 1.5 m wide between the side walls and the south-east end wall, at both corners** (pale ground and the water plane
+  behind it). The side walls' pieces whose middle lay under a deck were left out. The side walls now run from end wall to end wall
+  always; a test holds a wall within half a metre of every corner of what lies inside the walls.
+- **The signal building's taller block still an open brick box from the balustrade.** The roof was there, 0.7 m under the walls'
+  tops: the game lifts a surveyed house whose walls' feet lie more than 0.9 m under the ground, and the height field under this
+  one stood at 4.96 m under the street where the drawn floor is 5.79 (the elevation model's bumps under houses, and the game's own
+  shaping). The house rose 0.7 m, with a dark gap under its walls; the added roof stayed. `levelCuttings` (rail-cutting.js, called
+  in main.js before the cutting is drawn and before any tile loads) makes the height field inside the rim the floor's, a cell in
+  from the rim. Seen after: a dark roof just under the parapet with the car 100 m off and near, walls down into the floor.
+- No hole in the paving outside the balustrade anywhere (the whole rim walked), flat floor, no peaks, tracks level, no track on the
+  pavement, no slab: all held on the real GPU.
+
+Still open here: the forecourt itself, the hall's north front, the platforms, the cutting north of Vesterbrogade, the ribbed covers;
+the lowest guessed windows of the small signal building sit half in the floor.

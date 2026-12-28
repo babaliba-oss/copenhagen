@@ -70,7 +70,13 @@ clear; no house windows on the church from the square.
 - The model's lesenes stand up to 0.22 m proud at about 60°, 200° and 250°; the rows of niches keep clear of them (the sixth row is at
   264°, not 258°).
 - The deck and railing use the model's own heights (deck 36.83 to 37.66, parapet top 38.79; the part's heights are the world's).
-- Regensen's walk: the walking camera now keeps out of the walk's piers (`walkPiers` in main.js). **Not walked yet on a real GPU.**
+- Regensen's walk: the walking camera now keeps out of the walk's piers (`walkPiers` in main.js). The helper on ship 216: still
+  brick over most of the screen at two of six headings at the south-east end. The cause is the arches, not the piers: they spring
+  1.7 m up and the camera rides at 2.5 m, so on the piers' line it sat in the brick over an arch, and from the street it looked at
+  the walker through the arches. Round 54: the whole line of piers and arches is closed to the walking camera (`cameraSolids` from
+  copenhagen/shops.js; not to feet). A walker in the walk keeps his camera in the walk. **Not walked yet on a real GPU.**
+- The helper on ship 216: niches on the wall at every row it saw (five of six), porch solid from three sides, bronze and blocks
+  solid, the tower's windows and railing seen from 230 m, no church windows.
 
 Open: the walk's open ends; the street's dark setts; Wessel og Ewald, Claudi Rosset; bicycles along the church wall; the porch's
 carving and tablets are plain; the church's roof on the start-screen map.

@@ -3594,6 +3594,24 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### The cutting's ends (round 54, 28 Dec 2026)
+
+- **scripts/rail-cuttings.mjs** `PLACES[].edges`: lines the rim is cut back to (the seed's side kept); what is cut off, grown by
+  `CUT.simplify`, is written as `aprons` (paving outside the balustrade). `endsOf` now puts each end wall under its side of the rim
+  (`CUT.end` in, or `CUT.past` short of a track end the map stops inside the rim, then with a `lid` on the wall), writes the wall's
+  `side`, and finds mouths where a track (carried on `CUT.reach` past where the map stops) meets the wall, `CUT.side` clear of its ends.
+  No top-level `lids`; no search for clearance in the height field.
+- **copenhagen/rail-cutting.js** `innerRing(c)` (the rim in by the top strip along the sides, to the wall's face at the ends),
+  `pitRing(c)` (the convex outline the ground is left out in: `CUTTING.pit` in along the sides, `CUTTING.end` outside an end wall's
+  face), `lidsOf(c)`, `insetRing(ring, d)` with a distance a side. Sides with an end wall get no top strip.
+
+- **copenhagen/rail-cutting.js** `levelCuttings(field, cuttings)`: the height field inside a rim made the floor's (every sample with the
+  rim in none of its four cells), in main.js before the cutting is drawn and before any tile loads. Houses down in a cutting settle
+  on the ground under them (terrain.js `settleSurveyed` lifts one whose feet are buried), so the field there has to be what is drawn.
+- **copenhagen/shops.js** `cameraSolids`: a brick-arched walk's whole line of piers and arches, for the walking camera only
+  (main.js `walkPiers`); the arches spring lower than the camera rides.
+- The side walls of a cutting are drawn from end wall to end wall whatever lies over them.
+
 ### The Round Tower, and what the thirtieth helper's walk turned up (round 53, 28 Dec 2026)
 
 - **copenhagen/round-tower.js** `createRoundTower(buildings, groundAt)`: on the model's plain drum six rows of seven window niches, the
