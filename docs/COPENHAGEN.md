@@ -3594,6 +3594,17 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Rådhuspladsen's floor, the Lur Blowers, the terrace's edge (round 57, 28 Dec 2026)
+
+- **scripts/street-survey.mjs** `plaza` (a square's own stone): `rings` (convex, [s, t]), `colour`, `lay` (cell size), `under` (height).
+  Slab paving inside the rings is turned to the colour; ground with nothing drawn is laid as slab paving, a cell at a time (any of
+  nine points in the cell bare). `plazaRings(st)`; `paintStreet` returns `{plaza, laid}` too for such an entry. Rådhuspladsen is the
+  first: 3,496 m2 turned, 3,740 m2 laid, tile -2_1. A second run paints and lays nothing.
+- **copenhagen/raadhuspladsen.js** `floorStripes()` (the zigzag stripes as straights on `SQUARE.floor.ring`, the same ring as the
+  script's; a test holds them equal) drawn in 60 m cells over the ground; the Lur Blowers' column (`SQUARE.column`).
+- **terrain.js** `deckBlocks`: a step between two points of a deck asks the deck's own `bars(x0,z0,x1,z1)`. **copenhagen/city-hall.js**
+  `terraceBars` (the balustrade's line beside the opening, the lamp columns); `stepAt` counts a step only within the steps' foot.
+
 ### Rådhuspladsen: the City Hall's front and terrace, the Dragon Fountain, the metro's glass (round 56, 28 Dec 2026)
 
 Looked at first and written down in docs/places/raadhuspladsen.md.

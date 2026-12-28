@@ -328,7 +328,7 @@ export const surfaceAt=body=>body.deckY??groundAt(body.x,body.z);
 // ground (the player walked through the lattice there, and in beside it and under it: seen).
 const deckOver=(x,z)=>{for(const d of raisedList){const b=d.bbox;if(x<b[0]||x>b[2]||z<b[1]||z>b[3])continue;if(pointInPolygon(x,z,d.rings))return d;}return null;};
 export function deckBlocks(from,to,mode='car'){if(!raisedList.length)return false;const h=raisedDeckAt(to.x,to.z);
- if(from.deckY!=null){if(h!==null)return false;const d=deckOver(from.x,from.z);return !!(d?.ends&&!d.ends(to.x,to.z))||from.deckY-groundAt(to.x,to.z)>MOUNT;}
+ if(from.deckY!=null){if(h!==null){const d=deckOver(from.x,from.z);return !!d?.bars?.(from.x,from.z,to.x,to.z);} /* a deck's own barrier between two parts of it (the City Hall's balustrade between its terrace and its steps: the street's solids are below one who is up on a deck) */const d=deckOver(from.x,from.z);return !!(d?.ends&&!d.ends(to.x,to.z))||from.deckY-groundAt(to.x,to.z)>MOUNT;}
  if(h===null)return false;const room=mode==='car'?HEADROOM.car:HEADROOM[mode]??2.4;
  // one who already is under a deck where there is no room for him (dropped there off a bank, or set there) is not held
  // there: every step under it was refused, so he stood trapped till the page was loaded again (the park's footbridge: seen)

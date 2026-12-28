@@ -52,11 +52,16 @@ export function terraceLevel(groundAt,H=HALL){const {P}=frame(H),m=hallMiddle(H)
  return (Number.isFinite(top)?top:0)+H.terrace.over;}
 // Whether a point of the outline is on the steps (else on the terrace's floor), and which step from the foot (0 the lowest).
 export function stepAt(x,z,H=HALL){const {S}=frame(H),[s,d]=S(x,z),dl=s-hallMiddle(H),T=H.steps,r=Math.hypot(dl,d-T.centre);
- if(!(r>T.top&&(Math.abs(dl)<H.opening||d>railOut(dl,H))))return -1;return Math.max(0,Math.min(T.n-1,Math.floor((T.foot-r)/((T.foot-T.top)/T.n))));}
+ if(!(r>T.top&&r<=T.foot+.02&&(Math.abs(dl)<H.opening||d>railOut(dl,H))))return -1; /* beyond the steps' foot the outline is the balustrade's own outer half: floor level, so the deck's edge there stands a metre over the square and is closed (a walker ran out over the balustrade: it counted as the lowest step) */return Math.max(0,Math.min(T.n-1,Math.floor((T.foot-r)/((T.foot-T.top)/T.n))));}
+// The balustrade as the deck's own barrier (terrain.js deckBlocks `bars`): a step from the floor or the steps into the balustrade's
+// line beside the opening, or into a lamp column, is refused. One who is up on a deck is not held by the street's solids.
+export function terraceBars(x0,z0,x1,z1,H=HALL){const {S}=frame(H),m=hallMiddle(H),half=H.terrace.rail[1]/2+.3,p=H.lamp.plinth[0]/2+.25,
+  band=(x,z)=>{const [s,d]=S(x,z),dl=s-m;if(Math.abs(Math.abs(dl)-H.opening)<p&&Math.abs(d-railOut(H.opening,H))<p)return true;return Math.abs(dl)>=H.opening&&Math.abs(d-railOut(dl,H))<half;};
+ return band(x1,z1)&&!band(x0,z0);}
 // The deck's height at a point of the outline: the floor's level, or the step's top.
 export function terraceHeight(x,z,level,H=HALL){const k=stepAt(x,z,H);return k<0?level:level-(H.steps.n-k)*H.steps.rise;}
 // The terrace as a raised deck for terrain.js (addRaisedDecks). A step never lies under the ground it dies into at the steps' ends.
-export function hallDecks(groundAt,H=HALL){const level=terraceLevel(groundAt,H);return [{id:'city-hall-terrace',rings:[terraceRing(H)],heightAt:(x,z)=>Math.max(terraceHeight(x,z,level,H),(groundAt(x,z)||0)+.02),floor:true}];}
+export function hallDecks(groundAt,H=HALL){const level=terraceLevel(groundAt,H);return [{id:'city-hall-terrace',rings:[terraceRing(H)],heightAt:(x,z)=>Math.max(terraceHeight(x,z,level,H),(groundAt(x,z)||0)+.02),bars:(x0,z0,x1,z1)=>terraceBars(x0,z0,x1,z1,H),floor:true}];}
 // The mapped furniture (main-furniture.js): what the registers have on the terrace is left out: the two masts are the
 // lamp columns built here, and a bin there would stand in the deck. -> how many
 export function hallFurniture(items,H=HALL){let n=0;for(let i=items.length-1;i>=0;i--){const it=items[i];if(Number.isFinite(it?.x)&&Number.isFinite(it?.z)&&inTerrace(it.x,it.z,H)){items.splice(i,1);n++;}}return n;}

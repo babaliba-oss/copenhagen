@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {inTerrace} from './city-hall.js';
 // Rådhuspladsen, the City Hall square (docs/places/raadhuspladsen.md). The City Hall's own front and terrace are in city-hall.js.
 //
 // The Dragon Fountain. The city's monument register has it (Dragespringvandet, no kind: not drawn) at (-464.7, 433.8);
@@ -13,10 +14,24 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // the game stood up as pale huts with doors and windows). Seen in a photo sphere (Jan 2021) and on the orthophoto: the
 // roof lights are wedges of glass in dark metal frames, rising from the paving at their pointed end to about 2.3 m at
 // the broad end; the lift houses are boxes of glass. Built so on the map's own outlines; the huts are left out.
+//
+// The Lur Blowers' column, where the monument register has it (Lurblæserne, no kind: not drawn from it), in the grove
+// before the Palace Hotel. Seen in the street view from Vester Voldgade (Apr 2026): a tall round shaft of red brick on
+// a granite foot with steps, a granite capital, and on it two bronze figures side by side blowing long curved lurs;
+// it reaches about to the fourth floor's top of the houses beside it. Built so, the figures as plain shapes. Solid.
+//
+// The floor. Grey granite slabs crossed by pale zigzag stripes, side by side all over the square (street view, June
+// 2017; photo sphere, Oct 2026). The grey is painted into the ground tiles (scripts/street-survey.mjs, the same ring),
+// which also lays paving where the map left a hole before the City Hall. The stripes are drawn here: a metre apart,
+// running a little east of north (their spacing and direction measured on GeoDanmark's orthophoto: 1.05 to 1.15 m,
+// 12 degrees), each a zigzag of 3 m, on the ring and off the terrace and the fountain's pool.
 export const SQUARE={
  fountain:{name:'Dragespringvandet',at:[-465.3,434],pool:6.6,rim:[.85,.42],water:.26,foot:[2.5,.6],basin:{r:[1.5,3.05],y:[.6,1.95],wall:.14},stem:[.8,.55,3.2],
   bull:{y:4.05,size:[1.6,.95,.85],yaw:.5,rear:.3},neck:{r:1.15,tube:.2,y:4.75},wing:[.95,1.8,.75],spouts:6,block:[.7,.3,.6],creature:[.3,1.35,.6,.85],clear:.5,
   colour:{granite:'#a7a39b',water:'#8fc0cb',bronze:'#4a6a5c'}},
+ column:{name:'Lurblæserne',at:[-367.7,443.1],steps:[[3.4,.3],[2.8,.3],[2.2,.3]],plinth:[1.7,1.8],shaft:[.82,.7,13.2],cap:[1.15,.55],figure:[.34,2.7],lur:[1.15,.07],yaw:.84,colour:{brick:'#a04c38'}},
+ floor:{ring:[[-497,441],[-492,433],[-444,403],[-438,402],[-402,438],[-385,456],[-384.5,459],[-430.5,511.5],[-444,508]],
+  stripes:{along:[.208,-.978],gap:1.1,half:1.5,swing:.3,width:.26,lift:.075,keep:.5,cell:60,colour:'#c4c2bb'}},
  metro:{lights:['osm-way-827602448','osm-way-827602449','osm-way-827602450'],lifts:['osm-way-827602443','osm-relation-21034838'],
   light:{low:.35,high:2.3,kerb:.3,bar:.1},lift:{h:3.1,cap:.16,post:.1,kerb:.15},colour:{glass:'#2f4d59',frame:'#272b2e'}}
 };
@@ -25,6 +40,13 @@ export function hideSquareHouses(buildings,S=SQUARE){const ids=new Set([...S.met
 // For the city's walkers (main.js): a footway mapped through a roof light, a lift house or the fountain's pool is dropped. -> [{id, rings}]
 export function squareWalkRings(buildings,S=SQUARE){const ids=new Set([...S.metro.lights,...S.metro.lifts]),F=S.fountain,pool=[];for(let i=0;i<16;i++){const a=i/16*Math.PI*2;pool.push([F.at[0]+Math.cos(a)*F.pool,F.at[1]+Math.sin(a)*F.pool]);}
  return [...(buildings||[]).filter(b=>ids.has(b.id)&&b.rings?.[0]?.length>2).map(b=>({id:'raadhuspladsen-'+b.id,rings:b.rings})),{id:'raadhuspladsen-fountain',rings:[pool]}];}
+const inRing=(ring,x,z)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xa,za]=ring[i],[xb,zb]=ring[j];if((za>z)!==(zb>z)&&x<(xb-xa)*(z-za)/(zb-za)+xa)c=!c;}return c;};
+// The floor's stripes as zigzag lines: each a list of [x,z] corners, clipped to the ring, off the terrace and the pool. -> [[[x,z],[x,z]], ...] one piece a straight
+export function floorStripes(S=SQUARE){const F=S.floor,T=F.stripes,l=Math.hypot(...T.along),ux=T.along[0]/l,uz=T.along[1]/l,vx=-uz,vz=ux,[px,pz]=S.fountain.at,clear=S.fountain.pool+T.width;
+ const as=F.ring.map(p=>p[0]*ux+p[1]*uz),bs=F.ring.map(p=>p[0]*vx+p[1]*vz),a0=Math.floor(Math.min(...as)/T.half)*T.half,a1=Math.max(...as),b0=Math.ceil(Math.min(...bs)/T.gap)*T.gap,b1=Math.max(...bs),out=[];
+ const ok=(x,z)=>{if(!inRing(F.ring,x,z)||inTerrace(x,z)||Math.hypot(x-px,z-pz)<clear)return false;for(const [dx,dz] of [[T.keep,0],[-T.keep,0],[0,T.keep],[0,-T.keep]])if(!inRing(F.ring,x+dx,z+dz)||inTerrace(x+dx,z+dz))return false;return true;};
+ for(let b=b0;b<=b1;b+=T.gap){let last=null,j=Math.round(a0/T.half);for(let a=a0;a<=a1+T.half;a+=T.half,j++){const o=b+((j%2+2)%2?T.swing:-T.swing),p=[ux*a+vx*o,uz*a+vz*o],good=ok(p[0],p[1]);if(last&&good&&last.good)out.push([last.p,p]);last={p,good};}}
+ return out;}
 const openRing=b=>{const r=b?.rings?.[0]||[];return r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r;};
 // A roof light's corners with their heights over the ground: the pointed corner low, rising along the line to the outline's middle. -> [[x,z,up]]
 export function lightCorners(ring,L=SQUARE.metro.light){const n=ring.length;if(n<3)return [];let tip=0,sharp=Infinity;
@@ -36,7 +58,7 @@ export function raadhusFurniture(items,S=SQUARE){const F=S.fountain,[cx,cz]=F.at
 
 // groundAt(x,z); buildings: the pack's (the metro's footprints). -> {group, obstacles, count}
 export function createRaadhuspladsen(groundAt,buildings=[],S=SQUARE){
- const group=new THREE.Group();group.name='Rådhuspladsen';const F=S.fountain,[cx,cz]=F.at,g=(groundAt(cx,cz)||0)-.05,parts={granite:[],water:[],bronze:[],glass:[],frame:[]},count={fountains:1,spouts:0,lights:0,lifts:0},obstacles=[];
+ const group=new THREE.Group();group.name='Rådhuspladsen';const F=S.fountain,[cx,cz]=F.at,g=(groundAt(cx,cz)||0)-.05,parts={granite:[],water:[],bronze:[],glass:[],frame:[],brick:[]},count={fountains:1,spouts:0,lights:0,lifts:0,stripes:0,columns:0},obstacles=[];
  const put=(k,geo,x=0,y=0,z=0)=>{geo.translate(cx+x,g+y,cz+z);parts[k].push(geo.index?geo.toNonIndexed():geo);};
  const [rw,rh]=F.rim,inner=F.pool-rw,pt=(r,y)=>new THREE.Vector2(r,y);
  put('granite',new THREE.LatheGeometry([pt(inner,-.3),pt(inner,rh),pt(F.pool,rh),pt(F.pool,-.4)],40)); // the rim
@@ -57,6 +79,18 @@ export function createRaadhuspladsen(groundAt,buildings=[],S=SQUARE){
  for(let i=0;i<F.spouts;i++){const a=(i+.5)/F.spouts*Math.PI*2,r=F.pool-rw/2,x=Math.cos(a)*r,z=Math.sin(a)*r,[bw,bh,bd]=F.block;
   {const b=new THREE.BoxGeometry(bw,bh,bd);b.rotateY(-a+Math.PI/2);put('granite',b,x,rh+bh/2,z);}
   {const [kr,kl,kh,kw]=F.creature,k=new THREE.SphereGeometry(kr,10,8);k.scale(kw,kh,kl);k.rotateY(-a+Math.PI/2);put('bronze',k,x,rh+bh+kr*kh*.8,z);}count.spouts++;} // low, lying along the rim's radius
+ // ---- the Lur Blowers' column
+ {const K=S.column,[kx,kz]=K.at,k0=(groundAt(kx,kz)||0)-.05,add=(m,geo,y)=>{geo.translate(kx,k0+y,kz);parts[m].push(geo.index?geo.toNonIndexed():geo);};let y=0;
+  for(const [w,h] of K.steps){const b=new THREE.BoxGeometry(w,h+(y?0:.3),w);b.rotateY(K.yaw);add('granite',b,y+h/2-(y?0:.15));y+=h;}
+  {const [w,h]=K.plinth,b=new THREE.BoxGeometry(w,h,w);b.rotateY(K.yaw);add('granite',b,y+h/2);y+=h;}
+  {const [r0,r1,h]=K.shaft;add('brick',new THREE.CylinderGeometry(r1,r0,h,18),y+h/2);y+=h;}
+  {const [r,h]=K.cap;add('granite',new THREE.CylinderGeometry(r,K.shaft[1]+.05,h,18),y+h/2);y+=h;}
+  // two figures side by side, each with a lur curving up over his head
+  {const [fr,fh]=K.figure,[lr,lt]=K.lur,c=Math.cos(K.yaw),s=Math.sin(K.yaw);for(const side of [-1,1]){const ox=c*side*.36,oz=-s*side*.36;
+    {const b=new THREE.CylinderGeometry(fr*.75,fr,fh*.78,8);b.translate(ox,fh*.39,oz);add('bronze',b,y);}{const h=new THREE.SphereGeometry(fr*.62,8,6);h.translate(ox,fh*.86,oz);add('bronze',h,y);}
+    {const t=new THREE.TorusGeometry(lr,lt,6,14,Math.PI*1.1);t.rotateZ(Math.PI*.42);t.rotateY(K.yaw+Math.PI/2+side*.35);t.translate(ox+s*.25,fh*.8+lr*.55,oz+c*.25);add('bronze',t,y);}}
+   const w=K.steps[0][0]/2,ring=[[-w,-w],[w,-w],[w,w],[-w,w]].map(([a,b])=>[kx+c*a+s*b,kz-s*a+c*b]),xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
+   obstacles.push({id:'raadhuspladsen-column',kind:'monument',name:K.name,rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height:y+fh});count.columns++;}}
  // ---- the metro's roof lights and lift houses, on the map's outlines
  {const M=S.metro,raw={granite:[],glass:[],frame:[]},tri=(k,a,b,c)=>raw[k].push(...a,...b,...c),quad=(k,a,b,c,d)=>{tri(k,a,b,c);tri(k,a,c,d);};
   const beam=(a,b,t)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),len=A.distanceTo(B);if(len<.05)return;const geo=new THREE.BoxGeometry(t,t,len+t),m=new THREE.Matrix4().lookAt(A,B,Math.abs(B.y-A.y)>len*.95?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0));m.setPosition(A.clone().add(B).multiplyScalar(.5));geo.applyMatrix4(m);parts.frame.push(geo.toNonIndexed());};
@@ -70,7 +104,12 @@ export function createRaadhuspladsen(groundAt,buildings=[],S=SQUARE){
    for(let i=1;i+1<n;i++)tri('frame',at(0,L.h),at(i,L.h),at(i+1,L.h));
    solid('raadhuspladsen-lift-'+id,'the metro\'s lift',ring,L.h);count.lifts++;}
   for(const k of Object.keys(raw))if(raw[k].length){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(raw[k],3));geo.computeVertexNormals();parts[k].push(geo);}}
- const mats={granite:new THREE.MeshStandardMaterial({color:F.colour.granite,roughness:.9,side:THREE.DoubleSide}),water:new THREE.MeshStandardMaterial({color:F.colour.water,roughness:.12,metalness:.1}),bronze:new THREE.MeshStandardMaterial({color:F.colour.bronze,roughness:.6,metalness:.15,side:THREE.DoubleSide}),glass:new THREE.MeshStandardMaterial({color:S.metro.colour.glass,roughness:.2,metalness:.25,side:THREE.DoubleSide}),frame:new THREE.MeshStandardMaterial({color:S.metro.colour.frame,roughness:.6,metalness:.3,side:THREE.DoubleSide})};
+ // ---- the floor's pale zigzag stripes, over the ground
+ {const T=S.floor.stripes,l=Math.hypot(...T.along),vx=-T.along[1]/l*T.width/2,vz=T.along[0]/l*T.width/2,cells=new Map(),mat=new THREE.MeshStandardMaterial({color:T.colour,roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  for(const [a,b] of floorStripes(S)){const ya=(groundAt(a[0],a[1])||0)+T.lift,yb=(groundAt(b[0],b[1])||0)+T.lift,k=Math.floor(a[0]/T.cell)+'_'+Math.floor(a[1]/T.cell),pos=cells.get(k)||cells.set(k,[]).get(k);
+   pos.push(a[0]-vx,ya,a[1]-vz,a[0]+vx,ya,a[1]+vz,b[0]+vx,yb,b[1]+vz,a[0]-vx,ya,a[1]-vz,b[0]+vx,yb,b[1]+vz,b[0]-vx,yb,b[1]-vz);count.stripes++;}
+  for(const pos of cells.values()){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,mat);mesh.name='Rådhuspladsen stripes';mesh.receiveShadow=true;group.add(mesh);}}
+ const mats={granite:new THREE.MeshStandardMaterial({color:F.colour.granite,roughness:.9,side:THREE.DoubleSide}),water:new THREE.MeshStandardMaterial({color:F.colour.water,roughness:.12,metalness:.1}),bronze:new THREE.MeshStandardMaterial({color:F.colour.bronze,roughness:.6,metalness:.15,side:THREE.DoubleSide}),brick:new THREE.MeshStandardMaterial({color:S.column.colour.brick,roughness:.9}),glass:new THREE.MeshStandardMaterial({color:S.metro.colour.glass,roughness:.2,metalness:.25,side:THREE.DoubleSide}),frame:new THREE.MeshStandardMaterial({color:S.metro.colour.frame,roughness:.6,metalness:.3,side:THREE.DoubleSide})};
  for(const k of Object.keys(parts)){if(!parts[k].length)continue;const list=parts[k].map(q=>{for(const n of Object.keys(q.attributes))if(n!=='position'&&n!=='normal')q.deleteAttribute(n);return q;}),geo=mergeGeometries(list);list.forEach(q=>q.dispose());const mesh=new THREE.Mesh(geo,mats[k]);mesh.name='Rådhuspladsen '+k;mesh.receiveShadow=true;mesh.castShadow=k!=='water';group.add(mesh);}
  const ring=[];for(let i=0;i<24;i++){const a=i/24*Math.PI*2;ring.push([cx+Math.cos(a)*F.pool,cz+Math.sin(a)*F.pool]);}
  obstacles.push({id:'raadhuspladsen-fountain',kind:'monument',name:F.name,rings:[ring],bbox:[cx-F.pool,cz-F.pool,cx+F.pool,cz+F.pool],height:F.rim[1]});

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {HALL,createCityHall,terraceRing,inTerrace,terraceLevel,terraceHeight,stepAt,hallDecks,hallFurniture,hallMiddle,railOut,footOut,edgeOut} from '../src/copenhagen/city-hall.js';
+import {HALL,createCityHall,terraceRing,inTerrace,terraceLevel,terraceHeight,stepAt,terraceBars,hallDecks,hallFurniture,hallMiddle,railOut,footOut,edgeOut} from '../src/copenhagen/city-hall.js';
 import {encodeTerrain,decodeTerrain,setTerrain,groundAt,setRaisedDecks,addRaisedDecks,raisedDeckAt,rideDeck,deckBlocks} from '../src/terrain.js';
 
 const root='public/cities/copenhagen',H=HALL,[ax,az]=H.at,[ux,uz]=H.along,[nx,nz]=H.out,m=hallMiddle(),half=(H.span[1]-H.span[0])/2;
@@ -55,11 +55,21 @@ test('walked as a raised deck: on at the steps\' foot, up step by step, not off 
  const body={...at(22),deckY:null};rideDeck(body);assert.equal(body.deckY,null,'on the square before the steps');let last=null,on=0;
  for(let d=21.8;d>6;d-=.2){const next=at(d);assert.equal(deckBlocks(body,next,'walk'),false,'walking up at '+d.toFixed(1)+' m out');body.x=next.x;body.z=next.z;rideDeck(body);if(d<footOut(0)-.1){assert.ok(body.deckY!=null,'on the deck at '+d.toFixed(1));on++;if(last!=null)assert.ok(body.deckY-last<.45&&body.deckY>=last-1e-9,'a step at a time');last=body.deckY;}}
  assert.ok(on>50&&Math.abs(body.deckY-L)<1e-6,'up on the floor');
+ // The thirty-fourth helper on ship 219 ran from the floor at (-426.6,495.5) straight out to (-434.0,489.8) and stood on the square: the
+ // outline's outer strip beyond the balustrade counted as the lowest step, so he stepped down onto it and off. Walked here as in the game:
+ // step by step, riding the deck, no step out is allowed at either of his two places.
+ for(const [[ax0,az0],[bx0,bz0]] of [[[-426.6,495.5],[-434,489.8]],[[-396.7,464.6],[-403.2,458.2]]]){const b={x:ax0,z:az0,deckY:null};rideDeck(b);b.deckY=L;let held=false;const n=60;
+  for(let i=1;i<=n&&!held;i++){const next={x:ax0+(bx0-ax0)*i/n,z:az0+(bz0-az0)*i/n};if(deckBlocks(b,next,'walk')){held=true;break;}b.x=next.x;b.z=next.z;rideDeck(b);}
+  assert.ok(held,'held at the balustrade on the way from '+ax0+', '+az0);assert.ok(Math.abs(b.deckY-L)<1e-6&&inTerrace(b.x,b.z),'still up on the floor');const [s,d]=S(b.x,b.z);assert.ok(d<railOut(s-m)-.3,'inside the balustrade, clear of the stone');}
  // from the floor: not out over the balustrade's side, 1 m down
  {const [x,z]=P(m-22,8),b={x,z,deckY:null};rideDeck({x,z,deckY:L});b.deckY=L;const [tx,tz]=P(m-22,edgeOut(-22)+.4);assert.equal(deckBlocks(b,{x:tx,z:tz},'walk'),true,'not off the terrace\'s side');}
  // from the square: not in over the balustrade, and no car up the steps
  {const [x,z]=P(m-22,edgeOut(-22)+.6),[tx,tz]=P(m-22,edgeOut(-22)-.8);assert.equal(deckBlocks({x,z,deckY:null},{x:tx,z:tz},'walk'),true,'nobody walks in through the balustrade');}
  assert.equal(deckBlocks({...at(22),deckY:null},at(19),'car'),true,'a car meets the steps as a kerb');
+ // beside the opening the balustrade stands between the floor and the steps, both of them deck: its own barrier holds both ways, and the lamp columns too
+ {const inn=P(m+14,railOut(14)-1.2),out=P(m+14,railOut(14)+1.2),walk=(a,b)=>{const w={x:a[0],z:a[1],deckY:null};rideDeck(w);w.deckY=raisedDeckAt(a[0],a[1]);for(let i=1;i<=40;i++){const nx={x:a[0]+(b[0]-a[0])*i/40,z:a[1]+(b[1]-a[1])*i/40};if(deckBlocks(w,nx,'walk'))return false;w.x=nx.x;w.z=nx.z;rideDeck(w);}return true;};
+  assert.ok(stepAt(...out)>=0&&stepAt(...inn)<0);assert.equal(walk(inn,out),false,'not from the floor through the balustrade onto the steps beside the opening');assert.equal(walk(out,inn),false,'nor back');
+  assert.equal(walk(P(m+H.opening-2.5,12),P(m+H.opening,railOut(H.opening))),false,'not into a lamp column');assert.equal(walk(P(m,12),P(m,19)),true,'through the opening and down the steps');assert.equal(terraceBars(...P(m,14),...P(m,16.5)),false);}
  // a step never lies under the ground it dies into
  for(let dl=-20;dl<=20;dl+=2)for(let d=10;d<20;d+=.5){const [x,z]=P(m+dl,d);if(inTerrace(x,z))assert.ok(decks[0].heightAt(x,z)>=groundAt(x,z)+.019);}
  setTerrain(null);

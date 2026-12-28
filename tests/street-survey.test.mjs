@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import zlib from 'node:zlib';
-import {STREETS,TRACK,ROAD,SLABS,SNAP,PAVING,toXZ,trackQuads,roadQuads,pavedRings,onTrack,paintStreet,streetFile} from '../scripts/street-survey.mjs';
+import {STREETS,TRACK,ROAD,SLABS,SNAP,PAVING,toXZ,trackQuads,roadQuads,pavedRings,plazaRings,onTrack,paintStreet,streetFile} from '../scripts/street-survey.mjs';
 import {groundReader,TILE} from '../scripts/ground-paint.mjs';
 import {PLAZA,PAVED} from '../scripts/station-structures.mjs';
 import {unpackRow,packRow,dropKerbPoints,applyKerbJoins,applyStreetSurvey} from '../src/kerb-join.js';
@@ -16,7 +16,7 @@ test('a surveyed street: its track is cut across in rising order, its bicycles l
  assert.deepEqual(TRACK,PLAZA.track,'a cycle track is one height and colour everywhere');assert.deepEqual(SLABS,PAVED);assert.ok(ROAD[0]>TRACK[0]&&ROAD[0]>SLABS[1],'carriageway is drawn over what lies under it');
  for(const s of STREETS){
   assert.ok(Math.abs(Math.hypot(...s.along)-1)<.01,'the street\'s direction is a unit');
-  const q=trackQuads(s);assert.equal(q.length,s.track?s.track.length-1:0);assert.ok(s.track||s.road||s.paved,'a street has a track, a road edge or a piece of paving to set right');
+  const q=trackQuads(s);assert.equal(q.length,s.track?s.track.length-1:0);assert.ok(s.track||s.road||s.paved||s.plaza,'a street has a track, a road edge or a piece of paving to set right (a square: its own stone)');
   for(let i=0;i+1<q.length;i++){assert.deepEqual(q[i][1],q[i+1][0],'pieces share their ends: no gap, no overlap');assert.deepEqual(q[i][2],q[i+1][3]);}
   for(const [at,a,b] of s.track||[])assert.ok(b-a>=1.9&&b-a<=5,`the track is ${(b-a).toFixed(2)} m wide at s ${at}`);
   for(const [at,t] of s.marks||[]){const [x,z,yaw]=onTrack(s,at,t),ride=[-Math.sin(yaw),-Math.cos(yaw)],l=Math.hypot(...s.along);assert.ok((ride[0]*s.along[0]+ride[1]*s.along[1])/l>.95,'read by those riding along the street, on its right side');assert.deepEqual([x,z],toXZ(s,at,t));}
@@ -270,4 +270,20 @@ test('Rosenborggade\'s mouth: the pedestrian street\'s paving runs through from 
  for(let s=57;s<=71;s+=1){const [x,z]=toXZ(c,s,1.5);assert.ok(!rows.find(r=>kerbNear(r,x,z,3)),`no kerb within 3 m of the street's middle at s ${s}`);}
  assert.ok(rows.find(r=>kerbNear(r,-152.6,-353.5,.6))&&rows.find(r=>kerbNear(r,-144.5,-351.1,.6)),'Rosenborggade keeps its own two kerbs');
  assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-1_-2']),{track:0,road:0,paved:0},'a second run paints nothing');
+});
+
+// Round 57 (28 Dec 2026): Rådhuspladsen's floor. The city's ground had the square as pale slab paving and nothing at all
+// before the City Hall, where the map leaves a hole between two footways (3,700 m2 of grey patches in the game). In
+// reality grey granite slabs all over (street view, June 2017; photo sphere, Oct 2026).
+test('Rådhuspladsen: the square is slab paving in its own grey all over, also where the map had a hole',()=>{
+ const c=STREETS.find(s=>/^Rådhuspladsen/.test(s.name)),at=groundReader(load).at;assert.ok(c&&c.plaza&&!c.track&&!c.road&&!c.paved);const ring=plazaRings(c)[0],col=c.plaza.colour;assert.equal(plazaRings(c).length,1);
+ assert.ok(col[0]<.6&&col[0]>.4&&Math.abs(col[0]-col[2])<.05,'a middle grey, darker than the pale slabs round it ('+PAVING[1]+')');assert.ok(c.plaza.under>=SLABS[0]&&c.plaza.under<=SLABS[1],'laid as slab paving');
+ const inR=(x,z)=>{let k=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xa,za]=ring[i],[xb,zb]=ring[j];if((za>z)!==(zb>z)&&x<(xb-xa)*(z-za)/(zb-za)+xa)k=!k;}return k;};
+ let n=0,grey=0;for(let x=-498;x<-384;x+=1.3)for(let z=402;z<512;z+=1.3){if(!inR(x,z)||!inR(x+1,z)||!inR(x-1,z)||!inR(x,z+1)||!inR(x,z-1))continue;n++;const g=at(x,z);assert.ok(g,`ground at ${x.toFixed(1)}, ${z.toFixed(1)}`);assert.equal(g[0],'paving');if(Math.abs(g[2]-col[0])<.004&&Math.abs(g[3]-col[1])<.004)grey++;}
+ assert.ok(n>3000&&grey===n,`${grey} of ${n} points in the square's grey`);
+ for(const [x,z] of [[-420,450],[-440,470],[-410,470],[-446,462]]){const g=at(x,z);assert.ok(g&&Math.abs(g[1]-c.plaza.under)<1e-4,'where nothing was drawn: laid at '+x+', '+z);}
+ // outside the ring nothing is turned: the pale paving at the metro's corner, the cycle track, the carriageway
+ {const g=at(-480,404);assert.ok(g&&g[0]==='paving'&&Math.abs(g[2]-PAVING[1])<.01,'the metro\'s corner keeps its pale slabs');}assert.equal(at(-504,440)?.[0],'track');assert.equal(at(-392,432)?.[0],'road');
+ assert.deepEqual(paintStreet(c,load,()=>{throw new Error('painted twice');},['-2_1']),{track:0,road:0,paved:0,plaza:0,laid:0},'a second run paints and lays nothing');
+ assert.throws(()=>plazaRings({name:'x',at:[0,0],along:[1,0],plaza:{rings:[[[0,0],[4,0],[1,1],[0,4]]]}}),/not convex/);
 });
