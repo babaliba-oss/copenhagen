@@ -121,3 +121,27 @@ test('seen to be a stop\'s shelter: the model\'s block is left out and a shelter
  assert.ok(mf.indexOf('for(const s of seenShelters(data))mapped.items.push(s);')<mf.indexOf('dropClashing(mapped.items,.35'),'before pieces standing in one another are sorted out');
  assert.equal(file.houses['kk-osm-way-133137606'].ground,'windows','St. Petri Skole has no shop');
 });
+
+// Round 55 (28 Dec 2026): the Central Station's fronts. From its height to the spire's top (50 m) it was guessed at thirteen floors of
+// small square windows over shop fronts with signs. Seen (street view from the forecourt, Apr 2025): two floors, a tall ground floor
+// of large round-headed windows in white frames, small windows over it, no shops.
+test('a house that was looked at carries what was seen of its floors and windows over the guess',async()=>{
+ const {estimatedFacade,seenOver,SEEN_FRONT,storeyStyle,storeyBands}=await import('../src/facade-data.js');
+ const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),parts=index.tiles.flatMap(t=>t.parts).map(p=>({...p}));
+ const fronts=Object.entries(file.houses).filter(([,h])=>h.front);assert.ok(fronts.length>=2);
+ for(const [id,h] of fronts){for(const k of Object.keys(h.front))assert.ok(SEEN_FRONT.includes(k),id+': '+k);assert.ok(Number.isInteger(h.front.storeys)&&h.front.storeys>=1&&h.front.storeys<=30);
+  for(const own of [h.front.windows,...Object.values(h.front.storeyWindows||{})].filter(Boolean)){const w={...h.front.windows,...own};assert.ok(['rect','arch','square','ribbon','none'].includes(w.shape),id+': a window shape the fronts draw');assert.ok(w.width>.4&&w.width<5&&w.height>.5&&w.height<8&&w.pitch>w.width,id+': a floor\'s windows, its own fields over the house\'s');}
+  for(const k of Object.keys(h.front.storeyWindows||{}))assert.match(k,/^-?\d+$/);}
+ seenColours(parts,file);const station=parts.find(p=>p.id==='kk-osm-way-91260821'),wings=parts.find(p=>p.id==='kk--649-839');assert.ok(station.seenFront&&wings.seenFront&&station.noShops&&wings.noShops);assert.equal(station.name,'Københavns Hovedbanegård');
+ const guess=estimatedFacade({...station,seenFront:undefined,noShops:false}),f=estimatedFacade(station);assert.ok(guess.storeys>=12,'the guess from its height: '+guess.storeys+' floors');
+ assert.equal(f.storeys,2);assert.equal(f.ground.type,'solid','no shop fronts');assert.equal(f.balconies,false);assert.ok(f.estimated,'still a guessed front in every other way (a street door, a plinth, a cornice)');
+ const ground=storeyStyle(f,0,2),upper=storeyStyle(f,1,2);assert.equal(ground.shape,'arch');assert.ok(ground.height>=4.5&&ground.width>=2.2,'large round-headed windows on the ground floor');assert.equal(upper.shape,'rect');assert.ok(upper.height<2&&upper.width<1.4,'small windows over them');
+ assert.match(ground.frame,/^#[0-9a-f]{6}$/);assert.ok(guess.windows.glass===ground.glass,'what was not seen stays as guessed');
+ assert.ok(f.storeyWindows[0],'the ground floor\'s own windows are given');assert.match(fs.readFileSync('src/facade-renderer.js','utf8'),/storeyStyle\(spec,spec\.storeys>1&&!spec\.storeyWindows\?\.\[0\]\?1:0,spec\.storeys\)/,'and a guessed front draws them (it took the first floor\'s for the ground floor)');
+ const bands=storeyBands(f,13);assert.equal(bands.length,2);assert.ok(bands[0].y1>=7&&bands[1].y1<=13,'on a wall 13 m high: a ground floor of 7 m and one floor over it');
+ // only what the list names is laid over; a house without `front` and the city of 1760 keep the guess
+ const b={storeys:5,groundStorey:3.5,windows:{shape:'rect',pitch:2.4,width:1,height:1.6,frame:'#fff',glass:'#000'},balconies:true,wall:'#111111'};assert.equal(seenOver(b,null),b);
+ const o=seenOver(b,{storeys:6,windows:{shape:'arch'},wall:'#222222',balconies:false});assert.equal(o.storeys,6);assert.equal(o.windows.shape,'arch');assert.equal(o.windows.width,1);assert.equal(o.wall,'#111111');assert.equal(o.balconies,true,'six floors: the guessed balconies stay');assert.equal(seenOver(b,{storeys:3}).balconies,false);
+ assert.ok(estimatedFacade(station,{era:1760}).storeys>2,'1760 has its own houses');
+ const mp=fs.readFileSync('src/main-parts.js','utf8');assert.match(mp,/if\(h\.front&&typeof h\.front==='object'\)p\.seenFront=h\.front;/);
+});

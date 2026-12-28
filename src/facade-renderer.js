@@ -329,7 +329,7 @@ export function createFacade(faces,spec,shops=null,walks=null){setShopFronts([..
     // in the front, and the door stood turned against the wall beside it
     if(door!==null&&!F.rect(door-.95,door+.95,band.y0+.1,band.y0+2.95))door=null;
     if(spec.storeys===1)door=lone.s; // the one door of a one-storey front, found above
-    windows+=upperStorey(F,G,B,band,storeyStyle(spec,spec.storeys>1?1:0,spec.storeys),c,door,null,taken);
+    windows+=upperStorey(F,G,B,band,storeyStyle(spec,spec.storeys>1&&!spec.storeyWindows?.[0]?1:0,spec.storeys),c,door,null,taken); // the ground floor's windows are the first floor's, unless its own were seen (storeyWindows[0]: a station's tall round-headed ones under a floor of small windows)
     if(door!==null){const s=door,y0=band.y0;doorAt=s;
      // Street door: stone surround, two panelled leaves set back in it, a glazed fanlight and a step.
      for(const dx of [-.74,.74])slab(F,B,s+dx,y0+1.4,0,.18,2.8,.14,c.surround);slab(F,B,s,y0+2.86,0,1.66,.16,.18,c.cornice);

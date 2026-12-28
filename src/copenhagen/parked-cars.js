@@ -13,6 +13,8 @@ const SHADE_MAX=200; // patches under the parked cars drawn in detail (60 m roun
 // On foot the player can take any of them (sources(): player-travel.js): it leaves the kerb and is driven in its own body and paint.
 export const SCRAPE=1.2; // m/s into a parked car's side: under this it is a scrape (no spin)
 export const GLANCE=.4; // metres two cars lie beside each other when they meet end on: under this the corner is clipped, not rammed
+export const SIDESWIPE=.3; // of the turn a blow gives when it comes across the parked car's side: swiped at speed in a narrow street it is set a little askew, not swung into the lane (the robot's pictures on ship 216: slanted cars in 60 of 355, in streets it squeezes through fast)
+export const TIDY={after:60,beyond:120}; // a knocked car stands still this long (s) with the player this far off (m, past where the detailed cars are drawn): it is back at its kerb. It waited for 440 m, so a street the player stayed near kept its slanted cars for good
 export const PARKED_REACH={scale:1}; // the draw range times this (main.js: the quality governor's last step)
 const CHUNK=150,PHONE=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches,NEAR=PHONE?60:110,RANGE=PHONE?320:420; /* the 3,800-triangle cars only this close: with the kerbs widened to the city's (kk-kerbs.py) there are 4x the cars, and within the old 90/170 m up to 113/277 detailed cars stood round one spot; at 60/110 m it is at most 62/142, about what the old radii drew before (71/144) */
 const paint=(g,hex)=>{const n=g.index?g.toNonIndexed():g;if(n!==g)g.dispose();n.deleteAttribute('uv');const c=new THREE.Color(hex),a=new Float32Array(n.attributes.position.count*3);for(let i=0;i<a.length;i+=3)a.set([c.r,c.g,c.b],i);n.setAttribute('color',new THREE.BufferAttribute(a,3));return n;};
@@ -88,16 +90,16 @@ export function createParkedCars(data,{bodies=[],skip=null}={}){ // skip(x,z): l
  function step(dt,car,world){let hit=0;
   if(car){const h=car.heading,fx=-Math.sin(h),fz=-Math.cos(h);
    for(const i of nearby(car.x,car.z,list)){const c=sat(car.x,car.z,h,PW,PL,px[i],pz[i],pyaw[i],HW,HL);if(!c)continue;
-    const {nx,nz,depth}=c,pvx=fx*car.speed,pvz=fz*car.speed,vn=(pvx-vx[i])*nx+(pvz-vz[i])*nz;
+    const {nx,nz,depth,across}=c,pvx=fx*car.speed,pvz=fz*car.speed,vn=(pvx-vx[i])*nx+(pvz-vz[i])*nz;
     const pushed=shove(i,nx*depth*.7,nz*depth*.7,world),back=pushed?.3:1; // a car pinned against a wall stops you like a wall
     car.x-=nx*depth*back;car.z-=nz*depth*back;
     if(vn>0){const J=pushed?vn*.55:0;vx[i]+=nx*J;vz[i]+=nz*J;
-     const rx=car.x-px[i],rz=car.z-pz[i];if(vn>SCRAPE)vw[i]=Math.max(-1.5,Math.min(1.5,vw[i]+(rz*nx-rx*nz)*J*.06)); // a scrape in passing moves a parked car over, it does not swing it round: brushed at one end at walking pace it stood askew with its other end in the lane, and the traffic stopped for it (the robot's pictures of 27 Dec 2026, some twenty spots in narrow streets)
+     const rx=car.x-px[i],rz=car.z-pz[i];if(vn>SCRAPE)vw[i]=Math.max(-1.5,Math.min(1.5,vw[i]+(rz*nx-rx*nz)*J*.06*(across?SIDESWIPE:1))); // a scrape in passing moves a parked car over, it does not swing it round: brushed at one end at walking pace it stood askew with its other end in the lane, and the traffic stopped for it (the robot's pictures of 27 Dec 2026, some twenty spots in narrow streets)
      const keep=pushed?.5:1,nvx=pvx-nx*vn*keep,nvz=pvz-nz*vn*keep;car.speed=nvx*fx+nvz*fz;if(vn>hit){hit=vn;lastHit=i;}}}}
   // Sliding cars: tyre friction, then the next car along the kerb takes the push.
   for(const i of moved){const sp=Math.hypot(vx[i],vz[i]);
    if(sp<.05&&Math.abs(vw[i])<.02){vx[i]=vz[i]=vw[i]=0;idle[i]+=dt;
-    if(idle[i]>60){const fx0=cars[i][0],fz0=cars[i][1],p=car||lastFocus;if(p&&Math.hypot(p.x-px[i],p.z-pz[i])>RANGE+20&&Math.hypot(p.x-fx0,p.z-fz0)>RANGE+20){px[i]=fx0;pz[i]=fz0;pyaw[i]=cars[i][2];pose(i);moved.delete(i);dirty=true;}}
+    if(idle[i]>TIDY.after){const fx0=cars[i][0],fz0=cars[i][1],p=car||lastFocus;if(p&&Math.hypot(p.x-px[i],p.z-pz[i])>TIDY.beyond&&Math.hypot(p.x-fx0,p.z-fz0)>TIDY.beyond){px[i]=fx0;pz[i]=fz0;pyaw[i]=cars[i][2];pose(i);moved.delete(i);dirty=true;}}
     continue;}
    const k=Math.max(0,1-6*dt/Math.max(sp,1e-3));vx[i]*=k;vz[i]*=k;vw[i]*=Math.exp(-3*dt);
    if(!shove(i,vx[i]*dt,vz[i]*dt,world))continue;pyaw[i]+=vw[i]*dt;

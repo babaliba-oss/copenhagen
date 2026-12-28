@@ -3594,6 +3594,21 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### The Central Station's front, and what the thirty-second helper's walk turned up (round 55, 28 Dec 2026)
+
+- **house-colours.json `front`** (main-parts.js `seenColours` -> `p.seenFront`; facade-data.js `seenOver`, `SEEN_FRONT`): what was seen
+  of a house's floors and windows, laid over the guessed front: `storeys`, `groundStorey`, `windows` (its fields over the guessed
+  ones), `storeyWindows` (0 the ground floor, -1 the top). For a house whose height says nothing about its floors (the station:
+  50 m to the spire). Not in 1760.
+- **facade-renderer.js**: a guessed front with no shops draws its ground floor's windows from `storeyWindows[0]` when that is given;
+  otherwise the first floor's, as before.
+- **copenhagen/central-station.js** `createCentralStation(buildings, groundAt)`: the pavilion's half-round window, band and stone course
+  on a plate of the house's brick over the guessed windows; the forecourt's kiosk (solid). Tests: tests/central-station.test.mjs.
+- **copenhagen/shops.js** `cameraSolids`: also a strip across each closed end of a covered walk.
+- **copenhagen/parked-cars.js** `SIDESWIPE` (a blow across a parked car's side turns it by three tenths of what an end-on one does) and
+  `TIDY` (a knocked car is back at its kerb after 60 s at rest with the player 120 m off; it was 440 m, so the robot's loops kept
+  photographing its own knocked cars: slanted ones in 60 of 355 pictures on ship 216).
+
 ### The cutting's ends (round 54, 28 Dec 2026)
 
 - **scripts/rail-cuttings.mjs** `PLACES[].edges`: lines the rim is cut back to (the seed's side kept); what is cut off, grown by

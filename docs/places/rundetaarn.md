@@ -75,6 +75,10 @@ clear; no house windows on the church from the square.
   1.7 m up and the camera rides at 2.5 m, so on the piers' line it sat in the brick over an arch, and from the street it looked at
   the walker through the arches. Round 54: the whole line of piers and arches is closed to the walking camera (`cameraSolids` from
   copenhagen/shops.js; not to feet). A walker in the walk keeps his camera in the walk. **Not walked yet on a real GPU.**
+- The helper on ship 217: mid-walk and in the street the camera now stays where the walker is. At the south-east end, facing
+  north, it still backed out through the walk's closed end into Store Kannikestræde (the end wall is thinner than the camera's
+  steps). Round 55: a closed end of a covered walk is closed to the walking camera too. At two more headings there the camera is
+  inside and close over the walker's head with brick ahead: that is the walk's width, left as it is.
 - The helper on ship 216: niches on the wall at every row it saw (five of six), porch solid from three sides, bronze and blocks
   solid, the tower's windows and railing seen from 230 m, no church windows.
 

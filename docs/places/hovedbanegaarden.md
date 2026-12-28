@@ -9,6 +9,10 @@ Banegårdspladsen on its east. Its rim in the game: (-768.5, 655.5), (-808.5, 67
 
 ## Looked at
 
+- Round 55: street view from the forecourt's east end at local (-718, 731), Apr 2025 (three ways, one close on the pavilion); a
+  visitor's photo sphere from the bicycle parking at (-746, 742), Oct 2018. A third look snapped into a restaurant inside the
+  station and was not used.
+
 - Daniel's picture from the station's side (the cutting ahead of the car).
 - Street view at Banegårdspladsen 2, Apr 2026, and at Vesterbrogade 7, Oct 2024 (the rim from two streets).
 - The city's orthophoto of spring 2026 on the game's grid (/home/claude/gtc-out/ortho/hovedbanen-nord-…; looking only).
@@ -26,9 +30,12 @@ Banegårdspladsen on its east. Its rim in the game: (-768.5, 655.5), (-808.5, 67
 | The tracks leave under Vesterbrogade at the north-west end and under the station at the south-east end | The mapped tracks stopped half way up the bowl's ends | A wall across each end with a dark arched mouth where a track meets it (two and five), and the street's deck beyond the wall. The tracks' last metres under the deck are not drawn |
 | A low signal building of yellow brick with a flat grey roof stands between the tracks, its roof about level with the street | The city model's building, 5.1 m high, with a red box 10 m high standing on it (the rest of its mapped outline) | One low yellow building: the outline's own height and colour are given in house-colours.json. Round 53: a flat grey roof on its taller block (the model has that block's walls and no roof: model-parts.json `gtc-signal-building-roof`) |
 | No trees, no bicycles down on the tracks | Three trees and five mapped pieces of street furniture stood in the bowl | Left out |
-| Platforms under the station hall, the hall's north front with its arches over the tracks | The tracks end at the south-east wall; the hall stands on level ground | **Not done** |
+| Platforms under the station hall | The tracks end at the south-east wall; the hall stands on level ground | **Not done** |
+| The station's north front: red brick, two floors: a tall ground floor of large round-headed windows in white frames, a low floor of small windows over it, steep slate roofs; no shops in it | Thirteen guessed floors of small square windows (its height is the spire's), shop fronts with signs along the ground floor | Round 55: two floors as seen, round-headed windows 2.6 m wide and 5 m high on the ground floor, small ones over them, no shops (house-colours.json `front`) |
+| The middle pavilion over the porch: one large half-round window with upright bars in a pale stone arch, a dark display band under it; a small clock on the ridge turret | Rows of guessed windows | Round 55: the window (8.9 m wide), the band and a stone course on a plate of the house's brick (`src/copenhagen/central-station.js`). The band is plain; the turret clock is not drawn |
 | The cutting goes on north of Vesterbrogade to Vesterport | Drawn ground at street level there, no cutting | **Not done** |
-| Banegårdspladsen itself (the forecourt on the east side by Tivoli): taxis, the entrance, bicycle parking | Streets and paving as mapped | **Not looked at yet** |
+| The forecourt between the station and the cutting: a road loop with parking bays full of cars, lamp masts with clusters of heads, a small dark green kiosk on the paved island at the loop's east end, bicycle parking on setts along the balustrade | The road loop and its island as mapped, mapped lamps and bicycle racks, no cars, no kiosk | Round 55: the kiosk at (-716.2, 738.6), solid, its name band and poster boards plain. **Not done:** parked cars in the bays (parked.json has none here), the masts' clusters, setts |
+| The station's east side on Bernstorffsgade and its west side on Reventlowsgade | The same guessed fronts | The same two floors and windows now; **not looked at in a street view yet** |
 
 ## How it is built
 
@@ -113,3 +120,14 @@ What the thirty-first helper saw on ship 216 (real GPU), fixed in the same round
 
 Still open here: the forecourt itself, the hall's north front, the platforms, the cutting north of Vesterbrogade, the ribbed covers;
 the lowest guessed windows of the small signal building sit half in the floor.
+
+## Round 55 (28 Dec 2026): the north front and the forecourt
+
+- The station's two model parts (`kk-osm-way-91260821`, 50 m to the spire's top, and `kk--649-839`) took their fronts from their
+  height: thirteen and seven floors, shops on the ground floor. house-colours.json now has a `front` for a house that was looked
+  at: `storeys`, `groundStorey`, `windows`, `storeyWindows` (0 the ground floor), laid over the guess (`seenOver`,
+  facade-data.js). A guessed front drew the first floor's windows on the ground floor; with `storeyWindows[0]` given it draws those.
+- The pavilion's wall was found with rays in the dev build: through (-733.94, 771.21), along (0.853, -0.521), 18 m wide between its
+  corner turrets, from 9.5 to 19.3 m. The plate stands 0.3 m out (the guessed windows' sills reach 0.2 m; the turrets 0.33 m).
+- The thirty-second helper on ship 217 (real GPU): the south-east end, its paving band, all corners seen, mouths, the signal
+  building's roof and its walls' feet all hold.
