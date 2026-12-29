@@ -32,7 +32,18 @@ export function createGameResilience({win=window,doc=document,screen=createLoadi
   button?.focus();
   return true;
  };
+ // Put aside whole: a page the browser keeps in its back/forward cache (pagehide with `persisted`) kept everything it
+ // had on the graphics card. Measured 29 Dec 2026 in Chrome: with the game left for a text page the GPU process held
+ // 1,594 MB; 536 MB where the page was not kept. Travelling in time, a link and back, a new address in the same tab:
+ // each left a frozen game behind, and the one in view could pay for them with its graphics ("game is blocked", Daniel,
+ // 29 Dec, twice that day). So a page put aside gives its graphics back (onPark: main.js loses the context on purpose).
+ // That is no failure to show or record, and when the player comes back to the page it starts again: the reload is no
+ // recovery, nothing failed.
+ let parked=false;const parkListeners=new Set();
+ listen(win,'pagehide',event=>{if(!event.persisted||stopped||parked)return;parked=true;for(const park of parkListeners){try{park();}catch(e){log('Could not give the graphics back:',e);}}});
+ listen(win,'pageshow',event=>{if(event.persisted&&parked)reload();});
  listen(canvas,'webglcontextlost',event=>{
+  if(parked)return; // given back on purpose
   try{localStorage.setItem('gpu-lost',String(Date.now()));}catch{} // the next start begins at the lowest quality (main.js)
   event.preventDefault(); // Allow the browser to restore the context, without an automatic reload loop.
   fail(new Error('WebGL context lost'),'graphics-lost');
@@ -62,12 +73,21 @@ export function createGameResilience({win=window,doc=document,screen=createLoadi
   fail,
   get stopped(){return stopped;},
   onStop(callback){stopListeners.add(callback);if(stopped)callback();return ()=>stopListeners.delete(callback);},
-  dispose(){for(const remove of listeners)remove();stopListeners.clear();},
+  onPark(callback){parkListeners.add(callback);return ()=>parkListeners.delete(callback);},
+  get parked(){return parked;},
+  dispose(){for(const remove of listeners)remove();stopListeners.clear();parkListeners.clear();},
  };
 }
 
+// Whether a recorded graphics loss (`gpu-lost`, set above) still makes a start a careful one (main.js: no shadow maps).
+// A phone whose GPU lost its context under the shadow pass will lose it again: 30 days. A computer loses it to a full
+// graphics card (other tabs, other copies of the game), not to its own shadows: only a start within ten minutes of the
+// loss is careful. Until 29 Dec 2026 it was 30 days everywhere, and Daniel's own browser, where the robot's tabs had
+// lost theirs, ran the game without sun shadows for days.
+export const lossIsRecent=(lostAt,now,phone)=>lostAt>0&&now-lostAt<(phone?30*864e5:10*60e3);
 let active;
 export function installGameResilience(options){return active??=createGameResilience(options);}
 export function gameIsStopped(){return active?.stopped||false;}
 export function onGameStop(callback){return installGameResilience().onStop(callback);}
+export function onGamePark(callback){return installGameResilience().onPark(callback);}
 export function reportGameError(error,source='runtime'){return installGameResilience().fail(error,source);}

@@ -60,3 +60,13 @@ test('a homeware shop\'s goods stand in the room as bodies, on real boards: roun
  const src=fs.readFileSync('src/copenhagen/shop-pictures.js','utf8'),wall=src.slice(src.indexOf("WALLS['gadgets:home']=")).split('\n')[0];assert.ok(!/turned\(|bowl\(|shelf\(/.test(wall),'the wall alone: shadows, drawers, lamps');assert.match(wall,/SHELF\.at/);
  assert.match(fs.readFileSync('src/copenhagen/shops.js','utf8'),/box\('room:'\+W\.shelf,b0,b1,-D\+\.035,-D\+\.26,y-\.03,y\)/,'the boards stand before the wall\'s picture, not in its plane');
 });
+
+test('what a shop has once is on its back wall alone; no near-black goods on the homeware shelves', () => {
+ // the helper on ship 240 (29 Dec 2026): a small kebab bar with three spits and the same red menu strip round every wall; on BOLIG & FORM's shelves one thing in eight a black silhouette
+ const src=fs.readFileSync('src/copenhagen/shops.js','utf8'),m=src.match(/const ONE_WALL=\/(.+?)\/;/);assert.ok(m,'the rule');const one=new RegExp(m[1]);
+ for(const k of ['tea:kebab','cafe','coffee','tea','burger','bar','juice','gadgets:counter','tea:counter'])assert.ok(one.test(k),k+': the back wall only');
+ for(const k of ['books','clothes','clothes:men','cafe:bakery','market','market:chemist','grocer','gadgets','gadgets:home','gadgets:leather','gadgets:souvenirs'])assert.ok(!one.test(k),k+': shelves or rails run round the room');
+ assert.match(src,/const single=ONE_WALL\.test\(shown\);/);assert.match(src,/if\(!single\)pictures\.push\(\{wall:shown,u:wallOf\(D,H\)/);
+ const cols=src.match(/colours:\[([^\]]+)\]\}\};/);assert.ok(cols);const list=cols[1].split(',').map(c=>c.replace(/'/g,''));assert.equal(list.length,9);
+ for(const c of list){const n=parseInt(c.slice(1),16),lum=(.2126*(n>>16&255)+.7152*(n>>8&255)+.0722*(n&255))/255;assert.ok(lum>.3,`${c}: reads as a colour on a shelf, not as a hole (${lum.toFixed(2)})`);}
+});

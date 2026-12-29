@@ -3698,6 +3698,52 @@ first set of Rocketbox people ... and try them as walkers on Strøget?": "yes".
   clip (fetched, not built in), relief for the cloth (the library's normal maps were not fetched), phones (not
   measured: the switch is off by default everywhere), and whether ten are enough for a street.
 
+### A game left behind kept its graphics memory; a loss switched the shadows off for 30 days (round 75)
+
+Two findings about "game is blocked" (Daniel, 29 Dec) and about how the game looks on his own computer.
+
+- **A page the browser keeps for the Back button kept everything.** Measured in Chrome with the back/forward cache on
+  (gtc-tools/bfcache.mjs): with the game left for a text page, `pagehide` says `persisted` and the GPU process still
+  holds 1,594 MB; 382 MB with the fix. Travelling in time was such a navigation (`location.href=`), so was any link
+  and back, and any new address typed or sent into the tab (the robot's helpers did that all day). Each left a frozen
+  game with its graphics memory behind, and the one in view can pay for them with its own graphics.
+  - game-resilience.js: a page put aside (`pagehide` with `persisted`) gives its graphics back (`onPark`; main.js
+    loses the renderer's context on purpose). That loss is not shown and not recorded. Back on the page, it starts
+    again: that reload is no recovery, nothing failed; a real loss still waits for the player.
+  - main.js: travelling in time uses `location.replace`: the era left is not kept behind.
+  - Not proven that this caused the two losses of 29 Dec (both about 111 minutes after a load). Also seen: in one
+    tab the JS heap read 1,273 MB after a first load, 2,708 after a second, 3,238 after a third (limit 4,192),
+    2,114 a minute later: the page before is not collected at once.
+- **After a recorded graphics loss every start ran without shadow maps for 30 days** (`gpu-lost`, main.js
+  `gpuLostRecently`), on any device. The rule was made for phones whose GPU cannot draw them. Daniel's Brave had a
+  loss recorded at 10:01 UTC on 29 Dec (and others in the days before, most of them in the robot's tabs): his own
+  play there has had no sun shadows since. Now: on a computer only a start within ten minutes of a loss is careful
+  (no shadow maps once); a phone keeps the 30 days.
+- The quality level that fell from 0 to 8 in the helper's tab (status part 35): the governor steps down when frames
+  stay over 24 ms for 4 s and never steps up in a session (quality-governor.js, as designed). In the helper's tab
+  the window lay behind others while the tool made the page count as visible: frames came slowly and counted. A
+  computer stores no level between visits (a phone does, for a week). Nothing changed here.
+
+### The pictured people are the rule on a computer (round 75)
+
+Daniel, 29 Dec, to "Want the new people on by default?": "yes". Measured on his laptop first: 60 fps at the top
+quality level with them round the car at the Round Tower.
+
+- main.js: the street's walkers are the ten pictured people unless `?people=old`; on a touch screen only with
+  `?people=real` (not measured on a phone). 1760, café guests, riders, market crowds, statues and the player: as
+  before.
+- people-looks.js `REAL_PEOPLE` is a woman and a man by turns: the last quality step draws only the first six kinds,
+  and five of the first six were women.
+- Ten are few: the same person twice in one view is common. More avatars need Daniel's yes (40 MB each to fetch).
+
+### Rooms: what a shop has once is on its back wall alone (round 75)
+
+The 51st helper in SPYD & DEJ: three spits in one small room and the same red menu strip round every wall. shops.js
+`ONE_WALL`: for cafés, coffee bars, bubble tea, the kebab bar, burger places, bars, the juice bar and the money
+exchanges the wall picture is the back wall's; the side walls are plaster over their low drawers. Rails of clothes
+and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
+black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
+
 ### Lamps over paving hang from house to house (round 74)
 
 Seen in a check picture of the new walkers on Amagertorv: a black mast in the middle of the square, 7 m off BOLIG &

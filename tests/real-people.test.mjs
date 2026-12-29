@@ -86,9 +86,11 @@ test('baked for the crowd: smooth, with its picture; the far version keeps the w
  console.error=quiet;
 });
 
-test('the street\'s walkers are the pictured people only behind ?people=real; the code that draws them', () => {
+test('the street\'s walkers are the pictured people on a computer (?people=old: the others), on a touch screen only behind ?people=real; the code that draws them', () => {
  const main=read('src/main.js'),sp=read('src/skinned-people.js');
- assert.match(main,/here\.era!==1760&&\/\[\?&\]people=real\/\.test\(location\.search\)\?loadPeopleModels\('\/models\/people\/',REAL_PEOPLE\):null/);
+ // Daniel, 29 Dec 2026, to "Want the new people on by default?": "yes". Phones are not measured: there the switch still decides.
+ assert.match(main,/here\.era!==1760&&\(\/\[\?&\]people=real\/\.test\(location\.search\)\|\|!touchScreen&&!\/\[\?&\]people=old\/\.test\(location\.search\)\)\?loadPeopleModels\('\/models\/people\/',REAL_PEOPLE\):null/);
+ assert.deepEqual(REAL_PEOPLE.slice(0,6).map(n=>n[2]),['F','M','F','M','F','M'],'a woman, a man, by turns: the last quality step draws the first six only');
  assert.match(main,/createSkinnedCrowd\(walkLib,\{[^}]*pick:walkPick/);assert.match(main,/createBakedCrowd\(walkLib,\{[^}]*pick:walkPick/);
  assert.match(main,/lookLike\(walkLib\.models\[walkPick\(a\)\]\?\.name/,'who runs or falls is dressed as the person they were');
  assert.match(main,/createBakedPeople\(lib,\{set:'ride'/,'riders keep the other characters');

@@ -48,7 +48,8 @@ export const MODEL_LOOKS={
  X_M12:man({hair:'#1b1510',shirt:'#353b43',trousers:'#5a6972',shoes:'#b2b3b3',skin:'#563629'}),
  X_M17:man({hairStyle:'cap',hat:'#181714',hair:'#181714',outer:'hoodie',shirt:'#aeb0ab',trousers:'#263235',shoes:'#8c8976',skin:'#724830'}),
 };
-export const REAL_PEOPLE=Object.keys(MODEL_LOOKS).filter(n=>n.startsWith('X_'));
+// a woman, a man, by turns: on the last quality step only the first six are drawn (PEOPLE_RANGE.kinds), and five of the first six were women
+export const REAL_PEOPLE=['X_F01','X_M03','X_F04','X_M04','X_F07','X_M07','X_F09','X_M12','X_F14','X_M17'];
 // The look of the walker with this seed, dressed as the character `name`. Someone pushing a pram is never drawn as a
 // character (skinned-people.js) and keeps the look of their own; so does anyone whose character has no entry here.
 // The body under the clothes is one of that sex from the same seed (its height and build: a man's 1.9 m is not hers),

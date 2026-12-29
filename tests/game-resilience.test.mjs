@@ -77,3 +77,31 @@ test('a lost graphics connection says what it looked like: the page\'s age, the 
   const u=setup();u.guard.fail(new Error('boom'));assert.doesNotMatch(u.elements.get('load-detail').textContent,/min after the load/);u.guard.dispose();
  }finally{Date.now=real;}
 });
+
+test('a page put aside whole gives its graphics back, records no failure, and starts again when the player returns',()=>{
+ // 29 Dec 2026: a game kept in the back/forward cache held its 1.5 GB of graphics memory; travelling in time left one behind each way
+ const s=setup();let parks=0;s.guard.onPark(()=>parks++);
+ s.emit(s.win,'pagehide',{persisted:false});assert.equal(parks,0,'a page that is simply closed is left alone');assert.equal(s.guard.parked,false);
+ s.emit(s.win,'beforeunload');s.emit(s.win,'pagehide',{persisted:true});assert.equal(parks,1);assert.equal(s.guard.parked,true);
+ s.emit(s.win,'pagehide',{persisted:true});assert.equal(parks,1,'once');
+ s.emit(s.elements.get('world'),'webglcontextlost');assert.equal(s.guard.stopped,false,'the context was given back on purpose: no failure, no card');assert.equal(s.body.classes.has('game-failed'),false);assert.equal(s.reloads(),0);
+ s.emit(s.win,'pageshow',{persisted:false});assert.equal(s.reloads(),0);
+ s.emit(s.win,'pageshow',{persisted:true});assert.equal(s.reloads(),1,'back on the page: it starts again');s.guard.dispose();
+ // a game that had already failed is not parked (its card stands), and a real loss is still a failure
+ const t=setup();let p2=0;t.guard.onPark(()=>p2++);t.emit(t.elements.get('world'),'webglcontextlost');assert.equal(t.guard.stopped,true);t.emit(t.win,'pagehide',{persisted:true});assert.equal(p2,0);t.emit(t.win,'pageshow',{persisted:true});assert.equal(t.reloads(),0,'recovery stays the player\'s choice');t.guard.dispose();
+});
+test('main.js gives the renderer\'s context back when parked, and travelling in time leaves no page behind',async()=>{
+ const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(main,/onGamePark\(\(\)=>renderer\.forceContextLoss\(\)\)/);assert.match(main,/setTimeout\(\(\)=>\{location\.replace\(u\.href\);\},450\)/);assert.doesNotMatch(main,/location\.href=u\.href/);
+});
+test('a recorded graphics loss keeps the shadows off for 30 days on a phone, for one careful start on a computer',async()=>{
+ // Daniel's Brave, 29 Dec 2026: a loss recorded at 10:01 UTC (most losses were the robot's tabs'), and with it every start
+ // of the game in that browser without shadow maps until the end of January. The rule was made for phone GPUs.
+ const {lossIsRecent}=await import('../src/game-resilience.js'),now=Date.UTC(2026,11,29,13,40),min=60e3,day=864e5;
+ assert.equal(lossIsRecent(now-3*min,now,false),true,'a computer: the start right after a loss is careful');
+ assert.equal(lossIsRecent(now-11*min,now,false),false,'and the next ones are not');assert.equal(lossIsRecent(now-3.6*60*min,now,false),false,'3.6 hours on: shadows');
+ assert.equal(lossIsRecent(now-3.6*60*min,now,true),true,'a phone: 30 days');assert.equal(lossIsRecent(now-29*day,now,true),true);assert.equal(lossIsRecent(now-31*day,now,true),false);
+ assert.equal(lossIsRecent(0,now,false),false,'never lost');assert.equal(lossIsRecent(0,now,true),false);assert.equal(lossIsRecent(NaN,now,true),false);
+ const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(main,/const gpuLostRecently=\(\(\)=>\{try\{return lossIsRecent\(Number\(localStorage\.getItem\('gpu-lost'\)\|\|0\),Date\.now\(\),matchMedia\('\(pointer:coarse\)'\)\.matches\)&&!new URLSearchParams\(location\.search\)\.has\('quality'\);\}catch\{return false;\}\}\)\(\);/);
+});
