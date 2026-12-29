@@ -54,7 +54,7 @@ float vWinLit=0.;vec3 fN=vec3(0.,0.,1.),fT=vec3(1.,0.,0.),fB=vec3(0.,1.,0.);floa
  if(abs(n.y)<.35){
   float brick=smoothstep(.04,.16,c.r-max(c.g,c.b)*1.1);
 #if GRAIN_PLASTER
-  brick*=1.-step(.1,vGlassW)*step(vGlassW,.4); // a house seen to be rendered (PLASTER_FLAG): plaster, whatever its colour
+  brick*=1.-step(.1,vGlassW); // a house seen to be rendered (PLASTER_FLAG): plaster, whatever its colour. And glass (1; a church's .45): what stands behind a shop's pane is in the glass's batch, and the red and yellow goods in the guessed shop windows were laid in brick (the helper on ship 235: "brick-patterned squares and posts as goods", all along Østergade)
 #endif
   // brick: scanned Bricks104 (2.04 x 1.02 m per tile), recoloured to this wall's colour
   vec2 bu=vec2(along/2.04,p.y/1.02);

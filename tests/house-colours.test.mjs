@@ -212,7 +212,7 @@ test('Nyboder\'s rows: render, two floors, shutters on the ground floor only, th
  const ids=['45447668','45447667','45447664','45447662','45447661','45447659','45447657','45447126'].map(k=>'kk-osm-way-'+k);seenColours(parts,file);
  for(const id of ids){const h=file.houses[id],p=parts.find(q=>q.id===id);assert.ok(h&&p,id);assert.match(h.seen,/street view at \d+ [A-Z][a-z]+gade, \w+ 20\d\d/);assert.equal(h.dormers,false);assert.equal(p.noDormers,true);assert.equal(p.noShops,true);
   const f=estimatedFacade(p);assert.equal(f.storeys,2);assert.equal(f.plaster,true,'render, whatever the wall shader makes of an ochre');assert.equal(f.door,h.front.door);assert.equal(f.surround,h.wall,'windows flush in the wall: no stone surround shows');
-  assert.equal(storeyStyle(f,0,2).shutters,h.front.windows.shutters,'shutters on the ground floor');assert.equal(storeyStyle(f,1,2).shutters,false,'none on the floor over it');assert.equal(f.fromEaves,2,'floors counted down from the eaves');assert.equal(f.windows.surround,false,'windows flush in the wall');}
+  assert.equal(storeyStyle(f,0,2).shutters,h.front.windows.shutters,'shutters on the ground floor');assert.equal(storeyStyle(f,1,2).shutters,false,'none on the floor over it');assert.equal(f.fromEaves,2,'floors counted down from the eaves');assert.equal(f.doorEvery,4,'a door to every house: one bay in four');assert.equal(f.windows.surround,false,'windows flush in the wall');}
  // floors from the eaves: on a wall whose foot is 1.2 m in the ground and on one that stands on it, the windows are the same height under the eaves
  {const {faceBands,FaceFrame,EAVES}=await import('../src/facade-renderer.js'),wall=(y0,y1)=>new FaceFrame({normal:{x:0,y:0,z:1},d:0,s0:0,s1:20,y0,y1,triangles:[]}),spec={storeys:2,fromEaves:2.2,groundStorey:2.4,storeyWindows:{}};
   for(const [y0,y1] of [[-2.78,3.1],[-1.64,3.2],[-1.58,2.8]]){const b=faceBands(null,spec,wall(y0,y1));assert.deepEqual(b.map(q=>q.index),[0,1],'two floors on a wall from '+y0+' to '+y1);assert.ok(Math.abs(b[1].y1-(y1-EAVES.gap))<1e-6&&Math.abs(b[0].y0-(y1-EAVES.gap-4.4))<1e-6);}
@@ -227,4 +227,42 @@ test('Nyboder\'s rows: render, two floors, shutters on the ground floor only, th
  assert.equal(parts.filter(p=>p.noDormers).length,ids.length,'no other house lost its dormers');
  assert.match(fs.readFileSync('src/facade-renderer.js','utf8'),/if\(c\.shutter&&!arch&&st\.shutters!==false\)/,'a floor can leave the shutters off');
  assert.match(fs.readFileSync('src/building-detail.js','utf8'),/&&!earthwork&&!part\.noDormers\)\{/);
+});
+
+// Round 71: Nyboder's rows had one street door to a wall piece (a tall town-house door with a stone surround and a
+// fanlight, 2.9 m, on a floor 2 m high). The rows have a plain board door to every house: a seen front's `doorEvery`.
+test('a row of houses: a door in every fourth bay in place of its window, no level plinth',async()=>{
+ const {createFacade,ROW_DOOR,bays}=await import('../src/facade-renderer.js'),{estimatedFacade}=await import('../src/facade-data.js');
+ const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),parts=index.tiles.flatMap(t=>t.parts).map(p=>({...p}));seenColours(parts,file);
+ const spec=estimatedFacade(parts.find(p=>p.id==='kk-osm-way-45447667')),face=(s1,y1)=>({normal:{x:0,y:0,z:1},d:0,s0:0,s1,y0:0,y1,triangles:[{local:[[0,0],[s1,0],[s1,y1]]},{local:[[0,0],[s1,y1],[0,y1]]}]});
+ const n=bays(0,46,spec.windows.pitch).length,doors=Array.from({length:n},(_,i)=>i).filter(i=>i%4===2).length;assert.equal(n,19);assert.equal(doors,5);
+ const row=createFacade([face(46,4.3)],spec),plain=createFacade([face(46,4.3)],{...spec,doorEvery:0});
+ assert.equal(row.windows,2*n-doors,'two floors of windows, a door in place of five on the ground floor');assert.equal(plain.windows,2*n,'without it: no street door on a front counted from the eaves (the town-house door stood on a ledge over the pavement at a row\'s gable end)');
+ // a wall only 3.6 m high (the rows' low ends in the model): the door keeps its height and the window over it gives way
+ const low=createFacade([face(46,3.6)],spec);assert.equal(low.windows,2*n-2*doors,'no window in a door\'s head');assert.equal(createFacade([face(46,3.3)],spec).windows,n,'under 3.4 m the wall has the upper floor alone');assert.ok(ROW_DOOR.h>=1.9&&ROW_DOOR.h<2.1);
+ assert.match(fs.readFileSync('src/facade-renderer.js','utf8'),/height>4&&!spec\.fromEaves/,'no level plinth on a front counted from the eaves');
+});
+
+// The helper on ship 236: "Nyboder rows are drawn at three heights": the north row's ground-floor windows came down to the
+// pavement, the south row's sills were a window's height up, Haregade's stood over the parked cars' roofs. The model's walls
+// are 3.3 to 5.2 m high over the street from row to row; the floors were counted from the eaves alone.
+test('a row\'s ground-floor windows stand a sill\'s height over the street, the upper ones under the eaves, whatever the wall\'s height',async()=>{
+ const {eavesAt,rowGroundAt,faceBands,FaceFrame,EAVES}=await import('../src/facade-renderer.js'),{rowGrounds}=await import('../src/main-parts.js');
+ const rows=[{a:[0,-1.2],b:[100,-1.2],y:[0,-.25,-.5,-.75,-1]}];assert.equal(rowGroundAt(rows,0,0),0);assert.ok(Math.abs(rowGroundAt(rows,50,3)+.5)<1e-9);assert.ok(Math.abs(rowGroundAt(rows,90,0)+.9)<1e-9);assert.equal(rowGroundAt(rows,130,0),-1,'past the end: the end\'s level');assert.equal(rowGroundAt(null,0,0),null);
+ // walls along z = 0 looking -z (s = -x): the street falls 1 m in 100 m; three walls of different heights over it, one with its foot 1.2 m in the ground
+ const wall=(over,sunk=0)=>new FaceFrame({normal:{x:0,y:0,z:-1},d:0,s0:-100,s1:0,y0:-1-sunk,y1:over,triangles:[{local:[[-100,-1-sunk],[0,-sunk],[0,over]]},{local:[[-100,-1-sunk],[0,over],[-100,over-1]]}]}),e={n:2,h:2,ground:rows};
+ for(const [over,sunk] of [[3.8,0],[4.4,0],[5.2,0],[4.4,1.2]])for(const x of [10,50,90]){const F=wall(over,sunk),G=rowGroundAt(rows,x,0),top=F.topAt(-x),lo=eavesAt(F,-x,e,0,1.15),up=eavesAt(F,-x,e,1,1.15),at=over+' m wall'+(sunk?' sunk '+sunk:'')+' at '+x;
+  assert.ok(Math.abs(lo.base-G)<.06,'the floor is the street: '+at);assert.ok(Math.abs(lo.y-lo.h/2-(G+EAVES.street))<.06,'the sill '+EAVES.street+' m over the street: '+at);assert.ok(Math.abs(top-(up.y+up.h/2)-EAVES.head)<.01,'the upper window '+EAVES.head+' m under the eaves: '+at);
+  assert.ok(up.y-up.h/2-(lo.y+lo.h/2)>=EAVES.apart-.06,'wall between the two: '+at);assert.equal(lo.h,up.h);assert.ok(over<3.9?lo.h<1.1&&lo.h>=EAVES.least:lo.h===1.15,'the windows are lower only on the low wall: '+lo.h.toFixed(2));}
+ // a wall under 3.7 m over the street: the ground floor's windows alone, full height, all along it (two floors in 3.3 m stood 12 cm apart on some bays and one alone on the next)
+ {const {rowFloors}=await import('../src/facade-renderer.js'),F=wall(3.3);assert.equal(rowFloors(F,e),1);assert.equal(rowFloors(wall(3.8),e),2);assert.equal(rowFloors(wall(5.2,1.2),e),2);assert.equal(rowFloors(F,{n:2,h:2}),2,'no street level known: as counted');
+  for(const x of [10,50,90]){const lo=eavesAt(F,-x,e,0,1.15),up=eavesAt(F,-x,e,1,1.15),G=rowGroundAt(rows,x,0);assert.equal(lo.one,true);assert.equal(lo.h,1.15);assert.ok(Math.abs(lo.y-lo.h/2-(G+EAVES.street))<.06);assert.equal(up.one,true);assert.equal(up.h,0);}
+  assert.ok(EAVES.head>=.26&&EAVES.apart>=.4&&EAVES.two>=EAVES.street+2*EAVES.least+EAVES.apart+EAVES.head);assert.match(fs.readFileSync('src/facade-renderer.js','utf8'),/band\.index>0&&\(E\.one\|\|/);}
+ assert.deepEqual(faceBands(null,{storeys:2,fromEaves:2,rowGround:rows,storeyWindows:{}},wall(3.3)).map(b=>b.index),[0,1],'both floors on the low wall too');
+ // the game gives the street's level to the eight rows' fronts once the ground is known
+ const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),parts=index.tiles.flatMap(t=>t.parts).map(p=>({...p}));seenColours(parts,file);estimateFacades({tiles:[{parts}]},{era:null});
+ const outline=id=>({id,rings:[[[0,0],[190,0],[190,6.7],[0,6.7],[0,0]]]}),ids=['45447668','45447667','45447664','45447662','45447661','45447659','45447657','45447126'],n=rowGrounds([{parts}],ids.map(k=>outline('osm-way-'+k)),(x,z)=>-x/100);
+ assert.equal(n,8);const g=parts.find(p=>p.id==='kk-osm-way-45447664').facade.rowGround;assert.equal(g.length,2,'the two long sides');assert.deepEqual(g[0].y,[0,-.475,-.95,-1.425,-1.9]);assert.ok(Math.abs(g[0].a[1]-g[1].a[1])===6.7);
+ assert.match(fs.readFileSync('src/main.js','utf8'),/if\(setTerrain\(await terrainData\)\)\{\{const n=city\.id==='copenhagen'\?rowGrounds\(roofIndex\.tiles,data\.buildings,groundAt\):0;/);
+ assert.match(fs.readFileSync('src/facade-renderer.js','utf8'),/if\(spec\.fromEaves\)door=null;/);
 });

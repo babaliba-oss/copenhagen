@@ -339,9 +339,15 @@ test('a shop one can walk into: a room behind the door, the wall cut, the outlin
   const far=cutArcades(arr,{start:0,count:T.length*3},[{...cut,a:[40,0],b:[45,0]}]);assert.equal(far.cuts,0,'a room elsewhere leaves the part as it was');assert.equal(far.array,arr);}
  // the room as the game fits it out: the front shut either side of the door, a counter, someone behind it; no dark panel in the doorway
  const sh=createShops({shops:[s],arcades:[]},()=>1),parts=sh.obstacles.map(o=>o.part);assert.equal(parts.filter(p=>p==='front').length,2,'the front wall either side of the door, to feet and cars');assert.ok(parts.includes('counter'));
- assert.equal(sh.cameraSolids.length,5,'and to the camera, with the rest of the front either side of the room and the room itself (to a walker outside it)');{const room=sh.cameraSolids.at(-1).bbox;assert.ok(Math.abs(room[0]-5.4)<.01&&Math.abs(room[2]-10.6)<.01&&Math.abs(room[3]-4)<.01,'the room: '+room);}assert.ok(sh.people.some(p=>p.staff&&p.z>2&&p.z<4),'staff behind the counter, in the room');
+ assert.equal(sh.cameraSolids.length,11,'and to the camera: the front either side of the room and of the door behind the wall\'s line, one strip before it, the room itself (to a walker outside it), its three walls, its two rows of shelves or rails');{const strips=sh.cameraSolids.filter(q=>q.strip!=null),b=strips[0].bbox;assert.equal(strips.length,1,'before the wall: one piece along the whole front (in four the boom of a walker along the window was cut wherever the next began)');assert.ok(Math.abs(b[0]-3)<.01&&Math.abs(b[2]-13)<.01&&Math.abs(b[1]+SHOP.lensOut)<.01&&Math.abs(b[3])<.01,'the whole front, the doorway too: '+b);}
+ {const rooms=sh.cameraSolids.filter(q=>q.room);assert.equal(rooms.length,1);assert.equal(rooms[0].opens,sh.cameraSolids.find(q=>q.strip!=null).strip,'a walker in the room passes his own shop\'s strip: the boom runs out through the door');const room=rooms[0].bbox;assert.ok(Math.abs(room[0]-5.4)<.01&&Math.abs(room[2]-10.6)<.01&&Math.abs(room[1])<.01&&Math.abs(room[3]-4)<.01,'the room, from the wall\'s line in: '+room);}
+ assert.equal(parts.filter(p=>p==='shelf').length,2,'the rails along the side walls stop feet too');assert.ok(sh.people.some(p=>p.staff&&p.z>2&&p.z<4),'staff behind the counter, in the room');
+ assert.ok(SHOP.walkIn.side!==SHOP.walkIn.wall&&SHOP.walkIn.side!==SHOP.walkIn.ceiling&&/^#[0-9a-f]{6}$/.test(SHOP.walkIn.skirt),'the side walls in a tone of their own and a skirting board: the room is unlit, in one tone its corners could not be seen');assert.match(fs.readFileSync('src/copenhagen/shops.js','utf8'),/quad\('room:'\+W\.side,at\(t,0,0\)/);
  const names=sh.group.children.map(m=>m.name);assert.ok(names.includes('Shop room'),'floor, walls and ceiling');assert.ok(!names.includes('Shop dark'),'the doorway stands open');
- const shut=createShops({shops:[{...front}],arcades:[]},()=>1);assert.ok(shut.group.children.some(m=>m.name==='Shop dark'),'a shop with no room keeps its dark door');assert.equal(shut.cameraSolids.length,1,'its whole front is a wall to the camera');{const b=shut.cameraSolids[0].bbox;assert.ok(Math.abs(b[0]-3)<.01&&Math.abs(b[2]-13)<.01&&Math.abs(b[1]+SHOP.lensOut)<.01&&Math.abs(b[3]-SHOP.lens)<.01,'from '+SHOP.lensOut+' m before the wall to '+SHOP.lens+' m behind it: '+b);}
+ const shut=createShops({shops:[{...front}],arcades:[]},()=>1);assert.ok(shut.group.children.some(m=>m.name==='Shop dark'),'a shop with no room keeps its dark door');assert.equal(shut.cameraSolids.length,2,'its whole front is a wall to the camera, in two pieces');{const [body,skin]=shut.cameraSolids.map(q=>q.bbox);assert.ok(Math.abs(body[0]-3)<.01&&Math.abs(body[2]-13)<.01&&Math.abs(body[1])<.01&&Math.abs(body[3]-SHOP.lens)<.01,'from the wall\'s line to '+SHOP.lens+' m behind it: '+body);assert.ok(Math.abs(skin[1]+SHOP.lensOut)<.01&&Math.abs(skin[3])<.01,'and '+SHOP.lensOut+' m before it: '+skin);}
+ // the room's surfaces take no ambient occlusion: the mark is the pixel's alpha, read by the last pass
+ {const {roomMaterial,NO_OCCLUSION,ROOM_MARK}=await import('../src/copenhagen/shops.js'),m=roomMaterial('#b9a583'),sd={uniforms:{},fragmentShader:'void main(){\n#include <dithering_fragment>\n}'};m.onBeforeCompile(sd);assert.ok(sd.fragmentShader.includes('#include <dithering_fragment>\n'+NO_OCCLUSION)&&sd.fragmentShader.startsWith('uniform float uRoomMark;'));assert.equal(sd.uniforms.uRoomMark,ROOM_MARK);assert.equal(ROOM_MARK.value,1,'1 like everything else until a frame goes through the last pass: straight to the page an alpha of 0 is a hole in the canvas');assert.equal((fs.readFileSync('src/main.js','utf8').match(/ROOM_MARK\.value=post\?0:1;/g)||[]).length,2,'set before each of the two draws');assert.equal(m.customProgramCacheKey(),'room-no-occlusion');
+  const post=fs.readFileSync('src/post.js','utf8');assert.match(post,/float ao=mix\(1\.0,occ\.x,step\(0\.5,scene\.a\)\);/);assert.match(post,/c\+=uWetSky\*occ\.y\*ao\*step\(0\.5,scene\.a\);/);assert.ok(sh.group.children.filter(q=>q.name==='Shop room').every(q=>q.material.customProgramCacheKey()==='room-no-occlusion'));}
  // the file: most shops have a room, and every room is clear of the others
  const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')),rooms=file.shops.filter(q=>q.room);assert.ok(rooms.length>=60,rooms.length+' rooms');
  const kappen=file.shops.find(q=>q.name==='KAPPEN');assert.ok(kappen.room&&kappen.room.depth>=3);for(const q of rooms)assert.ok(q.room.t1-q.room.t0>=ROOM.least&&q.room.door>=q.room.t0+SHOP.door.w/2+.05&&q.room.door<=q.room.t1-SHOP.door.w/2-.05,q.name+': the doorway opens into its room');
@@ -362,4 +368,37 @@ test('a house\'s first floor begins over its shop on the shop\'s own wall, where
  const plain=[street,wall(1,0,12,0,10,-2.1,13),wall(-1,0,0,0,10,-2.1,13),wall(0,1,10,0,12,-2.1,13)],p2=overShops(plain,spec,[shop]);assert.ok(Math.abs(p2.groundStorey-(shop.top+SHOP_CLEAR+2.1))<.011,String(p2.groundStorey));
  // a wall no higher than its shop raises nothing
  const low=[wall(0,-1,0,-12,0,-2.1,1.6),wall(1,0,12,0,10,-2.1,13),wall(-1,0,0,0,10,-2.1,13),wall(0,1,10,0,12,-2.1,13)];assert.ok(overShops(low,{...spec,groundStorey:5},[shop]).groundStorey===5);
+});
+
+// 29 Dec 2026: 29 clothes shops showed one rail and three figures (ten of fifteen fronts on Østergade alike, the helper on
+// ship 234), and the jewellers, the homeware shops and the bicycle shop showed the electronics shop's tables of screens.
+// A shop's `show` (scripts/shops.mjs SHOW) says what stands in its windows where the kind's own picture does not fit.
+test('a shop shows what its name sells: its own window picture, by `show`',async()=>{
+ const {SHOW,SHOPS}=await import('../scripts/shops.mjs'),file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')),src=fs.readFileSync('src/copenhagen/shops.js','utf8');
+ const names=new Set([...SHOPS.map(s=>s.name),...file.shops.map(s=>s.name)]),all=Object.values(SHOW).flat();assert.equal(new Set(all).size,all.length,'a shop shows one thing');for(const n of all)assert.ok(names.has(n),n+' is a shop');
+ for(const [show,list] of Object.entries(SHOW)){const kind=['men','dresses','shoes','folded'].includes(show)?'clothes':'gadgets';for(const n of list)for(const s of file.shops.filter(q=>q.name===n)){assert.equal(s.show,show,n);assert.equal(s.kind,kind,n+' is a '+kind+' shop');}
+  if(show!=='counter')assert.ok(src.includes(`kind==='${kind}'&&show==='${show}'`),'room() draws '+show);}
+ assert.ok(src.includes("else if(kind==='gadgets'&&show!=='counter')"),'a counter shop (the exchange office) falls through to the counter and its board');
+ const clothes=file.shops.filter(s=>s.kind==='clothes'),by=new Map();for(const s of clothes)by.set(s.show||'',(by.get(s.show||'')||0)+1);assert.ok(by.size>=5&&Math.max(...by.values())<=clothes.length*.4,'no one picture in more than two clothes windows in five: '+JSON.stringify([...by]));
+ // the pictures are keyed kind:show, a pane and the room's back wall alike
+ const sh=createShops({shops:[{name:'A',kind:'clothes',show:'shoes',a:[3,0],b:[13,0],out:[0,-1],door:.5,y:1,top:4.38,room:{t0:2.4,t1:7.6,depth:4,door:5}}],arcades:[]},()=>1);
+ assert.match(src,/shown=s\.show\?s\.kind\+':'\+s\.show:s\.kind/);assert.ok(!sh.group.children.some(m=>m.name==='Shop room'&&false));
+});
+
+// The helper on ship 236: nobody stood behind five counters of six, and KAPPEN's could not be talked to ("Walk a little
+// closer to a passer-by"). The shops' people were drawn within 650 m of the middle of them all (Østergade's east end is
+// 700 m from it), and only the walking crowd, the characters and the market's sellers were in the list of people to talk to.
+test('the people behind the counters are drawn wherever a shop is, and can be talked to',async()=>{
+ const main=fs.readFileSync('src/main.js','utf8'),{nearestTalker,TALK_DISTANCE}=await import('../src/people-interaction.js');
+ assert.match(main,/for\(const l of \[mobility\?\.people,detailPeople,marketShopRenderer\?\.vendors,shopStaff\]\)/);assert.match(main,/shopStaff=shopPeople\.people\.filter\(q=>q\.staff\);/);
+ assert.match(main,/range:Math\.max\(650,\.\.\.sp\.map\(q=>Math\.hypot\(q\.x-cx,q\.z-cz\)\)\)\+300\}\)/);
+ // the record a shop makes for its counter is one the conversation takes: standing still, talkable, across the counter
+ const s={name:'A',kind:'clothes',a:[3,0],b:[13,0],out:[0,-1],door:.5,y:1,top:4.38,room:{t0:2.4,t1:7.6,depth:4,door:5}},sh=createShops({shops:[s],arcades:[]},()=>1),staff=sh.people.filter(p=>p.staff);
+ assert.equal(staff.length,1);const p={id:'crowd-0',...staff[0]},player={x:p.x,z:p.z-1.3,travelMode:'walk'},world={buildings:{at:()=>null},roads:{at:()=>true},pavement:{at:()=>true},water:[]};
+ assert.ok(1.3<TALK_DISTANCE);assert.equal(nearestTalker(player,[p],world),p,'from before the counter, 1.3 m off');assert.equal(nearestTalker({...player,travelMode:'car'},[p],world),null);
+ // and is called what they are: on ship 236's tree the counter's person was a "Passerby" who "Notices the little things"
+ {const {characterFor}=await import('../src/conversation-dialogue.js'),c=characterFor(p),walker=characterFor({id:'crowd-0',x:1,z:1});assert.equal(c.label,'Shop assistant');assert.equal(c.description,'Works in the shop');assert.equal(walker.label,'Passerby');assert.ok(c.name&&c.profile.about);}
+ // every shop's people are within the crowd's range of their middle
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')),all=createShops(file,()=>0).people,cx=all.reduce((t,q)=>t+q.x,0)/all.length,cz=all.reduce((t,q)=>t+q.z,0)/all.length,far=Math.max(...all.map(q=>Math.hypot(q.x-cx,q.z-cz)));
+ assert.ok(far>650,'the farthest of them is '+Math.round(far)+' m from the middle: further than the crowd\'s default range');assert.ok(all.filter(q=>q.staff).length>=60,all.filter(q=>q.staff).length+' behind counters');
 });

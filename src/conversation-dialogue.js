@@ -18,7 +18,7 @@ export function characterFor(person,context={}){
  const n=hash(person?.id??person?.stall??`${person?.x}:${person?.z}`),profile=PROFILES[n%PROFILES.length];
  const menu=menuFor(person);
  const names=context?.era===1760?NAMES_1760:NAMES;
- return {name:names[Math.floor(n/7)%names.length],profile,label:menu?menu.name:'Passerby',description:menu?'Market seller':profile.description,voiceSeed:n};
+ return {name:names[Math.floor(n/7)%names.length],profile,label:menu?menu.name:person?.staff?'Shop assistant':'Passerby',description:menu?'Market seller':person?.staff?'Works in the shop':profile.description,voiceSeed:n};
 }
 const choice=(id,label)=>({id,label});
 const BYE=choice('bye','See you around');

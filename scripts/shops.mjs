@@ -155,7 +155,13 @@ export function shopFront(shop,ring){const A=onRing(ring,...shop.from),B=onRing(
  const dx=B.p[0]-A.p[0],dz=B.p[1]-A.p[1],len=Math.hypot(dx,dz);if(len<2)return null;let ox=-dz/len,oz=dx/len;const mx=(A.p[0]+B.p[0])/2,mz=(A.p[1]+B.p[1])/2;
  if(inside(ring,mx+ox*.6,mz+oz*.6)){ox=-ox;oz=-oz;}if(inside(ring,mx+ox*.6,mz+oz*.6))return null; // not a front: a house on both sides
  return frontOf(shop,A.p,B.p,[ox,oz]);}
-const frontOf=(shop,a,b,out)=>({name:shop.name,kind:shop.kind,a:a.map(v=>+v.toFixed(2)),b:b.map(v=>+v.toFixed(2)),out:out.map(v=>+v.toFixed(3)),door:shop.door,...(shop.band?{band:shop.band,ink:shop.ink}:{}),...(shop.awning?{awning:shop.awning}:{}),...(shop.plate?{plate:shop.plate}:{}),...(shop.windows?{windows:true}:{}),...(shop.open?{open:true}:{})}); // open: a gate that is a passage standing open (copenhagen/shops.js)
+// What a shop shows in its windows and on its shelves, where its kind's own picture does not fit its made-up name (29 Dec
+// 2026: 29 clothes shops showed one rail and three figures, ten of fifteen fronts on Østergade alike, and the jewellers and
+// the homeware shops showed the electronics shop's tables of screens). copenhagen/shops.js room() draws each.
+export const SHOW={men:['HABIT','HERREN','SKRÆDDEREN','KAPPEN','GRÅ ULD','PELS & SKIND','KONTRAST'],dresses:['KJOLEN','ROSA','SILKE','SORT SILKE','BLONDER','NATTØJ','LINNED','MODEHUSET'],shoes:['SÅLEN','LØBESKO'],folded:['BLÅ DENIM','HVERDAG','STORBY','TRØJEN','NORD & SYD','KYSTEN','HANDSKEN'],
+ jewels:['GULD & STEN','SØLVSMEDEN','GULDSMEDEN','UR & GULD','SMYKKESKRINET','URMAGEREN'],home:['BOLIG & FORM','KØKKEN & GAVE','STUEN','BLÅ PORCELÆN','SÆBE & DUFT','FARVELADEN','LÆDERHUSET','DANSKE MINDER','SMÅ MINDER','KLARSYN'],bikes:['PORTENS CYKLER'],counter:['MØNT & SEDDEL']};
+const SHOWS=new Map(Object.entries(SHOW).flatMap(([k,l])=>l.map(n=>[n,k])));
+const frontOf=(shop,a,b,out)=>({name:shop.name,kind:shop.kind,...(SHOWS.has(shop.name)?{show:SHOWS.get(shop.name)}:{}),a:a.map(v=>+v.toFixed(2)),b:b.map(v=>+v.toFixed(2)),out:out.map(v=>+v.toFixed(3)),door:shop.door,...(shop.band?{band:shop.band,ink:shop.ink}:{}),...(shop.awning?{awning:shop.awning}:{}),...(shop.plate?{plate:shop.plate}:{}),...(shop.windows?{windows:true}:{}),...(shop.open?{open:true}:{})}); // open: a gate that is a passage standing open (copenhagen/shops.js)
 // A front given on the model's own wall (`onModel: true`; from -> to with the street on the left, as every front). The
 // mapped outline is not always where the model's wall is: a wing set back and turned (the pilastered brick house's west
 // arch on Amagertorv: 0.4 to 0.9 m behind the outline, 6 degrees off it), or two walls of the model a few centimetres
@@ -241,6 +247,6 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   let ground=-Infinity;for(let s=0;s<=len;s+=2)for(const o of [.4,-a.depth/2])ground=Math.max(ground,groundAt(...at(s,o))||0); // the ceiling is a.h over the highest ground along the walk
   const own=a.look?index.tiles.flatMap(t=>t.parts).find(p=>p.id==='kk-'+a.house):null,wall=own?.color?'#'+own.color.map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join(''):null; // a walk in the house's own stuff: the wall colour of the model's part
   arcades.push({a:f.a,b:f.b,out:f.out,depth:a.depth,h:a.h,top:+(ground+a.h).toFixed(2),every:a.every,...(ends?.some(w=>w>0)?{ends}:{}),...(a.look?{look:a.look,...(wall?{wall}:{})}:{})});console.log(`${a.place}: covered walk at ${a.name}, ${len.toFixed(1)} m, ${a.depth} m deep`);
-  for(const s of a.shops||[]){{const w={name:s.name,kind:s.kind,a:at(s.span[0],-a.depth),b:at(Math.min(s.span[1],len-.3),-a.depth),out:f.out,door:s.door,...(s.band?{band:s.band,ink:s.ink}:{})};shops.push({...w,y:yOf(w),top:arcades.at(-1).top});} /* top: the walk's ceiling */console.log(`  in the walk: ${s.name} (${s.kind}; in reality ${s.real})`);}}
+  for(const s of a.shops||[]){{const w={name:s.name,kind:s.kind,...(SHOWS.has(s.name)?{show:SHOWS.get(s.name)}:{}),a:at(s.span[0],-a.depth),b:at(Math.min(s.span[1],len-.3),-a.depth),out:f.out,door:s.door,...(s.band?{band:s.band,ink:s.ink}:{})};shops.push({...w,y:yOf(w),top:arcades.at(-1).top});} /* top: the walk's ceiling */console.log(`  in the walk: ${s.name} (${s.kind}; in reality ${s.real})`);}}
  if(WRITE){fs.writeFileSync(`${root}/shops.json`,JSON.stringify({source:'scripts/shops.mjs: real shops\' places, made-up names',shops,arcades}));console.log('written',`${root}/shops.json`);}
 }

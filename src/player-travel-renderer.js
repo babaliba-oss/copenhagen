@@ -115,7 +115,7 @@ export function createPlayerTravelRenderer(scene){
 // filled the lower middle of the screen over the street ahead (Pixel 7 upright: a quarter of the width, from just under
 // the horizon to three quarters down). There the camera stands further back and higher and looks further ahead, up to
 // 40% further, 0.6 m higher and 4 m ahead at aspect 0.5 and below; landscape and desktop are unchanged.
-export const WALK_LENS={r:.55,least:1.2,near:.08,back:.1};const WALK_RING=[0,1,2,3,4,5,6,7].map(k=>[Math.cos(k*Math.PI/4),Math.sin(k*Math.PI/4)]);
+export const WALK_LENS={r:.55,least:1.2,near:.08,back:.1,tight:.3,clear:.9,side:1,flat:4};const WALK_RING=[0,1,2,3,4,5,6,7].map(k=>[Math.cos(k*Math.PI/4),Math.sin(k*Math.PI/4)]);
 export function travelCameraPose(actor,heading,zoom=150,look=0,buildings=null,aspect=0){
  const tall=aspect>0&&aspect<1?Math.min(1,(1-aspect)/.5):0;
  const hull=actor.travelMode==='boat'?actor.halfLength||3.25:0; // behind a boat: back and up by its length, to see the whole hull and the water ahead
@@ -124,7 +124,10 @@ export function travelCameraPose(actor,heading,zoom=150,look=0,buildings=null,as
  // the model's own footprint of the house (they are whole), and every place on the boom was "in a building": the lens sat
  // on his neck. The house's notched outline and the room's own walls (copenhagen/shops.js cameraSolids) still hold it.
  const own=new Set();if(buildings)for(let p;(p=buildings.at(actor.x,actor.z,own))&&!own.has(p);)own.add(p);
- const hit=(x,z)=>{const p=buildings.at(x,z,own);return p&&!own.has(p);};
+ // A shop front's strip before its wall (copenhagen/shops.js `strip`) is passed by the boom of a walker in that shop's room
+ // (`opens`): his boom runs out through the open door. To everyone else it is the front's wall.
+ let pass=null;for(const q of own)if(q.opens!=null)(pass||(pass=new Set())).add(q.opens);
+ const hit=pass?(x,z)=>{let seen=null;for(let p;(p=buildings.at(x,z,seen||own));){if(own.has(p)||seen?.has(p))return false;if(p.strip!=null&&pass.has(p.strip)){(seen||(seen=new Set(own))).add(p);continue;}return true;}return false;}:(x,z)=>{const p=buildings.at(x,z,own);return p&&!own.has(p);};
  for(let d=.4;buildings&&d<=distance;d+=.2){if(hit(actor.x+Math.sin(heading)*d,actor.z+Math.cos(heading)*d)){distance=Math.max(WALK_LENS.back,d-.3);break;}} // back: with his back on a shop window (0.4 m off the wall) a boom of .35 m at the least put the lens 5 cm from the wall, behind the glass that stands 7 cm before it (SMYKKESKRINET, 29 Dec 2026); the lens is .7 m over his head, it need not stand behind him
  // The boom was only tested along its own line: walking 1.5 m off a front that bends toward the line behind the walker
  // (Østergade's south corner block, the helpers on ships 230 and 233) left the lens a hand from the wall, the near half of
@@ -133,8 +136,15 @@ export function travelCameraPose(actor,heading,zoom=150,look=0,buildings=null,as
  // put the lens on the walker's head.
  if(buildings){const near=(x,z)=>WALK_RING.some(([dx,dz])=>hit(x+dx*WALK_LENS.r,z+dz*WALK_LENS.r));
   if(!near(actor.x,actor.z))while(distance>WALK_LENS.least&&near(actor.x+Math.sin(heading)*distance,actor.z+Math.cos(heading)*distance))distance=Math.max(WALK_LENS.least,distance-.2);}
- const y=actor.deckY??actor.afloat??groundAt(actor.x,actor.z),px=actor.x+Math.sin(heading)*distance,pz=actor.z+Math.cos(heading)*distance;
+ const y=actor.deckY??actor.afloat??groundAt(actor.x,actor.z);let px=actor.x+Math.sin(heading)*distance,pz=actor.z+Math.cos(heading)*distance;
+ // Walking along a wall the boom runs beside it, as near to it as the walker is: 0.2 m off a front at SMYKKESKRINET's
+ // east end (29 Dec 2026), the wall a third of the picture. The drawn walls also stand up to 0.5 m before the footprints
+ // the camera knows (measured there: 0.37 to 0.48 m), so a lens that near a footprint may be in the wall. The lens steps
+ // aside, across the boom and away from what is near, until nothing is within `clear` of it (two rings), a metre at the
+ // most; where both sides are that close (a passage, a room's corner) it stays behind the walker. Not on a short boom.
+ if(buildings&&distance>=WALK_LENS.least){const C=WALK_LENS.clear,close=(x,z)=>{let sx=0,sz=0,n=0;for(const r of [C,C/2])for(const [dx,dz] of WALK_RING)if(hit(x+dx*r,z+dz*r)){sx+=dx;sz+=dz;n++;}return n?[sx,sz]:null;},c=close(px,pz);
+  if(c){const ux=Math.cos(heading),uz=-Math.sin(heading),first=c[0]*ux+c[1]*uz>0?-1:1;aside:for(const side of [first,-first])for(let o=.1;o<=WALK_LENS.side+1e-9;o+=.1){const x=px+ux*side*o,z=pz+uz*side*o;if(hit(x,z))break;if(!close(x,z)){px=x;pz=z;break aside;}}}}
  // Pressed on a wall the lens is a hand from it (the boom is at most .35 m then), and the camera's near plane, .25 m out and
  // as wide again, cut the wall open along the picture's edge: a nearer near plane for as long as the boom is that short.
- const ahead=2+2*tall+hull;return {position:[px,Math.max(y,groundAt(px,pz))+2.5+.6*tall+hull*.75,pz],target:[actor.x-Math.sin(heading+look)*ahead,y+1.2,actor.z-Math.cos(heading+look)*ahead],...(buildings&&distance<WALK_LENS.least?{near:WALK_LENS.near}:{})};
+ const ahead=2+2*tall+hull+(buildings&&distance<WALK_LENS.least?WALK_LENS.flat*(1-distance/WALK_LENS.least):0);return {position:[px,Math.max(y,groundAt(px,pz))+2.5+.6*tall+hull*.75,pz],target:[actor.x-Math.sin(heading+look)*ahead,y+1.2,actor.z-Math.cos(heading+look)*ahead],...(buildings&&(distance<WALK_LENS.least||WALK_RING.some(([dx,dz])=>hit(px+dx*WALK_LENS.tight,pz+dz*WALK_LENS.tight)))?{near:WALK_LENS.near}:{})}; // or with a wall within 0.3 m of the lens: walking along a shop window 0.26 m off it the boom keeps its length beside the wall, and the near plane cut the front open (the helper on ship 236)
 }

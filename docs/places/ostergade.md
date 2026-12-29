@@ -103,3 +103,18 @@ The shop fronts are one floor high; the real two-floor glass fronts (BYENS TØJ,
 - The red corner house's mansard; the pale house's three arches; the two-floor glass shop fronts.
 - The electronics shop's real extent east of x 337 (in 2016 its shutters ran on past x 356).
 - The camera goes inside the south corner house's wall at (378.5,63.2) (the helper on ship 230).
+
+## The east end, round 71 (29 Dec 2026)
+
+Street view of Google's own at 22 Østergade (460.7,6.9), Jun 2016, and 9 Østergade (500.8,-8.3), Aug 2024 (places by
+the game's own projection). At (500.8,-8.3) the square is already open to the south-east: buses, advertising pillars,
+the theatre across it. **So the walking street meets Kongens Nytorv at about x 500 on its south side, not at x 555**:
+the fronts the game has east of that on both sides stand on the square. Rounds 67 to 70 called the whole run to
+(555,-30) Østergade. Seen from there: on the north side a white rendered house with a rounded corner, a black shop
+floor with grey striped awnings and a pink door, a tree in a large black pot before it; west of it old pale grey houses
+of four floors with bays and shop awnings. The headings of the two side views could not be told for certain, so no
+house was placed from them. The points (483,4), (500,-11) and (540,-26) return a company's indoor photo spheres through
+the panorama link, which are not used; (465,12) returns the street.
+
+To do: the houses and shops from x 492 on, with the square's side taken as Kongens Nytorv, each view's heading checked
+against the map inset before a house is placed.

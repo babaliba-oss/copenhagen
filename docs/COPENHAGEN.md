@@ -3594,6 +3594,82 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Round 71 (29 Dec 2026): a door to every house in Nyboder, what a shop shows, no bricks behind shop glass
+
+- **Row doors** (`front.doorEvery`, `ROW_DOOR`, facade-renderer.js): Nyboder's rows had one street door to a wall piece,
+  the town-house door with a stone surround and a fanlight, 2.9 m on a floor 2 m high. A front with `doorEvery: n` and
+  floors counted from the eaves has a plain board door in every n-th bay in place of that bay's window, by the wall's
+  own foot there, a light over it where the floor above leaves room; where the wall is too low for both, the window over
+  the door gives way. No level plinth on a front counted from the eaves (it ran from the wall's lowest point).
+- **Windows by the street's level** (`rowGrounds` in main-parts.js, `facade.rowGround`, `eavesAt`): the helper on ship
+  236 found the rows "drawn at three heights": ground-floor windows at the pavement on Suensonsgade's north row, a
+  window's height up on its south row, over the parked cars' roofs on Haregade's. The model's walls are 3.3 to 5.2 m
+  over the street from row to row (`gtc-tools/walltop.mjs`), and round 70 counted both floors down from the eaves. Once
+  the ground is known the game samples the street's level at five places along each long side of a row's mapped outline
+  and gives it to the row's front (the fronts are made in a worker, which has no ground). A ground-floor window then
+  stands 0.9 m over the street and the upper one 0.28 m under the eaves (a wall's top is read in 5 cm steps: at 0.2 m
+  the frame reached past it on some bays, which were then left without a window: 8 of 13 on the south row's check
+  picture). A wall less than 3.7 m over the street anywhere along it takes the ground floor's windows alone
+  (`rowFloors`, `EAVES.two`): two floors squeezed into 3.3 m stood 12 cm apart on three bays and one alone on the
+  rest (Suensonsgade's north row). From 3.7 m both, at least 0.5 m apart, lower than 1.15 m under 4 m. A door stands
+  on the street's level. A row's gable end has no street door (the
+  town-house door stood on a ledge half a door's height over the pavement at Suensonsgade's east end).
+- **What a shop shows** (`scripts/shops.mjs` `SHOW`, shops.json `show`, `copenhagen/shops.js` `room(kind:show)`): 29
+  clothes shops showed one rail and three figures (ten of fifteen fronts on Østergade alike, the helper on ship 234), and
+  the jewellers, the homeware shops and the bicycle shop showed the electronics shop's tables of screens. By the
+  made-up name: `men` (dark jackets, two suits), `dresses`, `shoes` (four shelves of them, a bench), `folded` (stacks
+  on shelves and a table), `jewels` (glass cases, boards on the wall), `home` (vases, bowls, bottles), `bikes`,
+  `counter`. The walk-in room's back wall and shelves follow (`walkIn.goods`; no clothes rails in a shoe shop).
+- **No bricks behind shop glass** (`facade-grain.js`): the wall shader lays bricks by colour on every upright face but
+  plaster (aGlass 0.2). What stands behind a guessed shop window (`display`) is in the glass's batch (aGlass 1), and
+  its red and yellow goods were laid in the scanned brick since 28 Dec ("brick-patterned squares and posts as goods",
+  the helper on ship 235). Anything flagged from 0.1 up is no brick now.
+
+### What the helper found in the rooms on ship 236, and what was done (round 71)
+
+- **Nobody behind five counters of six** (all on Østergade; KAPPEN and BOLIG & FORM on Amagertorv had theirs). The
+  shops' people are one crowd, drawn while the player is within `range` of the middle of them all; the range was the
+  crowd's default 650 m, from when the shops were Nørreport's alone, and Østergade's east end is 700 m from that middle.
+  So nobody had stood at a table or a stand there either since round 67. main.js: the farthest of them plus 300 m.
+- **The person behind a counter could not be talked to**: only the walking crowd, the characters and Torvehallerne's
+  sellers were in the list (`nearbyPeople`). `shopStaff` (the crowd's records with `staff`) are in it now. Checked in
+  the game with capture off, on foot before KAPPEN's counter: the conversation offers the person behind it. They are a
+  "Shop assistant" who "Works in the shop" (conversation-dialogue.js `characterFor`; the lines are a passer-by's).
+- **Grey smudges round every shelf and the walker** on the rooms' pale walls: the ambient occlusion pass (post.js; the
+  sandbox's pictures are taken with it off). A room's surfaces are unlit and now marked as taking none: `roomMaterial`
+  writes alpha `uRoomMark`, the last pass reads it (`step(0.5, scene.a)`; every other opaque thing writes 1). Rain's sky
+  mirror leaves them alone too. The mark is 0 only while the post pass draws (`ROOM_MARK.value=post?0:1` before each of
+  main.js's two draws): written always, a build without post effects showed the counters black, alpha 0 on the page.
+- **Backed against a window the walker stood 0.26 m off the wall**, inside the front's camera solid (0.3 m out), which
+  was then his own place and was passed. Every front's solid is two now: behind the wall's line (he is never in it) and
+  before it. **Walking along the window at 0.26 m** the boom kept its length and the near plane cut the front: the near
+  plane also comes in when a wall is within 0.3 m of the lens (`WALK_LENS.tight`).
+- **Inside KONDITORIET the lens left the room through its side wall** (no mapped outline round the room there) and
+  **sat in the goods on a shelf**: the room's three walls are camera solids, and the shelves and rails are solids to
+  feet and lens.
+- **The second camera (C) inside a room showed the house from above**: in a room the Follow and High cameras are the
+  walking camera (`shopRooms`).
+- **Walking along a front the wall was a third of the picture** (SMYKKESKRINET's east end; first read as "the lens
+  behind the next house's wall"). Measured in the game: the boom runs beside the wall as near to it as the walker is,
+  the lens was 0.2 m before the drawn wall. The drawn walls of the house east of the shop also stand 0.37 to 0.48 m
+  before the footprint the camera knows (`gtc-out/r94/probe-e2b.json`: ray hits against `travelCameraBuildings.at`
+  along x 492 to 504), so a lens that near a footprint may as well be in the wall. `travelCameraPose`: once the boom's
+  length is settled the lens steps aside, across the boom and away from what is near, until nothing is within
+  `WALK_LENS.clear` (0.9 m, two rings of eight points) of it, 1 m at the most (`side`); with something that near on
+  both sides (a passage, a room's corner) it stays behind the walker. Not on a short boom.
+- **Beside a room's door, along the window, the boom was 0.5 m long** and the picture the window's glass: the solid
+  before a front's wall was in four pieces (either side of the room, either side of its door), and the boom of a walker
+  in one piece stopped where the next began. One strip along the whole front now (`strip`), the doorway too; the
+  room's body `opens` it, so the boom of a walker in the room still runs out through the door (`travelCameraPose`).
+- **A room in one tone**: its surfaces are unlit, and with the walls and the ceiling nearly the same white the corners
+  could not be seen (the check picture from inside SMYKKESKRINET, post effects on). The side walls are a shade under
+  the front's and the ceiling's (`walkIn.side`), and a skirting board runs along them and the front's inside (`skirt`).
+- **With his back on a wall the picture was the paving before his feet**: the boom is a hand long there and the lens
+  0.7 m over his head, looking at a point 2 m ahead. On a boom under 1.2 m the look's target moves ahead, up to 4 m
+  further (`WALK_LENS.flat`), so he looks out over the street. He is not in that picture himself.
+- **Not done:** a walker between two parked cars has the lens over the roof of the one behind him (the camera knows
+  houses, not cars); the Follow and bird views of a faded house still show its shop fronts whole.
+
 ### Shops one can walk into (round 70, 29 Dec 2026)
 
 "I cannot enter this store" (Daniel, 25 Dec 2026). A shop front's door was a dark panel on the house's wall; only the
@@ -3681,7 +3757,7 @@ for this:
   a floor without them.
 - `front.door`: the doors' colour. A house's `dormers: false` (`noDormers`, building-detail.js).
 
-Not done: one street door to a wall piece (the rows have one to a house), chimneys at the party walls, roof lights.
+Not done: chimneys at the party walls, roof lights. (A door to every house: round 71, above.)
 
 ### Østergade east of the cross street; the walking cameras kept out of houses (round 69, 29 Dec 2026)
 

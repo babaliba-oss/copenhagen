@@ -134,11 +134,11 @@ vec3 aces(vec3 c){
 }
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 void main(){
- vec3 c=clamp(texture2D(uScene,vUv).rgb,0.0,64.0);
- vec2 occ=clamp(texture2D(uAO,vUv).xy,0.0,1.0);float ao=occ.x;
+ vec4 scene=texture2D(uScene,vUv);vec3 c=clamp(scene.rgb,0.0,64.0);
+ vec2 occ=clamp(texture2D(uAO,vUv).xy,0.0,1.0);float ao=mix(1.0,occ.x,step(0.5,scene.a)); // alpha 0: a surface that takes no occlusion (a shop room's unlit walls, copenhagen/shops.js roomMaterial)
  if(uDebug>0.5){gl_FragColor=vec4(vec3(mix(1.0,ao,uAOStrength)),1.0);return;}
  c*=mix(1.0,ao,uAOStrength);
- c+=uWetSky*occ.y*ao; // wet ground mirrors the sky where nothing stands in the way
+ c+=uWetSky*occ.y*ao*step(0.5,scene.a); // wet ground mirrors the sky where nothing stands in the way (not a room's floor)
  c+=clamp(texture2D(uBloom,vUv).rgb,0.0,64.0)*uBloomStrength;
  c=aces(c*uExposure);
  // Grade in display-linear light: tint, lifted cool shadows (atmospheric haze), saturation, contrast.

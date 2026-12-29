@@ -38,7 +38,25 @@ Street view of Google's own, along the street and square-on to the rows from eac
 | kk-osm-way-45447668, 45447667, 45447664, 45447662, 45447661 | the district's ochre yellows, drawn as yellow brick (the wall shader lays bricks by colour); guessed windows | render in the orange ochre seen, two floors, grey-green frames, dark red shutters on the ground floor, grey-green doors |
 | kk-osm-way-45447659, 45447657, 45447126 | pale ochre, cream and grey-white walls with brown and grey roofs | the same as the others, red tile roofs |
 
-Not done: a door to every house (the game puts one street door on a wall piece), the chimneys at the party walls, the
+Round 71, after the helper on ship 236 ("the rows are drawn at three heights", "a door in the air" at the south row's
+gable end): the ground-floor windows stand 0.9 m over the street's own level and the upper ones 0.28 m under the eaves,
+whatever the model's wall height (3.3 to 5.2 m from row to row); a wall under 3.7 m over the street has the ground
+floor's windows alone (the model's north row on Suensonsgade: one floor under a tall roof, where the real row has two);
+the gable ends have no door.
+
+Looked at on 29 Dec (round 71), not changed: 15 Gernersgade at Borgergade, about (795,-871), Sep 2024: a long
+two-floor institution in yellow brick with round-headed windows behind a low wall (brick is right there) and a pale
+grey-white block of flats across the street; 6 Haregade, about (765,-915), Oct 2018: two tall floors of yellow brick
+with round-headed windows and brick friezes (brick is right); 37 Haregade, about (738,-930), Dec 2018: a red board
+fence and site cabins, nothing to go by. 31 Sankt Pauls Gade, about (720,-840), Sep 2024: on the north side the
+one-floor row of 1631 (pale ochre limewash, a tall red tile roof, green frames, red shutters), on the south side
+two and three floors of grey-yellow brick with red shutters on the ground floor. **To do:** the one-floor row in
+render (which part it is must be seen first: kk-osm-way-134182491, 4.6 m, or kk-osm-way-125506652).
+
+Round 71: a plain grey-green board door to every house, one bay in four (`doorEvery`), with a light over it where the
+floor above leaves room; no plinth.
+
+Not done: the chimneys at the party walls, the
 roof lights, the lamps on the walls, the flagged strips, the patchy limewash (the wall is one colour with the render's
 grain).
 
