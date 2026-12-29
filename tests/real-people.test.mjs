@@ -93,7 +93,9 @@ test('the street\'s walkers are the pictured people on a computer (?people=old: 
  assert.deepEqual(REAL_PEOPLE.slice(0,6).map(n=>n[2]),['F','M','F','M','F','M'],'a woman, a man, by turns: the last quality step draws the first six only');
  assert.match(main,/createSkinnedCrowd\(walkLib,\{[^}]*pick:walkPick/);assert.match(main,/createBakedCrowd\(walkLib,\{[^}]*pick:walkPick/);
  assert.match(main,/lookLike\(walkLib\.models\[walkPick\(a\)\]\?\.name/,'who runs or falls is dressed as the person they were');
- assert.match(main,/createBakedPeople\(lib,\{set:'ride'/,'riders keep the other characters');
+ // round 76: people-poses.js knows the Biped's bones, so the same people sit at the cafés, serve in the shops, stand on the squares and ride
+ assert.match(main,/createBakedPeople\(walkLib,\{set:'ride'[^}]*pick:rideAs/);assert.match(main,/setBakedPeople\(walkLib,\{range:/);assert.match(main,/lookLike\(walkLib\.models\[rideAs\(a\)\]\?\.name/,'a rider thrown from the bike is dressed as the person it was');
+ const poses=read('src/people-poses.js');assert.match(poses,/thighL:\['UpperLeg\.L','LeftUpLeg','Bip01 L Thigh'\]/);assert.match(poses,/spine1:\['Abdomen','Spine','Bip01 Spine1'\]/,'the lean starts above the bone the Biped\'s legs hang from');assert.match(poses,/key=n=>n\.replace\(\/\[\.\\s_\]\/g,''\)/);
  assert.match(sp,/n\.startsWith\('X_F'\)\?'xf':n\.startsWith\('X_M'\)\?'xm':'m'/);
  assert.match(sp,/has\('xf'\)\?glb\(`\$\{base\}anims_xf\.glb\.gz`\):null,has\('xm'\)\?glb\(`\$\{base\}anims_xm\.glb\.gz`\):null/);
  assert.match(sp,/if\(!pictured\)o\.material=material;/,'a pictured person keeps the material of its file');

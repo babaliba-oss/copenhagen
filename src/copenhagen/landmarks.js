@@ -151,6 +151,10 @@ function buildingSite(r=17,h=13){
 export const STATION_STARTS=[
  {name:'Nørreport',district:'Copenhagen',street:'Nørre Voldgade',x:-215.81,z:-440.9,heading:-0.7515,place:false},
  {name:'Central Station',district:'Copenhagen',street:'Banegårdspladsen',x:-695.22,z:696.39,heading:2.187,place:false}];
+// Strøget, as a start and a name on the map: "I think stroget also needs to be represented fairly, with accurate shops" (Daniel,
+// 28 Dec 2026), and the shops with rooms and painted windows stand here; the nearest start was the Round Tower, 330 m off.
+// The spot is the middle of the walking street on Amagertorv, heading east along it. No car lane here (like the Round Tower's start).
+export const STREET_STARTS=[{name:'Strøget',district:'Copenhagen',street:'Amagertorv',x:162,z:132.95,heading:-1.3075,place:false}];
 export const squares=landmarks=>(landmarks||[]).filter(l=>l.place!==false);
 export const CB1760={x:246.54,z:439.1,rot:.5772,hx:65.5,hz:60,depth:22,eave:25,top:36,tower:84};
 const quad=(a,b,c,d,n,hex)=>{const g=new THREE.BufferGeometry(),e1=b.map((v,i)=>v-a[i]),e2=c.map((v,i)=>v-a[i]),cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n&&cr[0]*n[0]+cr[1]*n[1]+cr[2]*n[2]<0,P=flip?[a,c,b,a,d,c]:[a,b,c,a,c,d];

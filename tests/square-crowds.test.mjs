@@ -77,3 +77,38 @@ test('the last quality step: six characters, a thinner crowd, nearer furniture, 
  assert.match(readFileSync(new URL('../src/mapped-furniture.js',import.meta.url),'utf8'),/if\(chunk\.wires\?\.length&&LAMP_WIRES\.on\)/);
  assert.match(main,/if\(d>\(PHONE\?700:1000\)&&!\(above&&tileDistance\(t,car\)<430\)\)\{dropTile\(t,m\);continue;\}/,'looking elsewhere from above keeps the tiles round the car');
 });
+
+// The fifty-third helper, 2026-12-29, Krystalgade before the flower shop: five figures in a clump on the planted strip, two of
+// them the same man and two more the same hoodie, there before any car came; and after a car, people standing for good where
+// their flight had ended. (The fifty-second had taken them for stand-ins left behind by the new walkers.)
+test('whoever ran from the car walks home and turns the way they stood',()=>{
+ const crowd=createSquareCrowds({world:open,places:[places[0]]});crowd.update(.03,{x:0,z:0,speed:0});
+ const p=crowd.near.find(q=>q.pose!=='walk'),stood=p.heading,car={x:p.x+4,z:p.z,speed:8,travelMode:'car'};
+ for(let i=0;i<45;i++)crowd.update(1/30,car);
+ const ran=Math.hypot(p.x-p.homeX,p.z-p.homeZ);assert.ok(ran>1.5,`ran ${ran.toFixed(2)} m`);
+ const gone={x:300,z:0,speed:0,travelMode:'car'}; // the car has left; the square is still in sight
+ let walked=false;for(let i=0;i<30*40&&(p.away||i<5);i++){crowd.update(1/30,gone);if(p.speed>1&&p.speed<1.3)walked=true;}
+ assert.ok(walked,'at a walk, not a run');
+ assert.ok(Math.hypot(p.x-p.homeX,p.z-p.homeZ)<.1,`home again (${Math.hypot(p.x-p.homeX,p.z-p.homeZ).toFixed(2)} m off)`);
+ assert.equal(p.heading,stood,'facing as before');assert.equal(p.speed,0);
+ // shut in on the way: they stand a while and try again, and do not tread on the spot
+ const walled=createSquareCrowds({world:{buildings:{at:()=>false},roads:{at:()=>false}},places:[places[0]]});walled.update(.03,{x:0,z:0,speed:0});
+ const q=walled.near.find(o=>o.pose!=='walk');q.x+=6;let trod=0;for(const o of walled.near)if(o!==q){o.x=q.x-1+(walled.near.indexOf(o)%7)*.3;o.z=q.z-1+(walled.near.indexOf(o)%5)*.5;o.homeX=o.x;o.homeZ=o.z;} // a wall of people round them
+ for(let i=0;i<30*8;i++){walled.update(1/30,gone);if(q.speed>0&&i>30*4)trod++;}
+ assert.ok(trod<30,'stands when there is no way');
+});
+
+test('no group stands inside another, and the people of a group are different characters',async()=>{
+ const crowd=createSquareCrowds({world:open,places:[{name:'A',x:0,z:0},{name:'B',x:30,z:0},{name:'C',x:0,z:25}]}); // three places whose rings overlap
+ const P=crowd.people;let closest=Infinity,pair=null;
+ for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const d=Math.hypot(P[i].x-P[j].x,P[i].z-P[j].z);if(d<closest&&j-i>4){closest=d;pair=[P[i].id,P[j].id];}}
+ assert.ok(closest>.9,`people of different groups stand apart (${closest.toFixed(2)} m, ${pair})`);
+ const src=readFileSync(new URL('../src/copenhagen/period-life.js',import.meta.url),'utf8');assert.match(src,/taken=\(x,z\)=>centres\.some\(c=>Math\.hypot\(c\[0\]-x,c\[1\]-z\)<2\.6\)/);
+ // the characters: five who follow each other in the list are five different ones, with ten or eleven or sixteen to choose from
+ const life=readFileSync(new URL('../src/market-life.js',import.meta.url),'utf8');
+ assert.match(life,/stride=lib\.models\.length%7\?7:11,pick=p=>\(p\.crowdIndex\?\?0\)\*stride\+\(options\.seed\?\?0\)%97/);
+ for(const n of [6,10,11,16,14,21]){const stride=n%7?7:11;for(let i=0;i<60;i++){const five=new Set([0,1,2,3,4].map(k=>((i+k)*stride+33)%n));assert.equal(five.size,Math.min(5,n),`${n} characters, from ${i}`);}}
+ assert.match(life,/for\(const p of people\)\{const look=dress\(lib\.models\[Math\.abs\(pick\(p\)\|0\)%n\]\?\.name,p\);if\(look\)\{const \{height,phase,child,age,body,stoop,stride,\.\.\.rest\}=look;Object\.assign\(p,rest\);\}\}\}/,'the plain figure and the voice are the character\'s');
+ assert.match(life,/if\(models\.kinds!==PEOPLE_RANGE\.kinds\)dressAll\(models\.pick\);return models;/,'and again when the last quality step leaves six characters');
+ assert.match(main,/setBakedPeople\(walkLib,\{range:touchScreen\?45:90,dress:here\.era===1760\?null:\(name,p\)=>lookLike\(name,7001\+\(p\.crowdIndex\?\?0\)\*13,\{pram:false,extra:\{accessory:null\}\}\)\}\)/);
+});

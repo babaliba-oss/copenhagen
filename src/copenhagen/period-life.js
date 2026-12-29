@@ -133,12 +133,17 @@ export function createSquareCrowds({world,water=[],places=[],avoid=[],trees=[],s
  const group=new THREE.Group();group.name='Square crowds';const r=rnd(seed);
  const wet=(x,z)=>water.some(w=>{const b=w.bbox;return (!b||x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3])&&pointInPolygon(x,z,w.rings);}),trunk=trunksNear(trees);
  const free=(x,z)=>!world.buildings.at(x,z)&&!world.roads.at(x,z)&&!wet(x,z)&&!world.buildings.at(x+.6,z)&&!world.buildings.at(x-.6,z)&&!world.buildings.at(x,z+.6)&&!world.buildings.at(x,z-.6)&&!avoid.some(a=>Math.abs(a.x-x)<2.6&&Math.abs(a.z-z)<2.6)&&!trunk(x,z,1.1);
- const list=[],cells=[];
+ // No group stands in another: two groups were drawn at the same spot before a shop on Krystalgade (square-119, 120 and
+ // square-131 to 133, half a metre apart), five people in each other's arms. The draws of the random numbers are as before, so
+ // everyone else stands where they stood.
+ const list=[],cells=[],centres=[],taken=(x,z)=>centres.some(c=>Math.hypot(c[0]-x,c[1]-z)<2.6);
  for(const sq of places){
   const groups=18+Math.floor(r()*12),cell={x:sq.x,z:sq.z,r:46,members:[]},add=p=>{cell.members.push(list.length);list.push({id:`square-${list.length}`,walking:false,...p});};
   for(let g=0;g<groups;g++){const a=r()*6.28,d=4+Math.sqrt(r())*40,cx=sq.x+Math.cos(a)*d,cz=sq.z+Math.sin(a)*d;
-   if(r()<.35){if(free(cx,cz))add({x:cx,z:cz,heading:r()*6.28,pose:'browse'});continue;} // someone alone, looking at the sights
-   const n=2+Math.floor(r()*3);for(let i=0;i<n;i++){const b=i/n*6.28+r()*.4,px=cx+Math.cos(b)*.75,pz=cz+Math.sin(b)*.75;if(free(px,pz))add({x:px,z:pz,heading:Math.atan2(px-cx,pz-cz),pose:r()<.7?'chat':'browse'});}}
+   const full=taken(cx,cz);
+   if(r()<.35){if(free(cx,cz)){const heading=r()*6.28;if(!full){add({x:cx,z:cz,heading,pose:'browse'});centres.push([cx,cz]);}}continue;} // someone alone, looking at the sights
+   const n=2+Math.floor(r()*3);let some=false;for(let i=0;i<n;i++){const b=i/n*6.28+r()*.4,px=cx+Math.cos(b)*.75,pz=cz+Math.sin(b)*.75;if(free(px,pz)){const pose=r()<.7?'chat':'browse';if(!full){add({x:px,z:pz,heading:Math.atan2(px-cx,pz-cz),pose});some=true;}}}
+   if(some)centres.push([cx,cz]);}
   if(cell.members.length)cells.push(cell);
   }
  // one batch for all of them (about nine draws): the batch picks each person's detail by distance and its

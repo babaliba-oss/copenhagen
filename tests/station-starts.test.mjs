@@ -16,3 +16,20 @@ test('Nørreport and the Central Station are places on today\'s map, each in a c
  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/if\(city\.id==='copenhagen'\)data\.landmarks\.push\(\.\.\.STATION_STARTS\.map\(l=>\(\{\.\.\.l\}\)\)\);/,'today\'s map only: 1760 has its own Nørreport, the gate');
  const da=fs.readFileSync(new URL('../src/i18n-da.js',import.meta.url),'utf8');assert.match(da,/'Central Station':'Hovedbanegården'/);
 });
+
+// "I think stroget also needs to be represented fairly, with accurate shops" (Daniel, 28 Dec 2026): a start among them
+test('Strøget is a start on today\'s map: in the walking street on Amagertorv, in no car lane, before the shops with rooms',async()=>{
+ const {STREET_STARTS,squares}=await import('../src/copenhagen/landmarks.js'),{pickStart}=await import('../src/cities.js'),{expandMobility}=await import('../src/mobility-pack.js'),{prepareGraph,routePoint}=await import('../src/mobility.js');
+ assert.deepEqual(STREET_STARTS.map(l=>[l.name,l.street,l.district,l.place]),[['Strøget','Amagertorv','Copenhagen',false]]);const l=STREET_STARTS[0];
+ assert.equal(pickStart(STREET_STARTS,'stroget'),l,'?start=stroget');assert.deepEqual(squares(STREET_STARTS),[],'no second crowd round it');
+ const M=expandMobility(JSON.parse(fs.readFileSync(new URL('../public/cities/copenhagen/mobility.json',import.meta.url),'utf8')));
+ let lane=Infinity;for(const e of prepareGraph(M.roads).edges){if(!e.points.some(p=>Math.hypot(p[0]-l.x,p[1]-l.z)<120))continue;for(let s=0;s<=e.length;s+=.5){const p=routePoint(e,s,e.lane);lane=Math.min(lane,Math.hypot(p.x-l.x,p.z-l.z));}}
+ assert.ok(lane>25,`no car lane within 25 m (${lane.toFixed(0)} m)`);
+ // on the footway of the walking street, heading along it
+ let best=null;for(const e of M.walks.edges){const P=e.points;for(let i=0;i+1<P.length;i++){const ax=P[i][0],az=P[i][1],dx=P[i+1][0]-ax,dz=P[i+1][1]-az,L=Math.hypot(dx,dz)||1,t=Math.max(0,Math.min(L,((l.x-ax)*dx+(l.z-az)*dz)/L)),d=Math.hypot(ax+dx/L*t-l.x,az+dz/L*t-l.z);if(!best||d<best.d)best={d,dir:[dx/L,dz/L]};}}
+ assert.ok(best.d<1.5,`${best.d.toFixed(2)} m from the street's footway line`);const f=[-Math.sin(l.heading),-Math.cos(l.heading)];assert.ok(Math.abs(f[0]*best.dir[0]+f[1]*best.dir[1])>.97,'heading along the street');
+ // the shops with rooms are on this stretch
+ const shops=JSON.parse(fs.readFileSync(new URL('../public/cities/copenhagen/shops.json',import.meta.url),'utf8')),S=(shops.shops||shops).filter(s=>s.room&&Math.hypot((s.a[0]+s.b[0])/2-l.x,(s.a[1]+s.b[1])/2-l.z)<60);
+ assert.ok(S.length>=4,`${S.length} shops with a room within 60 m`);
+ const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/if\(city\.id==='copenhagen'\)data\.landmarks\.push\(\.\.\.STREET_STARTS\.map\(l=>\(\{\.\.\.l\}\)\)\);/);
+});

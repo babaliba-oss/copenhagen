@@ -69,3 +69,8 @@ Street view at 16 Strøget (145.7,140), Sep 2024, north and south-south-west.
   degrees off it.
 - Both fronts are given on the model's own wall (`onModel: true` in scripts/shops.mjs).
 - Not done: the house door between the two shops in the brick house; the fan-lights over the arches.
+
+## A start (round 76)
+
+"Strøget" is a start of its own: the middle of the walking street at (162,132.95), heading east towards the Stork
+Fountain, before BOLIG & FORM (`?start=stroget`; landmarks.js `STREET_STARTS`).

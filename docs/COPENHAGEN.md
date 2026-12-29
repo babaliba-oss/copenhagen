@@ -3744,6 +3744,53 @@ exchanges the wall picture is the back wall's; the side walls are plaster over t
 and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
 black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
 
+### The squares' people, café guests, shop assistants and riders are the pictured people too (round 76)
+
+The 52nd helper, on ship 241: beside the new walkers the shop staff and café guests "look like toys".
+
+- people-poses.js `NAMES`: the third name of each bone is the pictured people's skeleton (3ds Max Biped: `Bip01 L Thigh`
+  …); `key` drops underscores. The lean starts at `Bip01 Spine1`: the Biped's legs hang from `Bip01 Spine`, and leaning
+  that bone swung the hips off the saddle (tests/baked-people.test.mjs, hips within 1 cm).
+- main.js: `setBakedPeople(walkLib,…)` and the cyclists' ride set take the same library as the street's walkers
+  (`rideAs` picks a rider's character). So where the new people are on, everyone who stands, sits or rides is one of
+  them; the player and the statues are not.
+- Pictured before the ship (gtc-out/r99): seated at a table and with hands on thighs, the ride pose, a kebab bar's
+  assistant, a terrace at Nyhavn, three riders on Dronning Louises Bro.
+
+### People on the squares: nobody inside another, nobody left where a flight ended (round 76)
+
+The 53rd helper, 29 Dec, Krystalgade before the flower shop: five figures in a clump, two of them the same man and two
+more the same hoodie, standing from the start, with the old people and the new alike. (The 52nd had taken them for
+stand-ins left behind by the new walkers.) Checked in the game: they are the squares' crowd (period-life.js
+`createSquareCrowds`), `square-119`, `-120`, `-131`, `-132`, `-133`: two groups drawn at one spot, half a metre apart.
+
+- period-life.js: a group whose middle lies within 2.6 m of an earlier group's is not placed (`taken`). The random
+  draws are as before, so everyone else stands where they stood.
+- market-life.js, the character of each: by the person's place in the list times seven (eleven where the characters
+  count a multiple of seven) instead of a hash of the id. The two to five of a group follow each other in the list,
+  so they are different people. Holds for every crowd made by `createInstancedPeople` (squares, shops, cafés, stalls).
+- market-life.js, home again: whoever ran from a car walks back at 1.15 m/s to where they stood and turns the way
+  they stood (`away`, `homeHeading`). Before, they stood for good where the flight ended, facing the way they had run.
+  Someone shut in on the way stands 12 s and tries again (`stuckFor`), and steps round whoever stands in the way.
+- market-life.js `setBakedPeople(…,{dress})`: main.js gives each crowd person the plain look of the character they
+  are drawn as (people-looks.js `lookLike`), sex included. The far figure and a knocked-down one are that person, and
+  the voice in a chat is a woman's for a woman (it went by a random look before). Not in 1760: its people keep the
+  dress they were given. Height, build and age stay the person's own. Dressed again when the last quality step
+  leaves six characters (`models.kinds`).
+- Not done: the standing pose is one frame; people who stand do not shift their weight.
+
+### A walker inside a shop's room is a customer (round 76, looked at, no fault)
+
+Seen in a check picture of BOLIG & FORM: a street walker in the room. Watched 300 walkers for 75 s round Amagertorv
+(gtc-out/r99/zzk9a.out): every walker inside a room came in on a walk edge through the shop's door (LØBESKO, KYSTEN,
+HVERDAG), walked 1.4 to 2.2 m in and stood. That is the shop visit, as built.
+
+### A start on Strøget (round 76)
+
+landmarks.js `STREET_STARTS`: "Strøget", the middle of the walking street on Amagertorv (162,132.95) heading east,
+`?start=stroget`. On the map and in the list of starts, today's map only; `place:false`, so no second crowd round it.
+The shops with rooms and painted windows stand here, and the nearest start was the Round Tower.
+
 ### Lamps over paving hang from house to house (round 74)
 
 Seen in a check picture of the new walkers on Amagertorv: a black mast in the middle of the square, 7 m off BOLIG &

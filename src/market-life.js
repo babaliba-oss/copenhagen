@@ -19,11 +19,14 @@ export function crowdPanics(p,player){
  if(!player||(player.travelMode??'car')!=='car'||Math.abs(player.speed||0)<=2)return false;
  const d=hypot(p.x-player.x,p.z-player.z);return d<(crowdRoads?.at?.(player.x,player.z)?3.5:7);
 }
-export function setBakedPeople(lib,{range=90,pick=p=>p.id}={}){bakedPeople=lib?{lib,range,pick,version:(bakedPeople?.version||0)+1}:null;}
+// dress(name,person): the look of the plain figure for someone drawn as the character `name` (the far figure, the fallen),
+// its sex for the voice included; null leaves everyone the look they were made with.
+export function setBakedPeople(lib,{range=90,pick=p=>p.id,dress=null}={}){bakedPeople=lib?{lib,range,pick,dress,version:(bakedPeople?.version||0)+1}:null;}
 
 // Original geometry, photo-guided atmosphere rather than recorded individual people.
 // Appearance (clothing, skin, hair, build, bags) comes from the shared person model.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const STRAIGHT=[[1,0]],HOME_WAYS=[[1,0],[Math.cos(.9),Math.sin(.9)],[Math.cos(.9),-Math.sin(.9)]]; // the way home: straight, or round whoever stands in it
 function rng(seed=6126){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 function rectangle(x,z,w,d){return {rings:[[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]]};}
 
@@ -75,7 +78,7 @@ export const createParkedBicycles=(records,name='Parked city bicycles',parts=[])
 export function crowdCells(people,size=120){const by=new Map();people.forEach((p,i)=>{const k=Math.floor(p.x/size)+','+Math.floor(p.z/size);if(!by.has(k))by.set(k,[]);by.get(k).push(i);});return [...by.values()].map(members=>{const x=members.reduce((t,i)=>t+people[i].x,0)/members.length,z=members.reduce((t,i)=>t+people[i].z,0)/members.length;return {x,z,r:Math.max(...members.map(i=>Math.hypot(people[i].x-x,people[i].z-z))),members};});}
 export function createInstancedPeople(records,options={}){
  const safe=options.safe||(()=>false),scooters=options.scooters||[],center=options.center||{x:records[0]?.x||0,z:records[0]?.z||0};
- const people=records.map((p,i)=>({id:`crowd-${i}`,homeX:p.x,homeZ:p.z,heading:0,pose:'chat',walking:true,edge:{crossing:false,market:true},speed:0,running:0,panicUntil:0,...personLook(i*13+(options.seed??0)),...p}));
+ const people=records.map((p,i)=>({id:`crowd-${i}`,homeX:p.x,homeZ:p.z,heading:0,pose:'chat',walking:true,edge:{crossing:false,market:true},speed:0,running:0,panicUntil:0,...personLook(i*13+(options.seed??0)),...p,crowdIndex:i}));for(const p of people)p.homeHeading??=p.heading; // homeHeading: the way they stood, for when they come back from a flight
  // One shared articulated person batch (torso, head, hair, limbs, coats, bags/luggage).
  const batch=createPersonBatch(people.length,{name:options.name||'Instanced pedestrian crowd',luggage:!!options.luggage,frustumCulled:true});
  const group=batch.group;let time=0,lastDraw=-1,viewer=null,models=null;
@@ -92,12 +95,19 @@ export function createInstancedPeople(records,options={}){
  const hash=v=>{let h=2166136261;for(const c of String(v))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
  const phases=new Map(),FR=WALK_FRAMES;
  function releaseModels(){if(!models)return;for(const r of models.r){group.remove(r.group);r.dispose();}models=null;}
+ // The plain figure's clothes, hair and skin (far off, knocked down) and the voice are the character's; the height stays the person's own.
+ function dressAll(pick){const {lib,dress}=bakedPeople;if(models)models.kinds=PEOPLE_RANGE.kinds;if(!dress)return;const n=Math.min(lib.models.length,PEOPLE_RANGE.kinds);
+  for(const p of people){const look=dress(lib.models[Math.abs(pick(p)|0)%n]?.name,p);if(look){const {height,phase,child,age,body,stoop,stride,...rest}=look;Object.assign(p,rest);}}} // their own build, age and gait stay: a child is not made a grown-up's stand-in
  function modelsNow(){
   if(!bakedPeople||options.models===false){releaseModels();return null;}
-  if(models?.version===bakedPeople.version)return models;releaseModels();
-  const {lib,range}=bakedPeople,cap=Math.max(4,Math.min(48,Math.ceil(people.length/lib.models.length*1.6)+2)),pick=p=>hash(p.id??'');
+  if(models?.version===bakedPeople.version){if(models.kinds!==PEOPLE_RANGE.kinds)dressAll(models.pick);return models;}releaseModels(); // the last quality step draws six characters: who is who has changed
+  // Which character: by the person's place in the list, a step of seven on (eleven where the characters count a multiple of
+  // seven), so the two to five of a group, who follow each other in the list, are different people. By a hash of the id two
+  // of five before a shop on Krystalgade were the same man in a suit and two more the same hoodie (the fifty-third helper).
+  const {lib,range}=bakedPeople,cap=Math.max(4,Math.min(48,Math.ceil(people.length/lib.models.length*1.6)+2)),stride=lib.models.length%7?7:11,pick=p=>(p.crowdIndex??0)*stride+(options.seed??0)%97;
+  dressAll(pick);
   const walk=createBakedPeople(lib,{set:'walk',capacity:cap,range,pick,name:`${options.name||'Crowd'} (models)`}),sit=people.some(p=>p.seated)?createBakedPeople(lib,{set:'sit',capacity:cap,range,pick,name:`${options.name||'Crowd'} (models, seated)`}):null;
-  models={version:bakedPeople.version,walk,sit,r:[walk,sit].filter(Boolean)};for(const r of models.r)group.add(r.group);return models;
+  models={version:bakedPeople.version,walk,sit,r:[walk,sit].filter(Boolean),pick,kinds:PEOPLE_RANGE.kinds};for(const r of models.r)group.add(r.group);return models;
  }
  function drawModel(m,p){
   if(p.knockdown||(p.height??1.7)<.6)return false;
@@ -138,10 +148,15 @@ export function createInstancedPeople(records,options={}){
    let dx=0,dz=0;
    if(p.running&&(p.scared||player)){const from=p.scared||player;dx=p.x-from.x;dz=p.z-from.z;}
    else if(p.pose==='walk'){dx=p.homeX+Math.cos(time*.16+p.phase)*1.3-p.x;dz=p.homeZ+Math.sin(time*.16+p.phase)*1.3-p.z;}
-   const length=hypot(dx,dz),speed=p.running?2.7:.42;
-   if(length>.08){const x=p.x+dx/length*Math.min(length,speed*step),z=p.z+dz/length*Math.min(length,speed*step);
-    if(clear(x,z,p)){p.x=x;p.z=z;p.speed=speed;p.heading=Math.atan2(-dx,-dz);}
-   }
+   // Whoever ran from a car walks back to where they stood and turns the way they stood. Until round 76 they stayed where the
+   // flight ended, facing the way they had run: on a planted strip, in the middle of the street, for the rest of the visit.
+   else if(p.away||hypot(p.homeX-p.x,p.homeZ-p.z)>.3){p.away=true;dx=p.homeX-p.x;dz=p.homeZ-p.z;if(p.stuckFor>0){p.stuckFor-=step;dx=dz=0;}}
+   const length=hypot(dx,dz),speed=p.running?2.7:p.away?1.15:.42;
+   if(length>.08){const go=Math.min(length,speed*step),ux=dx/length,uz=dz/length;let moved=false;
+    for(const [c,sn] of p.away&&!p.running?HOME_WAYS:STRAIGHT){const vx=ux*c-uz*sn,vz=uz*c+ux*sn,x=p.x+vx*go,z=p.z+vz*go;
+     if(clear(x,z,p)){p.x=x;p.z=z;p.speed=speed;p.heading=Math.atan2(-vx,-vz);moved=true;break;}}
+    if(p.away&&!p.running){p.blocked=moved?0:(p.blocked||0)+step;if(p.blocked>3){p.blocked=0;p.stuckFor=12;}} // no way round: stand a while, then try again
+   }else if(p.away&&!p.running&&!p.stuckFor){p.away=false;p.heading=p.homeHeading??p.heading;}
   }
   // Gait follows each person's actual speed (idle, amble, walk, run).
   for(const p of near)advanceGait(p,p,step);

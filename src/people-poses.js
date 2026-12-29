@@ -45,16 +45,18 @@ export const SWIM_POSE={lean:.5,ahead:[.5,.16],apart:[.1,.46],up:-.02,kick:.07,t
 export function swimOffsets(a,S=SWIM_POSE){const t=.5-.5*Math.cos(a),k=Math.sin(a);return {hand:[S.apart[0]+(S.apart[1]-S.apart[0])*t,S.up-.05*t,S.ahead[0]+(S.ahead[1]-S.ahead[0])*t],feet:[[.03+S.kick*Math.max(0,k),-S.trail],[.03+S.kick*Math.max(0,-k),-S.trail]],lean:S.lean};}
 // ...for a rig: its Idle stance (standSpecFrom), the wrists placed from its own shoulders' height
 export const swimSpecFrom=(m,s,a)=>{const b=standSpecFrom(m,s),o=swimOffsets(a),sh=(m.shoulderL.y+m.shoulderR.y)/2/s;return {hipY:b.hipY,hipZ:b.hipZ,lean:o.lean,grip:false,feet:b.feet.map((f,i)=>[f[0],f[1]+o.feet[i][0],f[2]+o.feet[i][1]]),hands:[0,1].map(()=>[o.hand[0],sh+o.hand[1],o.hand[2]])};};
+// The third name of each: the pictured people's skeleton (X_*, the Microsoft Rocketbox library's 3ds Max Biped), a chain
+// like the Mixamo one: Bip01 Pelvis > Spine > L Thigh > L Calf > L Foot.
 const NAMES={
- thighL:['UpperLeg.L','LeftUpLeg'],shinL:['LowerLeg.L','LeftLeg'],footL:['Foot.L','LeftFoot'],
- thighR:['UpperLeg.R','RightUpLeg'],shinR:['LowerLeg.R','RightLeg'],footR:['Foot.R','RightFoot'],
- armL:['UpperArm.L','LeftArm'],foreL:['LowerArm.L','LeftForeArm'],handL:['Wrist.L','LeftHand'],
- armR:['UpperArm.R','RightArm'],foreR:['LowerArm.R','RightForeArm'],handR:['Wrist.R','RightHand'],
- spine1:['Abdomen','Spine'],spine2:['Torso','Spine1'],spine3:['Chest','Spine2'],neck:['Neck'],head:['Head'],
+ thighL:['UpperLeg.L','LeftUpLeg','Bip01 L Thigh'],shinL:['LowerLeg.L','LeftLeg','Bip01 L Calf'],footL:['Foot.L','LeftFoot','Bip01 L Foot'],
+ thighR:['UpperLeg.R','RightUpLeg','Bip01 R Thigh'],shinR:['LowerLeg.R','RightLeg','Bip01 R Calf'],footR:['Foot.R','RightFoot','Bip01 R Foot'],
+ armL:['UpperArm.L','LeftArm','Bip01 L UpperArm'],foreL:['LowerArm.L','LeftForeArm','Bip01 L Forearm'],handL:['Wrist.L','LeftHand','Bip01 L Hand'],
+ armR:['UpperArm.R','RightArm','Bip01 R UpperArm'],foreR:['LowerArm.R','RightForeArm','Bip01 R Forearm'],handR:['Wrist.R','RightHand','Bip01 R Hand'],
+ spine1:['Abdomen','Spine','Bip01 Spine1'],spine2:['Torso','Spine1','Bip01 Spine2'],spine3:['Chest','Spine2'],neck:['Neck','Bip01 Neck'],head:['Head','Bip01 Head'], // the Biped's legs hang from "Bip01 Spine": the lean starts one bone up, or it would swing the hips off the saddle
 };
 const v1=new THREE.Vector3(),v2=new THREE.Vector3(),q1=new THREE.Quaternion(),q2=new THREE.Quaternion(),q3=new THREE.Quaternion();
 export function rigOf(root){
- const by={},key=n=>n.replace(/[.\s]/g,''); // GLTFLoader drops the dots (UpperLeg.L -> UpperLegL)
+ const by={},key=n=>n.replace(/[.\s_]/g,''); // GLTFLoader drops the dots (UpperLeg.L -> UpperLegL) and writes a space as _ (Bip01 L Thigh -> Bip01_L_Thigh)
  root.traverse(o=>{if(o.isBone)by[key(o.name)]=o;});
  const bones={};for(const [k,names] of Object.entries(NAMES)){const n=names.find(n=>by[key(n)]);if(n)bones[k]=by[key(n)];}
  const need=['thighL','shinL','footL','thighR','shinR','footR','armL','foreL','handL','armR','foreR','handR'];

@@ -11,10 +11,11 @@ const {rigOf,measure,pose,RIDE,SIT,POSE_HEIGHT}=await import('../src/people-pose
 
 const load=f=>new Promise((res,rej)=>{const b=gunzipSync(readFileSync('public/models/people/'+f));new GLTFLoader().parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'',res,rej);});
 async function model(name){
- const rig=name.startsWith('W_')?'_w':name.startsWith('R_')?'_r':'',[g,a]=await Promise.all([load(name+'.glb.gz'),load(`anims${rig}.glb.gz`)]);
+ const rig=name.startsWith('W_')?'_w':name.startsWith('R_')?'_r':name.startsWith('X_F')?'_xf':name.startsWith('X_M')?'_xm':'',[g,a]=await Promise.all([load(name+'.glb.gz'),load(`anims${rig}.glb.gz`)]);
  const box=new THREE.Box3().setFromObject(g.scene);return {name,scene:g.scene,clips:Object.fromEntries(a.animations.map(c=>[c.name,c])),height:Math.min(1.87,box.max.y-box.min.y)};
 }
-const models=await Promise.all(['M_Suit','W_Formal','R_CoolMan'].map(model));
+globalThis.self??=globalThis;const quietErrors=console.error;console.error=()=>{}; // the pictured people's file holds a picture no loader can decode here: it says so and goes on
+const models=await Promise.all(['M_Suit','W_Formal','R_CoolMan','X_F01','X_M03'].map(model));console.error=quietErrors; // X_*: the pictured people (Microsoft Rocketbox), a third rig (people-poses.js NAMES)
 const idle=m=>{const root=clone(m.scene),mixer=new THREE.AnimationMixer(root);mixer.clipAction(m.clips.Idle).play();mixer.setTime(0);root.updateMatrixWorld(true);return root;};
 const at=b=>b.getWorldPosition(new THREE.Vector3());
 
@@ -101,6 +102,15 @@ test('the instanced crowds draw their people as the characters once the models a
  crowd.update(.1,{x:700,z:0});assert.equal(baked().length,kept.length,'just out of sight (650 m): the models stay');
  crowd.update(.1,{x:900,z:0});assert.equal(baked().length,0,'far away: the models go (a long drive passed dozens of crowds, each kept ~30 meshes)');assert.ok(kept.every(o=>o.morphTexture===null),'their GPU data freed');
  crowd.update(.1,{x:0,z:0});await new Promise(r=>setTimeout(r,100));crowd.update(.1,{x:0,z:0});assert.equal(baked().length,kept.length,'back again: rebuilt from the shared bakes');
+ // dressed as their character: the plain figure (far off, knocked down) and the voice are that character's; the height stays
+ setBakedPeople({models},{range:90,dress:(name,p)=>({shirt:'#123456',figure:/^(W_|X_F)/.test(name)?1:0,height:9,phase:9,child:true,age:'senior',named:name})});
+ const tall=crowd.people.map(p=>p.height),ph=crowd.people.map(p=>p.phase);crowd.update(.1,{x:0,z:0});
+ assert.ok(crowd.people.every(p=>p.shirt==='#123456'),'everyone has the look the game gave for their character');
+ assert.deepEqual(crowd.people.map(p=>p.height),tall);assert.deepEqual(crowd.people.map(p=>p.phase),ph);assert.ok(crowd.people.every(p=>p.child!==true&&p.age!=='senior'),'nor does anyone become a child or old by it');
+ assert.deepEqual(crowd.people.map(p=>p.named),[0,1,2,3].map(i=>models[(i*7)%models.length].name),'the character each is drawn as: a step of seven along the list');
+ assert.ok(crowd.people.every(p=>p.figure===(/^(W_|X_F)/.test(p.named)?1:0)));
+ {const {PEOPLE_RANGE}=await import('../src/person-model.js');PEOPLE_RANGE.kinds=3;crowd.update(.1,{x:0,z:0}); // the last quality step: three characters here
+  assert.deepEqual(crowd.people.map(p=>p.named),[0,1,2,3].map(i=>models[(i*7)%3].name),'dressed again as who they are now');PEOPLE_RANGE.kinds=Infinity;crowd.update(.1,{x:0,z:0});}
  setBakedPeople(null);crowd.update(.1,{x:0,z:0});
  const left=[];crowd.group.traverse(o=>{if(o.isInstancedMesh&&/^Baked /.test(o.name))left.push(o.name);});assert.equal(left.length,0,'models dropped when unset');
 });
