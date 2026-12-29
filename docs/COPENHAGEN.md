@@ -3662,6 +3662,35 @@ stretched over the whole front, a strip of it to each pane, and the same picture
   showed as a dashed pale line down the black frame (KAPPEN, seen from the room).
 - Wall pictures are room materials ('Shop wall'), the window panes stay plain pictures ('Shop window').
 
+### Photographs in shop windows: a test behind ?photos=1 (29 Dec 2026)
+
+"I mean free to use resources, AI gneerated will take too much time.. this is also ok but can we test a few with
+copyright free images?" (Daniel). With `?photos=1` in the address the windows of three kinds show strips made of
+photographs in place of the painted bays (`PHOTO_STRIPS`, `photosOn`, `photoOver` in shops.js): dresses
+(`clothes:dresses`), homeware (`gadgets:home`), folded shirts (`clothes:folded`), 27 fronts. Without the switch
+nothing of it loads and everyone sees the painted bays. The rooms and their wall pictures stay painted either way.
+
+- The strips are `public/materials/shop-dresses.jpg`, `shop-home.jpg`, `shop-folded.jpg` (2048 by 512, four bays),
+  made by `python3 -I scripts/shop-photos.py <dir with the photographs> public/materials`. Things keep their real
+  size: a rail of dresses is 1.35 m wide and as high as the pane, a shelf cell of vases 0.7 m, of shirts 1 m.
+- The photographs are from the WordPress Photo Directory, where "Photo contributors submit their original content
+  under the CC0 license": no credit owed, and the six are listed here and in the script all the same.
+  - https://wordpress.org/photos/photo/25368db8c7/ a dummy in a red dress in a shop window (Alina Kakshapati)
+  - https://wordpress.org/photos/photo/25968db8bc/ a rail of dresses and shirts (Alina Kakshapati)
+  - https://wordpress.org/photos/photo/2526b228c9/ folded shirts on a stall (Rashed Hossain)
+  - https://wordpress.org/photos/photo/7786a0c299/ white ribbed vases with roses (Manjil Aryal)
+  - https://wordpress.org/photos/photo/8266a0858d/ three ribbed vases with lilies (Manjil Aryal)
+  - https://wordpress.org/photos/photo/5766a08586/ pots on two shelves (Manjil Aryal)
+- No shop's name or mark is in a strip: the gold shape behind the dummy's head is painted out (it may be that shop's
+  mark), the pots are cut left of a packet with lettering. Left out for the same reason or for doubt: a window with a
+  neon name, changing rooms with a printed shirt, and a rail of knitwear that looks like a stock photograph someone
+  uploaded again (its origin could not be checked).
+- Nothing free was found for a men's outfitter (suits on dummies with no name in the picture): KAPPEN stays painted.
+- What the test shows (r95 t1 to t6): real cloth and clay, and from 30 m a rich window. Close up a pane reads as a
+  photograph stuck on the glass: no depth, the photograph's own wall and angle, the same two pictures by turns. The
+  painted bays read as a shop window. A mix is the likely next step if Daniel wants photographs: the painted window,
+  with photographed goods on its shelves and rails.
+
 ### Three faults the 49th helper found on ship 237, mended in ship 238
 
 - **A lamp mast in GULDSMEDEN's doorway** (311.1, 94.3). The street lamps hang on wires strung between houses

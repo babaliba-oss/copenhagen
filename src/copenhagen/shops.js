@@ -44,8 +44,16 @@ export function roomWall(key){if(typeof document==='undefined'||!PAINTED.include
 // (nothing squeezed: the first pictures were one strip stretched over the whole front, and every figure twice its
 // width), a wider one the whole bay; a wall the middle of its picture, as wide as the wall is.
 export const bayOf=(b,w,h)=>{const B=PICTURE.bays,f=Math.min(1,w/h),k=((b%B)+B)%B;return [(k+.5-f/2)/B,(k+.5+f/2)/B];},wallOf=(w,h)=>{const f=Math.min(1,w/h/2);return [.5-f/2,.5+f/2];};
+// A test Daniel asked for (29 Dec 2026): "can we test a few with copyright free images?" With ?photos=1 in the
+// address, the windows of three kinds show strips made of photographs in place of the painted bays: dresses, homeware,
+// folded shirts. The strips are composed by scripts/shop-photos.py (four bays, things at their real size) from
+// photographs of the WordPress Photo Directory (wordpress.org/photos), all CC0: no credit owed, the sources are listed
+// in docs/COPENHAGEN.md. No shop's name or mark is in them. Without the switch nothing of this loads.
+export const PHOTO_STRIPS={'clothes:dresses':'shop-dresses.jpg','gadgets:home':'shop-home.jpg','clothes:folded':'shop-folded.jpg'};
+export const photosOn=(search=typeof location!=='undefined'?location.search:'')=>new URLSearchParams(search).get('photos')==='1';
+function photoOver(canvas,texture,file){const img=new Image();img.onload=()=>{canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);texture.needsUpdate=true;};img.src=`/materials/${file}`;} // the painted bays show until the strip is there, and stay if it never comes
 export function room(key){const [kind,show]=String(key).split(':'); // key: the kind, or kind:show (shops.json `show`, scripts/shops.mjs SHOW): what this shop has in its windows
- if(typeof document==='undefined')return null;if(PAINTED.includes(String(key))){const d=paintedCanvas(PICTURE.bays);if(paintDisplay(d,String(key)))return pictureOf(d);} /* painted displays, a bay a pane (shop-pictures.js) */const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d'),W=c.width,H=c.height;
+ if(typeof document==='undefined')return null;if(PAINTED.includes(String(key))){const d=paintedCanvas(PICTURE.bays);if(paintDisplay(d,String(key))){const t=pictureOf(d);if(PHOTO_STRIPS[key]&&photosOn())photoOver(d,t,PHOTO_STRIPS[key]);return t;}} /* painted displays, a bay a pane (shop-pictures.js) */const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d'),W=c.width,H=c.height;
  const grad=g.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#f6e7c4');grad.addColorStop(1,'#caa873');g.fillStyle=grad;g.fillRect(0,0,W,H);g.fillStyle='#8c7350';g.fillRect(0,H*.82,W,H*.18); // warm wall, floor
  for(let i=0;i<5;i++){g.fillStyle='#fffbe6';g.beginPath();g.arc(50+i*103,22,9,0,7);g.fill();g.fillStyle='rgba(255,246,200,.35)';g.beginPath();g.moveTo(50+i*103,24);g.lineTo(20+i*103,H*.5);g.lineTo(80+i*103,H*.5);g.fill();} // lamps
  const goods=['#c8402f','#e9b93a','#3f8f58','#4a78b5','#e07c3a','#f0ead6'],person=(x,y,h,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y-h,h*.14,0,7);g.fill();g.fillRect(x-h*.16,y-h*.84,h*.32,h*.5);g.fillRect(x-h*.13,y-h*.36,h*.11,h*.36);g.fillRect(x+h*.02,y-h*.36,h*.11,h*.36);};

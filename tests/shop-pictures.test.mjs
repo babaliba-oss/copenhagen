@@ -38,3 +38,19 @@ test('a pane shows one bay of the display, never squeezed; a wall the middle of 
  const withUv=rooms.filter(m=>m.geometry.getAttribute('uv'));assert.equal(withUv.length,4,'boards, the side walls\' plaster, the front wall\'s, the counter\'s front');for(const m of withUv){assert.equal(m.material.map,null);assert.equal(m.material.customProgramCacheKey(),'room-no-occlusion','no ambient occlusion on them either');}
  assert.match(src,/tquad\('boards',fy\(ta,oa\),fy\(tb,oa\),fy\(tb,ob\),fy\(ta,ob\),\[oa\/2,ta\/2\]/,'boards running in from the door, 2 m of picture repeated');assert.ok(sh.group.children.some(m=>m.name==='Shop lamp'),'lamps in the ceiling');
 });
+test('photographs in shop windows are a test behind ?photos=1: three strips of CC0 photographs, their sources written down',async()=>{
+ // Daniel, 29 Dec 2026: "can we test a few with copyright free images?" The painted bays stay what everyone sees
+ const {PHOTO_STRIPS,photosOn,room}=await import('../src/copenhagen/shops.js'),{PAINTED,PICTURE}=await import('../src/copenhagen/shop-pictures.js');
+ assert.equal(photosOn(''),false);assert.equal(photosOn('?city=copenhagen'),false);assert.equal(photosOn('?photos=0'),false);assert.equal(photosOn('?city=copenhagen&photos=1'),true);
+ assert.deepEqual(Object.keys(PHOTO_STRIPS).sort(),['clothes:dresses','clothes:folded','gadgets:home']);for(const k of Object.keys(PHOTO_STRIPS))assert.ok(PAINTED.includes(k),k+' has painted bays to fall back on');
+ assert.equal(room('clothes:dresses'),null,'without a page nothing is made and nothing is fetched');
+ // a strip: a JPEG of four square bays, small enough to fetch on a phone
+ const size=b=>{for(let i=2;i<b.length;){if(b[i]!==0xff)throw new Error('not a JPEG');const m=b[i+1],n=b.readUInt16BE(i+2);if(m>=0xc0&&m<=0xc3)return [b.readUInt16BE(i+7),b.readUInt16BE(i+5)];i+=2+n;}};
+ for(const f of Object.values(PHOTO_STRIPS)){const b=fs.readFileSync('public/materials/'+f);assert.ok(b[0]===0xff&&b[1]===0xd8,f);const [w,h]=size(b);assert.equal(w,h*PICTURE.bays,f+': '+PICTURE.bays+' square bays');assert.equal(h,PICTURE.unit);assert.ok(b.length<400e3,f+' is '+b.length+' bytes');}
+ // where they are from and their licence stand with the code and with the script that makes them
+ const src=fs.readFileSync('src/copenhagen/shops.js','utf8'),py=fs.readFileSync('scripts/shop-photos.py','utf8'),doc=fs.readFileSync('docs/COPENHAGEN.md','utf8');
+ assert.ok(/wordpress\.org\/photos/.test(src)&&/CC0/.test(src)&&/photos=1/.test(src));assert.ok(/CC0/.test(py));
+ const pages=py.match(/wordpress\.org\/photos\/photo\/[0-9a-f]+\//g)||[];assert.equal(new Set(pages).size,6,'six photographs, each with its page');for(const p of new Set(pages))assert.ok(doc.includes(p),p+' is in docs/COPENHAGEN.md');
+ for(const f of ['dress-window.jpg','clothes-rack.jpg','folded-shirts.jpg','white-vases.jpg','ribbed-vases.jpg','pots-on-shelf.jpg'])assert.ok(py.includes("'"+f+"'")&&py.includes(f+'  '),f+' is used and listed');
+ for(const f of Object.values(PHOTO_STRIPS))assert.ok(py.includes("'"+f+"'"),'the script writes '+f);
+});
