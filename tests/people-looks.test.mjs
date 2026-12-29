@@ -12,7 +12,7 @@ test('the plain figure of a walker is dressed as its character: the same sex, ha
   let dressed=0;
   for(let id=0;id<300;id++){const seed=5003+id*11,own=personLook(seed),look=lookLike(name,seed);
    if(own.accessory==='stroller'){assert.deepEqual(look,own,'someone pushing a pram is never a character: the look of their own');continue;}
-   dressed++;assert.equal(look.figure,want.figure,`${name} ${id}: sex`);assert.equal(look.figure,name.startsWith('W_')?1:0,`${name}: a W_ character is a woman, the others men`);
+   dressed++;assert.equal(look.figure,want.figure,`${name} ${id}: sex`);assert.equal(look.figure,name.startsWith('W_')||name.startsWith('X_F')?1:0,`${name}: a W_ character is a woman, so is a pictured X_F one; the others men`);
    for(const k of ['hair','shirt','trousers','shoes','skin','hairStyle'])assert.equal(look[k],want[k],`${name} ${id}: ${k}`);
    assert.equal(look.skirt,!!want.skirt);assert.equal(look.bagType,null);assert.equal(look.scarf,null);assert.equal(look.phoneWalk,false);assert.notEqual(look.accessory,'stroller');assert.notEqual(look.age,'senior');
    assert.ok(want.figure?look.height<1.77:look.height>1.67,`${name} ${id}: the height of someone of that sex (${look.height.toFixed(2)})`);

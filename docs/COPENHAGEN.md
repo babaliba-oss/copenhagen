@@ -3662,6 +3662,59 @@ stretched over the whole front, a strip of it to each pane, and the same picture
   showed as a dashed pale line down the black frame (KAPPEN, seen from the room).
 - Wall pictures are room materials ('Shop wall'), the window panes stay plain pictures ('Shop window').
 
+### Pictured people: a test behind `?people=real` (round 74)
+
+Daniel, 29 Dec, of a Barcelona city game (github.com/jcllobet/volta): "Why does their looks os good?" Looked at in his
+browser: its houses are made by rule like ours; what is better stands in front of them, and people first. To "fetch a
+first set of Rocketbox people ... and try them as walkers on Strøget?": "yes".
+
+- **Source:** the Microsoft Rocketbox avatar library, github.com/microsoft/Microsoft-Rocketbox, MIT (Copyright (c) 2020
+  Microsoft; the licence text is public/models/people/rocketbox-LICENSE.txt). Fetched: ten adults' models and colour
+  pictures (40 MB an avatar: a 0.6 MB FBX and three 2048 px TGAs) and twelve motion-capture clips, 427 MB in all, into
+  the workspace only. The avatars: Female_Adult_01, 04, 07, 09, 14 and Male_Adult_03, 04, 07, 12, 17 (everyday clothes,
+  jackets, a mixed street).
+- **Built** by scripts/people/rocketbox_build.py from FBX2glTF's output (npm fbx2gltf): X_F01 ... X_M17, each ONE skinned
+  mesh on the library's own skeleton (3ds Max Biped, 80 bones, "Bip01 ...") with ONE picture: body, head and the hair
+  cards laid into a 1024 px sheet (WebP with alpha; the head gets 320 by 512 of it). 6,700 to 9,300 triangles,
+  217 to 376 kB a person gzipped, 3.4 MB for the ten and their clips. Nothing of the mesh is moved and no bone renamed.
+- **Clips** (anims_xf, anims_xm: every woman has one skeleton, every man another, so a clip fits all of its sex): Walk,
+  Run, Idle, Wave from the library's motion capture. The library's walk carries the walker 1.5 m forward on Bip01: here
+  it plays in place, and lasts as long as the game's speed for it takes (1.25 m/s walking, 3.4 m/s running), so the feet
+  do not slide. A bone the clip holds still in another pose than the character's (the fingers) gets that pose.
+- **In the game** (skinned-people.js): a pictured person keeps the material of its file (`model.pictured`); the baked
+  crowd draws it smooth with its picture (normals from its standing frame, summed over the picture's seams) and not
+  flat shaded in vertex colours. With `?people=real` the street's walkers, near and far, are these ten
+  (main.js `walkLib`, `walkPick`); café guests, riders, market crowds, statues and the player keep the others, and so
+  does 1760. Who runs, falls or pushes a pram is the plain figure dressed in the person's own colours
+  (people-looks.js, printed by the build script).
+- **The far version** (past 32 m, a third of the triangles): thinned to a third all over, lips and eyelids folded in
+  and the dark inside of the mouth lay on the face. Daniel saw it in the check picture: "why is their face diformed on
+  the bottom row?" Now (a) the build script finds the hollows of the head by rays (the mouth behind the lips, the
+  nostrils, the backs of the eyeballs: about 350 triangles), puts them last and counts them (`extras.inner`), and the
+  far version leaves them out; (b) the face keeps every triangle (the front half of the head from chin to hairline:
+  locked vertices); (c) the rest is thinned with an eye on the picture (meshoptimizer `simplifyWithAttributes`). A far
+  walker is 3,000 to 4,200 triangles (2,000 to 2,800 without the face).
+- **Not done:** sitting and riding poses for them (people-poses.js does not know the Biped's bone names yet), a talking
+  clip (fetched, not built in), relief for the cloth (the library's normal maps were not fetched), phones (not
+  measured: the switch is off by default everywhere), and whether ten are enough for a street.
+
+### Lamps over paving hang from house to house (round 74)
+
+Seen in a check picture of the new walkers on Amagertorv: a black mast in the middle of the square, 7 m off BOLIG &
+FORM's front (wire-pole at (157.6,134.6)). The lamp's one wire had its anchor mapped on a house 16 m off along the
+length of the square; the other side had none, and its mast stood 7 m along the same line.
+
+- mapped-furniture.js `wireLines`, with `afoot(x,z)` (no traffic lane there; main.js passes `mapped.poleAllowed`):
+  a lamp that hangs over paving is strung on to the house while only paving lies between (up to `WALK_REACH` = 14 m
+  past its anchor), and a side with no anchor mapped goes to the nearest house on its side (within 80 degrees of its
+  line, 20 m, paving all the way) instead of to a mast. The two wires pull against each other: the second is not
+  strung to the house the first ends on.
+- A lamp over a lane, or with a lane between it and the houses, is as before (a kerb-side mast by a road stands).
+- Counted over the city (gtc-tools/walkmasts.mjs): 4,396 masts before, 4,194 now; 207 gone, 5 new (a lamp that shared
+  a mast now gone). On Amagertorv's east half and Højbro Plads masts still stand where no house is in reach.
+- Pictured: Amagertorv from above and from the street, before (r97 v1) and after (w1 to w3). The other 206 places
+  were not looked at one by one.
+
 ### Every shop painted; real shelves in the homeware shops (round 73, ship 240)
 
 Daniel chose paint over photographs ("kjolen I prefer painted", "Bla denim I prefer painted too ... super good!!!",

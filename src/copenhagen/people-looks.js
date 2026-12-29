@@ -35,7 +35,20 @@ export const MODEL_LOOKS={
  M_Sailor4:man({hairStyle:'bald',hair:'#9b4a3b',shirt:'#c4bdb0',trousers:'#2b333a',shoes:'#39231f',skin:'#c57c58'}),
  M_Sailor5:man({hair:'#361407',shirt:'#521b0a',trousers:'#b2a69e',shoes:'#282625',skin:'#9b583d'}),
  M_Sailor6:man({hair:'#753017',shirt:'#1b1614',trousers:'#1b1614',shoes:'#39201a',skin:'#b17664'}),
+ // The pictured people (Microsoft Rocketbox, MIT): the colours are their picture's own at the hair, the chest, the thigh,
+ // the shoe and the cheek, as scripts/people/rocketbox_build.py prints them.
+ X_F01:woman({hairStyle:'bun',hair:'#946e49',shirt:'#bb6971',trousers:'#39515d',shoes:'#232825',skin:'#956252'}),
+ X_F04:woman({hairStyle:'bun',hair:'#c39c6a',shirt:'#39211a',trousers:'#584e38',shoes:'#12120f',skin:'#92604f'}),
+ X_F07:woman({hairStyle:'bun',hair:'#28180f',shirt:'#2e1c17',trousers:'#4a4e52',shoes:'#1a1411',skin:'#996a54'}),
+ X_F09:woman({hairStyle:'bun',hair:'#402f1f',shirt:'#564b3e',trousers:'#181914',shoes:'#3e3129',skin:'#8c5845'}),
+ X_F14:woman({hair:'#4b3523',shirt:'#796f61',trousers:'#1e2527',shoes:'#1a1412',skin:'#95624d'}),
+ X_M03:man({hair:'#826756',shirt:'#4e453d',trousers:'#1a1919',shoes:'#31302c',skin:'#996553'}),
+ X_M04:man({hair:'#211812',shirt:'#272925',trousers:'#362e22',shoes:'#a19f9b',skin:'#714b37'}),
+ X_M07:man({hair:'#160b06',shirt:'#3c362f',trousers:'#2e3e45',shoes:'#322f26',skin:'#915c41'}),
+ X_M12:man({hair:'#1b1510',shirt:'#353b43',trousers:'#5a6972',shoes:'#b2b3b3',skin:'#563629'}),
+ X_M17:man({hairStyle:'cap',hat:'#181714',hair:'#181714',outer:'hoodie',shirt:'#aeb0ab',trousers:'#263235',shoes:'#8c8976',skin:'#724830'}),
 };
+export const REAL_PEOPLE=Object.keys(MODEL_LOOKS).filter(n=>n.startsWith('X_'));
 // The look of the walker with this seed, dressed as the character `name`. Someone pushing a pram is never drawn as a
 // character (skinned-people.js) and keeps the look of their own; so does anyone whose character has no entry here.
 // The body under the clothes is one of that sex from the same seed (its height and build: a man's 1.9 m is not hers),

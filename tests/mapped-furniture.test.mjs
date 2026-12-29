@@ -107,7 +107,25 @@ test('a lamp wire ends on a wall that is there and as high as the wire, not over
  let out=[],poles=[];assert.equal(wireLines({x:0,z:0,yaw:Math.PI/2,a:9,b:9},out,poles,wireEnds(new SpatialIndex([house,roof]))),2);assert.equal(poles.length,1,'the end over the low roof stands on a pole');
  assert.ok(poles[0][0]<0&&poles[0][0]>-8&&poles[0][0]<=-7,'on open ground in front of the roof, not under it: '+poles[0][0]);
  const ends=wireEnds(new SpatialIndex([house,roof]),(x,z)=>z<5);assert.equal(ends.poleAllowed(-10,0),false,'no pole inside a footprint');assert.equal(ends.poleAllowed(0,0),true);assert.equal(ends.poleAllowed(0,6),false,'nor where the street rule forbids one');
- const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/\.\.\.wireEnds\(new SpatialIndex\(data\.buildings\|\|\[\]\),mapped\.poleAllowed,inNotch\(\[\.\.\.\(data\.arcades\|\|\[\]\),\.\.\.roomNotches\(data\.shops\)\]\)\)/,'the game asks the rule, not "any footprint", and names the shops\' rooms and the covered walks');
+ const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/\.\.\.wireEnds\(new SpatialIndex\(data\.buildings\|\|\[\]\),mapped\.poleAllowed,inNotch\(\[\.\.\.\(data\.arcades\|\|\[\]\),\.\.\.roomNotches\(data\.shops\)\]\),mapped\.poleAllowed\)/,'the game asks the rule, not "any footprint", names the shops\' rooms and the covered walks, and says where no lane lies');
+});
+test('over paving a lamp is strung from house to house: no mast in the middle of a square',async()=>{
+ // Amagertorv, 29 Dec 2026: a lamp's mapped side ended on a house 16 m off along the length of the square, its other
+ // side had no anchor mapped, and the mast for it stood 7 m along the same line, in the middle of the paving.
+ const {wireLines,wireEnds}=await import('../src/mapped-furniture.js');const {SpatialIndex}=await import('../src/geo.js');
+ const box=(id,x0,x1,z0,z1)=>({id,rings:[[[x0,z0],[x1,z0],[x1,z1],[x0,z1],[x0,z0]]],height:16});
+ const north=box('north',-40,40,-30,-11),south=box('south',-40,40,12,30),index=new SpatialIndex([north,south]); // a street 23 m wide running east and west
+ const lamp={x:0,z:0,yaw:Math.PI/2,a:7,b:7,pa:true,pb:false},paving=()=>true; // its line runs down the street: no house either way
+ let out=[],poles=[];wireLines(lamp,out,poles,wireEnds(index));const before=poles.length;assert.equal(before,2,'without the paving rule: a mast each way down the street, as before');
+ out=[];poles=[];assert.equal(wireLines(lamp,out,poles,wireEnds(index,()=>true,()=>false,paving)),2);
+ assert.equal(poles.length,0,'neither side needs a mast now');
+ const sides=[0,24].map(i=>{const end=[out[i+21],out[i+23]];assert.ok(Math.abs(end[1])>=10.5&&Math.abs(end[1])<=13&&Math.abs(end[0])<8,'a wire ends on a house across the street: '+end.map(v=>v.toFixed(1)));return Math.sign(end[1]);});
+ assert.equal(sides[0],-sides[1],'one wire to each side of the street: the two pull against each other');
+ // a lane between the lamp and the houses: the mast stays (a kerb-side mast by a road is as it was)
+ out=[];poles=[];wireLines(lamp,out,poles,wireEnds(index,()=>true,()=>false,(x,z)=>Math.abs(z)<3&&Math.abs(x)<12));assert.equal(poles.length,before,'lanes lie between the lamp and the houses: its masts stand');
+ // and a lamp over a lane is not touched at all
+ out=[];poles=[];wireLines(lamp,out,poles,wireEnds(index,()=>true,()=>false,()=>false));assert.equal(poles.length,before);
+ const src=(await import('node:fs')).readFileSync(new URL('../src/mapped-furniture.js',import.meta.url),'utf8');assert.match(src,/WALL_REACH=3,WALK_REACH=14/);
 });
 
 test('a wire lamp mapped with a pole at both ends is turned to hang between the houses of its street; on a square it keeps its poles',async()=>{

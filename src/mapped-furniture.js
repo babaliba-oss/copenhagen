@@ -209,14 +209,14 @@ function postParts(kind){
 // side, plus pole positions where no wall was in reach. The shade itself is instanced. A lamp hangs from two wires
 // or not at all: with one anchor missing it hung from a single wire to one facade, in the air over the street.
 // crowded(it): new poles are not wanted here (the caller's forest rule); then the lamp is left out. → wires drawn (0 or 2)
-const WIRE_LOW=7.1,WALL_REACH=3,WIRE_TOP=8.9;
+const WIRE_LOW=7.1,WALL_REACH=3,WALK_REACH=14,WIRE_TOP=8.9;
 // A wall a lamp's wire can end on: a house that is drawn and stands as high as the wire's end. The mapped footprint of a
 // station's roof or kiosk (4 m high, or not drawn at all) took the end of a wire, which then stopped in the air over it
 // ("one of the wires ends in mid air", Daniel at Nørreport, 25 Dec 2026); so did any shed or garage under 9 m.
 export const wireWall=index=>(x,z)=>{const b=index.at(x,z);return !!b&&!b.gone&&!b.station&&!(b.height<WIRE_TOP);};
 // ...and where it ends on no wall, its pole stands on open ground: not in a kiosk or through a station's roof (the
 // search in wireLines brings it back toward the lamp).
-export const wireEnds=(index,poleAllowed=()=>true,indoors=()=>false)=>{const wall=wireWall(index);return {wallAt:(x,z)=>wall(x,z)||indoors(x,z),poleAllowed:(x,z)=>poleAllowed(x,z)&&![[0,0],[.4,0],[-.4,0],[0,.4],[0,-.4]].some(([i,j])=>index.at(x+i,z+j)||indoors(x+i,z+j))};}; /* indoors(x,z): in a shop's room or under a covered walk (main-parts.js inNotch). The houses' outlines are notched there for feet, so a wire that ended on such a front found no wall and no footprint: its mast stood in GULDSMEDEN's doorway, in the wall's own line (the helper on ship 237, 29 Dec 2026). There the wire ends on the house as before and no mast stands */ // 0.4 m clear of any footprint
+export const wireEnds=(index,poleAllowed=()=>true,indoors=()=>false,afoot=null)=>{const wall=wireWall(index);return {...(afoot?{afoot}:{}),wallAt:(x,z)=>wall(x,z)||indoors(x,z),poleAllowed:(x,z)=>poleAllowed(x,z)&&![[0,0],[.4,0],[-.4,0],[0,.4],[0,-.4]].some(([i,j])=>index.at(x+i,z+j)||indoors(x+i,z+j))};}; /* indoors(x,z): in a shop's room or under a covered walk (main-parts.js inNotch). The houses' outlines are notched there for feet, so a wire that ended on such a front found no wall and no footprint: its mast stood in GULDSMEDEN's doorway, in the wall's own line (the helper on ship 237, 29 Dec 2026). There the wire ends on the house as before and no mast stands */ // 0.4 m clear of any footprint
 // A lamp with no wall mapped at either end got two poles, 7 m to each side along a line taken from the nearest street's
 // direction. In a walking street that direction is the next street's, the line ran down the middle of the street and its
 // two poles stood in everybody's way (seven lamps in a row down Frederiksborggade from Nørreport: "you dont have those 2
@@ -226,7 +226,7 @@ export const wireEnds=(index,poleAllowed=()=>true,indoors=()=>false)=>{const wal
 export const AIM={turns:12,from:2,reach:24,span:40,step:.5};
 export function wireAim(it,wallAt,A=AIM){let best=null;for(let k=0;k<A.turns;k++){const yaw=(it.yaw||0)+k*Math.PI/A.turns,s=Math.sin(yaw),c=Math.cos(yaw),hit=dir=>{for(let d=A.from;d<=A.reach+1e-9;d+=A.step)if(wallAt(it.x+s*dir*d,it.z+c*dir*d))return d;return 0;},a=hit(1),b=a&&hit(-1);
   if(a&&b&&a+b<=A.span&&(!best||a+b<best.a+best.b-1e-9))best={yaw,a,b};}return best;}
-export function wireLines(it,out,poles,{poleAllowed=()=>true,wallAt=null,crowded=()=>false}={}){
+export function wireLines(it,out,poles,{poleAllowed=()=>true,wallAt=null,crowded=()=>false,afoot=null}={}){
  if(it.pa&&it.pb&&wallAt){const aim=wireAim(it,wallAt);if(aim)it={...it,yaw:aim.yaw,a:aim.a,b:aim.b,pa:false,pb:false};}
  const yaw=it.yaw||0,gy=groundAt(it.x,it.z),c=Math.cos(yaw),s=Math.sin(yaw),g=poles.grid??=new Map(),ends=[];
  const standing=(ex,ez)=>{const gx=Math.floor(ex/3),gz=Math.floor(ez/3);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const p=(g.get((gx+i)+','+(gz+j))||[]).find(p=>hypot(p[0]-ex,p[1]-ez)<3);if(p)return p;}return null;};
@@ -235,7 +235,21 @@ export function wireLines(it,out,poles,{poleAllowed=()=>true,wallAt=null,crowded
   // pole that is allowed where it stands (moved back toward the lamp if the mapped spot is in a lane).
   // Wires that ended in mid-air, where a pole was dropped from a lane or no wall stood, read as cut lines.
   const at=d=>[it.x+s*dir*d,it.z+c*dir*d];
-  if(!pole&&wallAt){let hit=0;for(let d=Math.max(1.5,len-3);d<=len+WALL_REACH;d+=.5)if(wallAt(...at(d))){hit=d;break;}if(hit)len=hit;else pole=true;} // reach: a facade 6 m past the anchor strung the wire across the whole pavement
+  // afoot(x,z): no traffic lane there. A lamp that hangs over paving (a walking street, a square) is strung on to the
+  // house while only paving lies between, up to WALK_REACH past its anchor: on Amagertorv a mast stood in the middle of
+  // the square, 7 m off BOLIG & FORM's front, where in the street the lamps hang from house to house (seen in a check
+  // picture of the new walkers, 29 Dec 2026). Where a lane lies under the lamp or in the wire's way, as before.
+  if(!pole&&wallAt){let hit=0;for(let d=Math.max(1.5,len-3);d<=len+WALL_REACH;d+=.5)if(wallAt(...at(d))){hit=d;break;}
+   if(!hit&&afoot&&afoot(it.x,it.z)){let clear=true;for(let d=1;d<=len+WALL_REACH&&clear;d+=1)clear=afoot(...at(d));for(let d=len+WALL_REACH+.5;clear&&d<=len+WALK_REACH;d+=.5){if(!afoot(...at(d)))break;if(wallAt(...at(d))){hit=d;break;}}}
+   if(hit)len=hit;else pole=true;} // reach: a facade 6 m past the anchor strung the wire across the whole pavement
+  // ...and a wire with no anchor mapped on its side (a mast 7 m along the line) is strung to the nearest house on that
+  // side instead, where the lamp hangs over paving and only paving lies between: the line of the mapped side ran
+  // down the length of the square there, and the mast stood in the middle of it (Amagertorv, wire-pole at 158,135).
+  // The two wires of a lamp pull against each other: the second is not strung to the house the first ends on.
+  if(pole&&afoot&&wallAt&&afoot(it.x,it.z)){let best=null;const first=ends[0]&&[ends[0][0]-it.x,ends[0][1]-it.z],fl=first&&hypot(first[0],first[1]);
+   for(let k=-8;k<=8;k++){const t=k*Math.PI/18,ct=Math.cos(t),st=Math.sin(t),dx=(s*ct+c*st)*dir,dz=(c*ct-s*st)*dir;if(fl&&(dx*first[0]+dz*first[1])/fl>-.2)continue;
+    for(let d=1.5;d<=WALK_REACH+6;d+=.5){const x=it.x+dx*d,z=it.z+dz*d;if(!afoot(x,z))break;if(wallAt(x,z)){if(!best||d<best.d)best={d,x,z};break;}}}
+   if(best){ends.push([best.x,best.z,false,false]);continue;}}
   if(pole&&!poleAllowed(...at(len))){let ok=0;for(let d=len-.5;d>=2;d-=.5)if(poleAllowed(...at(d))){ok=d;break;}if(!ok)return 0;len=ok;}
   // several wires ending together share one pole: snap to a pole already standing within 3 m
   let [ex,ez]=at(len),fresh=false;if(pole){const near=standing(ex,ez);if(near)[ex,ez]=near;else fresh=true;}
@@ -276,7 +290,7 @@ function plateGeometry(size,rect){
 // rangeScale: phones draw the knockable sets nearer (0.55: bins, racks, benches, bikes cost ~150k triangles at full range)
 // The frame colours of the bicycles in the racks: main.js bakes the scanned bicycle in each, and one taken from a rack is ridden in its own.
 export const RACK_BIKE_COLOURS=['#1d1f22','#2d4f7a','#7a2a20','#3f5d45','#c9c4b8','#e8e4da','#5b6d3a'];
-export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobility=()=>null,canvas=globalThis.document,poleAllowed=()=>true,wallAt=null,rackBikes=null,models={}}={}){
+export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobility=()=>null,canvas=globalThis.document,poleAllowed=()=>true,wallAt=null,afoot=null,rackBikes=null,models={}}={}){
  const group=new THREE.Group();group.name='Mapped street furniture';group.visible=false; // until the first update: the pooled batches (bins, seven kinds of parked bicycle, ...) are created at full count, and every frame drawn while the game loaded drew all of them, 14.7 million triangles ("worst 208 ms" in a phone's ?fps line on the loading card)
  const items=layer?.items||[],obstacles=[],chunks=new Map(),lights=[];
  const baseY=it=>groundAt(it.x,it.z)+(it.drop||0); // drop (main.js, from furniture.json's bare flag): off the paving the ground is drawn under the height field, and an item at groundAt floated
@@ -334,7 +348,7 @@ export function createMappedFurniture(layer,{rangeScale=1,player=()=>null,mobili
  // (register span to the nearest wall on each side; a slim pole where no wall is in reach).
  const wireLamps=items.filter(it=>it.k==='wire-lamp'),wirePoles=[];
  if(wireLamps.length){
-  {const hung=[],poled=[],crowded=it=>poled.some(q=>hypot(q.x-it.x,q.z-it.z)<24);for(const it of wireLamps){const chunk=chunkOf(it.x,it.z),w=chunk.wires??=[],p0=wirePoles.length;if(!wireLines(it,w,wirePoles,{poleAllowed,wallAt,crowded}))continue;
+  {const hung=[],poled=[],crowded=it=>poled.some(q=>hypot(q.x-it.x,q.z-it.z)<24);for(const it of wireLamps){const chunk=chunkOf(it.x,it.z),w=chunk.wires??=[],p0=wirePoles.length;if(!wireLines(it,w,wirePoles,{poleAllowed,wallAt,crowded,afoot}))continue;
    // Open squares (Nørreport, Rådhuspladsen): the register lists a wire lamp every few metres, and with no facade
    // in reach each one stood on its own new poles, a forest of masts. Keep one pole-hung lamp per 24 m there (crowded).
    if(wirePoles.length>p0)poled.push(it);

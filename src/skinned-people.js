@@ -29,14 +29,17 @@ async function glb(url){
 const HEAD=1.87; // body height of the characters (the King's crown and the Punk's mohawk stand above it)
 export async function loadPeopleModels(base,names){
  try{
-  const rig=n=>n.startsWith('W_')?'w':n.startsWith('R_')?'r':'m',has=r=>names.some(n=>rig(n)===r);
-  const [animM,animW,animR,...chars]=await Promise.all([has('m')?glb(`${base}anims.glb.gz`):null,has('w')?glb(`${base}anims_w.glb.gz`):null,has('r')?glb(`${base}anims_r.glb.gz`):null,...names.map(n=>glb(`${base}${n}.glb.gz`).catch(e=>{console.warn('Rigged person not loaded',n,e?.message||e);return null;}))]);
-  const clipSet=g=>{const c={};for(const a of g?.animations||[])c[a.name]=a;return c;},clips={m:clipSet(animM),w:clipSet(animW),r:clipSet(animR)};
+  const rig=n=>n.startsWith('W_')?'w':n.startsWith('R_')?'r':n.startsWith('X_F')?'xf':n.startsWith('X_M')?'xm':'m',has=r=>names.some(n=>rig(n)===r);
+  const [animM,animW,animR,animXF,animXM,...chars]=await Promise.all([has('m')?glb(`${base}anims.glb.gz`):null,has('w')?glb(`${base}anims_w.glb.gz`):null,has('r')?glb(`${base}anims_r.glb.gz`):null,has('xf')?glb(`${base}anims_xf.glb.gz`):null,has('xm')?glb(`${base}anims_xm.glb.gz`):null,...names.map(n=>glb(`${base}${n}.glb.gz`).catch(e=>{console.warn('Rigged person not loaded',n,e?.message||e);return null;}))]);
+  const clipSet=g=>{const c={};for(const a of g?.animations||[])c[a.name]=a;return c;},clips={m:clipSet(animM),w:clipSet(animW),r:clipSet(animR),xf:clipSet(animXF),xm:clipSet(animXM)};
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:0});
   const models=[];chars.forEach((g,i)=>{if(!g)return;let skinned=null;g.scene.traverse(o=>{if(o.isSkinnedMesh&&!skinned)skinned=o;});if(!skinned)return;
    const set=clips[rig(names[i])];if(!set.Walk||!set.Idle)return;const clipsOf=set;
-   g.scene.traverse(o=>{if(o.isMesh){o.material=material;o.castShadow=true;o.receiveShadow=false;o.frustumCulled=false;}});
-   const box=new THREE.Box3().setFromObject(g.scene);models.push({name:names[i],scene:g.scene,clips:clipsOf,height:Math.min(HEAD,Math.max(.5,box.max.y-box.min.y))});});
+   // X_*: people of the Microsoft Rocketbox library (MIT; scripts/people/rocketbox_build.py). They keep the material of
+   // their file: one picture for the whole figure (clothes, face, hair), its see-through texels cut out (hair, lashes).
+   const pictured=names[i].startsWith('X_')?skinned.material:null;if(pictured){pictured.roughness=.86;pictured.metalness=0;pictured.transparent=false;pictured.alphaTest=.5;pictured.side=THREE.DoubleSide;if(pictured.map)pictured.map.anisotropy=4;}
+   g.scene.traverse(o=>{if(o.isMesh){if(!pictured)o.material=material;o.castShadow=true;o.receiveShadow=false;o.frustumCulled=false;}});
+   const box=new THREE.Box3().setFromObject(g.scene);models.push({name:names[i],scene:g.scene,clips:clipsOf,pictured,height:Math.min(HEAD,Math.max(.5,box.max.y-box.min.y))});});
   return models.length?{models,material}:null;
  }catch(e){console.warn('Rigged people not loaded, the procedural crowd stays:',e?.message||e);return null;}
 }
@@ -97,14 +100,43 @@ function farVersion(g){
  // simplifier nothing to collapse; vertices with the same place and colour become one (colour edges stay seams)
  // (and on a compact copy: a vertex with an unused twin at its place would count as a seam and never move)
  const pos=g.morphAttributes.position[0].array,col=g.attributes.color?.array,n=pos.length/3,seen=new Map(),remap=new Uint32Array(n),rep=[];
- for(let i=0;i<n;i++){const k=pos[i*3]+','+pos[i*3+1]+','+pos[i*3+2]+(col?','+col[i*3]+','+col[i*3+1]+','+col[i*3+2]:'');let r=seen.get(k);if(r===undefined){seen.set(k,r=rep.length);rep.push(i);}remap[i]=r;}
- const src=g.index.array,idx=new Uint32Array(src.length);for(let i=0;i<src.length;i++)idx[i]=remap[src[i]];
+ const uv=g.attributes.uv?.array; // a pictured figure: where the picture has a seam the vertices stay apart
+ for(let i=0;i<n;i++){const k=pos[i*3]+','+pos[i*3+1]+','+pos[i*3+2]+(col?','+col[i*3]+','+col[i*3+1]+','+col[i*3+2]:'')+(uv?','+uv[i*2]+','+uv[i*2+1]:'');let r=seen.get(k);if(r===undefined){seen.set(k,r=rep.length);rep.push(i);}remap[i]=r;}
+ // a pictured figure's last triangles are the hollows of its head (the mouth behind the lips; rocketbox_build.py inside()):
+ // left out here, or a thinned-out lip lets the dark of the mouth show on the face
+ const src=g.index.array,used=src.length-(g.userData.inner|0)*3,idx=new Uint32Array(used);for(let i=0;i<used;i++)idx[i]=remap[src[i]];
  const cpos=new Float32Array(rep.length*3);rep.forEach((v,j)=>{cpos[j*3]=pos[v*3];cpos[j*3+1]=pos[v*3+1];cpos[j*3+2]=pos[v*3+2];});
- const [cut]=simplifier.simplify(idx,cpos,3,Math.floor(idx.length*.3/3)*3,.05,[]),out=cut.map(j=>rep[j]);
- if(out.length>idx.length*.75)return null;
+ let cut;
+ if(uv&&simplifier.simplifyWithAttributes){ // and thinned with an eye on the picture: a vertex is not moved to where another part of the picture is drawn
+  const at=g.attributes.uv,cuv=new Float32Array(rep.length*2);rep.forEach((v,j)=>{cuv[j*2]=at.getX(v);cuv[j*2+1]=at.getY(v);});simplifier.useExperimentalFeatures=true; /* getX: the file keeps them as 16-bit numbers */
+  // The face keeps every triangle. Thinned to a third, lips and eyelids folded in and a walker 35 m off had a dark smear
+  // for a mouth ("why is their face diformed on the bottom row?", Daniel, 29 Dec 2026, of the check picture). The face:
+  // of the vertices drawn in the head's part of the picture, those in the front half of the head (the model faces +Z),
+  // from the chin up to the hairline. The back of the head, the neck, the hair and the body are thinned.
+  const lock=new Uint8Array(rep.length),hd=g.userData.head;let locked=0;
+  if(hd){const inHead=j=>cuv[j*2]>=hd[0]&&cuv[j*2]<=hd[2]&&cuv[j*2+1]>=hd[1]&&cuv[j*2+1]<=hd[3];let y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity;
+   for(let j=0;j<rep.length;j++)if(inHead(j)){y0=Math.min(y0,cpos[j*3+1]);y1=Math.max(y1,cpos[j*3+1]);z0=Math.min(z0,cpos[j*3+2]);z1=Math.max(z1,cpos[j*3+2]);}
+   const chin=y1-(y1-y0)*.68,brow=y1-(y1-y0)*.14,front=z0+(z1-z0)*.52;
+   for(let j=0;j<rep.length;j++)if(inHead(j)&&cpos[j*3+1]>=chin&&cpos[j*3+1]<=brow&&cpos[j*3+2]>=front){lock[j]=1;locked++;}}
+  let kept=0;for(let i=0;i<used;i+=3)if(lock[idx[i]]&&lock[idx[i+1]]&&lock[idx[i+2]])kept+=3; // the face's own triangles: on top of the third
+  [cut]=simplifier.simplifyWithAttributes(idx,cpos,3,cuv,2,[1.5,1.5],locked?lock:null,Math.floor((kept+(src.length-kept)*.3)/3)*3,.03,[]);
+ }else [cut]=simplifier.simplify(idx,cpos,3,Math.floor(idx.length*.3/3)*3,.05,[]);
+ const out=cut.map(j=>rep[j]);
+ if(out.length>src.length*.75)return null;
  const lod=new THREE.BufferGeometry();for(const [k,a] of Object.entries(g.attributes))lod.setAttribute(k,a);
  lod.setIndex(new THREE.BufferAttribute(g.attributes.position.count<65536?new Uint16Array(out):out,1));lod.morphAttributes.position=g.morphAttributes.position;lod.morphTargetsRelative=false;
  lod.boundingSphere=g.boundingSphere;lod.userData=g.userData;return lod;
+}
+// Normals for a baked figure from one of its frames: every triangle's own, added up at each place (vertices that the
+// picture's seams keep apart share theirs, so no seam shows in the light).
+function standingNormals(frame,index){
+ const p=frame.array,n=p.length/3,at=new Map(),of=new Uint32Array(n),sum=[];
+ for(let i=0;i<n;i++){const k=Math.round(p[i*3]*2e3)+','+Math.round(p[i*3+1]*2e3)+','+Math.round(p[i*3+2]*2e3);let r=at.get(k);if(r===undefined){at.set(k,r=sum.length/3);sum.push(0,0,0);}of[i]=r;}
+ const ix=index?index.array:null,m=ix?ix.length:n;
+ for(let t=0;t<m;t+=3){const a=ix?ix[t]:t,b=ix?ix[t+1]:t+1,c=ix?ix[t+2]:t+2,ux=p[b*3]-p[a*3],uy=p[b*3+1]-p[a*3+1],uz=p[b*3+2]-p[a*3+2],vx=p[c*3]-p[a*3],vy=p[c*3+1]-p[a*3+1],vz=p[c*3+2]-p[a*3+2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+  for(const v of [a,b,c]){const r=of[v]*3;sum[r]+=nx;sum[r+1]+=ny;sum[r+2]+=nz;}}
+ const out=new Float32Array(n*3);for(let i=0;i<n;i++){const r=of[i]*3,l=hypot(sum[r],sum[r+1],sum[r+2]);if(l){out[i*3]=sum[r]/l;out[i*3+1]=sum[r+1]/l;out[i*3+2]=sum[r+2]/l;}else out[i*3+1]=1;} /* a vertex no triangle uses: up */
+ return new THREE.BufferAttribute(out,3);
 }
 export function bakeModel(model,set){
  let cache=baked.get(model);if(!cache)baked.set(model,cache={});
@@ -126,6 +158,7 @@ export function bakeModel(model,set){
  }
  mixer.stopAllAction();
  const g=new THREE.BufferGeometry();g.setAttribute('position',frames[0].clone());if(mesh.geometry.attributes.color)g.setAttribute('color',mesh.geometry.attributes.color);if(mesh.geometry.index)g.setIndex(mesh.geometry.index);
+ if(model.pictured&&mesh.geometry.attributes.uv){g.userData.inner=mesh.geometry.userData?.inner|0;g.userData.head=mesh.geometry.userData?.head||null;g.setAttribute('uv',mesh.geometry.attributes.uv);g.setAttribute('normal',standingNormals(frames[set==='walk'?FRAMES:0],g.index));} // smooth, lit as it stands: a pictured figure is not flat shaded (its frames carry no normals)
  g.morphAttributes.position=frames;g.morphTargetsRelative=false;g.computeBoundingSphere();g.userData.walkDuration=model.clips.Walk.duration;
  g.userData.far=farVersion(g);
  return cache[set]=g;
@@ -136,10 +169,11 @@ export function createBakedPeople(lib,{set='walk',capacity=32,range=140,pick=a=>
  const group=new THREE.Group();group.name=name;
  const material=safeFlatShading(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0,flatShading:true}));
  const kinds=lib.models.map(()=>null),len=SETS[set]+1,m=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
- const mesh=(g,label)=>{const im=new THREE.InstancedMesh(g,material,capacity);im.name=label;im.count=0;im.visible=false;im.frustumCulled=false;im.castShadow=shadows;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+ const pictures=[],pictureOf=model=>{const mt=new THREE.MeshStandardMaterial({map:model.pictured.map,roughness:.86,metalness:0,alphaTest:.5,side:THREE.DoubleSide});pictures.push(mt);return mt;}; // a pictured figure (X_*): its own picture, smooth
+ const mesh=(g,label,mat=material)=>{const im=new THREE.InstancedMesh(g,mat,capacity);im.name=label;im.count=0;im.visible=false;im.frustumCulled=false;im.castShadow=shadows;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   im.morphTexture=new THREE.DataTexture(new Float32Array(len*capacity),len,capacity,THREE.RedFormat,THREE.FloatType);group.add(im);return im;};
  lib.models.forEach((model,mi)=>later(()=>{if(disposed)return;const g=bakeModel(model,set);if(!g)return;const label=`Baked ${model.name}${set==='walk'?'':' '+set}`;
-  const im=mesh(g,label),ims=g.userData.far?[im,mesh(g.userData.far,label+' (far)')]:[im];
+  const mat=model.pictured?pictureOf(model):material,im=mesh(g,label,mat),ims=g.userData.far?[im,mesh(g.userData.far,label+' (far)',mat)]:[im];
   // A set takes people once its shader is compiled (each set has its own: the number of frames is in it). Until then they
   // are drawn as before the bake; linked at the first draw instead, the first seated guest or cyclist was a long frame.
   const take=()=>{if(!disposed)kinds[mi]={im,ims,height:model.height,D:g.userData.walkDuration||1};};
@@ -160,7 +194,7 @@ export function createBakedPeople(lib,{set='walk',capacity=32,range=140,pick=a=>
   // Only what changed goes to the GPU: the instances in use, and nothing at all for a batch that wrote what it wrote last
   // frame (seated guests, people standing: a dozen batches, each a buffer and a texture upload every frame).
   end(){for(const k of kinds)if(k)for(const im of k.ims){im.visible=im.count>0;const u=im.userData,sig=u.sig+im.count*1e9;if(im.count&&sig!==u.sent){u.sent=sig;flagRange(im.instanceMatrix,im.count);im.morphTexture.needsUpdate=true;}}},
-  dispose(){disposed=true;for(const k of kinds)if(k)for(const im of k.ims){group.remove(im);im.dispose();}material.dispose();}};
+  dispose(){disposed=true;for(const k of kinds)if(k)for(const im of k.ims){group.remove(im);im.dispose();}material.dispose();for(const mt of pictures)mt.dispose();}};
 }
 // The baked crowd of walkers (street-life.js): everyone beyond the rigged few out to `range`, walking (two Walk frames
 // either side of each walker's own phase) or standing (Idle). Anyone posed, fallen, talking, running or pushing a pram
