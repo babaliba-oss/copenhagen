@@ -14,7 +14,7 @@ import {createSoundscape} from './copenhagen/soundscape.js';
 import {createPeriodLife,createSquareCrowds} from './copenhagen/period-life.js';
 import {createShops,ROOM_MARK} from './copenhagen/shops.js';
 import {createFences} from './copenhagen/fences.js';
-import {createCycleLanes} from './copenhagen/cycle-lanes.js';
+import {createCycleLanes} from './copenhagen/cycle-lanes.js';import {createTreeBeds} from './copenhagen/tree-beds.js';
 import {createMarketHalls,MARKET_HALLS,hideMarketHuts,hallTrees} from './copenhagen/market-halls.js';
 import {createIsraelsPlads,hidePladsHouses,takePladsCreek,pladsFolds,pladsDecks,PLADS} from './copenhagen/israels-plads.js';
 import {parkLake,lakeLevel,sinkParkLake,parkBridge,createParkBridge,softShore,createLakeBushes} from './copenhagen/orstedsparken.js';
@@ -456,6 +456,7 @@ async function createTrees(trees=data.trees){
  if(city.scenery!=='helsinki'){const before=trees.length,indoor=city.id==='copenhagen'?new Set((await json(dataUrl('indoor-trees.json')).catch(()=>[])).map(p=>p.join())):null /* register trees inside the model's drawn houses (scripts/indoor-items.mjs): trunks through roofs */;trees=trees.filter(t=>{const [x,z]=t.p;if(world.buildings.at(x,z)||indoor?.has(t.p.map(v=>+v.toFixed(2)).join()))return false;if(world.pavement?.at(x,z))return true;return ![[0,0],[1.5,0],[-1.5,0],[0,1.5],[0,-1.5]].every(([a,b])=>world.roads.at(x+a,z+b));});if(before-trees.length)console.info(`Trees: ${before-trees.length} in carriageways or houses dropped`);}
  await breathe();
  if(treeTrunks){const t=treeTrunks.build(trees,world);trees=t.draw;world.objects.add(t.obstacles);}
+ if(data.treeBeds?.beds?.length&&!cityModel.getObjectByName('Tree beds')){const tb=createTreeBeds(data.treeBeds,{groundAt,trees});cityModel.add(tb.group);console.info('Tree beds',tb.count.drawn,'of',tb.count.beds,'in',tb.count.cells,'cells');} // the trees on the carriageway stand in kerbed beds (copenhagen/tree-beds.js)
  // Cities other than Helsinki: every registered tree gets its species' shape (src/tree-species.js).
  await breathe();
  if(city.scenery!=='helsinki'){const bare=cityModel.getObjectByName('Terrain ground')?.userData.heightAt,lawns=bare&&new SpatialIndex((data.parks||[]).filter(p=>/Nurmikko|Kenttä/.test(p.kind)&&p.rings?.[0]?.length>3)); /* off the paving a trunk stands on the ground drawn there (bare ground sits under the field, lawns 22 cm down): on the field, trees by the quays floated */

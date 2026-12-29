@@ -3744,6 +3744,25 @@ exchanges the wall picture is the back wall's; the side walls are plaster over t
 and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
 black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
 
+### Trees on the asphalt stand in beds (round 80)
+
+The 54th helper at (775,-1606): "three trees stand on the asphalt at the lane's left". Counted in round 79: 1,289 of
+the pack's 45,743 trees stand on what the surface tiles draw as carriageway or cycle track. They are the register's
+trees in parking strips, medians and kerb build-outs; the ground data has no bed for them. main.js and tree-trunks.js
+already move or drop the ones in a lane or deep in the pack's own carriageway; of the 45,178 trees left to draw, 690
+stand on drawn carriageway and 255 on a cycle track.
+
+- `scripts/tree-beds.mjs copenhagen --write` goes through the trees as the game draws them and writes
+  `tree-beds.json`: a bed for each trunk on drawn carriageway, 1.6 by 2.4 m, its long side along the nearest lane (in
+  a car park: along the parked car beside it). Narrower where the lane's line is near (a car's half width and 15 cm
+  clear of it, down to 0.9 m), shorter where a parked car stands beside it. **642 beds.** None for 40 trees with no
+  room beside a lane, 1 under a parked car, 1 between two parked cars, 6 second trunks in a bed already made, and none
+  on cycle tracks (the riders' way).
+- copenhagen/tree-beds.js draws them: a frame of four granite stones 14 cm wide and 15 cm over the ground (the
+  street's kerbs stand 16), dark earth inside at 11.5 cm, each corner at its own ground. In 160 m cells (201 of them,
+  27,000 triangles in the city). A bed is drawn only where the game has drawn the tree. Nothing solid: the trunk is.
+- Run the script again after a new city.pack, new surface tiles, new lanes or new parked cars.
+
 ### Slots between two houses are shut (round 79)
 
 The 54th helper at Nyhavn's head, (756.9,-86.5): "a walker can get into a slot between two shop fronts at the house
