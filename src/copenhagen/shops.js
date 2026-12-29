@@ -17,7 +17,7 @@ import {facadeGrain} from '../facade-grain.js';
 export function baseOf(len,here,y=null){let hi=-Infinity,lo=Infinity;for(const o of [.3,1])for(let i=0;i<=8;i++){const h=here(len*i/8,o);if(h>hi)hi=h;if(h<lo)lo=h;}const base=y??hi;return [base,Math.max(.1,base-lo+.15)];}
 export const SHOP={clear:1.7, /* a table's middle from a stair's outline: the table, its chair and room to walk by */stands:.2,low:1.2,out:.07,sill:.5,head:2.6,band:[2.72,3.38],door:{w:1.5,h:2.3},pane:2.4,inside:2.2,outside:1.4,
  looks:{grocer:{band:'#d96b1f',ink:'#fff7e8',awning:'#e2e0d8'},tea:{band:'#2c8f86',ink:'#fdf6e3',awning:'#2c8f86'},burger:{band:'#243b2e',ink:'#f2e9d0'},market:{band:'#b5262b',ink:'#fff4dc'},juice:{band:'#e7a3ba',ink:'#2a1c22'},gadgets:{band:'#e9e7e1',ink:'#2b2b2b'},clothes:{band:'#efede8',ink:'#2b2b2b'},cafe:{band:'#3b2a22',ink:'#f3e6c8',awning:'#efe7d2'},coffee:{band:'#2f2620',ink:'#efe6d2'},books:{band:'#1d2c4a',ink:'#e8d9b0'},bar:{band:'#26282b',ink:'#efe9da',awning:'#2b2d31'},gate:{band:'#2b2d30',ink:'#f4f1e6'},door:{band:'#2b2d30',ink:'#f4f1e6'}},
- gate:{h:2.7,bar:.14,post:.16,plate:[.9,.5]},housedoor:{w:1.4,h:2.35,frame:.2,light:.55},
+ gate:{h:2.7,bar:.14,post:.16,plate:[.9,.5],leaf:.95,board:[.5,.7]},housedoor:{w:1.4,h:2.35,frame:.2,light:.55},
  arcade:{column:.75,lamp:.22,lamps:3.2,floor:.02},
  // an arcade of brick (look 'brick': Regensen opposite the Round Tower): piers [along, deep] on granite feet [high, proud], round arches that spring no lower
  // than `spring` and leave `crown` of brick under the ceiling, a grey plinth along the wall set back
@@ -74,8 +74,12 @@ export function createShops(file,groundAt,{clear=[]}={}){
   if(s.kind==='gate'||s.kind==='door'){const G=L.gate,D=L.housedoor,yaw=Math.atan2(ox,oz),plate=(t,y,k=1)=>{if(s.plate)pictures.push({text:String(s.plate),bg:look.band,fg:look.ink,p:at(t,L.out+.03,y),w:G.plate[0]*k,h:G.plate[1]*k,wide:G.plate[0]/G.plate[1],yaw});};
    if(s.kind==='gate'){const t0=G.post,t1=len-G.post;quad('dark',at(t0,L.out*.4,-skirt),at(t1,L.out*.4,-skirt),at(t1,L.out*.4,G.h),at(t0,L.out*.4,G.h));
     for(const [p0,p1] of [[0,t0],[t1,len]])box('frame',p0,p1,0,L.out+.04,-skirt,G.h+.16);box('frame',0,len,0,L.out+.04,G.h,G.h+.16);
-    const n=Math.max(2,Math.round((t1-t0)/G.bar));for(let i=1;i<n;i++){const t=t0+(t1-t0)*i/n;box('bars:#4a5056',t-.015,t+.015,L.out,L.out+.03,.06,G.h-.06);}
-    for(const y of [.22,G.h-.3])box('bars:#4a5056',t0,t1,L.out-.005,L.out+.035,y,y+.05);plate(len/2,G.h+.16+G.plate[1]/2+.08);}
+    if(s.open){ // a passage that stands open by day (the black house on Amagertorv): no bars; in the dark opening two glass doors under a pane, in thin dark frames, and a white board of the passage's shops on the jamb
+     const c=(t0+t1)/2,w=Math.min(G.leaf,(t1-t0)/2-.35),o=L.out*.4+.012,dh=Math.min(2.15,G.h-.45);box('pane:#31404a',c-w,c+w,o,o+.012,.04,G.h-.08);
+     for(const t of [c-w,c,c+w])box('bars:#1c1d1f',t-.03,t+.03,o,o+.035,.0,G.h-.04);for(const y of [0,dh,G.h-.1])box('bars:#1c1d1f',c-w,c+w,o,o+.035,y,y+.06);
+     for(const e of [-1,1])box('bars:#c9ccce',c+e*.1-.012,c+e*.1+.012,o+.035,o+.07,.95,1.3);if(t0+.25+G.board[0]<c-w-.1)box('board:#ecebe6',t0+.25,t0+.25+G.board[0],o,o+.03,1.15,1.15+G.board[1]);}
+    else{const n=Math.max(2,Math.round((t1-t0)/G.bar));for(let i=1;i<n;i++){const t=t0+(t1-t0)*i/n;box('bars:#4a5056',t-.015,t+.015,L.out,L.out+.03,.06,G.h-.06);}
+    for(const y of [.22,G.h-.3])box('bars:#4a5056',t0,t1,L.out-.005,L.out+.035,y,y+.05);}plate(len/2,G.h+.16+G.plate[1]/2+.08);}
    else{const c=len/2,w=D.w/2;box('stone:#b7b1a3',c-w-D.frame,c-w,0,L.out+.05,-skirt,D.h+D.light+D.frame);box('stone:#b7b1a3',c+w,c+w+D.frame,0,L.out+.05,-skirt,D.h+D.light+D.frame);box('stone:#b7b1a3',c-w-D.frame,c+w+D.frame,0,L.out+.05,D.h+D.light,D.h+D.light+D.frame);
     quad('timber:#6a4428',at(c-w,L.out*.5,-skirt),at(c+w,L.out*.5,-skirt),at(c+w,L.out*.5,D.h),at(c-w,L.out*.5,D.h));box('timber:#4e3220',c-.02,c+.02,L.out*.5,L.out*.5+.03,0,D.h); // two leaves
     for(const e of [-1,1])for(const [y0,y1] of [[.25,1.05],[1.25,2.1]])box('timber:#4e3220',c+e*(w*.5)-w*.32,c+e*(w*.5)+w*.32,L.out*.5,L.out*.5+.02,y0,y1); // panels

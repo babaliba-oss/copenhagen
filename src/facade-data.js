@@ -176,12 +176,16 @@ export function smallFacade(p,{era=null}={}){
 // gets no storey to paint a window on (shell-colors.js shellHeightAttribute).
 export function blankFacade(p){const brick=p.color[0]>.5&&p.color[1]<.42&&p.color[2]<.36;
  return normaliseFacade({wall:hexOf(p.color),roof:hexOf(p.roofColor||[.3,.32,.34]),material:brick?'brick':'render',storeys:1,estimated:true,blank:true,balconies:false,ground:null},p.height);}
+// A row seen in stretches (house-colours.json `stretches`, main-parts.js): each stretch is a house of its own, with the front of one. Its
+// colour decides brick or render, its surrounds and cornice; `front` and `ground` in the stretch are what was seen of it, as on a house.
+export function stretchFacade(p,s,i,{era=null}={}){return estimatedFacade({...p,id:p.id+'#'+i,frontOf:null,color:s.rgb,seenFront:s.front||null,noShops:s.ground==='windows'||(!s.ground&&!!p.noShops),groundGlass:s.ground==='glass'||(!s.ground&&!!p.groundGlass)},{era});}
 export function estimateFacades(index,{era=null}={}){
  // Over 60 m a part used to get no front at all: meant for masts and chimneys, it left Christiansborg (98 m to the top of
  // its tower), the Town Hall, Rigshospitalet and the tall hotels as blank grey walls. Now only what is slender (a mast, a
  // chimney, the telecom tower: under 14 m across), a church by name or a silo stays plain.
  const plainTower=p=>p.height>60&&(Math.min(p.bbox[2]-p.bbox[0],p.bbox[3]-p.bbox[1])<14||/kirke|kapel|nikolaj|silo/i.test(p.name||''));
  let n=0;for(const t of index.tiles)for(const p of t.parts){if(p.texture||p.noFacade)continue;if(!p.roofColor)ensurePartColours(p,era);if(p.facade||plainTower(p))continue;if(p.blank){p.facade=blankFacade(p);n++;continue;}
-  if(p.height>=SMALL_FRONT.below){p.facade=estimatedFacade(p,{era});n++;}else if(p.height>=SMALL_FRONT.least){p.facade=smallFacade(p,{era});n++;}}
+  if(p.height>=SMALL_FRONT.below){p.facade=estimatedFacade(p,{era});n++;}else if(p.height>=SMALL_FRONT.least){p.facade=smallFacade(p,{era});n++;}
+  if(p.facade&&!p.facade.blank&&p.stretches&&p.height>=SMALL_FRONT.below)for(const [i,s] of p.stretches.entries())s.facade=stretchFacade(p,s,i,{era});}
  return n;
 }

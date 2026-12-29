@@ -47,12 +47,35 @@ export function partFoot(array,part){let lo=Infinity;for(let v=part.start;v<part
 // array: tile Float32Array (stride 5); parts: the parts covering vertices [start, end).
 // A part seen in stretches (house-colours.json `stretches`, main-parts.js seenColours): the city model has a whole row of
 // houses as one part, or two houses as one, and a part has one wall colour. A stretch is a line along the street front
-// [a, b] with the wall colour seen there; a wall triangle whose middle stands within `depth` of that line, between its
-// ends, takes it. -> the stretch's colour [r, g, b] (0 to 1, as part.color), or null. x, z: the triangle's middle on the map.
-export function stretchTint(part,x,z){
- const S=part.stretches;if(!S)return null;
- for(const s of S){const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],l2=dx*dx+dz*dz;if(!l2)continue;const t=((x-s.a[0])*dx+(z-s.a[1])*dz)/l2;if(t<0||t>1)continue;if(Math.abs((x-s.a[0])*dz-(z-s.a[1])*dx)/Math.sqrt(l2)<=s.depth)return s.rgb;}
- return null;
+// [a, b] with the wall colour seen there; a wall within `depth` of that line, between its ends, takes it.
+// A colour by the triangle's middle put a slanting edge on a front: where two houses share one wall of the model (two
+// big triangles), one triangle took the stretch's colour and the other kept the part's (Østergade's red brick house and
+// its pale grey neighbour). So a stretch ends at an upright line, on both builds:
+// stretchT: how far along the stretch a point stands (0 at `a`, 1 at `b`, on beyond both ends), level along a wall.
+// stretchOf: the stretch a wall triangle stands on: all three corners within its depth of the line, and the triangle
+// reaching in between the ends (the longest reach wins). P: its corners on the map [[x,z] x3]; skip: stretches not to give.
+export const stretchT=(s,x,z)=>{const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1];return ((x-s.a[0])*dx+(z-s.a[1])*dz)/(dx*dx+dz*dz);};
+export function stretchOf(part,P,skip=null){
+ const S=part.stretches;if(!S)return null;let best=null,reach=1e-4;
+ for(const s of S){if(skip?.has(s))continue;const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],l=Math.hypot(dx,dz);if(!l)continue;let lo=Infinity,hi=-Infinity,off=0;
+  for(const [x,z] of P){const t=stretchT(s,x,z);if(t<lo)lo=t;if(t>hi)hi=t;off=Math.max(off,Math.abs((x-s.a[0])*dz-(z-s.a[1])*dx)/l);}
+  const r=Math.min(hi,1)-Math.max(lo,0);if(off<=s.depth&&r>reach){best=s;reach=r;}}
+ return best;
+}
+const WALL_NY=.12; // as building-detail.js: steeper than this off upright is roof
+const cutAt=(poly,k)=>{const lo=[],hi=[];for(let i=0;i<poly.length;i++){const A=poly[i],B=poly[(i+1)%poly.length];if(A.t<=k)lo.push(A);if(A.t>=k)hi.push(A);
+ if((A.t<k&&B.t>k)||(A.t>k&&B.t<k)){const f=(k-A.t)/(B.t-A.t),M={p:A.p.map((x,j)=>x+(B.p[j]-x)*f),t:k};lo.push(M);hi.push(M);}}return [lo,hi];};
+// The near build cuts: a wall triangle on a stretch is cut at the stretch's two ends, the piece between them takes the
+// stretch's colour, and the pieces beyond are looked at again for the part's other stretches. A roof is left whole.
+// v: three corners [x,y,z,u,v] -> [[corners, colour or null, the stretch or null], ...], wound as v.
+export function stretchPieces(part,v,skip=null){
+ if(!part.stretches)return [[v,null,null]];
+ const ux=v[1][0]-v[0][0],uy=v[1][1]-v[0][1],uz=v[1][2]-v[0][2],wx=v[2][0]-v[0][0],wy=v[2][1]-v[0][1],wz=v[2][2]-v[0][2],nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx,l=Math.hypot(nx,ny,nz);
+ if(!l||Math.abs(ny/l)>WALL_NY)return [[v,null,null]];
+ const s=stretchOf(part,v.map(p=>[p[0],p[2]]),skip);if(!s)return [[v,null,null]];
+ const [before,rest]=cutAt(v.map(p=>({p,t:stretchT(s,p[0],p[2])})),0),[inside,after]=cutAt(rest,1),fan=q=>{const o=[];for(let k=1;k+1<q.length;k++)o.push([q[0].p,q[k].p,q[k+1].p]);return o;},out=fan(inside).map(t=>[t,s.rgb,s]),others=new Set(skip||[]).add(s);
+ for(const q of [before,after])for(const t of fan(q))out.push(...stretchPieces(part,t,others));
+ return out;
 }
 export function shellColourAttribute(array,parts,start,end){
  const n=end-start,out=new Float32Array(n*3);
@@ -63,13 +86,43 @@ export function shellColourAttribute(array,parts,start,end){
    const i=v*5,ax=array[i],ay=array[i+1],az=array[i+2],bx=array[i+5],by=array[i+6],bz=array[i+7],cx=array[i+10],cy=array[i+11],cz=array[i+12];
    const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
    const pitched=Math.abs(ny/l)>.35&&!(lo!==null&&leanWall(ny/l,Math.min(ay,by,cy),Math.max(ay,by,cy),lo)); // a leaning wall of a house seen to have them is no roof
-   const tint=pitched?null:p.recolour?.get((v-p.start)/3)||stretchTint(p,(ax+bx+cx)/3,(az+bz+cz)/3); // block wall completing a named building (recolour.json); a stretch of a row seen in its own colour
+   const tint=pitched?null:p.recolour?.get((v-p.start)/3); // block wall completing a named building (recolour.json); a stretch of a row seen in its own colour is the shader's (shellStretches)
    const c=pitched?roof:tint?linArr(tint):wall; // same split as the shader's wall grain and window grid (facade-grain.js): a slightly twisted wall quad stays one colour
    for(let k=0;k<3;k++)out.set(c,(v-start+k)*3);
   }
  }
  return new THREE.BufferAttribute(uint16(out),3,true); // 16 bits a channel (compact-attributes.js)
 }
+// The far shell cannot be cut (its triangles are the tile's own), so there the shader ends a stretch at an upright line:
+// every corner of a wall triangle on a stretch carries how far along the stretch it stands (aStT, which the triangle
+// then holds true at every point of it) and the stretch's colour (aStC), and a point is the stretch's where
+// 0 <= aStT <= 1. One stretch a triangle (stretchOf); -1 everywhere else. -> {t, colour}, or null when no part of the
+// range is seen in stretches (then the range gets neither attribute nor the shader's lines).
+export function shellStretchAttributes(array,parts,start,end){
+ if(!parts.some(p=>p.stretches&&p.start<end&&p.start+p.count>start))return null;
+ const n=end-start,t=new Float32Array(n).fill(-1),col=new Float32Array(n*3);
+ for(const p of parts){
+  if(!p.stretches)continue;const a=Math.max(start,p.start),b=Math.min(end,p.start+p.count),lo=p.leanWalls?partFoot(array,p):null;
+  for(let v=a;v+2<b;v+=3){
+   const i=v*5,ax=array[i],ay=array[i+1],az=array[i+2],bx=array[i+5],by=array[i+6],bz=array[i+7],cx=array[i+10],cy=array[i+11],cz=array[i+12];
+   const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
+   if(Math.abs(ny/l)>.35&&!(lo!==null&&leanWall(ny/l,Math.min(ay,by,cy),Math.max(ay,by,cy),lo)))continue; // a roof, as shellColourAttribute has it
+   if(p.recolour?.get((v-p.start)/3))continue;
+   const P=[[ax,az],[bx,bz],[cx,cz]],s=stretchOf(p,P);if(!s)continue;const c=linArr(s.rgb);
+   for(let k=0;k<3;k++){t[v-start+k]=stretchT(s,P[k][0],P[k][1]);col.set(c,(v-start+k)*3);}
+  }
+ }
+ return {t:new THREE.BufferAttribute(t,1),colour:new THREE.BufferAttribute(uint16(col),3,true)};
+}
+export function stretchShader(material){
+ const prev=material.onBeforeCompile,key=material.customProgramCacheKey?.bind(material);
+ material.onBeforeCompile=(shader,renderer)=>{prev?.call(material,shader,renderer);
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float aStT;attribute vec3 aStC;varying float vStT;varying vec3 vStC;').replace('#include <project_vertex>','#include <project_vertex>\nvStT=aStT;vStC=aStC;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vStT;varying vec3 vStC;').replace('#include <color_fragment>','#include <color_fragment>\nif(vStT>=0.&&vStT<=1.)diffuseColor.rgb=vStC;');};
+ material.customProgramCacheKey=()=>(key?key():'')+'|stretch';return material;
+}
+// A shell's geometry and material, given the stretches of its parts (nothing added when there are none).
+export function shellStretches(geometry,material,array,parts,start,end){const s=shellStretchAttributes(array,parts,start,end);if(!s)return material;geometry.setAttribute('aStT',s.t);geometry.setAttribute('aStC',s.colour);return stretchShader(material);}
 
 // Height above the street and the part's height from there, per vertex (the far-shell window grid only paints
 // storeys that exist: nothing on low walls or kerbs). The street, not the part's lowest point: the city model's

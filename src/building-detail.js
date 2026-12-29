@@ -11,7 +11,7 @@ import {isPalaceRestaurantFront,createPalaceRestaurantFront} from './palace-rest
 import {isMarketHallSide,createMarketHallSides} from './market-hall-sides.js';
 import {corridorBuilding,corridorFront,createCorridorFacade,hexRGB} from './aleksanterinkatu-facades.js';
 import {createFacade,facadeMaterials,FaceFrame,PLASTER_FLAG} from './facade-renderer.js';
-import {creasedShellNormals,leanWall,partFoot,stretchTint} from './shell-colors.js';
+import {creasedShellNormals,leanWall,partFoot,stretchPieces} from './shell-colors.js';
 
  // Photo-assisted interpretation, not surveyed LOD3. Measured shells retain their
 // photographic materials; physical reveals supplement them, never erase them.
@@ -56,13 +56,17 @@ export function analyseBuilding(array,part,pixels){
  let vol=0;for(let i=part.start;i<part.start+part.count;i+=3){const o=i*5,ax=array[o]-cx,ay=array[o+1]-cy,az=array[o+2]-cz,bx=array[o+5]-cx,by=array[o+6]-cy,bz=array[o+7]-cz,qx=array[o+10]-cx,qy=array[o+11]-cy,qz=array[o+12]-cz;vol+=ax*(by*qz-bz*qy)-ay*(bx*qz-bz*qx)+az*(bx*qy-by*qx);}
  const flip=vol<0?-1:1,foot=part.leanWalls?partFoot(array,part):null; // leanWalls: a house seen to have walls that lean back (shell-colors.js leanWall)
  for(let i=part.start;i<part.start+part.count;i+=3){
-  const v=[0,1,2].map(j=>Array.from(array.slice((i+j)*5,(i+j)*5+5))),a=new THREE.Vector3(...v[0]),b=new THREE.Vector3(...v[1]),c=new THREE.Vector3(...v[2]),n=b.clone().sub(a).cross(c.clone().sub(a)).multiplyScalar(flip);
+  // a wall triangle on a stretch of a row seen in its own colour is cut at the stretch's ends (shell-colors.js stretchPieces): the colour ends at an upright line and each piece is a face of its own, with its own bays
+  const whole=[0,1,2].map(j=>Array.from(array.slice((i+j)*5,(i+j)*5+5))),own=part.recolour?.get((i-part.start)/3);
+  for(const [v,tint,stretch] of own||!part.stretches?[[whole,own,null]]:stretchPieces(part,whole)){
+  const a=new THREE.Vector3(...v[0]),b=new THREE.Vector3(...v[1]),c=new THREE.Vector3(...v[2]),n=b.clone().sub(a).cross(c.clone().sub(a)).multiplyScalar(flip);
   const area=n.length()/2;if(area<.005)continue;n.normalize();
-  const triangle={v,n,area,samples:[sample(pixels,(v[0][3]+v[1][3]+v[2][3])/3,(v[0][4]+v[1][4]+v[2][4])/3)]};triangle.tint=part.recolour?.get((i-part.start)/3)||stretchTint(part,(v[0][0]+v[1][0]+v[2][0])/3,(v[0][2]+v[1][2]+v[2][2])/3);triangles.push(triangle);
+  const triangle={v,n,area,samples:[sample(pixels,(v[0][3]+v[1][3]+v[2][3])/3,(v[0][4]+v[1][4]+v[2][4])/3)]};triangle.tint=tint;triangle.stretch=stretch||null;triangles.push(triangle);
   if(Math.abs(n.y)>.12&&!(foot!==null&&n.y>0&&leanWall(n.y,Math.min(a.y,b.y,c.y),Math.max(a.y,b.y,c.y),foot))){roof.push(triangle);continue;} // a wall leaning back on a house seen to have them is a face like any other wall's (the faces below carry `lean`), not roof
-  const d=n.x*a.x+n.z*a.z,key=`${Math.round(n.x*40)},${Math.round(n.z*40)},${Math.round(d*5)}${triangle.tint?'|'+triangle.tint.join(','):''}`;
-  if(!faces.has(key))faces.set(key,{tint:triangle.tint,normal:n,triangles:[],samples:[],s0:Infinity,s1:-Infinity,y0:Infinity,y1:-Infinity,windows:[]});
+  const d=n.x*a.x+n.z*a.z,key=`${Math.round(n.x*40)},${Math.round(n.z*40)},${Math.round(d*5)}${triangle.tint?'|'+triangle.tint.join(','):''}${stretch?'|s'+part.stretches.indexOf(stretch):''}`; // a stretch's walls are faces of their own, also beside a stretch of the same colour: each is a house with its own floors and bays
+  if(!faces.has(key))faces.set(key,{tint:triangle.tint,stretch:triangle.stretch,normal:n,triangles:[],samples:[],s0:Infinity,s1:-Infinity,y0:Infinity,y1:-Infinity,windows:[]});
   const face=faces.get(key);face.triangles.push(triangle);face.samples.push(...triangle.samples);
+  }
  }
  // The key's normal bins are ~1.4 degrees wide and d is taken from the world origin, so walls of one part metres apart
  // (a bent or stepped front, a parallel wall across a courtyard) shared a face, and windows, shop fronts and doors were
@@ -76,7 +80,7 @@ export function analyseBuilding(array,part,pixels){
  for(const face of faces.values()){const subs=[];
   for(const t of face.triangles.sort((a,b)=>b.area-a.area)){
    let f=subs.find(f=>t.v.every(v=>Math.abs(f.normal.x*v[0]+f.normal.z*v[2]+f.lean*(v[1]-f.yRef)-f.d)<PLANE_TOLERANCE));
-   if(!f){const h=Math.hypot(t.n.x,t.n.z),n=new THREE.Vector3(t.n.x/h,t.n.y,t.n.z/h);f={tint:face.tint,normal:n,d:n.x*t.v[0][0]+n.z*t.v[0][2],yRef:t.v[0][1],lean:t.n.y/h,triangles:[],samples:[],s0:Infinity,s1:-Infinity,y0:Infinity,y1:-Infinity,windows:[]};subs.push(f);}
+   if(!f){const h=Math.hypot(t.n.x,t.n.z),n=new THREE.Vector3(t.n.x/h,t.n.y,t.n.z/h);f={tint:face.tint,stretch:face.stretch||null,normal:n,d:n.x*t.v[0][0]+n.z*t.v[0][2],yRef:t.v[0][1],lean:t.n.y/h,triangles:[],samples:[],s0:Infinity,s1:-Infinity,y0:Infinity,y1:-Infinity,windows:[]};subs.push(f);}
    f.triangles.push(t);f.samples.push(...t.samples);}
   planar.push(...subs);}
  // The keys' bins part one wall in two where its triangles' offsets (or normals) fall either side of a bin's edge: a gable
@@ -84,7 +88,7 @@ export function analyseBuilding(array,part,pixels){
  // and the wall stood blank (the pavilions at 439,-611, 2026-12-25). A face joins the largest face in the bins round its
  // own whose plane all its corners lie on (PLANE_TOLERANCE), smallest first. Only for a part with an estimated front (the
  // city model's): the measured fronts of Helsinki's named buildings are chosen face by face as they were.
- if(part.facade?.estimated){const bin=f=>[Math.round(f.normal.x*40),Math.round(f.normal.z*40),Math.round(f.d*5)],at=new Map(),tint=f=>f.tint?f.tint.join(','):'';
+ if(part.facade?.estimated){const bin=f=>[Math.round(f.normal.x*40),Math.round(f.normal.z*40),Math.round(f.d*5)],at=new Map(),tint=f=>(f.tint?f.tint.join(','):'')+(f.stretch?'|s'+part.stretches.indexOf(f.stretch):'');
   planar.forEach((f,i)=>{f.order=i;f.area=f.triangles.reduce((sum,t)=>sum+t.area,0);const k=bin(f).join(',');if(!at.has(k))at.set(k,[]);at.get(k).push(f);});
   for(const f of [...planar].sort((p,q)=>p.area-q.area||q.order-p.order)){const [a,b,c]=bin(f);let into=null;
    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++)for(const g of at.get((a+i)+','+(b+j)+','+(c+k))||[]){
@@ -254,7 +258,14 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
  const hexArr=a=>'#'+a.map(v=>Math.round(Math.max(0,Math.min(1,v))*255).toString(16).padStart(2,'0')).join('');
  let plain=[...tint(trim,part.ratu===324?'#927e60':'#d6d1c4'),...(leanBoards.length?tint(leanBoards,hexArr((part.color||[.5,.5,.5]).map(v=>v*.55))):[]),...(leanFrames.length?tint(leanFrames,hexArr((part.color||[.5,.5,.5]).map(v=>v*.72))):[]),...tint(ridges,'#606869'),...tint(chimneys,'#8b4b3c'),...(dormerWalls.length?[...tint(dormerWalls,hexArr((part.roofColor||[.3,.3,.3]).map(v=>v*1.08+.03))),...tint(dormerRoofs,hexArr((part.roofColor||[.3,.3,.3]).map(v=>v*.82))),...tint(dormerFrames,'#e9e5da')]:[])];
  let glass=[...tint(glazing,'#263e4d'),...tint(dormerGlass,'#22313a')];
- if(described){const r=described.blank?{windows:0} /* a wall seen with nothing in it (facade-data.js blankFacade) */:createFacade(analysis.faces,described,part.shops,part.arcades),m=facadeMaterials();windows+=r.windows;
+ // A row seen in stretches: each stretch is a house, and gets the front of one (facade-data.js gives every stretch its own: floors, windows,
+ // surrounds, shop floor from its own colour and what was seen of it). Before, the whole row wore the part's one front: brick sills and a
+ // brick cornice ran on across a pale rendered house (Østergade, 29 Dec 2026).
+ const fronts=()=>{const S=(part.stretches||[]).filter(s=>s.facade);if(!S.length)return createFacade(analysis.faces,described,part.shops,part.arcades);
+  const out={triangles:0,windows:0,glass:[],relief:[],signs:[]};
+  for(const [F,spec] of [[analysis.faces.filter(f=>!S.includes(f.stretch)),described],...S.map(s=>[analysis.faces.filter(f=>f.stretch===s),s.facade])]){if(!F.length||spec.blank)continue;const r=createFacade(F,spec,part.shops,part.arcades);out.triangles+=r.triangles||0;out.windows+=r.windows||0;for(const k of ['glass','relief','signs'])if(r[k])out[k].push(r[k]);}
+  const one=l=>l.length>1?mergeGeometries(l):l[0]||null;return {...out,glass:one(out.glass),relief:one(out.relief),signs:one(out.signs)};};
+ if(described){const r=described.blank?{windows:0} /* a wall seen with nothing in it (facade-data.js blankFacade) */:fronts(),m=facadeMaterials();windows+=r.windows;
   /* merge only matching layouts (position, normal, colour; non-indexed): BoxGeometry carries uvs the facade batches do not, and a mismatch made mergeGeometries return null, dropping all glass */
   const same=list=>list.map(g0=>{let g=g0.index?g0.toNonIndexed():g0;for(const k of Object.keys(g.attributes))if(!['position','normal','color'].includes(k))g.deleteAttribute(k);if(!g.attributes.normal)g.computeVertexNormals();return g;});
   plain=same(plain);glass=same(glass);if(r.relief)r.relief=same([r.relief])[0];if(r.glass)r.glass=same([r.glass])[0];

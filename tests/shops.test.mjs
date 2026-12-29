@@ -294,3 +294,21 @@ test('a shop\'s name plate has a picture in its own shape',()=>{
  assert.match(src,/if\(tw>c\.width-10\)g\.font=/,'a name too long for its plate is drawn smaller, not cut');
  const h=(SHOP.band[1]-SHOP.band[0])*.72,short=4*.42+.6;assert.ok(short/h>4&&short/h<6,'ROSA: a plate about five to one, not eight to one: '+(short/h).toFixed(1));
 });
+
+// Amagertorv, 29 Dec 2026: two fronts the script refused ("the 3D model has no wall along its front"). The black house's
+// front is two walls of the model a few centimetres apart, crossing (the block's and the house's own): the front was laid
+// on the one behind and found the other before it all the way. The brick house's west arch is a wing set back 0.4 to
+// 0.9 m and turned 6 degrees off the mapped outline: half of a front laid along the outline stood behind the wall.
+// `onModel`: the front is given on the model's own wall.
+test('a front given on the model\'s own wall: the street on its left, the wall found where the line is',async()=>{
+ const {modelFront}=await import('../scripts/shops.mjs');
+ const f=modelFront({name:'A',kind:'clothes',from:[10,0],to:[0,0],door:.5});assert.deepEqual(f.a,[10,0]);assert.deepEqual(f.b,[0,0]);assert.deepEqual(f.out,[0,1],'heading west, the street on the left is south');
+ assert.deepEqual(modelFront({name:'A',kind:'clothes',from:[0,5],to:[10,5],door:.5}).out,[0,-1],'heading east, north');assert.equal(modelFront({name:'A',kind:'clothes',from:[0,0],to:[1,0],door:.5}),null,'a metre of front is no shop');
+ // a wall turned 6 degrees off the outline: the front on the wall's own line stands on it from end to end
+ const wall=[[0,0,.9],[4,0,.5],[4,5,.5]],wall2=[[0,0,.9],[4,5,.5],[0,5,.9]],on=modelFront({name:'A',kind:'gadgets',from:[0,.9],to:[4,.5],door:.5});
+ const got=onWall(on,[wall,wall2]);assert.ok(got,'found');assert.ok(Math.abs(got.moved)<.06,'the wall is where the line is: '+got.moved);
+ const given=SHOPS.filter(s=>s.onModel);assert.deepEqual(given.map(s=>s.name).sort(),['KAPPEN','Passagen','SMÅ MINDER']);for(const s of given)assert.ok(s.real&&s.seen&&s.house,s.name);
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')),by=n=>file.shops.find(s=>s.name===n),k=by('KAPPEN'),g=by('Passagen'),m=by('SMÅ MINDER');assert.ok(k&&g&&m,'all three found their wall');
+ assert.equal(k.kind,'clothes');assert.equal(g.kind,'gate');assert.equal(g.open,true,'a passage that stands open: glass doors in a dark opening, no bars');assert.match(fs.readFileSync('src/copenhagen/shops.js','utf8'),/if\(s\.open\)\{/);assert.ok(g.a[0]<k.b[0]&&g.b[0]<g.a[0],'the passage at the black house\'s west end, the shop east of it');assert.ok(k.out[1]>.9&&m.out[1]<-.9,'the black house looks south onto the square, the brick house north');
+ assert.ok(Math.hypot(m.b[0]-m.a[0],m.b[1]-m.a[1])>=WALL.front&&m.b[0]<142.9,'the west arch, clear of the shoe shop in the other two');assert.equal(m.awning,'#1d1d1f');
+});

@@ -749,9 +749,9 @@
    "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
   },
   "kk-osm-way-133104501": {
-   "wall": "#47494c",
-   "front": {"storeys": 5, "groundStorey": 4.0, "material": "render", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.2, "height": 1.7, "frame": "#e9e7e1"}},
-   "what": "Amagertorv's north side, west of the design store: a dark grey house, pale window frames, awnings over its windows. Seen from 40 m at a slant: its colour and floors only",
+   "wall": "#2b2c2e",
+   "windows": false,
+   "what": "Amagertorv's north side, west of the design store: the black house's own part in the city model. Its front wall stands 0 to 30 cm behind the block's wall (part kk-157-69), which is the front that is seen and carries the house's floors and windows (that part's stretch). With a front of its own here too, two sets of window frames stood through one another (29 Dec 2026): this part is left plain, in the front's black",
    "seen": "street view at 8 Strøget (Amagertorv), Sep 2024"
   },
   "kk-osm-way-133104545": {
@@ -844,7 +844,7 @@
   "kk-osm-way-28719500": {
    "wall": "#e3bf6a",
    "front": {"storeys": 4, "groundStorey": 4.2, "wallLower": "#f0eee9", "lowerStoreys": 1, "surround": "#f0eee9", "cornice": "#f0eee9", "material": "render", "windows": {"shape": "rect", "pitch": 1.9, "width": 1.15, "height": 1.9, "frame": "#f3f1ec"}},
-   "stretches": [{"from": [123.6, 136.0], "to": [111.5, 140.2], "wall": "#dcdbd3", "what": "the corner house east of the yellow one: greyish white render, dark window frames"}],
+   "stretches": [{"from": [123.97, 136.22], "to": [111.56, 140.49], "wall": "#dcdbd3", "what": "the corner house east of the yellow one: greyish white render, dark window frames"}, {"from": [123.97, 136.22], "to": [120.4, 126.4], "wall": "#dcdbd3", "what": "the corner house's side wall on the side street, which stood yellow (the helper on ship 232)"}],
    "what": "Strøget by the Church of the Holy Ghost, north side: ochre yellow render with white bands and window surrounds, six windows wide, a white ground floor of tall shop windows between piers; its long side wall along the churchyard is the same yellow. The house east of it on the corner is greyish white with dark frames in the street view; the model has the two as one house: the corner house's stretch of the front has its own colour (`stretches`), its windows are still the yellow house's",
    "seen": "street view at 17 Amagertorv (Vimmelskaftet), Jan 2021"
   },
@@ -862,9 +862,47 @@
   },
   "kk-157-69": {
    "wall": "#cfd8c4",
-   "stretches": [{"from": [157.6, 127.75], "to": [144.74, 130.76], "wall": "#2b2c2e", "what": "the black house on Amagertorv's north side: dark cast-iron-like front, awnings, a shop and a passage door below"}],
+   "stretches": [{"from": [157.34, 128.07], "to": [144.47, 130.79], "wall": "#2b2c2e", "front": {"storeys": 5, "groundStorey": 4.0, "material": "render", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.2, "height": 1.7, "frame": "#e9e7e1"}}, "what": "the black house on Amagertorv's north side: dark cast-iron-like front, awnings, a passage at its west end and a shop east of it"}],
    "what": "The block behind Amagertorv's north side, one part in the city model. Its own pale grey-green kept; its front on the square is the black house, which stood pale (the helper on ship 228)",
    "seen": "street view at 16 Strøget (Amagertorv), Sep 2024"
+  },
+  "kk-osm-relation-1806193": {
+   "wall": "#e2dccb",
+   "stretches": [{"from": [258.7, 101.6], "to": [285.2, 92.75], "wall": "#35373b", "what": "the department store's modern middle part: dark anthracite piers with tall strips of glass between them, the whole height"}],
+   "what": "Østergade's north side from Amagertorv to the first side street, one part in the city model: the department store. Its long east front is ivory stone, rusticated piers between large dark-framed windows over a black shop floor; the west corner pale stone with black box windows; the middle dark (the stretch). It stood pale grey-beige all along",
+   "seen": "street view at 69 Strøget and 50 Østergade, Jul 2022"
+  },
+  "kk-osm-way-36918350": {
+   "wall": "#cdbfa4",
+   "ground": "glass",
+   "stretches": [{"from": [298.16, 99.12], "to": [314.4, 92.93], "wall": "#ebe8df", "ground": "glass", "what": "two pale houses, two wall pieces in the model: next to the modern front a white rendered classical house, flower boxes on its first-floor sills, a white shop floor with two shops (shoes, a jeweller); west of it a taller pale house"}],
+   "what": "Østergade's south side east of the side street by the house of 1896, one part in the city model: a white classical house (the stretch), then a long modern front of pale beige stone panels with groups of tall windows over a dark polished stone shop floor under a green copper fascia. It stood as one dark red-brown brick house",
+   "seen": "street view at 50 Østergade, Jul 2022, and 46 Østergade, May 2016"
+  },
+  "kk-osm-relation-6357767": {
+   "wall": "#c7664a",
+   "ground": "glass",
+   "stretches": [
+    {"from": [341.41, 70.64], "to": [350.28, 66.83], "wall": "#e3e2dd", "ground": "glass", "what": "the second house from the side street: white to pale grey render, a pale smooth stone shop floor with a fashion shop"},
+    {"from": [350.28, 66.83], "to": [357.79, 63.28], "wall": "#e7dcc3", "ground": "glass", "what": "the third house: cream, tall windows, a shop with red banners"},
+    {"from": [357.79, 63.28], "to": [364.78, 59.55], "wall": "#4b4c50", "ground": "glass", "what": "the fourth house: charcoal grey render, four white-framed windows a floor, a black-framed glass shop front two floors high (a clothes shop)"},
+    {"from": [364.78, 59.55], "to": [372.18, 55.5], "wall": "#ddd0b6", "ground": "glass", "what": "the fifth house: cream stone, a bay window over a cream stone shop floor with a furrier's name on its fascia"},
+    {"from": [372.18, 55.5], "to": [382.78, 49.31], "wall": "#989daa", "ground": "glass", "what": "the sixth house: grey-blue render with wide windows in pale surrounds over the same cream stone shop floor"},
+    {"from": [382.78, 49.31], "to": [393.61, 42.52], "wall": "#9d5b45", "ground": "glass", "what": "the seventh house: red-brown brick with large round-arched windows and sandstone bands, clothes shops below"}
+   ],
+   "what": "Østergade's north side east of the side street, one part in the city model with a wall piece for every house. The corner house keeps the part's red: red brick, four floors and a mansard of red tiles with dormers, white window frames, a dark grey shop floor with a fashion shop. East of it six houses, each a stretch on its own wall piece. Every house has a shop floor of show windows (`ground: glass`): the guess gave two of them plain windows and one a sushi bar's name. The last 5 m of the part's front, east of the seventh house, was not looked at and keeps the red",
+   "seen": "street view at 50 Østergade, Jul 2022 (the corner house), and at 46, 40 and 36 Østergade, May 2016"
+  },
+  "kk-osm-relation-6357766": {
+   "wall": "#e6c27a",
+   "stretches": [
+    {"from": [375.94, 65.02], "to": [382.9, 61.03], "wall": "#e2d6bd", "ground": "glass", "what": "the corner house east of the side street: cream upper floors over a black shop front two floors high, cast-iron-like columns between large panes (a clothes shop)"},
+    {"from": [374.65, 67.53], "to": [375.94, 65.02], "wall": "#e2d6bd", "ground": "glass", "what": "the corner house's cut corner"},
+    {"from": [374.65, 67.53], "to": [378.22, 78.02], "wall": "#e2d6bd", "what": "the corner house's side wall on the side street, 11 m of it: how far back the house goes was not seen"},
+    {"from": [382.9, 61.03], "to": [391.1, 56.33], "wall": "#ecebe6", "ground": "glass", "what": "the house east of it: white render, tall windows, a white shop floor with a cosmetics shop"}
+   ],
+   "what": "Østergade's south side east of the second side street, one part in the city model, which stood as one yellow brick house. Two houses seen, each a stretch; the tall east piece (x 391 to 400) was not looked at and keeps the model's yellow",
+   "seen": "street view at 40 and 36 Østergade, May 2016"
   },
   "kk-osm-way-1319644670": {
    "is": "none",

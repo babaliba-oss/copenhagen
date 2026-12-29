@@ -53,3 +53,19 @@ The four houses west of 132889915 on the south side are not looked at.
 
 Not built: the brick house's two gables and stone bands (the model has its own roof), the pediment over the pilastered house,
 the pub's awnings and tables beyond what a bar front sets out, the scaffolded house, benches where the real ones stand.
+
+## Round 67 (29 Dec 2026): the black house and the brick house's west arch
+
+Street view at 16 Strøget (145.7,140), Sep 2024, north and south-south-west.
+
+- The black house (133104501; its front is a wall of the block part kk-157-69): black from the shop floor to the eaves,
+  its name in pale letters on a band over the first floor, awnings on the upper windows. Ground floor, west to east: a
+  passage (a dark opening the height of the shop floor, glass doors set back in it, a white board beside it), then a
+  rainwear shop between polished granite piers, a show window and a door. In the game: an open passage (`kind: 'gate'`,
+  `open: true`) and KAPPEN. The house's name is not written on it.
+- The pilastered brick house (132889915): three arches with fan-lights in a white ground floor. A sports shoe shop in
+  the middle and east arches (LØBESKO, round 64), a house door, a souvenir shop under a black awning in the west arch
+  (SMÅ MINDER). The west arch is a wing of the model set back 0.4 to 0.9 m behind the mapped outline and turned 6
+  degrees off it.
+- Both fronts are given on the model's own wall (`onModel: true` in scripts/shops.mjs).
+- Not done: the house door between the two shops in the brick house; the fan-lights over the arches.

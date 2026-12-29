@@ -3594,6 +3594,43 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Stretches end upright and are houses of their own; Østergade house by house (round 67, 29 Dec 2026)
+
+**The slanting edge.** Round 66 coloured a stretch by each wall triangle's middle. Where a stretch began inside one wall
+of the model (two big triangles), one triangle took the colour and the other kept the part's: a slanting edge up the
+front (Østergade's north side, first picture of this round). Both builds now end a stretch at an upright line:
+
+- Near build (`shell-colors.js` `stretchPieces`, used in `building-detail.js` analyseBuilding): a wall triangle on a
+  stretch is cut at the stretch's two ends; the piece between takes the colour, the pieces beyond are looked at again for
+  the part's other stretches. Each stretch's walls are faces of their own (the face key carries the stretch).
+- Far shell (`shellStretchAttributes`, `stretchShader`, `shellStretches`; called in `tile-lod.js` and
+  `building-loader.js`): its triangles are the tile's own and cannot be cut, so every corner of a wall triangle on a
+  stretch carries how far along the stretch it stands (`aStT`, 0 at one end, 1 at the other, on beyond both) and the
+  stretch's colour (`aStC`); the shader colours a point where 0 <= aStT <= 1. Only ranges with a part in stretches get
+  the two attributes and the shader's lines (one more program).
+- `stretchOf`: a triangle is a stretch's when all three corners stand within the stretch's `depth` of its line and it
+  reaches in between the ends. A side wall running back from the front is not.
+- **Give a stretch's ends at the model's own wall corners** (gtc-tools `wallfeet.mjs <part> x0 z0 x1 z1`,
+  `shopwall.mjs ax az bx bz`). The black house's stretch ended 27 cm short of its wall: a strip of the block's
+  grey-green up the front, once the edge was exact.
+
+**A front per stretch** (`facade-data.js` `stretchFacade`, `building-detail.js` `fronts`): every stretch gets its own
+estimated front from its own colour (brick or render, surrounds, cornice, floors, bays, shop floor) and `createFacade`
+runs once for the part's own faces and once for each stretch's. Before, a pale rendered house in a brick part wore brick
+sills and a brick cornice. A stretch may carry `ground` ('glass' | 'windows') and `front` (the keys of a house's `front`).
+Not done: a rendered stretch in a brick-coloured tone still gets bricks from the wall shader (the `plaster` flag is the
+part's, one for the building).
+
+**Østergade** (docs/places/ostergade.md): the model has a wall piece for every house on the north side east of the side
+street (their eaves differ), so the houses' ends are the model's own corners, not read off a picture.
+
+**Shops on the model's own wall** (`scripts/shops.mjs` `modelFront`, entry field `onModel: true`): a front is given on
+the model's wall line instead of the mapped outline. Round 66's note on the black house was wrong (its own part's wall
+is not 5.7 m behind): the block's wall and the house's own stand a few centimetres apart and cross, the front was laid
+on the one behind, and the script found the other before it all the way. The brick house's west arch is a wing set back
+0.4 to 0.9 m and turned 6 degrees off the outline. Amagertorv now has KAPPEN and the passage (a gate) in the black
+house and SMÅ MINDER in the brick house's west arch.
+
 ### A part seen in stretches; shop names in their plates' shape (round 66, 28 Dec 2026)
 
 **`stretches`** (house-colours.json; `main-parts.js` seenColours, `shell-colors.js` stretchTint, `building-detail.js`).
