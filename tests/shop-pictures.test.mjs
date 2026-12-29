@@ -15,13 +15,13 @@ const withDocument=async run=>{const had=Object.getOwnPropertyDescriptor(globalT
 
 test('every painted shop picture can be painted: a display of four bays and a wall, by kind',async()=>{
  const {PICTURE,PAINTED,paintDisplay,paintWall,paintBoards,paintPlaster,paintCounter}=await import('../src/copenhagen/shop-pictures.js');
- assert.equal(PICTURE.bays,4);assert.deepEqual([...PAINTED].sort(),['clothes','clothes:dresses','clothes:folded','clothes:men','clothes:shoes','gadgets','gadgets:home','gadgets:jewels']);
+ assert.equal(PICTURE.bays,4);assert.deepEqual([...PAINTED].sort(),['bar','books','burger','cafe','cafe:bakery','clothes','clothes:dresses','clothes:folded','clothes:men','clothes:shoes','coffee','gadgets','gadgets:bikes','gadgets:counter','gadgets:glasses','gadgets:home','gadgets:jewels','gadgets:leather','gadgets:soap','gadgets:souvenirs','grocer','juice','market','market:chemist','tea','tea:counter','tea:kebab']);
  await withDocument(()=>{for(const key of PAINTED){assert.equal(paintDisplay(canvas(2048,512),key),true,key+' display');assert.equal(paintWall(canvas(1024,512),key),true,key+' wall');}
-  assert.equal(paintDisplay(canvas(2048,512),'cafe'),false,'a kind not painted here keeps the picture shops.js draws');assert.equal(paintWall(canvas(1024,512),'bar'),false);
+  assert.equal(paintDisplay(canvas(2048,512),'gate'),false,'a gate or a house door is no shop: nothing painted');assert.equal(paintWall(canvas(1024,512),'door'),false);
   assert.equal(paintBoards(canvas(512,512)),true);assert.equal(paintPlaster(canvas(512,256),'#e0d9c8'),true);assert.equal(paintCounter(canvas(768,256),'#8a6a48'),true);});
- // every shop whose windows show clothes, homeware, jewels or electronics has a painted display
+ // every front that is a shop has a painted display and wall (round 73: the food shops, the bars, the bookshop, the bicycle shop and the rest; before, 54 of 93)
  const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')),key=s=>s.show?s.kind+':'+s.show:s.kind,n=file.shops.filter(s=>PAINTED.includes(key(s))).length;
- assert.ok(n>=50,n+' of '+file.shops.length+' fronts');for(const s of file.shops)if(s.kind==='clothes')assert.ok(PAINTED.includes(key(s)),s.name);
+ assert.ok(n>=85,n+' of '+file.shops.length+' fronts');for(const s of file.shops)if(s.kind!=='gate'&&s.kind!=='door')assert.ok(PAINTED.includes(key(s)),s.name+' ('+key(s)+')');
  const src=fs.readFileSync('src/copenhagen/shop-pictures.js','utf8');assert.ok(!/https?:|\.jpg|\.png|\.webp/.test(src),'painted in code: no picture file, no address');
 });
 
@@ -38,19 +38,25 @@ test('a pane shows one bay of the display, never squeezed; a wall the middle of 
  const withUv=rooms.filter(m=>m.geometry.getAttribute('uv'));assert.equal(withUv.length,4,'boards, the side walls\' plaster, the front wall\'s, the counter\'s front');for(const m of withUv){assert.equal(m.material.map,null);assert.equal(m.material.customProgramCacheKey(),'room-no-occlusion','no ambient occlusion on them either');}
  assert.match(src,/tquad\('boards',fy\(ta,oa\),fy\(tb,oa\),fy\(tb,ob\),fy\(ta,ob\),\[oa\/2,ta\/2\]/,'boards running in from the door, 2 m of picture repeated');assert.ok(sh.group.children.some(m=>m.name==='Shop lamp'),'lamps in the ceiling');
 });
-test('photographs in shop windows are a test behind ?photos=1: three strips of CC0 photographs, their sources written down',async()=>{
- // Daniel, 29 Dec 2026: "can we test a few with copyright free images?" The painted bays stay what everyone sees
- const {PHOTO_STRIPS,photosOn,room}=await import('../src/copenhagen/shops.js'),{PAINTED,PICTURE}=await import('../src/copenhagen/shop-pictures.js');
- assert.equal(photosOn(''),false);assert.equal(photosOn('?city=copenhagen'),false);assert.equal(photosOn('?photos=0'),false);assert.equal(photosOn('?city=copenhagen&photos=1'),true);
- assert.deepEqual(Object.keys(PHOTO_STRIPS).sort(),['clothes:dresses','clothes:folded','gadgets:home']);for(const k of Object.keys(PHOTO_STRIPS))assert.ok(PAINTED.includes(k),k+' has painted bays to fall back on');
- assert.equal(room('clothes:dresses'),null,'without a page nothing is made and nothing is fetched');
- // a strip: a JPEG of four square bays, small enough to fetch on a phone
- const size=b=>{for(let i=2;i<b.length;){if(b[i]!==0xff)throw new Error('not a JPEG');const m=b[i+1],n=b.readUInt16BE(i+2);if(m>=0xc0&&m<=0xc3)return [b.readUInt16BE(i+7),b.readUInt16BE(i+5)];i+=2+n;}};
- for(const f of Object.values(PHOTO_STRIPS)){const b=fs.readFileSync('public/materials/'+f);assert.ok(b[0]===0xff&&b[1]===0xd8,f);const [w,h]=size(b);assert.equal(w,h*PICTURE.bays,f+': '+PICTURE.bays+' square bays');assert.equal(h,PICTURE.unit);assert.ok(b.length<400e3,f+' is '+b.length+' bytes');}
- // where they are from and their licence stand with the code and with the script that makes them
- const src=fs.readFileSync('src/copenhagen/shops.js','utf8'),py=fs.readFileSync('scripts/shop-photos.py','utf8'),doc=fs.readFileSync('docs/COPENHAGEN.md','utf8');
- assert.ok(/wordpress\.org\/photos/.test(src)&&/CC0/.test(src)&&/photos=1/.test(src));assert.ok(/CC0/.test(py));
- const pages=py.match(/wordpress\.org\/photos\/photo\/[0-9a-f]+\//g)||[];assert.equal(new Set(pages).size,6,'six photographs, each with its page');for(const p of new Set(pages))assert.ok(doc.includes(p),p+' is in docs/COPENHAGEN.md');
- for(const f of ['dress-window.jpg','clothes-rack.jpg','folded-shirts.jpg','white-vases.jpg','ribbed-vases.jpg','pots-on-shelf.jpg'])assert.ok(py.includes("'"+f+"'")&&py.includes(f+'  '),f+' is used and listed');
- for(const f of Object.values(PHOTO_STRIPS))assert.ok(py.includes("'"+f+"'"),'the script writes '+f);
+test('shop windows are painted, not photographed: the photograph test of 29 Dec is out again',()=>{
+ // Daniel, after seeing both side by side: "kjolen I prefer painted", "Bla denim I prefer painted too", "so maybe painted is the way?"
+ const src=fs.readFileSync('src/copenhagen/shops.js','utf8');assert.ok(!/photos=1|PHOTO_STRIPS|photosOn/.test(src));
+ assert.deepEqual(fs.readdirSync('public/materials').filter(f=>f.startsWith('shop-')),[]);assert.ok(!fs.existsSync('scripts/shop-photos.py'));
+ assert.match(fs.readFileSync('docs/COPENHAGEN.md','utf8'),/Photographs in shop windows: tried and dropped/);
+});
+test('a homeware shop\'s goods stand in the room as bodies, on real boards: round, lit from the door side, inside the room',async()=>{
+ // "Just bolig & form looks weird and blocky" (Daniel, 29 Dec 2026): seen from the side, a wall picture smeared its painted vases along the wall
+ const {createShops,SHOP}=await import('../src/copenhagen/shops.js'),{SHELF,TURNED}=await import('../src/copenhagen/shop-pictures.js');
+ assert.equal(SHELF.room,SHOP.walkIn.h,'the painted shadows are laid for the room\'s own height');assert.ok(SHELF.at.every((y,i,a)=>y>1.2&&y<SHELF.room-.5&&(!i||y-a[i-1]>.4)),'boards a walker can see between');
+ for(const [k,p] of Object.entries(TURNED)){assert.ok(p.length>=3,k);assert.equal(p[0][1],0);assert.equal(p.at(-1)[1],1);assert.ok(p.every(([u,v],i)=>u>0&&u<=.5&&(!i||v>p[i-1][1])),k+' from its mouth down to its foot');}
+ const room={t0:2.4,t1:7.6,depth:4,door:5},base={a:[3,0],b:[13,0],out:[0,-1],door:.5,y:1,top:4.38,room},home=createShops({shops:[{...base,name:'A',kind:'gadgets',show:'home'}],arcades:[]},()=>1),clothes=createShops({shops:[{...base,name:'B',kind:'clothes',show:'men'}],arcades:[]},()=>1);
+ const g=home.group.children.filter(m=>m.name==='Shop goods');assert.equal(g.length,1,'every turned thing in one mesh');assert.equal(clothes.group.children.some(m=>m.name==='Shop goods'),false,'a clothes shop has none');
+ const P=g[0].geometry.getAttribute('position'),C=g[0].geometry.getAttribute('color');assert.equal(C.count,P.count);assert.equal(g[0].material.vertexColors,true);assert.equal(g[0].material.customProgramCacheKey(),'room-no-occlusion','a room\'s surface: unlit, no ambient occlusion');
+ assert.ok(P.count/3>5000&&P.count/3<18000,P.count/3+' triangles in one room');
+ // inside the room's box (x 5.4 to 10.6, z 0 to 4 behind the front), over the counter's height on the back wall, under the ceiling
+ let lo=9,hi=-9,bright=0,dark=0;for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);assert.ok(x>5.4&&x<10.6&&z>0&&z<4.01,`a thing outside the room: ${x.toFixed(2)},${z.toFixed(2)}`);lo=Math.min(lo,y);hi=Math.max(hi,y);const v=C.getX(i)+C.getY(i)+C.getZ(i);if(v>.9)bright++;if(v<.2)dark++;}
+ assert.ok(lo>=1+.88&&hi<1+SHELF.room-.2,`from the low drawers' top to under the ceiling: ${lo.toFixed(2)} to ${hi.toFixed(2)}`);assert.ok(bright>100&&dark>100,'lit sides and shaded ones: '+bright+' light corners, '+dark+' dark');
+ // the boards they stand on are there, and the wall picture behind them has no painted goods of its own
+ const src=fs.readFileSync('src/copenhagen/shop-pictures.js','utf8'),wall=src.slice(src.indexOf("WALLS['gadgets:home']=")).split('\n')[0];assert.ok(!/turned\(|bowl\(|shelf\(/.test(wall),'the wall alone: shadows, drawers, lamps');assert.match(wall,/SHELF\.at/);
+ assert.match(fs.readFileSync('src/copenhagen/shops.js','utf8'),/box\('room:'\+W\.shelf,b0,b1,-D\+\.035,-D\+\.26,y-\.03,y\)/,'the boards stand before the wall\'s picture, not in its plane');
 });

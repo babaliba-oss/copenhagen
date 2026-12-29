@@ -3662,34 +3662,77 @@ stretched over the whole front, a strip of it to each pane, and the same picture
   showed as a dashed pale line down the black frame (KAPPEN, seen from the room).
 - Wall pictures are room materials ('Shop wall'), the window panes stay plain pictures ('Shop window').
 
-### Photographs in shop windows: a test behind ?photos=1 (29 Dec 2026)
+### Every shop painted; real shelves in the homeware shops (round 73, ship 240)
+
+Daniel chose paint over photographs ("kjolen I prefer painted", "Bla denim I prefer painted too ... super good!!!",
+"so maybe painted is the way?"). Ship 238 had painted 54 of the 93 fronts; the other 33 shops follow (the six
+fronts left are gates and house doors).
+
+- **New displays and walls** in shop-pictures.js, keyed `kind` or `kind:show` as before: `cafe` (a table, chairs,
+  hanging lamps, the counter beyond), `cafe:bakery` (loaves on shelves, a basket of sticks, cakes on stands),
+  `coffee` (the machine on the counter, bags of beans), `tea` (cups of bubble tea), `tea:kebab` (a tiled wall, the
+  spit, pizzas on the counter, a fridge of cans), `market` (packets, a fridge, a crate), `market:chemist` (bottles
+  and boxes in pale green), `grocer` (crates of fruit), `burger` (a dark room, a set table, plants), `bar` (bottles
+  on lit shelves, stools), `juice`, `books` (spines on shelves, covers facing out), `gadgets:bikes` (a bicycle,
+  helmets, wheels on the wall), `gadgets:counter` and `tea:counter` (a money exchange: a board of bars, little
+  flags, a screen behind glass), `gadgets:glasses`, `gadgets:leather`, `gadgets:soap`, `gadgets:souvenirs`.
+  The things: `loaf`, `sticks`, `cake`, `cup`, `spines`, `cover`, `wheel`, `bicycle`, `crate`, `packets`, `fridge`,
+  `table`, `chair`, `pendant`, `board`, `bottles`, `bar`, `machine`, `spit`, `pizza`, `helmet`, `flags`, `specs`,
+  `bag`, `soapStack`, `cards`, `mug`. A board is a dark panel with pale bars where words would be: there is no
+  lettering in any picture.
+- **`SHOW` grew** (scripts/shops.mjs): glasses (KLARSYN), leather (LÆDERHUSET), soap (SÆBE & DUFT), souvenirs
+  (DANSKE MINDER, SMÅ MINDER), bakery (BRØD & KAGE, PORTBAGEREN, KONDITORIET), chemist (HUD & HELSE), kebab (SPYD &
+  DEJ), counter (MØNT & SEDDEL, VEKSEL). Before, an optician and a leather shop showed vases. 13 fronts changed in
+  shops.json, their `show` alone.
+- **Real shelves with turned goods** (shops.js `REAL`, `turn`, `goods`; shop-pictures.js `SHELF`, `TURNED`), in the
+  homeware shops' rooms (BOLIG & FORM and four more). "Just bolig & form looks weird and blocky": from inside, looking
+  along the wall behind the counter, the painted vases lay smeared along it, as anything painted on a wall does seen
+  from the side. Now the wall's picture is the wall alone (plaster, the boards' shadows, the drawers, the lamps),
+  real boards hang on it at 1.0, 1.42, 1.9 and 2.36 m, and on them stand vases, bottles, jars, urns and bowls turned
+  on a lathe from the painters' own outlines: ten sides each, a thing every 27 cm or so. The rooms are unlit, so the
+  light is laid into the corners' colours: a lit side towards the door, a shaded one, a streak of glaze, darker
+  towards the foot, a dark mouth. All rooms' goods are one mesh ('Shop goods'), about 11,000 triangles a room.
+  The same would suit the bakeries (loaves), the bars and the chemist (bottles): their walls are pictures still, and
+  the nearest loaves on KONDITORIET's side wall look stretched from inside.
+- Pictured before the ship (r96): every new kind from the street, six rooms from inside, BOLIG & FORM's room four
+  ways. The bookshop, the bars and the bakeries gain most. One thing seen and left: a kebab bar shows a spit on its
+  back wall and one more on a side wall beside it.
+
+### The game "blocked" on 29 Dec: what was measured (round 73)
+
+Daniel, 11:18: "game is blocked", with the card "Ready to restart: Graphics is available again". The robot tab had
+lost its graphics connection at 11:01:44, about 112 minutes after its load; the same had happened at 08:43:25,
+110.6 minutes after that load. Both times frames were slow for 70 to 80 s before.
+
+- Counted in a fresh robot tab in Daniel's Brave (wrappers round the page's WebGL calls, createImageBitmap, canvas
+  creation; a line a minute): after the first minutes textures (364 to 389, about 345 MB by size), buffers (8,450
+  to 9,160, about 700 MB), programs (109), framebuffers and canvases move with the streets the car drives and do not
+  pile up. Tile pictures are closed when a tile is dropped (main.js `dropTile`).
+- The robot's eyes take `createImageBitmap(canvas)` for every picture (1710 by 826, 5.6 MB) and hand it to a worker.
+  Suspected first; checked: the worker frees every one. A safety net was put before the robot's stored source all
+  the same (`gtc-ap2:src` now begins with an "eyefix" prelude, 48,267 characters; the old text is `gtc-ap2:src:bak4`).
+- The robot only drives while its tab is in view (a hidden tab draws no frames). A tab hidden for 17 minutes did
+  not lose its graphics.
+- **Not found: the cause.** What is left: the machine at that moment (a second copy of the game opened in the same
+  browser, memory running short), or something that needs the two hours to show. Asked Daniel what he did just
+  before each time.
+- So that the next time explains itself, the card and the record (`last-failure`, `gpu-lost-at` in localStorage)
+  now say what it looked like (game-resilience.js `circumstances`, main.js `__gfx`): "112 min after the load · tab
+  hidden for 3 min · level 2, 445 textures, 2947 geometries, 123 programs · heap 1075 MB". Recovery stays the
+  player's choice, as the engine has it: no automatic reload.
+
+### Photographs in shop windows: tried and dropped (29 Dec 2026, ships 239 and 240)
 
 "I mean free to use resources, AI gneerated will take too much time.. this is also ok but can we test a few with
-copyright free images?" (Daniel). With `?photos=1` in the address the windows of three kinds show strips made of
-photographs in place of the painted bays (`PHOTO_STRIPS`, `photosOn`, `photoOver` in shops.js): dresses
-(`clothes:dresses`), homeware (`gadgets:home`), folded shirts (`clothes:folded`), 27 fronts. Without the switch
-nothing of it loads and everyone sees the painted bays. The rooms and their wall pictures stay painted either way.
-
-- The strips are `public/materials/shop-dresses.jpg`, `shop-home.jpg`, `shop-folded.jpg` (2048 by 512, four bays),
-  made by `python3 -I scripts/shop-photos.py <dir with the photographs> public/materials`. Things keep their real
-  size: a rail of dresses is 1.35 m wide and as high as the pane, a shelf cell of vases 0.7 m, of shirts 1 m.
-- The photographs are from the WordPress Photo Directory, where "Photo contributors submit their original content
-  under the CC0 license": no credit owed, and the six are listed here and in the script all the same.
-  - https://wordpress.org/photos/photo/25368db8c7/ a dummy in a red dress in a shop window (Alina Kakshapati)
-  - https://wordpress.org/photos/photo/25968db8bc/ a rail of dresses and shirts (Alina Kakshapati)
-  - https://wordpress.org/photos/photo/2526b228c9/ folded shirts on a stall (Rashed Hossain)
-  - https://wordpress.org/photos/photo/7786a0c299/ white ribbed vases with roses (Manjil Aryal)
-  - https://wordpress.org/photos/photo/8266a0858d/ three ribbed vases with lilies (Manjil Aryal)
-  - https://wordpress.org/photos/photo/5766a08586/ pots on two shelves (Manjil Aryal)
-- No shop's name or mark is in a strip: the gold shape behind the dummy's head is painted out (it may be that shop's
-  mark), the pots are cut left of a packet with lettering. Left out for the same reason or for doubt: a window with a
-  neon name, changing rooms with a printed shirt, and a rail of knitwear that looks like a stock photograph someone
-  uploaded again (its origin could not be checked).
-- Nothing free was found for a men's outfitter (suits on dummies with no name in the picture): KAPPEN stays painted.
-- What the test shows (r95 t1 to t6): real cloth and clay, and from 30 m a rich window. Close up a pane reads as a
-  photograph stuck on the glass: no depth, the photograph's own wall and angle, the same two pictures by turns. The
-  painted bays read as a shop window. A mix is the likely next step if Daniel wants photographs: the painted window,
-  with photographed goods on its shelves and rails.
+copyright free images?" (Daniel). Ship 239 showed three kinds of shop (dresses, homeware, folded shirts) with strips
+made of six CC0 photographs from the WordPress Photo Directory (wordpress.org/photos), behind `?photos=1`. Seen side
+by side with the painted bays (r95 t1 to t6, shop-windows-painted-vs-free-photos.jpg): real cloth and clay, but a
+pane read as a photograph stuck on the glass: no depth, the photograph's own wall and angle, the same two pictures
+by turns, a grid of squares for the shelves. Daniel: "kjolen I prefer painted", "Bla denim I prefer painted too",
+"so maybe painted is the way?" The switch, the strips and their script went out again in ship 240; the code is in
+the history at 262684b9 (shops.js `PHOTO_STRIPS`, scripts/shop-photos.py). What is worth keeping from it: the
+directory is all CC0 and its image host answers; a photograph has to be looked at before use (names, marks, faces;
+one looked like a stock photograph uploaded again); nothing free was found for a men's outfitter.
 
 ### Three faults the 49th helper found on ship 237, mended in ship 238
 

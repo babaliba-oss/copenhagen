@@ -376,8 +376,10 @@ test('a house\'s first floor begins over its shop on the shop\'s own wall, where
 test('a shop shows what its name sells: its own window picture, by `show`',async()=>{
  const {SHOW,SHOPS}=await import('../scripts/shops.mjs'),file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')),src=fs.readFileSync('src/copenhagen/shops.js','utf8');
  const names=new Set([...SHOPS.map(s=>s.name),...file.shops.map(s=>s.name)]),all=Object.values(SHOW).flat();assert.equal(new Set(all).size,all.length,'a shop shows one thing');for(const n of all)assert.ok(names.has(n),n+' is a shop');
- for(const [show,list] of Object.entries(SHOW)){const kind=['men','dresses','shoes','folded'].includes(show)?'clothes':'gadgets';for(const n of list)for(const s of file.shops.filter(q=>q.name===n)){assert.equal(s.show,show,n);assert.equal(s.kind,kind,n+' is a '+kind+' shop');}
-  if(show!=='counter')assert.ok(src.includes(`kind==='${kind}'&&show==='${show}'`),'room() draws '+show);}
+ const KIND={men:['clothes'],dresses:['clothes'],shoes:['clothes'],folded:['clothes'],bakery:['cafe'],chemist:['market'],kebab:['tea'],counter:['gadgets','tea']},{PAINTED}=await import('../src/copenhagen/shop-pictures.js');
+ for(const [show,list] of Object.entries(SHOW)){const kinds=KIND[show]||['gadgets'];for(const n of list)for(const s of file.shops.filter(q=>q.name===n)){assert.equal(s.show,show,n);assert.ok(kinds.includes(s.kind),n+' is a '+s.kind+' shop');assert.ok(PAINTED.includes(s.kind+':'+show),n+': '+s.kind+':'+show+' is painted');}
+  if(['men','dresses','shoes','folded','jewels','home','bikes'].includes(show))assert.ok(src.includes(`kind==='${kinds[0]}'&&show==='${show}'`),'room() draws '+show);}
+ for(const [n,show] of [['KLARSYN','glasses'],['LÆDERHUSET','leather'],['SÆBE & DUFT','soap'],['KONDITORIET','bakery'],['HUD & HELSE','chemist'],['SPYD & DEJ','kebab'],['VEKSEL','counter']])assert.ok(SHOW[show].includes(n),n+' shows '+show+': an optician showed vases, a leather shop bowls (round 73)');
  assert.ok(src.includes("else if(kind==='gadgets'&&show!=='counter')"),'a counter shop (the exchange office) falls through to the counter and its board');
  const clothes=file.shops.filter(s=>s.kind==='clothes'),by=new Map();for(const s of clothes)by.set(s.show||'',(by.get(s.show||'')||0)+1);assert.ok(by.size>=5&&Math.max(...by.values())<=clothes.length*.4,'no one picture in more than two clothes windows in five: '+JSON.stringify([...by]));
  // the pictures are keyed kind:show, a pane and the room's back wall alike

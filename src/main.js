@@ -250,7 +250,7 @@ const bootArtEl=document.getElementById('boot-art');let coveredDrawAt=0;
 const fpsMeter=createFpsMeter(renderer,()=>`${cpuShown?` · cpu ${cpuShown.toFixed(1)}`:''}${pacer.cap?` · ${Math.round(1000/pacer.cap)} cap`:''} · ×${renderer.getPixelRatio().toFixed(2)} · q${governor?.level??'-'}${renderer.shadowMap.enabled&&sun.castShadow&&!shadowsHeld?' · shadows':''}${post?' · post':''}`);
 // The GPU's name (shown on the error screen) and PowerVR (Pixel 10 and others): its driver lost the context while the start-up
 // shader warm-up compiled every program at once, so it skips that bulk compile (programs then compile as things first appear).
-const gpuName=(()=>{try{const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');return String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER));}catch{return '';}})();globalThis.__gpu=gpuName;
+const gpuName=(()=>{try{const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');return String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER));}catch{return '';}})();globalThis.__gpu=gpuName;globalThis.__gfx=()=>{try{const m=renderer.info.memory;return `level ${governor.level}, ${m.textures} textures, ${m.geometries} geometries, ${renderer.info.programs?.length||0} programs`;}catch{return '';}}; // what the game held when the graphics went: on the card and in the record (game-resilience.js)
 const powerVR=/PowerVR|Imagination/i.test(gpuName);
 // After the graphics connection was lost, starts in the next 30 days run without shadow maps (below); ?quality= overrides.
 const gpuLostRecently=(()=>{try{return Date.now()-Number(localStorage.getItem('gpu-lost')||0)<30*864e5&&!new URLSearchParams(location.search).has('quality');}catch{return false;}})();

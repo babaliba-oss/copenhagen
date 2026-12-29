@@ -6,6 +6,13 @@ export function createGameResilience({win=window,doc=document,screen=createLoadi
  const canvas=doc.getElementById('world'),button=doc.getElementById('start-btn');
  const listeners=[],stopListeners=new Set();let stopped=false,kind=null,leaving=false,leaveTimer=null,held=null;
  const listen=(target,type,handler,capture=false)=>{target?.addEventListener(type,handler,capture);listeners.push(()=>target?.removeEventListener(type,handler,capture));};
+ // What a lost graphics connection looked like, for the card and the record: how old the page was, whether the tab was in
+ // view and for how long, what the game held (main.js sets __gfx). On 29 Dec 2026 the game stopped twice on a desktop, both
+ // times about 111 minutes after the load, and all the card said was "while playing": nothing to tell a full graphics
+ // card from a tab put aside or a second copy of the game opened beside it.
+ const born=Date.now();let seen=doc.visibilityState!=='hidden',seenAt=born;
+ if(doc.addEventListener)listen(doc,'visibilitychange',()=>{seen=doc.visibilityState!=='hidden';seenAt=Date.now();});
+ const circumstances=()=>{try{const s=Math.round((Date.now()-seenAt)/1000),heap=win.performance?.memory?.usedJSHeapSize,gfx=typeof win.__gfx==='function'?win.__gfx():null;return [`${Math.round((Date.now()-born)/60000)} min after the load`,`tab ${seen?'in view':'hidden'} for ${s>=120?Math.round(s/60)+' min':s+' s'}`,gfx,heap?`heap ${Math.round(heap/1048576)} MB`:null].filter(Boolean).join(' · ');}catch{return '';}};
  const fail=(error,source='runtime')=>{
   if(stopped)return false;
   if(leaving){held??=[error,source];return false;} // leaving the page (a link, Tab+Enter on the welcome card while it loads): the browser cancels the downloads, which is no failure to show or record
@@ -15,7 +22,7 @@ export function createGameResilience({win=window,doc=document,screen=createLoadi
   doc.body.classList.add('game-failed');
   for(const dialog of doc.querySelectorAll('dialog[open]'))dialog.close();
   for(const stop of stopListeners){try{stop();}catch(e){log('Could not stop a game subsystem:',e);}}
-  const where=[win.__bootStage&&!doc.body.classList.contains('driving')?`while loading: ${win.__bootStage}`:'while playing',win.__gpu].filter(Boolean).join(' · ');
+  const where=[win.__bootStage&&!doc.body.classList.contains('driving')?`while loading: ${win.__bootStage}`:'while playing',win.__gpu,source==='graphics-lost'?circumstances():null].filter(Boolean).join(' · ');
   try{localStorage.setItem('gpu-lost-at',where);localStorage.setItem('last-failure',JSON.stringify({at:Date.now(),kind,where,detail:detail.slice(0,300),stack:String(error?.stack||'').slice(0,600)}));}catch{}
   if(source==='graphics-lost')screen.error(`The browser lost its graphics connection (usually out of graphics memory on a phone). Close other tabs, then reload: the game will restart without shadows, which some phone GPUs can't draw. (${where})`,{title:'Graphics connection lost'});
   else if(/webgl|graphics context/i.test(detail))screen.error('This browser could not start 3D graphics. On Android, Chrome and Brave block 3D for a site after a graphics crash: close the browser completely (swipe it away), open it again and reload. Otherwise enable hardware acceleration or try another browser.',{title:'3D graphics unavailable'});

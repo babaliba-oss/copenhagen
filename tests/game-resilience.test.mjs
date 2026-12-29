@@ -60,3 +60,20 @@ test('leaving the page while it loads records no failure; one still here 5 s lat
  timers.at(-1).fn(); // the navigation never happened (a download link)
  assert.equal(s.guard.stopped,true);assert.deepEqual(s.win.worldhoodFailure,{kind:'runtime',message:'Frame invariant failed'});s.guard.dispose();
 });
+
+test('a lost graphics connection says what it looked like: the page\'s age, the tab in view or hidden, what the game held',()=>{
+ // 29 Dec 2026: the game stopped twice on a desktop about 111 minutes after the load, and the card said "while playing"
+ const real=Date.now;let now=1e12;Date.now=()=>now;
+ try{
+  const s=setup();s.doc.visibilityState='visible';const heard={};s.doc.addEventListener=(type,f)=>{heard[type]=f;};s.doc.removeEventListener=()=>{};s.guard.dispose();
+  const guard=createGameResilience({win:Object.assign(s.win,{__gpu:'Test GPU',__gfx:()=>'level 2, 445 textures, 2947 geometries, 123 programs',performance:{memory:{usedJSHeapSize:1075*1048576}}}),doc:s.doc,screen:s.screen,reload:()=>{},log:()=>{}});
+  assert.equal(typeof heard.visibilitychange,'function');now+=109*60000;s.doc.visibilityState='hidden';heard.visibilitychange();now+=3*60000;
+  s.emit(s.elements.get('world'),'webglcontextlost');const text=s.elements.get('load-detail').textContent;
+  assert.match(text,/112 min after the load/);assert.match(text,/tab hidden for 3 min/);assert.match(text,/level 2, 445 textures, 2947 geometries, 123 programs/);assert.match(text,/heap 1075 MB/);assert.match(text,/Test GPU/);guard.dispose();
+  // in view, seconds after coming back; a page with none of this to give still shows its card
+  const t=setup();t.doc.visibilityState='visible';t.guard.dispose();now+=1000;const g2=createGameResilience({win:t.win,doc:t.doc,screen:t.screen,reload:()=>{},log:()=>{}});now+=45000;t.emit(t.elements.get('world'),'webglcontextlost');
+  assert.match(t.elements.get('load-detail').textContent,/1 min after the load · tab in view for 45 s/);g2.dispose();
+  // any other failure keeps its own words
+  const u=setup();u.guard.fail(new Error('boom'));assert.doesNotMatch(u.elements.get('load-detail').textContent,/min after the load/);u.guard.dispose();
+ }finally{Date.now=real;}
+});
