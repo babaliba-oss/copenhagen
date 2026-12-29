@@ -50,8 +50,16 @@ grey-white block of flats across the street; 6 Haregade, about (765,-915), Oct 2
 with round-headed windows and brick friezes (brick is right); 37 Haregade, about (738,-930), Dec 2018: a red board
 fence and site cabins, nothing to go by. 31 Sankt Pauls Gade, about (720,-840), Sep 2024: on the north side the
 one-floor row of 1631 (pale ochre limewash, a tall red tile roof, green frames, red shutters), on the south side
-two and three floors of grey-yellow brick with red shutters on the ground floor. **To do:** the one-floor row in
-render (which part it is must be seen first: kk-osm-way-134182491, 4.6 m, or kk-osm-way-125506652).
+two and three floors of grey-yellow brick with red shutters on the ground floor.
+
+Round 72: the one-floor row is the part kk-osm-way-125506652 (the pack's outline: 51 m long and 5.4 m deep on the
+street's north side, built 1648 in the model's index; its walls are 2.5 to 3.1 m high, its east end a taller house).
+kk-osm-way-134182491 behind it is a low building of 1998 in the yard. The row stood with a band of shop glass along
+its low walls (a guessed three-floor front). Now: pale yellow ochre render, one floor of windows with green frames
+and red shutters, a green door in every third bay, the tall red roof; the taller end house two floors (by the rule
+for low walls). Its few dormers are the game's rule, not looked at. **To do:** the south side of the street
+(kk-osm-way-134182488) still has shop glass along its ground floor where the street view shows windows with red
+shutters in brick; the rows north of it (kk-osm-way-125506649, 125506651) have not been looked at.
 
 Round 71: a plain grey-green board door to every house, one bay in four (`doorEvery`), with a light over it where the
 floor above leaves room; no plinth.

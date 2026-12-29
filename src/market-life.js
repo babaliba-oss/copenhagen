@@ -70,6 +70,9 @@ export const createParkedScooters=(records,name='Parked electric scooters')=>cre
 // Same for parked personal bicycles; `parts` adds rigid extras (frame labels) that fly with each bike.
 export const createParkedBicycles=(records,name='Parked city bicycles',parts=[])=>createLooseMicromobility(records,{kind:'bicycle',name,lift:.13,parts});
 
+// Cells for a crowd spread wide (the shops' staff and customers: 93 fronts over the whole centre): the people by a grid,
+// each cell with its middle and its reach. createInstancedPeople then moves and draws the cells near the player alone.
+export function crowdCells(people,size=120){const by=new Map();people.forEach((p,i)=>{const k=Math.floor(p.x/size)+','+Math.floor(p.z/size);if(!by.has(k))by.set(k,[]);by.get(k).push(i);});return [...by.values()].map(members=>{const x=members.reduce((t,i)=>t+people[i].x,0)/members.length,z=members.reduce((t,i)=>t+people[i].z,0)/members.length;return {x,z,r:Math.max(...members.map(i=>Math.hypot(people[i].x-x,people[i].z-z))),members};});}
 export function createInstancedPeople(records,options={}){
  const safe=options.safe||(()=>false),scooters=options.scooters||[],center=options.center||{x:records[0]?.x||0,z:records[0]?.z||0};
  const people=records.map((p,i)=>({id:`crowd-${i}`,homeX:p.x,homeZ:p.z,heading:0,pose:'chat',walking:true,edge:{crossing:false,market:true},speed:0,running:0,panicUntil:0,...personLook(i*13+(options.seed??0)),...p}));

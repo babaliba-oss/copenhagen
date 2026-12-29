@@ -83,6 +83,21 @@ test('racks on one spot are one rack, and nothing stands in a tree\'s trunk',asy
  assert.equal(pole.x,70);assert.ok(o.items.includes(lamp)&&lamp.z===10.1&&o.items.includes(bench)&&bench.z===10.2,'hung lamps and benches are left to their own rules');
 });
 
+test('a lamp wire that ends on a shop one can walk into ends on the house: no mast in the doorway',async()=>{
+ // GULDSMEDEN on ship 237: the house's outline is notched for the room, so the wire found no wall within reach and no
+ // footprint at its end, and an 8 m mast stood in the wall's own line, seen through the door (the helper, 29 Dec 2026)
+ const {wireLines,wireEnds}=await import('../src/mapped-furniture.js'),{SpatialIndex}=await import('../src/geo.js'),{notchArcades,roomNotches,inNotch}=await import('../src/main-parts.js');
+ const shop={name:'A',kind:'gadgets',a:[-6,6],b:[6,6],out:[0,-1],door:.5,y:0,room:{t0:2,t1:10,depth:4,door:6}},notches=roomNotches([shop]),house=()=>({id:'h',height:14,rings:[[[-20,6],[20,6],[20,20],[-20,20],[-20,6]]],bbox:[-20,6,20,20]}),far={id:'f',height:14,rings:[[[-20,-20],[20,-20],[20,-6],[-20,-6],[-20,-20]]],bbox:[-20,-20,20,-6]};
+ const lamp={x:0,z:0,yaw:0,a:6.1,b:6.1},whole=house(),cut=house();assert.equal(notchArcades([cut],notches),1);
+ let out=[],poles=[];assert.equal(wireLines(lamp,out,poles,wireEnds(new SpatialIndex([whole,far]))),2);assert.equal(poles.length,0,'on the whole house: both ends on walls');
+ out=[];poles=[];assert.equal(wireLines(lamp,out,poles,wireEnds(new SpatialIndex([cut,far]))),2);assert.equal(poles.length,1,'the fault: with the outline notched and the room unknown to the rule, a mast');assert.ok(poles[0][1]>=6&&poles[0][1]<10,'in the room: z '+poles[0][1]);
+ const indoors=inNotch(notches);out=[];poles=[];assert.equal(wireLines(lamp,out,poles,wireEnds(new SpatialIndex([cut,far]),()=>true,indoors)),2);assert.equal(poles.length,0,'with the room named: no mast');
+ const end=out.slice(21,24);assert.ok(Math.abs(end[0])<1e-9&&end[2]>=6&&end[2]<=6.6,'the wire ends on the front, z '+end[2]);
+ assert.equal(wireEnds(new SpatialIndex([cut,far]),()=>true,indoors).poleAllowed(0,7),false,'and no pole is allowed in a room');assert.equal(wireEnds(new SpatialIndex([cut,far]),()=>true,indoors).poleAllowed(0,5.7),false,'nor a hand before its door');assert.equal(wireEnds(new SpatialIndex([cut,far]),()=>true,indoors).poleAllowed(0,0),true);
+ // the room's box: from the front's line `depth` in, between the room's ends; a covered walk the same
+ assert.equal(indoors(0,6.1),true);assert.equal(indoors(0,9.9),true);assert.equal(indoors(0,10.1),false);assert.equal(indoors(0,5.9),false,'the street is not indoors');assert.equal(indoors(-4.1,7),false,'nor the pier beside the room');assert.equal(indoors(3.9,7),true);
+ const walk=inNotch([{a:[0,0],b:[10,10],out:[Math.SQRT1_2,-Math.SQRT1_2],depth:3}]);assert.equal(walk(4,6),true);assert.equal(walk(6,4),false,'on the street side of a slanting front');assert.equal(walk(1,7),false,'further in than the walk is deep');assert.equal(inNotch(null)(0,0),false);
+});
 test('a lamp wire ends on a wall that is there and as high as the wire, not over a station roof',async()=>{
  const {wireLines,wireWall,wireEnds}=await import('../src/mapped-furniture.js');const {SpatialIndex}=await import('../src/geo.js');
  const sq=(id,x0,x1,more={})=>({id,rings:[[[x0,-20],[x1,-20],[x1,20],[x0,20],[x0,-20]]],...more});
@@ -92,7 +107,7 @@ test('a lamp wire ends on a wall that is there and as high as the wire, not over
  let out=[],poles=[];assert.equal(wireLines({x:0,z:0,yaw:Math.PI/2,a:9,b:9},out,poles,wireEnds(new SpatialIndex([house,roof]))),2);assert.equal(poles.length,1,'the end over the low roof stands on a pole');
  assert.ok(poles[0][0]<0&&poles[0][0]>-8&&poles[0][0]<=-7,'on open ground in front of the roof, not under it: '+poles[0][0]);
  const ends=wireEnds(new SpatialIndex([house,roof]),(x,z)=>z<5);assert.equal(ends.poleAllowed(-10,0),false,'no pole inside a footprint');assert.equal(ends.poleAllowed(0,0),true);assert.equal(ends.poleAllowed(0,6),false,'nor where the street rule forbids one');
- const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/\.\.\.wireEnds\(new SpatialIndex\(data\.buildings\|\|\[\]\),mapped\.poleAllowed\)/,'the game asks the rule, not "any footprint"');
+ const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/\.\.\.wireEnds\(new SpatialIndex\(data\.buildings\|\|\[\]\),mapped\.poleAllowed,inNotch\(\[\.\.\.\(data\.arcades\|\|\[\]\),\.\.\.roomNotches\(data\.shops\)\]\)\)/,'the game asks the rule, not "any footprint", and names the shops\' rooms and the covered walks');
 });
 
 test('a wire lamp mapped with a pole at both ends is turned to hang between the houses of its street; on a square it keeps its poles',async()=>{

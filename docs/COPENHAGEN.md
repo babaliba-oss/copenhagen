@@ -3625,6 +3625,65 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   its red and yellow goods were laid in the scanned brick since 28 Dec ("brick-patterned squares and posts as goods",
   the helper on ship 235). Anything flagged from 0.1 up is no brick now.
 
+### Painted shop pictures (round 72, 29 Dec 2026; src/copenhagen/shop-pictures.js)
+
+"is there a way to make these more convincing? they looks like the utmost shit.. even if it's just an image, like to
+look more real.. why are you going only for the roblox cheap ass boxy look?" (Daniel, of KAPPEN's window and room).
+A shop window was one 512 by 256 canvas of flat rectangles (`room()` in shops.js: a white wall, silhouettes of suits),
+stretched over the whole front, a strip of it to each pane, and the same picture again on the wall behind the counter.
+
+- **Displays** (`paintDisplay`, `DISPLAYS` by key `kind` or `kind:show`): a picture is four square bays, one to a pane.
+  Each bay is a dressed window: the shop beyond it out of focus (`beyond`: painted on a small canvas and drawn large),
+  boards running back (`boards`), dummies or goods on blocks, lamps with their pools (`lit`), the street's light on
+  the glass (`glass`), a fine speckle (`grain`). What makes a thing look round is `solid`: its colour, then a shaded
+  left and right side, a lit band off the middle, and darker towards its foot, all clipped to its outline; where it
+  stands, `contact` lays a soft dark patch. `dummy` draws a shop dummy in a jacket, a coat, a knit, a shirt, a dress or
+  a blouse with trousers or a skirt; `turned` a vase, a bottle, a jar; `bust`, `watch`, `ringBox` a jeweller's things;
+  `screen`, `headphones`, `phones` an electronics shop's.
+  Painted kinds (`PAINTED`): clothes, clothes:men, clothes:dresses, clothes:folded, clothes:shoes, gadgets,
+  gadgets:home, gadgets:jewels: 54 of the 93 fronts. The food shops, bars, the bookshop and the bicycle shop keep
+  `room()`'s flat picture for now.
+- **A pane shows one bay** (`bayOf`, `SHOP.paneMost` 2.6 m): a front of a painted kind is cut into panes of 2.6 m at
+  the most, each takes the next bay (another start for each shop), and a pane narrower than it is high shows the
+  middle of its bay, as much as it is wide. Nothing is squeezed and the widest pane stretches its bay by a quarter. So
+  nothing that matters stands in a bay's outer fifth.
+- **The wall behind the counter** (`paintWall`, `WALLS`, `roomWall`, `wallOf`): a picture of its own, two squares
+  wide, floor to ceiling: a shelf, a rail of garments or rows of goods, drawers along its foot.
+- **The room's own surfaces** (`tquad` in shops.js: a quad with a place on a picture): boards on the floor
+  (`paintBoards`, 2 m of picture repeated, running in from the door), plaster on the side walls and the front's
+  inside (`paintPlaster`: lighter where the lamps fall, shade under the ceiling, at the floor and in the corners), a
+  panelled front on the counter (`paintCounter`), a till and a card reader on it, four lamps let into the ceiling.
+  They are room materials like the rest (unlit, no ambient occlusion). Without a canvas (the tests) they are the flat
+  colours.
+- **The side walls of a painted kind** carry the wall picture too (a room 2.9 m deep or more), 1.2 cm inside the
+  plaster, with a low cabinet under it (0.85 m, a panelled front, a top). The box garments on rails and the box goods
+  on shelves are gone from these rooms; the kinds not painted yet keep them.
+- **The plaster of the front's inside ends inside the door's jambs and head.** With its edge in a jamb's own face it
+  showed as a dashed pale line down the black frame (KAPPEN, seen from the room).
+- Wall pictures are room materials ('Shop wall'), the window panes stay plain pictures ('Shop window').
+
+### Three faults the 49th helper found on ship 237, mended in ship 238
+
+- **A lamp mast in GULDSMEDEN's doorway** (311.1, 94.3). The street lamps hang on wires strung between houses
+  (mapped-furniture.js `wireLines`): a wire ends on a wall, and where no wall is in reach on a mast. Since the shops
+  got rooms, a house's outline is notched for each room (`notchArcades`, so that feet get in). A wire that ended on
+  such a front found no wall within 3 m and no footprint at its end, and stood an 8 m mast in the wall's own line:
+  hidden by the wall everywhere but in the door. `wireEnds(index, poleAllowed, indoors)` now takes `inNotch(notches)`
+  (main-parts.js): a point in a shop's room or under a covered walk is a wall to a wire and no place for a mast.
+  Two masts stood so (the other at -254, -334); none do now (gtc-tools/roommasts.mjs counts them).
+  Finding it took a while: the masts are one merged mesh whose numbers are released after upload, so the dev `ray`
+  does not see them. `openCityDrive.mappedFurniture.chunks` → `signs.bodies` lists every post with its id.
+- **The shop people were all moved every frame, wherever the player was**, since their range grew to the whole
+  centre in ship 237. They are in cells now (`crowdCells`, market-life.js: a 120 m grid) and only the cells near the
+  player are moved and drawn, as the squares' crowd is.
+- **KONDITORIET, facing the counter: the lens stood outside above the canopy.** A walker's boom runs out through his
+  own shop's door (`opens`). Under a cloth over the door (a shop's `awning`, a grocer, a café) the room's body no
+  longer opens: the front is a wall to the walker's own lens too and the camera stays in the room.
+- Sizes: a bay is 512 points on a side, 256 on a touch screen (`paintedCanvas`): a display 2048 by 512, a wall 1024 by
+  512. Painting takes 30 to 110 ms a picture on the sandbox's machine, once, at load.
+- Painted in code: no photograph, no name, no mark. tests/shop-pictures.test.mjs runs every painter on a canvas that
+  takes every call; what they draw is looked at with `gtc-tools/paintshot.mjs` (a plain page, the pictures saved).
+
 ### What the helper found in the rooms on ship 236, and what was done (round 71)
 
 - **Nobody behind five counters of six** (all on Østergade; KAPPEN and BOLIG & FORM on Amagertorv had theirs). The

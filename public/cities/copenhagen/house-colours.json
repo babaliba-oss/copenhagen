@@ -1045,6 +1045,14 @@
    "what": "Nyboder, the sailors' row on Krokodillegade's south-west side: two floors of orange ochre limewashed render under a red tile roof, grey-green window frames flush in the wall, dark red shutters on the ground floor's windows, grey-green doors; roof lights, no dormers. It was drawn in yellow brick with one floor of windows in stone surrounds under a tall blank wall, and a row of dormers. It stood grey-white under a brown roof",
    "seen": "street view at 6 Krokodillegade, Apr 2025"
   },
+  "kk-osm-way-125506652": {
+   "wall": "#e2b862",
+   "roof": "#9a4a34",
+   "ground": "windows",
+   "front": {"storeys": 2, "storeyHeight": 2.0, "doorEvery": 3, "groundStorey": 2.4, "material": "render", "surround": "#e2b862", "cornice": "#e2b862", "plinth": "#b9954e", "door": "#6f8468", "windows": {"shape": "rect", "pitch": 2.0, "width": 0.95, "height": 1.1, "frame": "#8c9d86", "shutters": "#7c3035", "surround": false}, "storeyWindows": {"0": {}, "1": {"shutters": false}}},
+   "what": "Nyboder's oldest row, on Sankt Pauls Gade's north side: one floor of pale yellow ochre limewashed render under a tall red tile roof, green window frames, red shutters, low eaves (the model's walls are 2.5 to 3.1 m); the taller house at its east end has two floors. It was drawn with a band of shop glass along those low walls",
+   "seen": "street view at 31 Sankt Pauls Gade, Sep 2024"
+  },
   "kk-osm-way-1319644670": {
    "is": "none",
    "what": "Nothing stands at the north corner of the railway cutting by Vesterbrogade but the balustrade, an advertising pillar and the pavement. The city model's part there is a broken scrap of 13 triangles, which stood as a grey slab 4 m high leaning over the pavement",

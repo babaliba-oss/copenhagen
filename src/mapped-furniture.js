@@ -216,7 +216,7 @@ const WIRE_LOW=7.1,WALL_REACH=3,WIRE_TOP=8.9;
 export const wireWall=index=>(x,z)=>{const b=index.at(x,z);return !!b&&!b.gone&&!b.station&&!(b.height<WIRE_TOP);};
 // ...and where it ends on no wall, its pole stands on open ground: not in a kiosk or through a station's roof (the
 // search in wireLines brings it back toward the lamp).
-export const wireEnds=(index,poleAllowed=()=>true)=>({wallAt:wireWall(index),poleAllowed:(x,z)=>poleAllowed(x,z)&&![[0,0],[.4,0],[-.4,0],[0,.4],[0,-.4]].some(([i,j])=>index.at(x+i,z+j))}); // 0.4 m clear of any footprint
+export const wireEnds=(index,poleAllowed=()=>true,indoors=()=>false)=>{const wall=wireWall(index);return {wallAt:(x,z)=>wall(x,z)||indoors(x,z),poleAllowed:(x,z)=>poleAllowed(x,z)&&![[0,0],[.4,0],[-.4,0],[0,.4],[0,-.4]].some(([i,j])=>index.at(x+i,z+j)||indoors(x+i,z+j))};}; /* indoors(x,z): in a shop's room or under a covered walk (main-parts.js inNotch). The houses' outlines are notched there for feet, so a wire that ended on such a front found no wall and no footprint: its mast stood in GULDSMEDEN's doorway, in the wall's own line (the helper on ship 237, 29 Dec 2026). There the wire ends on the house as before and no mast stands */ // 0.4 m clear of any footprint
 // A lamp with no wall mapped at either end got two poles, 7 m to each side along a line taken from the nearest street's
 // direction. In a walking street that direction is the next street's, the line ran down the middle of the street and its
 // two poles stood in everybody's way (seven lamps in a row down Frederiksborggade from Nørreport: "you dont have those 2
