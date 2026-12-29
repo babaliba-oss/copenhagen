@@ -94,3 +94,13 @@ test('fictional stop ads leave the road and cycleway clear',()=>{
  const stops=JSON.parse(readFileSync('public/data/trams.json')).stops,placements=stopAdPlacements(city,stops),roads=new SpatialIndex(city.roads.filter(r=>!/Koroke/.test(r.kind))),pavement=new SpatialIndex(city.pavement);
  assert.ok(placements.length>0);for(const p of placements){assert.ok(!roads.at(p.x,p.z));assert.ok(!/pyörä/i.test(pavement.at(p.x,p.z)?.kind||''));}
 });
+
+// Three helpers: "the purple route line is drawn over shoes: lilac feet to the ankle". The line lay 22 cm over the ground
+// at the route's own points; people stand 13 cm over it.
+test('the route line lies close over the ground, following it every two metres',async()=>{
+ const src=(await import('node:fs')).readFileSync(new URL('../src/copenhagen/game.js',import.meta.url),'utf8'),m=src.match(/export const ROUTE_LIFT=(\.\d+),ROUTE_STEP=(\d+);/);
+ assert.ok(m,'the two measures');const ROUTE_LIFT=+m[1],ROUTE_STEP=+m[2];
+ assert.ok(ROUTE_LIFT>.13&&ROUTE_LIFT<=.17,`over the pavement's level, under a shoe's top (${ROUTE_LIFT})`);assert.equal(ROUTE_STEP,2);
+ assert.match(src,/k=Math\.min\(1500,Math\.ceil\(dist\(a,b\)\/ROUTE_STEP\)\|\|1\);for\(let s=1;s<k;s\+\+\)\{Q\.push\(/,'and one stretch in no more than 1,500 pieces');
+ assert.match(src,/Y\.push\(\(rideDeck\(body\)\?\?groundAt\(x,z\)\)\+ROUTE_LIFT\);/);assert.doesNotMatch(src,/groundAt\(x,z\)\)\+\.22\)/);
+});

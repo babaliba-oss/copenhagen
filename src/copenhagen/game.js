@@ -96,6 +96,7 @@ function makeGraph(g,undirected){
 
 // ---------- the line on the street (eaten from behind as you ride it) ----------
 // 1760: a warm lantern-gold trail instead of the modern sat-nav purple.
+export const ROUTE_LIFT=.165,ROUTE_STEP=2;
 function createRouteLine(scene,{historic=false}={}){
  const u={uProg:{value:0}},mat=new THREE.MeshBasicMaterial({color:historic?0xf0c060:0xb46bff,transparent:true,opacity:historic?.5:.62,depthWrite:false,fog:false});
  mat.onBeforeCompile=sh=>{sh.uniforms.uProg=u.uProg;
@@ -112,7 +113,11 @@ function createRouteLine(scene,{historic=false}={}){
   // under it. Where the line comes onto a deck at its ends (rideDeck, as the bike does), it follows the deck, every 3 m.
   if(raisedDecks().length){const Q=[],QC=[];for(let i=0;i<P.length;i++){if(i){const a=P[i-1],b=P[i],L=dist(a,b),k=raisedDeckAt(a[0],a[1])!==null||raisedDeckAt(b[0],b[1])!==null?Math.ceil(L/3):1;for(let s=1;s<k;s++){Q.push([a[0]+(b[0]-a[0])*s/k,a[1]+(b[1]-a[1])*s/k]);QC.push(C[i-1]+(C[i]-C[i-1])*s/k);}}Q.push(P[i]);QC.push(C[i]);}
    P.length=C.length=0;P.push(...Q);C.push(...QC);}
-  const Y=[],body={x:0,z:0,deckY:null};for(const [x,z] of P){body.x=x;body.z=z;Y.push((rideDeck(body)??groundAt(x,z))+.22);}
+  // The line lies ROUTE_LIFT over the ground at every ROUTE_STEP metres. It lay 22 cm up at the route's own points, tens of
+  // metres apart: high enough to clear the ground between them, and over the shoes of everyone who stood on it ("lilac feet
+  // to the ankle", three helpers). Following the ground closely it can lie just over the pavement's level.
+  {const Q=[],QC=[];for(let i=0;i<P.length;i++){if(i){const a=P[i-1],b=P[i],k=Math.min(1500,Math.ceil(dist(a,b)/ROUTE_STEP)||1);for(let s=1;s<k;s++){Q.push([a[0]+(b[0]-a[0])*s/k,a[1]+(b[1]-a[1])*s/k]);QC.push(C[i-1]+(C[i]-C[i-1])*s/k);} /* 1500: one stretch is never laid in more pieces (a line to a far-off point in a test was laid in millions) */}Q.push(P[i]);QC.push(C[i]);}P.length=C.length=0;P.push(...Q);C.push(...QC);}
+  const Y=[],body={x:0,z:0,deckY:null};for(const [x,z] of P){body.x=x;body.z=z;Y.push((rideDeck(body)??groundAt(x,z))+ROUTE_LIFT);}
   const pos=[],rd=[],side=[];
   for(let i=0;i<P.length;i++){const a=P[Math.max(0,i-1)],b=P[i],c=P[Math.min(P.length-1,i+1)];
    const n1=i>0?[-(b[1]-a[1]),b[0]-a[0]]:null,n2=i<P.length-1?[-(c[1]-b[1]),c[0]-b[0]]:null,norm=v=>{const l=hypot(v[0],v[1])||1;return [v[0]/l,v[1]/l];};

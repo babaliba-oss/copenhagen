@@ -39,7 +39,8 @@ test('Bent has his stand, and the Christmas trees and the crowds keep clear of a
  const bent=[(12.56880-12.576)*111320*Math.cos(55.68*Math.PI/180),-(55.67610-55.68)*110540],d=Math.min(...HOTDOG_STANDS.map(s=>Math.hypot(s[0]-bent[0],s[1]-bent[1])));
  assert.ok(d<5&&d>1,`a stand ${d.toFixed(1)} m from where Bent stands`);
  const seasons=readFileSync(new URL('../src/copenhagen/seasons.js',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(seasons,/const apart=\(x,z\)=>\{for\(const o of avoid\)\{const dx=x-o\.x,dz=z-o\.z,d=Math\.hypot\(dx,dz\);if\(d<7\.5\)return/,'a tree is moved 7.5 m clear of a stand');
- assert.match(seasons,/\[x,z\]=apart\(p\.x\+Math\.cos\(a\)\*d,p\.z\+Math\.sin\(a\)\*d\);/);
+ // round 77: the tree stands on the square's freest spot, and a stand counts as 3.2 m more than the branches' 4.6 m (7.8 m clear; tests/seasons.test.mjs places one)
+ assert.match(seasons,/for\(const o of avoid\)room=Math\.min\(room,Math\.hypot\(o\.x-x,o\.z-z\)-3\.2\);/,'no tree within 7.8 m of a stand');
+ assert.match(seasons,/if\(room<TREE_SOLID\+\.3\|\|!inSight\(p,x,z\)\)continue;/);assert.match(seasons,/export const TREE_SOLID=4\.3;/);
  assert.equal(main.split('avoid:hotdogItems()').length-1,3,'both seasonal set-ups and the square crowds are told where the stands are');
 });

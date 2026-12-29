@@ -65,6 +65,7 @@ export function pumpkinPools(models,spots,scale,glowMaterial,far=PUMPKIN_FAR,hid
 // Christmas trees at set spots where a square needs one ([x, z], open paving clear of the lanes); elsewhere a seeded
 // spot within 18 m of the square's landmark. Either way the spot is kept in `anchors` (the cinematic circles it).
 const TREE_SPOTS={};
+export const TREE_SOLID=4.3; // the lowest branches reach 4.2 m
 function treeGeometry(){
  const parts=[colour(new THREE.CylinderGeometry(.35,.45,2.2,8).translate(0,1.1,0),'#4a3524')];
  for(let k=0;k<5;k++){const r=4.2-k*.75,h=3.4;parts.push(colour(new THREE.ConeGeometry(r,h,14).translate(0,2+k*2.1+h/2,0),k%2?'#1f4a2a':'#24522e'));}
@@ -108,7 +109,7 @@ export function pumpkinDoorsteps(buildings,world,places,r,{open=(x,z)=>!world.ro
     for(const sg of [1,-1]){const x=mx+nx*out*sg,z=mz+nz*out*sg;if(open(x,z)&&!world.buildings.at(x+nx*sg*1.2,z+nz*sg*1.2)){doorsteps.push([x,z,Math.atan2(nx*sg,nz*sg)]);break;}}}}}
  return doorsteps;
 }
-export function createSeasonalDecor(season,{buildings=[],world,places=[],cafes=[],walks=[],seed=1031,pumpkins=null,phone=false,bare=null,avoid=[]}={}){ /* bare: the terrain ground's height drawn off the paving (main.js 'Terrain ground' heightAt) */
+export function createSeasonalDecor(season,{buildings=[],world,places=[],cafes=[],walks=[],seed=1031,pumpkins=null,phone=false,bare=null,avoid=[],trees:trees0=[],things=[]}={}){ /* trees: the street trees [{p:[x,z]}], things: the street's furniture [{x,z}], for the Christmas trees' spots */ /* bare: the terrain ground's height drawn off the paving (main.js 'Terrain ground' heightAt) */
  const group=new THREE.Group();group.name=`Seasonal decorations (${season})`;
  if(!season||!world)return {group,update(){},season:null};
  const r=rnd(seed),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),s=new THREE.Vector3(1,1,1),UP=new THREE.Vector3(0,1,0);
@@ -127,7 +128,7 @@ export function createSeasonalDecor(season,{buildings=[],world,places=[],cafes=[
    items.forEach(([p,i],j)=>{const sc=scale(i);im.setMatrixAt(j,m4.compose(v.set(p[0],groundAt(p[0],p[1])+(p[3]??y),p[1]),q.setFromAxisAngle(UP,p[2]||0),s.set(sc,sc,sc)));cx+=p[0];cz+=p[1];});
    im.computeBoundingSphere();group.add(im);chunks.push({im,items,x:cx/items.length,z:cz/items.length,range});}
   return true;};
- const snowTime={value:0};let snow=null,pools=null,dispose=()=>{};const anchors={}; // where the square's tree stands (the cinematic circles Kongens Nytorv's)
+ const snowTime={value:0};let snow=null,pools=null,dispose=()=>{};const anchors={},obstacles=[]; // where the square's tree stands (the cinematic circles Kongens Nytorv's); obstacles: the trees as solids
  if(season==='halloween'){
   const keep=Math.min(1,2600/Math.max(1,doorsteps.length)),nyhavn=places.find(p=>p.name==='Nyhavn'),busy=(x,z)=>nyhavn&&Math.hypot(x-nyhavn.x,z-nyhavn.z)<160; // every doorstep along Nyhavn (the cinematic's Halloween drive), a share elsewhere
   const spots=[...doorsteps.filter(([x,z])=>busy(x,z)||r()<keep),...cafes.map(c=>[c[0]+(r()-.5)*.6,c[1]+(r()-.5)*.6,r()*6.28,.78])];
@@ -153,11 +154,33 @@ export function createSeasonalDecor(season,{buildings=[],world,places=[],cafes=[
  }
  if(season==='christmas'){
   const squares=places.filter(p=>/Kongens Nytorv|Rådhuspladsen|Nyhavn|Amagertorv|Gråbrødre|Torvehallerne/.test(p.name||''));
-  // A tree is 8.4 m across at its lowest branches: a spot within 7.5 m of something that stands on the square (`avoid`:
-  // the hot-dog stands; the one on Rådhuspladsen stood inside the tree) is moved straight away from it to that distance.
-  const apart=(x,z)=>{for(const o of avoid){const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz);if(d<7.5)return d>.01?[o.x+dx/d*7.5,o.z+dz/d*7.5]:[o.x+7.5,o.z];}return [x,z];};
+  // A tree is 8.4 m across at its lowest branches. `avoid`: the hot-dog stands (the one on Rådhuspladsen stood inside the tree):
+  // no tree within 7.8 m of one (the branches and 3.2 m more; it was moved 7.5 m clear until round 77).
+  // Where on the square: the most open spot near its landmark, the whole round of the tree and more on open ground. Until round
+  // 77 it was the first of forty chance spots within 18 m whose trunk stood on no road and in no house: Kongens Nytorv's stood
+  // on a pavement's corner with a third of its branches over the junction, and when only the branches were asked to clear the
+  // roads Nyhavn's came to stand in the canal (water was never asked about) and the City Hall Square's in a row of street
+  // trees (check pictures from above, round 77). Now: no road, house or water within the tree's round (looked at on rings out
+  // to 13 m: the wider the free ring, the better the spot), no café table within a metre of the branches, no street tree's
+  // crown in them, no hot-dog stand within 7.5 m, no lamp, bench or rack of the street's furniture under them, and no house
+  // between the spot and the landmark (the freest ground near Nyhavn's was a closed yard behind the quay's houses); of the
+  // spots on a 4 m grid within 44 m of the landmark the freest, a nearer one before a farther one that is little freer. No
+  // spot with room for the tree: no tree on that square.
+  const taken=(x,z)=>!!world.roads.at(x,z)||!!world.buildings.at(x,z)||inWaterPolygons(world.water||[],x,z),RINGS=[TREE_SOLID*.5,TREE_SOLID+.3,7,10,13];
+  const tables=cafes.map(t=>Array.isArray(t)?t:[t.x,t.z]),stems=(trees0||[]).map(t=>t.p||[t.x,t.z]);
+  const inSight=(p,x,z)=>{const L=Math.hypot(x-p.x,z-p.z),n=Math.ceil(L/1.5);for(let k=1;k<n;k++)if(world.buildings.at(p.x+(x-p.x)*k/n,p.z+(z-p.z)*k/n))return false;return true;};
+  const spot=p=>{const T=tables.filter(t=>Math.hypot(t[0]-p.x,t[1]-p.z)<70),S=stems.filter(t=>Math.hypot(t[0]-p.x,t[1]-p.z)<70),F=(things||[]).filter(t=>Math.hypot(t.x-p.x,t.z-p.z)<70);let best=null;
+   for(let gx=-44;gx<=44;gx+=4)for(let gz=-44;gz<=44;gz+=4){const d=Math.hypot(gx,gz);if(d>44)continue;const x=p.x+gx,z=p.z+gz;if(taken(x,z))continue;
+    let room=0;rings:for(const rr of RINGS){for(let k=0;k<12;k++)if(taken(x+Math.cos(k/12*6.2832)*rr,z+Math.sin(k/12*6.2832)*rr))break rings;room=rr;}
+    for(const t of T)room=Math.min(room,Math.hypot(t[0]-x,t[1]-z)-1);for(const t of S)room=Math.min(room,Math.hypot(t[0]-x,t[1]-z)-2.5);for(const o of avoid)room=Math.min(room,Math.hypot(o.x-x,o.z-z)-3.2);for(const t of F)room=Math.min(room,Math.hypot(t.x-x,t.z-z)-.5);
+    if(room<TREE_SOLID+.3||!inSight(p,x,z))continue;const score=room-d*.06;if(!best||score>best.score)best={x,z,score};}
+   return best&&[best.x,best.z];};
   const trees=[];for(const p of squares){const set=TREE_SPOTS[p.name];if(set&&!world.buildings.at(...set)&&!world.roads.at(...set)){trees.push([set[0],set[1],r()*6.28]);anchors[p.name]=set;continue;}
-   for(let k=0;k<40;k++){const a=r()*6.28,d=r()*18,[x,z]=apart(p.x+Math.cos(a)*d,p.z+Math.sin(a)*d);if(onPavement(x,z)||(!world.roads.at(x,z)&&!world.buildings.at(x,z))){trees.push([x,z,r()*6.28]);anchors[p.name]=[x,z];break;}}}
+   const at=spot(p);if(at){trees.push([at[0],at[1],r()*6.28]);anchors[p.name]=at;}}
+  // The tree is solid, out to its lowest branches. It was air: the walker went in under them and the walking camera stood
+  // inside the cone, green over more than half the picture (the fifty-third helper at Kongens Nytorv's corner, 29 Dec 2026).
+  // main.js gives the rings to the collisions and to the walking camera, and takes the squares' people out of them.
+  for(const [x,z] of trees){const ring=Array.from({length:12},(_,k)=>[x+Math.cos(k/12*6.2832)*TREE_SOLID,z+Math.sin(k/12*6.2832)*TREE_SOLID]);obstacles.push({id:`christmas-tree-${obstacles.length}`,kind:'tree',name:'Christmas tree',rings:[ring],bbox:[x-TREE_SOLID,z-TREE_SOLID,x+TREE_SOLID,z+TREE_SOLID],height:15});}
   // a faint green glow keeps the cone from reading as a black silhouette at night
   instanced(treeGeometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,emissive:'#123d20',emissiveIntensity:.35}),trees,'Christmas trees',{range:900});
   instanced(new THREE.OctahedronGeometry(.62),glow('#ffd76a'),trees.map(t=>[t[0],t[1],t[2],15.4]),'Christmas tree stars',{range:900});
@@ -186,5 +209,5 @@ export function createSeasonalDecor(season,{buildings=[],world,places=[],cafes=[
  }
  let t=0;
  let cull=0;
- return {group,season,dispose,update(dt,player){t+=dt;pools?.update(dt,player);if(player&&(cull-=dt)<=0){cull=.5;for(const c of chunks)c.im.visible=Math.hypot(c.x-player.x,c.z-player.z)<c.range;}if(!snow||!player)return;snow.position.set(player.x,groundAt(player.x,player.z),player.z);snowTime.value=t%36000;},anchors,pumpkins:pools,stats:{doorsteps:doorsteps.length,pumpkinModels:!!pools}};
+ return {group,season,obstacles,dispose(){for(const o of obstacles)o.disabled=true;dispose();} /* a season that ends takes its trees' rings with it */,update(dt,player){t+=dt;pools?.update(dt,player);if(player&&(cull-=dt)<=0){cull=.5;for(const c of chunks)c.im.visible=Math.hypot(c.x-player.x,c.z-player.z)<c.range;}if(!snow||!player)return;snow.position.set(player.x,groundAt(player.x,player.z),player.z);snowTime.value=t%36000;},anchors,pumpkins:pools,stats:{doorsteps:doorsteps.length,pumpkinModels:!!pools}};
 }

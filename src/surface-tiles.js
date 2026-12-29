@@ -46,9 +46,54 @@ export function liftIslands(g){
  if(n){p.needsUpdate=true;t.needsUpdate=true;g.computeBoundingSphere();g.computeBoundingBox();}
  return g;
 }
+// Scraps of carriageway in the paving. The city's surface map has slivers of the carriageway's class lying inside a
+// pavement or a walking street, most of them a hand wide and nearly all under 1 m2: the rule below fills 4,575 in the
+// 593 tiles (gtc-tools/scrapcount.mjs, round 77). Each showed as a dark sliver of asphalt on pale slabs; by the Round Tower's corner
+// one of 1.3 m2 lay in the walking street with two hair lines beside it (seen in a check picture, 29 Dec 2026).
+// A group of carriageway triangles joined by their corners (and the groups lying against it), under SCRAP m2 in all, with
+// paving (no lawn, no house, nothing undrawn) 20 cm beyond at least nine tenths of its edge and the street's carriageway
+// beyond none of it, takes the level and colour of the paving it lies in. SCRAP is the kerbs' own measure (scripts/kerb-edges.mjs EDGE.loop: a ring round less than 3 m2 is a scrap of
+// ground and gets no kerb), so no kerb stands round one. A scrap at the tile's edge with its other side in the next file
+// stays as it was. The scripts read the files as they are (drawn-ground.mjs, ground_raster.py): to them a scrap is still
+// carriageway, as before.
+export const SCRAP=3;
+const carriageway=(a,k)=>{const y=a[k+1];return y>.065&&y<.075&&(a[k+3]<.55||y>.0715);}; // as scripts/drawn-ground.mjs reads 'road'
+export function fillRoadScraps(a,max=SCRAP){
+ const n=Math.floor(a.length/18),road=[];for(let t=0;t<n;t++)if(carriageway(a,t*18))road.push(t*18);
+ if(!road.length)return 0;
+ const parent=new Map(),find=x=>{let r=x;while(parent.get(r)!==r)r=parent.get(r);while(parent.get(x)!==r){const nx=parent.get(x);parent.set(x,r);x=nx;}return r;},corner=new Map();
+ for(const k of road){parent.set(k,k);for(let j=0;j<18;j+=6){const key=a[k+j]+','+a[k+j+2],o=corner.get(key);if(o===undefined)corner.set(key,k);else{const p=find(o),q=find(k);if(p!==q)parent.set(q,p);}}}
+ const groups=new Map();for(const k of road){const r=find(k);let g=groups.get(r);if(!g)groups.set(r,g={tris:[],area:0});g.tris.push(k);g.area+=Math.abs((a[k+6]-a[k])*(a[k+14]-a[k+2])-(a[k+12]-a[k])*(a[k+8]-a[k+2]))/2;}
+ const small=[...groups.values()].filter(g=>g.area<max&&g.area>0);if(!small.length)return 0;
+ // the triangles near the scraps, by 2 m cell, for the look beyond their edges
+ const CELL=2,want=new Set(),cells=new Map();
+ for(const g of small)for(const k of g.tris){const x0=Math.floor((Math.min(a[k],a[k+6],a[k+12])-.4)/CELL),x1=Math.floor((Math.max(a[k],a[k+6],a[k+12])+.4)/CELL),z0=Math.floor((Math.min(a[k+2],a[k+8],a[k+14])-.4)/CELL),z1=Math.floor((Math.max(a[k+2],a[k+8],a[k+14])+.4)/CELL);for(let cx=x0;cx<=x1;cx++)for(let cz=z0;cz<=z1;cz++)want.add(cx+','+cz);}
+ for(let t=0;t<n;t++){const k=t*18;if(Math.abs(a[k+1]-.095)<1e-4)continue;const x0=Math.floor(Math.min(a[k],a[k+6],a[k+12])/CELL),x1=Math.floor(Math.max(a[k],a[k+6],a[k+12])/CELL),z0=Math.floor(Math.min(a[k+2],a[k+8],a[k+14])/CELL),z1=Math.floor(Math.max(a[k+2],a[k+8],a[k+14])/CELL);
+  if(x1-x0>400||z1-z0>400)continue;for(let cx=x0;cx<=x1;cx++)for(let cz=z0;cz<=z1;cz++){const c=cx+','+cz;if(!want.has(c))continue;let l=cells.get(c);if(!l)cells.set(c,l=[]);l.push(k);}}
+ const top=(x,z)=>{const l=cells.get(Math.floor(x/CELL)+','+Math.floor(z/CELL));if(!l)return -1;let best=-1;for(const k of l){if(best>=0&&a[k+1]<=a[best+1])continue;const ax=a[k],az=a[k+2],bx=a[k+6],bz=a[k+8],cx=a[k+12],cz=a[k+14],d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(!d)continue;const u=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d,v=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d;if(u>=-1e-6&&v>=-1e-6&&u+v<=1+1e-6)best=k;}return best;};
+ // Scraps lie against each other with no corner in common (the sliver by the Round Tower has hair lines along its two long
+ // edges, polygons of their own): those that touch are one scrap, measured and judged together.
+ const owner=new Map();for(const g of small){g.head=g;for(const k of g.tris)owner.set(k,g);}
+ const head=g=>{while(g.head!==g)g=g.head=g.head.head;return g;};
+ for(const g of small){g.len=0;g.pave=0;g.bad=false;g.beside=new Map();
+  const edges=new Map();for(const k of g.tris)for(let j=0;j<3;j++){const px=a[k+j*6],pz=a[k+j*6+2],qx=a[k+((j+1)%3)*6],qz=a[k+((j+1)%3)*6+2],key=px<qx||px===qx&&pz<qz?px+','+pz+'|'+qx+','+qz:qx+','+qz+'|'+px+','+pz,e=edges.get(key);if(e)e.n++;else edges.set(key,{n:1,px,pz,qx,qz,k});}
+  for(const e of edges.values()){if(e.n!==1)continue;const L=Math.hypot(e.qx-e.px,e.qz-e.pz);if(L<1e-6)continue;const mx=(e.px+e.qx)/2,mz=(e.pz+e.qz)/2,k=e.k,ox=(a[k]+a[k+6]+a[k+12])/3,oz=(a[k+2]+a[k+8]+a[k+14])/3;
+   let nx=-(e.qz-e.pz)/L,nz=(e.qx-e.px)/L;if((mx-ox)*nx+(mz-oz)*nz<0){nx=-nx;nz=-nz;}
+   const t=top(mx+nx*.2,mz+nz*.2);if(t<0){g.len+=L;continue;}
+   if(carriageway(a,t)){const h=owner.get(t);if(!h){g.bad=true;break;}const p=head(g),q=head(h);if(p!==q)q.head=p;continue;} // another scrap beyond this edge: the edge is inside the two; the street's own carriageway: no scrap
+   g.len+=L;const y=a[t+1];if(y<.04||y>.08)continue; // a lawn, a house's ground: not paving
+   g.pave+=L;const key=y+','+a[t+3]+','+a[t+4]+','+a[t+5],b=g.beside.get(key);if(b)b.L+=L;else g.beside.set(key,{L,t});}}
+ const whole=new Map();for(const g of small){const r=head(g);let w=whole.get(r);if(!w)whole.set(r,w={parts:[],area:0,len:0,pave:0,bad:false,beside:new Map()});w.parts.push(g);w.area+=g.area;w.len+=g.len;w.pave+=g.pave;w.bad||=g.bad;for(const [key,b] of g.beside){const o=w.beside.get(key);if(o)o.L+=b.L;else w.beside.set(key,{L:b.L,t:b.t});}}
+ let filled=0;const lays=[];
+ for(const w of whole.values()){if(w.bad||w.area>=max||!w.len||w.pave<w.len*.9)continue;
+  let src=-1,most=0;for(const b of w.beside.values())if(b.L>most){most=b.L;src=b.t;}if(src<0)continue;
+  lays.push([w,a[src+1],a[src+3],a[src+4],a[src+5]]);}
+ for(const [w,y,r,gr,b] of lays){for(const g of w.parts)for(const k of g.tris)for(let j=0;j<18;j+=6){a[k+j+1]=y;a[k+j+3]=r;a[k+j+4]=gr;a[k+j+5]=b;}filled+=w.parts.length;} // laid after all are judged: the order in the file decides nothing
+ return filled;
+}
 const raisedRings=()=>raisedDecks().map(d=>({rings:d.rings,bbox:d.bbox,caps:d.caps,top:d.top,ramp:d.ramp}));
 export function buildSurfaceTile(floats,water,bridges=bridgeDecks,raised=raisedRings()){
- floats=underRaisedDecks(floats,raised);
+ fillRoadScraps(floats);floats=underRaisedDecks(floats,raised);
  const g=new THREE.BufferGeometry(),buffer=new THREE.InterleavedBuffer(floats,6);
  g.setAttribute('position',new THREE.InterleavedBufferAttribute(buffer,3,0));g.setAttribute('color',new THREE.InterleavedBufferAttribute(buffer,3,3));g.computeVertexNormals();
  const wet=(x,z)=>inWaterPolygons(water,x,z)&&!onBridge(bridges,x,z); // the mapped water, not the level spread onto the banks; a bridge deck is not water

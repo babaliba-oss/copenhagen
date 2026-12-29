@@ -66,3 +66,44 @@ test('snow: a flake close to the camera stays a small round dot',async()=>{
  const {ShaderLib}=THREE;assert.ok(ShaderLib.points.vertexShader.includes('#include <logdepthbuf_vertex>')&&ShaderLib.points.vertexShader.indexOf('gl_PointSize')<ShaderLib.points.vertexShader.indexOf('#include <logdepthbuf_vertex>'),'the size is set before the chunk the bound hangs on');
  assert.ok(ShaderLib.points.fragmentShader.includes('#include <premultiplied_alpha_fragment>'));
 });
+
+// The fifty-third helper, 29 Dec 2026, Kongens Nytorv's corner at (605.4,26.8): the walking camera stood inside the Christmas
+// tree, the cone green over 60 % of the picture and baubles a hand from the lens. The tree was air.
+test('a Christmas tree is solid out to its lowest branches, for the walker, the car and the walking camera, until the season ends', async () => {
+ const {createSeasonalDecor,TREE_SOLID}=await import('../src/copenhagen/seasons.js');const {SpatialIndex}=await import('../src/geo.js');const {WorldObjects}=await import('../src/world-objects.js');
+ const world={buildings:new SpatialIndex([]),roads:new SpatialIndex([]),pavement:new SpatialIndex([]),water:[]};
+ const decor=createSeasonalDecor('christmas',{buildings:[],world,places:[{name:'Kongens Nytorv',x:600,z:20},{name:'Nyhavn',x:900,z:0}]});
+ assert.equal(TREE_SOLID,4.3);assert.equal(decor.obstacles.length,2,'one for each square\'s tree');
+ const o=decor.obstacles[0],c=[(o.bbox[0]+o.bbox[2])/2,(o.bbox[1]+o.bbox[3])/2];assert.deepEqual(c.map(v=>+v.toFixed(2)),decor.anchors['Kongens Nytorv'].map(v=>+v.toFixed(2)),'round the tree\'s own spot');
+ assert.ok(o.rings[0].every(([x,z])=>Math.abs(Math.hypot(x-c[0],z-c[1])-4.3)<1e-6));
+ const solids=new WorldObjects(decor.obstacles),camera=new SpatialIndex(decor.obstacles);
+ assert.ok(solids.overlap({x:c[0]+3,z:c[1],heading:0},{halfWidth:.25,halfLength:.25}),'a walker 3 m from the trunk is in the branches');
+ assert.ok(!solids.overlap({x:c[0]+5.2,z:c[1],heading:0},{halfWidth:.25,halfLength:.25}),'5 m off: free');
+ assert.ok(camera.at(c[0]+2,c[1]+2),'the walking camera is kept out as out of a house');assert.ok(!camera.at(c[0]+4,c[1]+4));
+ decor.dispose();assert.ok(!solids.overlap({x:c[0]+3,z:c[1],heading:0},{halfWidth:.25,halfLength:.25}),'the season over: no ring left standing');assert.ok(!camera.at(c[0]+2,c[1]+2));
+ // its whole round stands on open ground: no branch over a carriageway, none in a house (Kongens Nytorv's hung over the
+ // junction), not in the water (Nyhavn's stood in the canal for one check picture), in no street tree, on no terrace, by no stand
+ const road={rings:[[[590,-60],[603,-60],[603,80],[590,80]]]},house={rings:[[[612,-60],[640,-60],[640,14],[612,14]]]},canal={rings:[[[603,30],[660,30],[660,44],[603,44]]],bbox:[603,30,660,44]},tight={buildings:new SpatialIndex([house]),roads:new SpatialIndex([road]),pavement:new SpatialIndex([]),water:[canal]};
+ const lime=[{p:[625,60]},{p:[631,60]}],table=[[640,22,0,0],[641,24,0,0]],stand=[{x:650,z:70}];
+ const d2=createSeasonalDecor('christmas',{buildings:[house],world:tight,places:[{name:'Kongens Nytorv',x:604,z:20}],trees:lime,cafes:table,avoid:stand});
+ assert.equal(d2.obstacles.length,1,'a spot is found');const t=d2.obstacles[0],tc=[(t.bbox[0]+t.bbox[2])/2,(t.bbox[1]+t.bbox[3])/2];
+ const {inWaterPolygons}=await import('../src/geo.js');
+ for(const [x,z] of [...t.rings[0],tc]){assert.ok(!tight.roads.at(x,z),`no branch over the road (${x.toFixed(1)},${z.toFixed(1)})`);assert.ok(!tight.buildings.at(x,z),'none in the house');assert.ok(!inWaterPolygons([canal],x,z),'none over the water');}
+ assert.ok(lime.every(l=>Math.hypot(l.p[0]-tc[0],l.p[1]-tc[1])>=4.6+2.5),'clear of the street trees\' crowns');assert.ok(table.every(q=>Math.hypot(q[0]-tc[0],q[1]-tc[1])>=4.6+1),'and of the café tables');assert.ok(Math.hypot(650-tc[0],70-tc[1])>=7.5);
+ assert.ok(Math.hypot(tc[0]-604,tc[1]-20)<=44,'within 44 m of the square\'s landmark');
+ // the same spot every time (no chance in it), and no tree where there is no room for one
+ const d3=createSeasonalDecor('christmas',{buildings:[house],world:tight,places:[{name:'Kongens Nytorv',x:604,z:20}],trees:lime,cafes:table,avoid:stand,seed:7});assert.deepEqual(d3.anchors['Kongens Nytorv'],d2.anchors['Kongens Nytorv']);
+ const full={buildings:new SpatialIndex([]),roads:new SpatialIndex([{rings:[[[-200,-200],[200,-200],[200,200],[-200,200]]]}]),pavement:new SpatialIndex([]),water:[]};
+ assert.equal(createSeasonalDecor('christmas',{buildings:[],world:full,places:[{name:'Nyhavn',x:0,z:0}]}).obstacles.length,0,'a square that is all road gets none');
+ d2.dispose();d3.dispose();
+ // not behind a house from the landmark (Nyhavn's stood in a closed yard for one check picture), and under no lamp or bench
+ const wall={rings:[[[20,-60],[24,-60],[24,60],[20,60]]]},yard={buildings:new SpatialIndex([wall]),roads:new SpatialIndex([{rings:[[[-60,-60],[19,-60],[19,60],[-60,60]]]},{rings:[[[60,-60],[100,-60],[100,60],[60,60]]]}]),pavement:new SpatialIndex([]),water:[]};
+ assert.equal(createSeasonalDecor('christmas',{buildings:[wall],world:yard,places:[{name:'Nyhavn',x:10,z:0}]}).obstacles.length,0,'open ground only behind the wall: no tree');
+ const lamp=[{k:'lamp',x:604,z:20},{k:'bench',x:608,z:24}],d4=createSeasonalDecor('christmas',{buildings:[],world,places:[{name:'Kongens Nytorv',x:604,z:20}],things:lamp}),q=d4.anchors['Kongens Nytorv'];
+ assert.ok(lamp.every(l=>Math.hypot(l.x-q[0],l.z-q[1])>=4.6+.5),'the street\'s furniture is not under the branches');d4.dispose();
+ const src=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(src,/,trees:data\.trees\|\|\[\]\}\);cityModel\.add\(seasonal\.group\);seasonSolids\(\);\}/);assert.match(src,/,trees:data\.trees\|\|\[\],things:mapped\?\.items\|\|\[\]\}\);cityModel\.add\(seasonal\.group\);seasonSolids\(\);/,'the game gives the street trees both times, the furniture at the start');
+ const main=(await import('node:fs')).readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.equal(main.split('cityModel.add(seasonal.group);seasonSolids();').length-1,2,'at the start and when the season is changed');
+ assert.match(main,/function seasonSolids\(\)\{const o=seasonal\?\.obstacles;if\(!o\?\.length\)return;addSolids\(o\);walkPiers\.add\(o\);/);
+ assert.match(main,/p\.edge=null;p\.hidden=true;p\.speed=0;n\+\+;\}if\(n\)\{periodLife\.thin\?\.\(1\);/,'and nobody of the squares\' crowds stands in one');
+});

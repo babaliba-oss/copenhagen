@@ -3744,6 +3744,52 @@ exchanges the wall picture is the back wall's; the side walls are plaster over t
 and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
 black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
 
+### Scraps of carriageway in the paving are drawn as the paving (round 77)
+
+Seen in a check picture by the Round Tower's corner, (-52.4,-152.8): a dark sliver of asphalt 2.5 m long on the walking
+street's slabs, with hair lines along its two long edges and two more a few metres off. The city's surface map has
+slivers of the carriageway's class inside pavements and walking streets, nearly all under 1 m2.
+
+- surface-tiles.js `fillRoadScraps`, run on a tile's triangles before it is built (in the worker): carriageway
+  triangles joined by their corners, and the groups that lie against them, under `SCRAP` = 3 m2 in all, with paving
+  20 cm beyond at least nine tenths of their edge and the street's own carriageway beyond none of it, take the level
+  and colour of the paving round them. 3 m2 is the kerbs' own measure of a scrap (kerb-edges.mjs `EDGE.loop`), so no
+  kerb stands round one.
+- Counted over the 593 tiles (gtc-tools/scrapcount.mjs): 4,575 scraps filled; 7.4 ms a tile on average, 53 ms the
+  worst. In the centre (x -700..900, z -700..700) about 630, seven of them over 1 m2.
+- Kept: a piece at a tile's edge whose other side is in the next file; setts in a lawn; anything of 3 m2 or more.
+- The scripts read the files as they are (drawn-ground.mjs, ground_raster.py, the kerb scripts): to them a scrap is
+  still carriageway, and kerb-edges.json and kerb-level.json are unchanged.
+- Not looked at: the other way round, scraps of paving in a carriageway.
+
+### The route line lies close over the ground (round 77)
+
+Three helpers: "the purple route line is drawn over shoes: lilac feet to the ankle". game.js `createRouteLine` laid
+it 22 cm over the ground at the route's own points, tens of metres apart; people stand 13 cm over the ground. Now it
+follows the ground every `ROUTE_STEP` = 2 m at `ROUTE_LIFT` = 16.5 cm. Pictured low over Købmagergade's slabs: whole,
+and shoes show over it.
+
+### Christmas trees: solid, and on the square's most open spot (round 77)
+
+The 53rd helper at Kongens Nytorv's corner: the walking camera stood inside the tree. A picture from above showed
+why: the tree stood on a pavement's corner with a third of its branches over the junction.
+
+- seasons.js: each tree is a solid ring of `TREE_SOLID` = 4.3 m (its lowest branches reach 4.2 m). main.js
+  `seasonSolids` gives the rings to the collisions (car, walker) and to the walking camera, and takes anyone of the
+  squares' crowds out of them. A season that ends disables its rings.
+- The spot: on a 4 m grid within 44 m of the square's landmark, the freest ground: no road, house or water on rings
+  out to 13 m (the wider, the better), no café table, street tree's crown, hot-dog stand or piece of street furniture
+  under the branches, and no house between the spot and the landmark. No chance in it: the same spot every time.
+- What came of it (pictures d0 to d3 in gtc-out/r100): Kongens Nytorv's stands on the square itself at (599,-3), the
+  City Hall Square's on the square at (-414,457). **Nyhavn and Torvehallerne have no tree now**: no spot there has
+  room for one clear of tables, racks and lamps. On the way two wrong rules were tried and pictured: clearing only
+  the roads put Nyhavn's in the canal, and the freest ground without the sight line put it in a closed yard.
+
+### White crosses in junctions (round 77, asked again by a helper)
+
+They are the city's own paint in its register, decided on 25 Dec to stay (see "A computer's picture never goes below
+x1.0"). Seen again from above at Kongens Nytorv's corner in this round's pictures. Helpers are told from now on.
+
 ### The squares' people, café guests, shop assistants and riders are the pictured people too (round 76)
 
 The 52nd helper, on ship 241: beside the new walkers the shop staff and café guests "look like toys".
