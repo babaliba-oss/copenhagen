@@ -96,9 +96,9 @@ function makeGraph(g,undirected){
 
 // ---------- the line on the street (eaten from behind as you ride it) ----------
 // 1760: a warm lantern-gold trail instead of the modern sat-nav purple.
-export const ROUTE_LIFT=.165,ROUTE_STEP=2;
+export const ROUTE_LIFT=.115,ROUTE_STEP=2;
 function createRouteLine(scene,{historic=false}={}){
- const u={uProg:{value:0}},mat=new THREE.MeshBasicMaterial({color:historic?0xf0c060:0xb46bff,transparent:true,opacity:historic?.5:.62,depthWrite:false,fog:false});
+ const u={uProg:{value:0}},mat=new THREE.MeshBasicMaterial({color:historic?0xf0c060:0xb46bff,transparent:true,opacity:historic?.5:.62,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}); // the offset: the line lies 2 cm over the ground's paint (ROUTE_LIFT), which at 150 m is less than the depth buffer tells apart
  mat.onBeforeCompile=sh=>{sh.uniforms.uProg=u.uProg;
   sh.vertexShader=sh.vertexShader.replace('void main() {','attribute float rd; varying float vRd;\nvoid main() { vRd = rd;');
   sh.fragmentShader=sh.fragmentShader.replace('void main() {','uniform float uProg; varying float vRd;\nvoid main() { if (vRd < uProg) discard;').replace('vec4 diffuseColor = vec4( diffuse, opacity );','vec4 diffuseColor = vec4( diffuse, opacity * clamp((vRd - uProg) / 6.0, 0.0, 1.0) );');};
@@ -115,7 +115,10 @@ function createRouteLine(scene,{historic=false}={}){
    P.length=C.length=0;P.push(...Q);C.push(...QC);}
   // The line lies ROUTE_LIFT over the ground at every ROUTE_STEP metres. It lay 22 cm up at the route's own points, tens of
   // metres apart: high enough to clear the ground between them, and over the shoes of everyone who stood on it ("lilac feet
-  // to the ankle", three helpers). Following the ground closely it can lie just over the pavement's level.
+  // to the ankle", three helpers). Following the ground closely it can lie low. At 16.5 cm (round 77) it still cut through
+  // the soles: "a purple rim on the sole's edge" (the 54th helper). People stand 13 cm over the ground, the player 12, and
+  // the highest paint on the ground (the cycle lanes' lines) lies at 9.7: the line lies between, at 11.5 cm. A kerb stone
+  // (16 cm) stands over it where the line crosses one.
   {const Q=[],QC=[];for(let i=0;i<P.length;i++){if(i){const a=P[i-1],b=P[i],k=Math.min(1500,Math.ceil(dist(a,b)/ROUTE_STEP)||1);for(let s=1;s<k;s++){Q.push([a[0]+(b[0]-a[0])*s/k,a[1]+(b[1]-a[1])*s/k]);QC.push(C[i-1]+(C[i]-C[i-1])*s/k);} /* 1500: one stretch is never laid in more pieces (a line to a far-off point in a test was laid in millions) */}Q.push(P[i]);QC.push(C[i]);}P.length=C.length=0;P.push(...Q);C.push(...QC);}
   const Y=[],body={x:0,z:0,deckY:null};for(const [x,z] of P){body.x=x;body.z=z;Y.push((rideDeck(body)??groundAt(x,z))+ROUTE_LIFT);}
   const pos=[],rd=[],side=[];

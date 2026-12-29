@@ -3744,6 +3744,48 @@ exchanges the wall picture is the back wall's; the side walls are plaster over t
 and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
 black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
 
+### Slots between two houses are shut (round 79)
+
+The 54th helper at Nyhavn's head, (756.9,-86.5): "a walker can get into a slot between two shop fronts at the house
+corner with the KIOSK sign, and the walking camera then looks at the inside of a wall". The collision footprints
+there: the kiosk's house (osm-way-133913939), and half a metre from its wall a piece of the next house that only the
+city's model has (kk-800--88). Someone on foot is 0.56 m wide.
+
+- `scripts/house-slots.mjs copenhagen --write` goes along every edge of every collision footprint (city.pack's as
+  collision-trim.json leaves them, and kk-footprints.json's less `stations.off`) and looks straight across for another
+  house 0.5 to 1 m off. A run of 1.5 m or more is a slot; its plug is the four-cornered gap. Narrower, nobody gets in.
+  A slot that a mapped footpath or lane runs through or across is a way, and stays open.
+- Copenhagen: 2,038 slots in 25,052 footprints (1,416 between two mapped houses, 579 between a mapped house and a
+  piece of the model, 43 between two pieces); 77 have a way through; **1,961 are plugged, 11.3 km** in all.
+  `house-slots.json` (127 kB) holds the rings. main.js adds them to the houses' index, which is the collisions' and
+  the camera's (`world.collisionBuildings` is `world.cameraBuildings`): feet, cars and the lens stop at a plug.
+- Nothing is drawn: a slot still shows as a dark slit between two houses.
+- Run it again after kk-collision.py, collision-trim.py or a new city.pack.
+
+### The car's start on Kongens Nytorv is behind the stop line (round 79)
+
+The pack's point for Kongens Nytorv is on a zebra, 9 m before the signal where three lanes meet; the 54th helper:
+"the start place is on the zebra in a traffic lane and the queue stands a hand behind it". `START_SPOTS` in
+landmarks.js gives a start's car a place of its own: (599.38, 46.28), 14 m back in the same lane, behind the painted
+stop line, heading 0.18 at the square. main.js `setStart` uses it on today's map. The landmark is not moved: the
+square's people, the Christmas tree's spot and the races' ring are placed from it. Notes: docs/places/kongens-nytorv.md.
+
+### A bus behind the car is a wall to the chase camera (round 79)
+
+Same start, same helper: getting into the car, "the picture is the dark inside of a yellow bus that stands right
+behind the car". The lens rides 6.8 m behind the car at 2.75 m; a bus is 3.3 m high and 12 m long. driving-camera.js
+`withBodies(buildings,bodies)` puts the boxes of the buses and trams within 24 m of the car (main.js `tallBehind`)
+with the houses the boom is kept clear of: with a bus a hand behind, the boom swings to an open side or shortens and
+rises, as it does when the car is backed up against a wall. A bus 6 m behind leaves the boom its length. Cars are
+lower than the lens and do not count. On foot nothing changes.
+
+### The route line lies under the soles (round 79)
+
+The 54th helper: "a purple rim is still drawn on the sole's edge of shoes that stand on it". At 16.5 cm (round 77) the
+line cut through the soles: people stand 13 cm over the ground, the player 12. `ROUTE_LIFT` is 11.5 cm now: over the
+highest paint on the ground (the cycle lanes' lines at 9.7 cm), under every sole. The material has a polygon offset,
+so 2 cm over the paint holds at a distance. A kerb stone (16 cm) stands over the line where it crosses one.
+
 ### Slivers of paving in a carriageway are drawn as carriageway (round 78)
 
 The other way round from round 77. Counted first (gtc-tools/paveislands.mjs): 976 pieces of paving under 3 m2 wholly

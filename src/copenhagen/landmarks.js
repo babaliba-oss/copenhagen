@@ -154,6 +154,11 @@ export const STATION_STARTS=[
 // Strøget, as a start and a name on the map: "I think stroget also needs to be represented fairly, with accurate shops" (Daniel,
 // 28 Dec 2026), and the shops with rooms and painted windows stand here; the nearest start was the Round Tower, 330 m off.
 // The spot is the middle of the walking street on Amagertorv, heading east along it. No car lane here (like the Round Tower's start).
+// A start whose car stands elsewhere than its place. Kongens Nytorv's point lies on a zebra, 9 m before the signal where three
+// lanes meet: the queue formed round the car and a bus stopped a hand behind it (the 54th helper on ship 244). The car starts
+// 14 m back in the same lane, behind the painted stop line, facing the square. The place itself (the map's name, the square's
+// people, the Christmas tree's spot, the races' ring) stays where it is. Today's map only (no zebra and no signal in 1760).
+export const START_SPOTS={'Kongens Nytorv':{x:599.38,z:46.28,heading:.18}};
 export const STREET_STARTS=[{name:'Strøget',district:'Copenhagen',street:'Amagertorv',x:162,z:132.95,heading:-1.3075,place:false}];
 export const squares=landmarks=>(landmarks||[]).filter(l=>l.place!==false);
 export const CB1760={x:246.54,z:439.1,rot:.5772,hx:65.5,hz:60,depth:22,eave:25,top:36,tower:84};

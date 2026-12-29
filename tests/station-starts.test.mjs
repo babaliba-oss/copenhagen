@@ -33,3 +33,20 @@ test('Strøget is a start on today\'s map: in the walking street on Amagertorv, 
  assert.ok(S.length>=4,`${S.length} shops with a room within 60 m`);
  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');assert.match(main,/if\(city\.id==='copenhagen'\)data\.landmarks\.push\(\.\.\.STREET_STARTS\.map\(l=>\(\{\.\.\.l\}\)\)\);/);
 });
+
+// The 54th helper on ship 244: "the start place is on the zebra in a traffic lane and the queue stands a hand behind it", and a
+// bus's inside in the car's camera. The car now starts behind the painted stop line; the place stays where the pack has it.
+test('Kongens Nytorv: the car starts 14 m back in its lane, behind the stop line; the place itself has not moved',async()=>{
+ const {START_SPOTS}=await import('../src/copenhagen/landmarks.js'),{expandMobility}=await import('../src/mobility-pack.js'),{prepareGraph,routePoint}=await import('../src/mobility.js'),{expandCity}=await import('../src/city-pack.js'),zlib=await import('node:zlib');
+ assert.deepEqual(Object.keys(START_SPOTS),['Kongens Nytorv']);const spot=START_SPOTS['Kongens Nytorv'];
+ const place=expandCity(JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../public/cities/copenhagen/city.pack',import.meta.url))))).landmarks.find(l=>l.name==='Kongens Nytorv');
+ assert.ok(Math.hypot(place.x-599.32,place.z-32.63)<.05,'the pack\'s point, on the zebra');const back=Math.hypot(spot.x-place.x,spot.z-place.z);assert.ok(back>12&&back<16,`${back.toFixed(1)} m back`);assert.ok(spot.z>place.z,'south of it, the way the car came');
+ const edges=prepareGraph(expandMobility(JSON.parse(fs.readFileSync(new URL('../public/cities/copenhagen/mobility.json',import.meta.url),'utf8'))).roads).edges.filter(e=>!e.crossing);
+ let best=null;for(const e of edges){if(!e.points.some(p=>Math.hypot(p[0]-spot.x,p[1]-spot.z)<60))continue;for(let s=0;s<=e.length;s+=.25){const p=routePoint(e,s,e.lane),d=Math.hypot(p.x-spot.x,p.z-spot.z);if(!best||d<best.d)best={d,e,s,h:p.heading};}}
+ assert.ok(best.d<.2,`on a lane's line (${best.d.toFixed(2)} m off)`);assert.ok(Math.abs(best.h-spot.heading)<.02,'heading along it');
+ // the same lane runs on over the zebra to the old point: it is the lane into the square, and the signal is at its end
+ const next=edges.find(e=>e.from===best.e.to&&e.points.some(p=>Math.hypot(p[0]-place.x,p[1]-place.z)<12));assert.ok(next,'the lane that leads on past the old point');assert.ok(best.e.length-best.s>8,`${(best.e.length-best.s).toFixed(1)} m of lane before the zebra's far side`);
+ const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+ assert.match(main,/startPoint=l;\{const at=city\?\.id==='copenhagen'&&START_SPOTS\[l\.name\]\|\|l;[^\n]{0,90}car=makeCar\(at\.x,at\.z,at\.heading\?\?\(l\.name==='Senate Square'\?0:-Math\.PI\/2\+\.17\)\);\}/,'today\'s map only; every other start as before');
+ assert.doesNotMatch(main,/START_SPOTS\[[^\]]*\]\.x=|landmarks\.find\([^)]*Kongens Nytorv[^)]*\)\.x=/,'the landmark is not moved: the square\'s people, the tree and the races keep their place');
+});

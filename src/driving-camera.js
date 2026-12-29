@@ -24,6 +24,16 @@ export const CAMERA_CLEARANCE={r:1};const CLEAR_RING=[0,1,2,3,4,5,6,7].map(k=>[M
 // past it: the boom then keeps its lens off the drawn wall, not just off the mapped footprint. Camera only, never collision.
 export function cameraWallStrips(segs,half=.5){const out=[];for(let i=0;i+3<segs.length;i+=4){const ax=segs[i],az=segs[i+1],bx=segs[i+2],bz=segs[i+3],L=hypot(bx-ax,bz-az)||1,px=-(bz-az)/L*half,pz=(bx-ax)/L*half;
  out.push({rings:[[[ax+px,az+pz],[bx+px,bz+pz],[bx-px,bz-pz],[ax-px,az-pz]]],bbox:[Math.min(ax,bx)-half,Math.min(az,bz)-half,Math.max(ax,bx)+half,Math.max(az,bz)+half]});}return out;}
+// Tall traffic behind the car. A bus is 12 m long and 3.3 m high, the lens rides 6.8 m behind the car at 2.75 m: with a bus
+// stopped a hand behind the car at a red light the picture was the dark inside of the bus (Kongens Nytorv's start, the 54th
+// helper on ship 244). The boxes of buses and trams ({x,z,heading,hl,hw}) count as walls for the boom, with the houses: it
+// swings to the open side or shortens and rises, as it does backed up against a wall. Cars are lower than the lens and do
+// not count. skip: as SpatialIndex.at (the boom's own-position obstacles).
+export function withBodies(buildings,bodies){
+ if(!bodies?.length)return buildings;
+ const inside=(b,x,z)=>{const dx=x-b.x,dz=z-b.z,s=Math.sin(b.heading||0),c=Math.cos(b.heading||0);return Math.abs(dx*s+dz*c)<=b.hl&&Math.abs(dx*c-dz*s)<=b.hw;};
+ return {at(x,z,skip){const p=buildings?.at(x,z,skip);if(p)return p;for(let i=0;i<bodies.length;i++){const b=bodies[i];if(!(skip!==undefined&&skip.has(b))&&inside(b,x,z))return b;}return null;}};
+}
 // The chase rig: how far back and how high the lens rides, and where it aims. DRIVE_RIG is the engine's: 8.3 m back and
 // 3.3 m up at the default zoom (150), aiming 3 m ahead of the car at 1.15 m, the car in the middle of the picture.
 // LOW_RIG (Copenhagen today, 2026-12-22) rides lower and closer and aims further up the street: 6.8 m back, 2.75 m up,

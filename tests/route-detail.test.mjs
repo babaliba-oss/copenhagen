@@ -100,7 +100,13 @@ test('fictional stop ads leave the road and cycleway clear',()=>{
 test('the route line lies close over the ground, following it every two metres',async()=>{
  const src=(await import('node:fs')).readFileSync(new URL('../src/copenhagen/game.js',import.meta.url),'utf8'),m=src.match(/export const ROUTE_LIFT=(\.\d+),ROUTE_STEP=(\d+);/);
  assert.ok(m,'the two measures');const ROUTE_LIFT=+m[1],ROUTE_STEP=+m[2];
- assert.ok(ROUTE_LIFT>.13&&ROUTE_LIFT<=.17,`over the pavement's level, under a shoe's top (${ROUTE_LIFT})`);assert.equal(ROUTE_STEP,2);
+ // Round 79: at 16.5 cm the line cut through the soles ("a purple rim on the sole's edge", the 54th helper). It lies under
+ // them now: over the highest paint on the ground (the cycle lanes' lines), under the player's feet and everyone else's.
+ const fs=await import('node:fs'),read=f=>fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
+ const paint=+read('copenhagen/cycle-lanes.js').match(/lift:(\.\d+)/)[1],people=+read('skinned-people.js').match(/\(a\.groundY\?\?(\.\d+)\)\+groundAt/)[1],player=+read('player-travel-renderer.js').match(/pose==='cycle'\?lift:(\.\d+)\)/)[1];
+ assert.ok(paint>.09&&paint<.1&&people===.13&&player===.12,`the three levels it lies between: ${paint}, ${player}, ${people}`);
+ assert.ok(ROUTE_LIFT>=paint+.015&&ROUTE_LIFT<=player-.004,`over the ground's paint, under the soles (${ROUTE_LIFT})`);assert.equal(ROUTE_STEP,2);
+ assert.match(src,/depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4\}\);/,'and wins the depth over what it lies 2 cm above');
  assert.match(src,/k=Math\.min\(1500,Math\.ceil\(dist\(a,b\)\/ROUTE_STEP\)\|\|1\);for\(let s=1;s<k;s\+\+\)\{Q\.push\(/,'and one stretch in no more than 1,500 pieces');
  assert.match(src,/Y\.push\(\(rideDeck\(body\)\?\?groundAt\(x,z\)\)\+ROUTE_LIFT\);/);assert.doesNotMatch(src,/groundAt\(x,z\)\)\+\.22\)/);
 });

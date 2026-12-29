@@ -48,7 +48,7 @@ test('today: the bike\'s GPS line over Cykelslangen is drawn on the deck, not un
   const {g,at}=play('copenhagen',data=>{[deck]=findRaisedDecks(data.water,{roads:data.roads,pavement:data.pavement});setRaisedDecks([deck]);
    const [x,z]=deck.centre.at(-1),[lon,lat]=proj.inverse([x+60,-(z+40)]);JOBS[0]={...job,a:[lat,lon,'Kalvebod Brygge']};},{},scene); /* the pick-up past the deck's far end */
   assert.equal(deck?.name,'Cykelslangen');const [x0,z0]=deck.centre[0];at([x0-80,z0-30],'bike',3);
-  const mesh=scene.children.find(m=>m.geometry?.attributes?.rd),p=mesh.geometry.attributes.position;let on=0,low=0;const {ROUTE_LIFT:LIFT}=await import('../src/copenhagen/game.js');assert.equal(LIFT,.165,'the line\'s height over the ground, and over the deck (round 77; it was 22 cm)');
+  const mesh=scene.children.find(m=>m.geometry?.attributes?.rd),p=mesh.geometry.attributes.position;let on=0,low=0;const {ROUTE_LIFT:LIFT}=await import('../src/copenhagen/game.js');assert.equal(LIFT,.115,'the line\'s height over the ground, and over the deck (round 79: under the soles; 16.5 cm in round 77, 22 cm before)');
   for(let i=0;i<p.count;i++){const c=deck.centre.reduce((b,q)=>Math.min(b,Math.hypot(q[0]-p.getX(i),q[1]-p.getZ(i))),Infinity),h=c<1.5?raisedDeckAt(p.getX(i),p.getZ(i)):null;if(h===null||h<1)continue;on++;if(Math.abs(p.getY(i)-h-LIFT)>.05)low++;}
   assert.ok(on>40,`${on} vertices along the raised deck`);assert.equal(low,0,`${low} of ${on} below the deck`);
  }finally{JOBS[0]=job;setRaisedDecks([]);store.delete('cph-game-v1');}
