@@ -3594,6 +3594,30 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Østergade's shops; a rendered stretch in a brick-toned row (round 68, 29 Dec 2026)
+
+**Shops** (docs/places/ostergade.md): fifteen fronts under made-up names, each on its house's own wall piece
+(`onModel`). A stretch with a named shop over its front carries `ground: windows`, so no guessed shop floor is laid
+beside it. One shop over two houses or two wall pieces is two entries, the second with `second: true` (and
+`windows: true` where it is only a window).
+
+**A rendered stretch** (`building-detail.js` `stretchPlaster`): the wall shader lays bricks by colour, and the `plaster`
+flag that stops it was the whole building's. A stretch whose `front` says `material: 'render'` now marks its own wall
+triangles (the travertine house at Østergade's cross street stood in beige brick). The far houses still go by colour
+alone.
+
+**The cross street.** A road with cars crosses Østergade at x 395 to 415 (Kristen Bernikows Gade in the game's data).
+Rounds 67 and 68 took it for Kongens Nytorv; the square is 135 m further east, at about (555,-30). That last stretch
+is not looked at.
+
+**What the helper's readers cost** (the helper on ship 233): an untouched tab that is not in front goes at 30 steps a
+second and draws nothing, and the meter then shows game 17 to 21 ms. A reader that reads the whole page's text once a
+second makes a 70 to 80 ms frame every second. Neither is the game. A helper's reader reads one small element, every
+5 s or slower, and says so in its notes.
+
+**Quality steps** on ship 233, all seven seen live: programs 119 before and after every step. The 4-to-5 step makes no
+programs any more.
+
 ### Stretches end upright and are houses of their own; Østergade house by house (round 67, 29 Dec 2026)
 
 **The slanting edge.** Round 66 coloured a stretch by each wall triangle's middle. Where a stretch began inside one wall

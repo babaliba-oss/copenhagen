@@ -875,7 +875,7 @@
   "kk-osm-way-36918350": {
    "wall": "#cdbfa4",
    "ground": "glass",
-   "stretches": [{"from": [298.16, 99.12], "to": [314.4, 92.93], "wall": "#ebe8df", "ground": "glass", "what": "two pale houses, two wall pieces in the model: next to the modern front a white rendered classical house, flower boxes on its first-floor sills, a white shop floor with two shops (shoes, a jeweller); west of it a taller pale house"}],
+   "stretches": [{"from": [298.16, 99.12], "to": [314.4, 92.93], "wall": "#ebe8df", "ground": "windows", "what": "two pale houses, two wall pieces in the model: next to the modern front a white rendered classical house of five windows, flower boxes and iron rails at its first-floor windows, a white shop floor with a jeweller's (GULDSMEDEN) and a shoe shop's door; west of it a plainer pale house with the shoe shop's three large windows (SÅLEN)"}],
    "what": "Østergade's south side east of the side street by the house of 1896, one part in the city model: a white classical house (the stretch), then a long modern front of pale beige stone panels with groups of tall windows over a dark polished stone shop floor under a green copper fascia. It stood as one dark red-brown brick house",
    "seen": "street view at 50 Østergade, Jul 2022, and 46 Østergade, May 2016"
   },
@@ -883,26 +883,28 @@
    "wall": "#c7664a",
    "ground": "glass",
    "stretches": [
-    {"from": [341.41, 70.64], "to": [350.28, 66.83], "wall": "#e3e2dd", "ground": "glass", "what": "the second house from the side street: white to pale grey render, a pale smooth stone shop floor with a fashion shop"},
-    {"from": [350.28, 66.83], "to": [357.79, 63.28], "wall": "#e7dcc3", "ground": "glass", "what": "the third house: cream, tall windows, a shop with red banners"},
-    {"from": [357.79, 63.28], "to": [364.78, 59.55], "wall": "#4b4c50", "ground": "glass", "what": "the fourth house: charcoal grey render, four white-framed windows a floor, a black-framed glass shop front two floors high (a clothes shop)"},
-    {"from": [364.78, 59.55], "to": [372.18, 55.5], "wall": "#ddd0b6", "ground": "glass", "what": "the fifth house: cream stone, a bay window over a cream stone shop floor with a furrier's name on its fascia"},
-    {"from": [372.18, 55.5], "to": [382.78, 49.31], "wall": "#989daa", "ground": "glass", "what": "the sixth house: grey-blue render with wide windows in pale surrounds over the same cream stone shop floor"},
-    {"from": [382.78, 49.31], "to": [393.61, 42.52], "wall": "#9d5b45", "ground": "glass", "what": "the seventh house: red-brown brick with large round-arched windows and sandstone bands, clothes shops below"}
+    {"from": [341.41, 70.64], "to": [350.28, 66.83], "wall": "#e3e2dd", "ground": "windows", "what": "the second house from the side street: white to pale grey render, a pale smooth stone shop floor of three arched openings (MODEHUSET's second front)"},
+    {"from": [350.28, 66.83], "to": [357.79, 63.28], "wall": "#e7dcc3", "ground": "windows", "what": "the third house: cream, tall windows, a clothes chain's dark shop front two floors high (BYENS TØJ)"},
+    {"from": [357.79, 63.28], "to": [364.78, 59.55], "wall": "#4b4c50", "ground": "windows", "what": "the fourth house: charcoal grey render, four white-framed windows of small panes a floor, a black-framed glass shop front two floors high (HERRE & DAME)"},
+    {"from": [364.78, 59.55], "to": [372.18, 55.5], "wall": "#989daa", "ground": "windows", "what": "the fifth house's west half (one house with the next piece: the same eaves, a bend in its wall): grey-blue render, wide windows in pale surrounds, a cream stone shop floor with a furrier's name on the fascia (PELS & SKIND)"},
+    {"from": [372.18, 55.5], "to": [382.78, 49.31], "wall": "#989daa", "ground": "windows", "what": "the fifth house's east half"},
+    {"from": [382.78, 49.31], "to": [393.61, 42.52], "wall": "#9d5b45", "ground": "windows", "what": "the sixth house: red-brown brick and sandstone, large round-arched windows, a pale stone shop floor with two clothes chains (STORBY, RØD TRÅD)"},
+    {"from": [393.61, 42.52], "to": [398.3, 39.59], "wall": "#9d5b45", "ground": "glass", "what": "the sixth house's corner to the cross street (Kristen Bernikows Gade): the same brick, the east shop's glass"}
    ],
-   "what": "Østergade's north side east of the side street, one part in the city model with a wall piece for every house. The corner house keeps the part's red: red brick, four floors and a mansard of red tiles with dormers, white window frames, a dark grey shop floor with a fashion shop. East of it six houses, each a stretch on its own wall piece. Every house has a shop floor of show windows (`ground: glass`): the guess gave two of them plain windows and one a sushi bar's name. The last 5 m of the part's front, east of the seventh house, was not looked at and keeps the red",
-   "seen": "street view at 50 Østergade, Jul 2022 (the corner house), and at 46, 40 and 36 Østergade, May 2016"
+   "what": "Østergade's north side east of the side street, one part in the city model with a wall piece for every house. The corner house keeps the part's red: dark red, four floors and a mansard of red tiles with dormers, white window frames, a dark grey shop floor with a fashion shop that goes round the corner (MODEHUSET on the street; glass on the side street). East of it five houses, each a stretch or two on its own wall pieces. Round 67 had the fifth house's west half as a cream stone house of its own, read off a slanting view: seen square-on it is one grey-blue house",
+   "seen": "street view at 50 Østergade, Jul 2022 (the corner house), and at 46, 44, 40, 36, 35, 34 and 32 Østergade, May 2016"
   },
   "kk-osm-relation-6357766": {
    "wall": "#e6c27a",
    "stretches": [
-    {"from": [375.94, 65.02], "to": [382.9, 61.03], "wall": "#e2d6bd", "ground": "glass", "what": "the corner house east of the side street: cream upper floors over a black shop front two floors high, cast-iron-like columns between large panes (a clothes shop)"},
+    {"from": [375.94, 65.02], "to": [382.9, 61.03], "wall": "#e2d6bd", "ground": "windows", "what": "the corner house east of the side street: cream upper floors over a black shop front two floors high, fluted black columns between large panes (LINJE)"},
     {"from": [374.65, 67.53], "to": [375.94, 65.02], "wall": "#e2d6bd", "ground": "glass", "what": "the corner house's cut corner"},
     {"from": [374.65, 67.53], "to": [378.22, 78.02], "wall": "#e2d6bd", "what": "the corner house's side wall on the side street, 11 m of it: how far back the house goes was not seen"},
-    {"from": [382.9, 61.03], "to": [391.1, 56.33], "wall": "#ecebe6", "ground": "glass", "what": "the house east of it: white render, tall windows, a white shop floor with a cosmetics shop"}
+    {"from": [382.9, 61.03], "to": [391.1, 56.33], "wall": "#ecebe6", "ground": "windows", "what": "the house east of it: white render, tall windows, a white shop floor with a cosmetics shop (SÆBE & DUFT)"},
+    {"from": [391.42, 56.93], "to": [400.54, 51.33], "wall": "#cdbb9d", "ground": "windows", "front": {"material": "render"}, "what": "the tall house at the corner of the cross street: beige travertine panels, a clothes shop with a glazed corner (KJOLEN), a narrow house door at its west end"}
    ],
-   "what": "Østergade's south side east of the second side street, one part in the city model, which stood as one yellow brick house. Two houses seen, each a stretch; the tall east piece (x 391 to 400) was not looked at and keeps the model's yellow",
-   "seen": "street view at 40 and 36 Østergade, May 2016"
+   "what": "Østergade's south side east of the second side street, one part in the city model, which stood as one yellow brick house. Three houses seen, each a stretch. The part's other walls (the side streets, the back) keep the model's yellow",
+   "seen": "street view at 40, 36, 34 and 32 Østergade, May 2016"
   },
   "kk-osm-way-1319644670": {
    "is": "none",

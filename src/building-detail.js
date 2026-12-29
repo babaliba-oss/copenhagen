@@ -121,7 +121,7 @@ export function analyseBuilding(array,part,pixels){
 }
 
 export function createModelledBuilding(array,part,pixels,texture=null,includeHero=true){
- const analysis=analyseBuilding(array,part,pixels),walls=[],roofs=[],wallColours=[],roofColours=[],wallUV=[],roofUV=[],trim=[],glazing=[],ridges=[];
+ const analysis=analyseBuilding(array,part,pixels),walls=[],roofs=[],wallColours=[],roofColours=[],wallUV=[],roofUV=[],trim=[],glazing=[],ridges=[],stretchPlaster=[]; // stretchPlaster: [first wall vertex, count] of every face of a stretch seen to be rendered (its own `plaster`, below)
  function triangles(items,rgb,positions,colours){const color=new THREE.Color(...rgb).convertSRGBToLinear();for(const t of items)for(const v of t.v){positions.push(v[0],v[1],v[2]);colours.push(color.r,color.g,color.b);(positions===walls?wallUV:roofUV).push(v[3],v[4]);}}
  function box(face,s,y,w,h,depth,offset,target){const n=face.normal,g=new THREE.BoxGeometry(w,h,depth),d=face.d-(face.lean||0)*(y-(face.yRef||0));g.rotateY(Math.atan2(n.x,n.z));g.translate(n.z*s+n.x*(d+offset),y,-n.x*s+n.z*(d+offset));target.push(g);}
  let windows=0,provisional=false;const authoredFaces=[];
@@ -152,6 +152,7 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
   if(!pixels&&!described&&!corridor&&!clean&&part.roofColor&&part.color)f.color=part.color;
   if(f.tint&&!pixels&&!described&&!corridor&&!clean)f.color=f.tint; // block wall completing a named building
   if(f.tint&&part.stretches&&!pixels&&!corridor&&!clean)f.color=f.tint; // a stretch of a row seen in its own colour, on a looked-at house too
+  if(f.stretch?.facade?.plaster)stretchPlaster.push([walls.length/3,f.triangles.length*3]);
   triangles(f.triangles,clean?clean.wallRGB:part.ratu===324?[.65,.55,.47]:part.ratu===23?[.83,.8,.71]:f.color,walls,wallColours);
   for(const w of f.windows){const s=w.x+w.w/2,y=w.y+w.h/2,frame=.085;windows++;
    // Opaque glazing sits behind the raised reveal and frame, producing real depth.
@@ -279,7 +280,7 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
   // Untextured: the wall/roof shell joins the same mesh (one draw call per building). It stays a shell for the
   // camera fade, shadows and LOD; the loader adds the wall grain and the window glow to its material.
   const shellIdx=!texture?meshes.findIndex(m=>m.userData.shell&&m.userData.role==='facade'&&!m.material.map):-1;
-  if(shellIdx>=0&&parts.length){const sh=meshes[shellIdx];const sg=same([sh.geometry])[0];flag(sg,wallFlag);parts.push(sg);meshes.splice(shellIdx,1);sh.material.dispose();}
+  if(shellIdx>=0&&parts.length){const sh=meshes[shellIdx];const sg=same([sh.geometry])[0];flag(sg,wallFlag);{const a=sg.attributes.aGlass.array;for(const [v0,n] of stretchPlaster)if(v0+n<=a.length)a.fill(PLASTER_FLAG,v0,v0+n);} /* a stretch seen to be rendered (its `front.material`) in a row that is not: the wall shader lays bricks by colour, and a house of beige stone panels stood in beige brick (Østergade's corner at Kongens Nytorv) */parts.push(sg);meshes.splice(shellIdx,1);sh.material.dispose();}
   if(parts.length){const g=parts.length>1?mergeGeometries(parts):parts[0];parts.forEach(x=>x!==g&&x.dispose());g.computeBoundingSphere();const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78,side:shellIdx>=0?THREE.DoubleSide:THREE.FrontSide});mat.userData.facadeCombined=true;mesh(g,mat);const u=meshes.at(-1).userData;
    if(shellIdx>=0){u.shell=true;u.role='facade';u.provisional=false;}else{u.role='facade-detail';u.provisional=true;}} // a shell is always drawn near; window-only batches stay out to the tile edge
  }
