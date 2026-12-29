@@ -22,7 +22,7 @@ test('Copenhagen: every house in the file is a part of the model, says what was 
  const red=copy.find(p=>p.id==='kk-osm-way-47119796').color;assert.ok(red[0]>red[1]+.2&&red[0]>red[2]+.2,'Nørre Voldgade 92 is red brick');
  const grey=copy.find(p=>p.id==='kk-osm-way-1272169176').color;assert.ok(Math.max(...grey)-Math.min(...grey)<.05,'the office house beside it is grey');
  const main=fs.readFileSync('src/main.js','utf8'),mp=fs.readFileSync('src/main-parts.js','utf8');
- assert.match(main,/'kerb-edges\.json','house-colours\.json','fences\.json','model-sunk\.json'\]\)\];/,'fetched with the city, at the end of the list');
+ assert.match(main,/'kerb-edges\.json','house-colours\.json','fences\.json','model-sunk\.json','house-slots\.json'\]\)\];/,'fetched with the city, at the end of the list');
  assert.ok(mp.indexOf("seenColours(roofIndex.tiles.flatMap(t=>t.parts),await json(dataUrl('house-colours.json'))")<mp.indexOf('campusPalette(roofIndex.tiles.flatMap'),'before the steps that copy a house\'s colour');
 });
 

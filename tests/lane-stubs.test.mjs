@@ -40,5 +40,5 @@ test('the file: runs of whole triangles inside their tiles, Langebro\'s abutment
  assert.match(main,/liftBuildings\(a,t\.parts\);sinkModelStubs\(a,t\.sunk,t\.sink\);/,'after the lift: a sunk piece must not become the part\'s foot');
  assert.match(fs.readFileSync('src/main-parts.js','utf8'),/markSunk\(roofIndex\.tiles,await json\(dataUrl\('model-sunk\.json'\)\)\.catch\(\(\)=>null\)\)/,'the runs are on the tiles before any is loaded');
  const marked=[{file:'a'},{file:'b',sunk:[[0,3]]}];assert.equal(markSunk(marked,{sink:6,files:{a:[[3,6]]}}),1);assert.deepEqual(marked,[{file:'a',sunk:[[3,6]],sink:6},{file:'b'}],'a tile that is no longer listed loses its runs');
- assert.match(main,/'fences\.json','model-sunk\.json'\]\)\];/,'fetched early, at the end of the list');
+ assert.match(main,/'fences\.json','model-sunk\.json','house-slots\.json'\]\)\];/,'fetched early, at the end of the list');
 });
