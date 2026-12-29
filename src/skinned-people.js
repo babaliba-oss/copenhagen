@@ -82,8 +82,15 @@ export function defineFigure(root,{lift=3,warm=[.007,.005,.003]}={}){
 // at FRAMES frames plus one Idle frame; `ride`, CRANK frames of pedalling a bike; `sit`, sitting on a café chair (the
 // last two posed from Idle in people-poses.js). Each renderer has one InstancedMesh per model, whose per-instance morph
 // weights blend two frames (or show one). Flat shading (screen-space normals), so the frames need no normals.
-const FRAMES=12,CRANK=8,SETS={walk:FRAMES+1,ride:CRANK,sit:2}; // sit: at a table, and with the hands on the thighs (people-poses.js SIT, REST)
-export const WALK_FRAMES=FRAMES; // the Idle frame follows them
+const FRAMES=12,IDLES=3,CRANK=8,SETS={walk:FRAMES+IDLES,ride:CRANK,sit:2}; // sit: at a table, and with the hands on the thighs (people-poses.js SIT, REST)
+export const WALK_FRAMES=FRAMES; // the Idle frames follow them
+// Whoever stands drifts between three moments of the Idle clip, a third of it apart, and round again: one frame held for good
+// made a group look like shop dummies beside the walkers (seen in round 76's pictures of the squares' people). idleBlend gives
+// the two frames and how much of each for a moment and a person's own number. The moment is stepped four times a second, a
+// step too small to see, so a batch of people who only stand is sent to the graphics card four times a second and not
+// every frame (createBakedPeople end: what was written last time is not sent again).
+export const IDLE_FRAMES=IDLES,IDLE_HOLD=4.5;
+export function idleBlend(time,seed=0,out=[0,1,0,0]){const u=(Math.floor(time*4)/4/IDLE_HOLD+(Math.abs(seed)*.6180339887%1)*IDLES)%IDLES,i=Math.floor(u),t=u-i,w=t*t*(3-2*t);out[0]=FRAMES+i;out[1]=1-w;out[2]=FRAMES+(i+1)%IDLES;out[3]=w;return out;}
 const baked=new WeakMap(),queue=[];let ticking=false;
 const tick=()=>{const t0=performance.now();while(queue.length&&performance.now()-t0<8){const job=queue.shift();try{job();}catch(e){console.warn('Baked person not made:',e?.message||e);}}if(!queue.length){ticking=false;return;}setTimeout(tick,30);}; // jobs back to back for up to 8 ms a tick (a crowd's renderer only makes meshes from bakes already done)
 export const bakesPending=()=>queue.length>0; // the trailer waits for these before a shot (main.js)
@@ -148,7 +155,7 @@ export function bakeModel(model,set){
  if(set==='walk'){
   const walk=mixer.clipAction(model.clips.Walk).play(),D=model.clips.Walk.duration;
   for(let f=0;f<FRAMES;f++){mixer.setTime(f/FRAMES*D);frames.push(capture());}
-  walk.stop();mixer.clipAction(model.clips.Idle).play();mixer.setTime(0);frames.push(capture());
+  walk.stop();mixer.clipAction(model.clips.Idle).play();for(let f=0;f<IDLES;f++){mixer.setTime(f/IDLES*model.clips.Idle.duration);frames.push(capture());} // three moments of standing, the first as it always was
  }else{
   mixer.clipAction(model.clips.Idle).play();mixer.setTime(0);root.updateMatrixWorld(true);
   const bones=rigOf(root);if(!bones){mixer.stopAllAction();return null;}
@@ -200,11 +207,11 @@ export function createBakedPeople(lib,{set='walk',capacity=32,range=140,pick=a=>
 // either side of each walker's own phase) or standing (Idle). Anyone posed, fallen, talking, running or pushing a pram
 // keeps the procedural figure; who is drawn here is returned, so the procedural figure skips them.
 export function createBakedCrowd(lib,{range=130,capacity=40,pick=a=>a.id??0,onWalker=null}={}){
- const people=createBakedPeople(lib,{set:'walk',capacity,range,pick,name:'Baked walkers (crowd)'}),phase=new Map(),drawn=new Set();
+ const people=createBakedPeople(lib,{set:'walk',capacity,range,pick,name:'Baked walkers (crowd)'}),phase=new Map(),drawn=new Set(),idle=[0,1,0,0];let clock=0;
  return {group:people.group,drawn,
   // as createSkinnedCrowd.update; near: the walkers drawn rigged (skipped here)
   update(dt,viewer,actors,looks=[],near=null){
-   drawn.clear();people.begin(viewer);if(!viewer||!actors?.length){people.end();return drawn;}
+   clock+=dt||0;drawn.clear();people.begin(viewer);if(!viewer||!actors?.length){people.end();return drawn;}
    for(let i=0;i<actors.length;i++){const a=actors[i],look=looks[i]||{};
     if(!a.edge||a.knockdown||a.playerTaken||ownPose(a)||a.suitcase||a.running||look.accessory==='stroller'||near?.has(a))continue;
     const k=people.kindOf(a);if(!k)continue;
@@ -212,7 +219,8 @@ export function createBakedCrowd(lib,{range=130,capacity=40,pick=a=>a.id??0,onWa
     const walking=speed>IDLE;if(walking)st.p=(st.p+dt*THREE.MathUtils.clamp(speed/(1.25*scale),.55,1.7)/k.D)%1;
     st.h=smoothHeading(st,a.heading||0,dt);
     const y=(a.groundY??.13)+groundAt(a.x,a.z),f=st.p*FRAMES,i0=Math.floor(f)%FRAMES,w=f-Math.floor(f);
-    if(!(walking?people.draw(a,look,i0,1-w,(i0+1)%FRAMES,w,{y,heading:st.h}):people.draw(a,look,FRAMES,1,0,0,{y,heading:st.h})))continue;
+    if(!walking)idleBlend(clock,a.id??i,idle);
+    if(!(walking?people.draw(a,look,i0,1-w,(i0+1)%FRAMES,w,{y,heading:st.h}):people.draw(a,look,idle[0],idle[1],idle[2],idle[3],{y,heading:st.h})))continue;
     onWalker?.(a,look,{x:a.x,z:a.z,y,heading:st.h,phase:st.p,walking});
     drawn.add(a);}
    people.end();return drawn;

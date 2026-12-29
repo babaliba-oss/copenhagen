@@ -64,7 +64,10 @@ test('baked for the crowd: smooth, with its picture; the far version keeps the w
   const box=new THREE.Box3().setFromObject(g.scene),model={name,scene:g.scene,clips:Object.fromEntries(a.animations.map(c=>[c.name,c])),pictured:skinned.material,height:box.max.y-box.min.y};
   assert.ok(model.height>1.7&&model.height<1.9,`${name} stands ${model.height.toFixed(2)} m, feet on the ground`);assert.ok(Math.abs(box.min.y)<.03);
   const geo=bakeModel(model,'walk');assert.ok(geo&&geo.attributes.uv&&geo.attributes.normal,'the baked figure has its picture and normals');
-  assert.equal(geo.morphAttributes.position.length,13);
+  assert.equal(geo.morphAttributes.position.length,15);
+  // standing: three moments of it, a little apart (a shift of weight, a turn of the head), the feet where they were
+  {const I=[12,13,14].map(f=>geo.morphAttributes.position[f].array);let most=0,feet=0;for(const [p,q] of [[I[0],I[1]],[I[1],I[2]],[I[2],I[0]]])for(let i=0;i<p.length;i+=3){const d=Math.hypot(p[i]-q[i],p[i+1]-q[i+1],p[i+2]-q[i+2]);most=Math.max(most,d);if(p[i+1]<.08)feet=Math.max(feet,d);}
+   assert.ok(most>.01&&most<.45,`${name}: standing moves, a little (${most.toFixed(3)} m at most between two moments)`);assert.ok(feet<.12,`${name}: the feet stay (${feet.toFixed(3)} m)`);}
   const nrm=geo.attributes.normal.array;for(let i=0;i<nrm.length;i+=3)assert.ok(Math.abs(Math.hypot(nrm[i],nrm[i+1],nrm[i+2])-1)<1e-3);
   // walking: the feet pass each other (one forward, one back), the head stays over the hips
   const f0=geo.morphAttributes.position[0].array;let moved=0;for(let f=1;f<12;f++){const fk=geo.morphAttributes.position[f].array;for(let i=0;i<f0.length;i+=3)moved=Math.max(moved,Math.hypot(f0[i]-fk[i],f0[i+1]-fk[i+1],f0[i+2]-fk[i+2]));}assert.ok(moved>.4&&moved<1.2,`${name}: a stride (a foot goes ${moved.toFixed(2)} m)`);
@@ -104,3 +107,18 @@ test('the street\'s walkers are the pictured people on a computer (?people=old: 
  const doc=read('docs/COPENHAGEN.md');assert.match(doc,/### Pictured people: a test behind `\?people=real`/);
  const build=read('scripts/people/rocketbox_build.py');assert.match(build,/def inside\(P, N, I, reach=\.05\)/);assert.match(build,/RECT = \{'body': \(0, 0, 704, 1024\), 'head': \(704, 0, 320, 512\), 'opacity': \(704, 512, 320, 512\)\}/);
 });
+
+test('whoever stands drifts between the three moments of standing, each in their own time, in steps too small to see',async()=>{
+ const {idleBlend,IDLE_FRAMES,IDLE_HOLD,WALK_FRAMES}=await import('../src/skinned-people.js');assert.equal(IDLE_FRAMES,3);assert.equal(WALK_FRAMES,12);
+ let last=null,seen=new Set(),big=0,changes=0;
+ for(let t=0;t<IDLE_HOLD*3;t+=1/60){const [f0,w0,f1,w1]=idleBlend(t,7);assert.ok(f0>=12&&f0<=14&&f1>=12&&f1<=14&&f0!==f1);assert.ok(Math.abs(w0+w1-1)<1e-9&&w0>=0&&w1>=0);seen.add(f0);
+  if(last&&(last[0]!==f0||last[1]!==w0)){changes++;if(last[0]===f0)big=Math.max(big,Math.abs(last[1]-w0));}last=[f0,w0];}
+ assert.equal(seen.size,3,'round all three');assert.ok(changes>=50&&changes<=56,`four steps a second, not sixty (${changes} in 13.5 s)`);assert.ok(big<.09,`no step to be seen (${big.toFixed(3)} of a pose)`);
+ const a=idleBlend(3,1).slice(),b=idleBlend(3,2).slice();assert.ok(a[0]!==b[0]||Math.abs(a[1]-b[1])>.05,'two people side by side are not in step');
+ assert.deepEqual(idleBlend(0,0),[12,1,13,0],'the first moment is the pose they always had');
+ const sp=readFileSync(new URL('../src/skinned-people.js',import.meta.url),'utf8'),ml=readFileSync(new URL('../src/market-life.js',import.meta.url),'utf8');
+ assert.match(sp,/for\(let f=0;f<IDLES;f\+\+\)\{mixer\.setTime\(f\/IDLES\*model\.clips\.Idle\.duration\);frames\.push\(capture\(\)\);\}/);
+ assert.match(sp,/if\(!walking\)idleBlend\(clock,a\.id\?\?i,idle\);/,'the street\'s walkers who stand');
+ assert.match(ml,/if\(speed<\.15\)\{idleBlend\(time,\(p\.crowdIndex\?\?0\)\+\(options\.seed\?\?0\),idle\);return m\.walk\.draw\(p,p,idle\[0\],idle\[1\],idle\[2\],idle\[3\],/,'the squares\' people, shop assistants');
+});
+

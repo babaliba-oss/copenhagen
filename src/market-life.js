@@ -3,7 +3,7 @@ import {groundAt} from './terrain.js';
 const THREE_CLAMP=(v,a,b)=>Math.max(a,Math.min(b,v));
 import {createPersonBatch,advanceGait,personLook,PERSON_LOD,PEOPLE_RANGE} from './person-model.js';
 import {createLooseMicromobility} from './parked-micromobility.js';
-import {createBakedPeople,WALK_FRAMES} from './skinned-people.js';
+import {createBakedPeople,WALK_FRAMES,idleBlend} from './skinned-people.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 
 // The character models for the instanced crowds, once loaded (main.js): each crowd then draws its people within `range`
@@ -93,7 +93,7 @@ export function createInstancedPeople(records,options={}){
  }
  // The character models (setBakedPeople): one renderer for walking and standing, one for sitting, made on first use.
  const hash=v=>{let h=2166136261;for(const c of String(v))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
- const phases=new Map(),FR=WALK_FRAMES;
+ const phases=new Map(),FR=WALK_FRAMES,idle=[0,1,0,0];
  function releaseModels(){if(!models)return;for(const r of models.r){group.remove(r.group);r.dispose();}models=null;}
  // The plain figure's clothes, hair and skin (far off, knocked down) and the voice are the character's; the height stays the person's own.
  function dressAll(pick){const {lib,dress}=bakedPeople;if(models)models.kinds=PEOPLE_RANGE.kinds;if(!dress)return;const n=Math.min(lib.models.length,PEOPLE_RANGE.kinds);
@@ -113,7 +113,7 @@ export function createInstancedPeople(records,options={}){
   if(p.knockdown||(p.height??1.7)<.6)return false;
   const y=(p.groundY??.13)+groundAt(p.x,p.z);
   if(p.seated)return !!m.sit&&m.sit.draw(p,p,p.bench?1:0,1,0,0,{y:(p.groundY??0)+groundAt(p.x,p.z),heading:p.heading||0}); /* on a bench or a rim: the pose with the hands on the thighs, not on a table that is not there */ // the chairs stand on the ground, not the pavement's lift
-  const speed=Math.abs(p.speed||0);if(speed<.15)return m.walk.draw(p,p,FR,1,0,0,{y,heading:p.heading||0});
+  const speed=Math.abs(p.speed||0);if(speed<.15){idleBlend(time,(p.crowdIndex??0)+(options.seed??0),idle);return m.walk.draw(p,p,idle[0],idle[1],idle[2],idle[3],{y,heading:p.heading||0});} // standing: adrift between three moments of standing
   const k=m.walk.kindOf(p);if(!k)return false;let st=phases.get(p);if(!st)phases.set(p,st={ph:hash(p.id??'')%1000/1000,t:time});
   st.ph=(st.ph+(time-st.t)*THREE_CLAMP(speed/(1.25*(p.height||1.72)/k.height),.55,2.2)/k.D)%1;st.t=time;
   const f=st.ph*FR,i0=Math.floor(f)%FR,w=f-Math.floor(f);return m.walk.draw(p,p,i0,1-w,(i0+1)%FR,w,{y,heading:p.heading||0});

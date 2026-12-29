@@ -47,8 +47,8 @@ export function liftIslands(g){
  return g;
 }
 // Scraps of carriageway in the paving. The city's surface map has slivers of the carriageway's class lying inside a
-// pavement or a walking street, most of them a hand wide and nearly all under 1 m2: the rule below fills 4,575 in the
-// 593 tiles (gtc-tools/scrapcount.mjs, round 77). Each showed as a dark sliver of asphalt on pale slabs; by the Round Tower's corner
+// pavement or a walking street, most of them a hand wide and nearly all under 1 m2: the rule below fills 4,539 in the
+// 593 tiles (gtc-tools/scrapcount.mjs). Each showed as a dark sliver of asphalt on pale slabs; by the Round Tower's corner
 // one of 1.3 m2 lay in the walking street with two hair lines beside it (seen in a check picture, 29 Dec 2026).
 // A group of carriageway triangles joined by their corners (and the groups lying against it), under SCRAP m2 in all, with
 // paving (no lawn, no house, nothing undrawn) 20 cm beyond at least nine tenths of its edge and the street's carriageway
@@ -58,8 +58,19 @@ export function liftIslands(g){
 // carriageway, as before.
 export const SCRAP=3;
 const carriageway=(a,k)=>{const y=a[k+1];return y>.065&&y<.075&&(a[k+3]<.55||y>.0715);}; // as scripts/drawn-ground.mjs reads 'road'
-export function fillRoadScraps(a,max=SCRAP){
- const n=Math.floor(a.length/18),road=[];for(let t=0;t<n;t++)if(carriageway(a,t*18))road.push(t*18);
+export const fillRoadScraps=(a,max=SCRAP)=>fillScraps(a,carriageway,slabs,max,0);
+// And the other way round: slivers of paving in the carriageway, a pale wedge beyond a kerb's corner or a hair line down a
+// street (915 in the 593 tiles; pictured at (-507,-662), (-305,-438) and (-155,-522), round 78). Only the thin ones: under
+// SLIVER m wide on average (twice the area over the edge's length). What is compact stays: of the 66 that are, the ones
+// looked at were round slab discs in a square's sett pattern at (-24,-306), a kerbed plinth by a give-way line at (-392,-191)
+// and an eight-sided island with a post at (563,-464). A mapped island's class is left alone whatever its shape (the kerbs
+// ring those).
+export const SLIVER=.3;
+const slabs=(a,k)=>{const y=a[k+1];return y>=.04&&y<=.08&&!carriageway(a,k);},island=(a,k)=>Math.abs(a[k+1]-ISLAND_Y)<3e-5;
+export const fillPavingSlivers=(a,max=SCRAP,thin=SLIVER)=>fillScraps(a,(a,k)=>slabs(a,k)&&!island(a,k),carriageway,max,thin);
+// own(a,k): a triangle of the scraps' class; goal(a,k): of the class they are to become; thin: only groups narrower than this on average (0: any).
+function fillScraps(a,own,goal,max,thin){
+ const n=Math.floor(a.length/18),road=[];for(let t=0;t<n;t++)if(Math.abs(a[t*18+1]-.095)>1e-4&&own(a,t*18))road.push(t*18);
  if(!road.length)return 0;
  const parent=new Map(),find=x=>{let r=x;while(parent.get(r)!==r)r=parent.get(r);while(parent.get(x)!==r){const nx=parent.get(x);parent.set(x,r);x=nx;}return r;},corner=new Map();
  for(const k of road){parent.set(k,k);for(let j=0;j<18;j+=6){const key=a[k+j]+','+a[k+j+2],o=corner.get(key);if(o===undefined)corner.set(key,k);else{const p=find(o),q=find(k);if(p!==q)parent.set(q,p);}}}
@@ -80,12 +91,15 @@ export function fillRoadScraps(a,max=SCRAP){
   for(const e of edges.values()){if(e.n!==1)continue;const L=Math.hypot(e.qx-e.px,e.qz-e.pz);if(L<1e-6)continue;const mx=(e.px+e.qx)/2,mz=(e.pz+e.qz)/2,k=e.k,ox=(a[k]+a[k+6]+a[k+12])/3,oz=(a[k+2]+a[k+8]+a[k+14])/3;
    let nx=-(e.qz-e.pz)/L,nz=(e.qx-e.px)/L;if((mx-ox)*nx+(mz-oz)*nz<0){nx=-nx;nz=-nz;}
    const t=top(mx+nx*.2,mz+nz*.2);if(t<0){g.len+=L;continue;}
-   if(carriageway(a,t)){const h=owner.get(t);if(!h){g.bad=true;break;}const p=head(g),q=head(h);if(p!==q)q.head=p;continue;} // another scrap beyond this edge: the edge is inside the two; the street's own carriageway: no scrap
-   g.len+=L;const y=a[t+1];if(y<.04||y>.08)continue; // a lawn, a house's ground: not paving
-   g.pave+=L;const key=y+','+a[t+3]+','+a[t+4]+','+a[t+5],b=g.beside.get(key);if(b)b.L+=L;else g.beside.set(key,{L,t});}}
+   if(own(a,t)){const h=owner.get(t);if(!h){g.bad=true;break;}const p=head(g),q=head(h);if(p!==q)q.head=p;continue;} // another scrap beyond this edge: the edge is inside the two; more of its own kind that is no scrap (the street's carriageway, a pavement): no scrap
+   g.len+=L;if(!goal(a,t))continue; // a lawn, a house's ground, an island: not what it would become
+   g.pave+=L;const key=a[t+1]+','+a[t+3]+','+a[t+4]+','+a[t+5],b=g.beside.get(key);if(b)b.L+=L;else g.beside.set(key,{L,t});}}
  const whole=new Map();for(const g of small){const r=head(g);let w=whole.get(r);if(!w)whole.set(r,w={parts:[],area:0,len:0,pave:0,bad:false,beside:new Map()});w.parts.push(g);w.area+=g.area;w.len+=g.len;w.pave+=g.pave;w.bad||=g.bad;for(const [key,b] of g.beside){const o=w.beside.get(key);if(o)o.L+=b.L;else w.beside.set(key,{L:b.L,t:b.t});}}
  let filled=0;const lays=[];
- for(const w of whole.values()){if(w.bad||w.area>=max||!w.len||w.pave<w.len*.9)continue;
+ // What does not show stays as it is: a piece of paving that lies under a carriageway (the map's polygons overlap; a
+ // thousand such pieces pass the other tests) would be raised into the carriageway that covers it, two surfaces in one plane.
+ const shows=g=>{const k=g.tris[0],t=top((a[k]+a[k+6]+a[k+12])/3,(a[k+2]+a[k+8]+a[k+14])/3);return t<0||own(a,t);};
+ for(const w of whole.values()){if(w.bad||w.area>=max||!w.len||w.pave<w.len*.9||thin&&2*w.area/w.len>=thin||!w.parts.every(shows))continue;
   let src=-1,most=0;for(const b of w.beside.values())if(b.L>most){most=b.L;src=b.t;}if(src<0)continue;
   lays.push([w,a[src+1],a[src+3],a[src+4],a[src+5]]);}
  for(const [w,y,r,gr,b] of lays){for(const g of w.parts)for(const k of g.tris)for(let j=0;j<18;j+=6){a[k+j+1]=y;a[k+j+3]=r;a[k+j+4]=gr;a[k+j+5]=b;}filled+=w.parts.length;} // laid after all are judged: the order in the file decides nothing
@@ -93,7 +107,7 @@ export function fillRoadScraps(a,max=SCRAP){
 }
 const raisedRings=()=>raisedDecks().map(d=>({rings:d.rings,bbox:d.bbox,caps:d.caps,top:d.top,ramp:d.ramp}));
 export function buildSurfaceTile(floats,water,bridges=bridgeDecks,raised=raisedRings()){
- fillRoadScraps(floats);floats=underRaisedDecks(floats,raised);
+ fillRoadScraps(floats);fillPavingSlivers(floats);floats=underRaisedDecks(floats,raised);
  const g=new THREE.BufferGeometry(),buffer=new THREE.InterleavedBuffer(floats,6);
  g.setAttribute('position',new THREE.InterleavedBufferAttribute(buffer,3,0));g.setAttribute('color',new THREE.InterleavedBufferAttribute(buffer,3,3));g.computeVertexNormals();
  const wet=(x,z)=>inWaterPolygons(water,x,z)&&!onBridge(bridges,x,z); // the mapped water, not the level spread onto the banks; a bridge deck is not water

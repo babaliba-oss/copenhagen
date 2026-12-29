@@ -3744,6 +3744,56 @@ exchanges the wall picture is the back wall's; the side walls are plaster over t
 and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
 black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
 
+### Slivers of paving in a carriageway are drawn as carriageway (round 78)
+
+The other way round from round 77. Counted first (gtc-tools/paveislands.mjs): 976 pieces of paving under 3 m2 wholly
+inside carriageway. Six were looked at from above before any rule was written (pictures pa to pf in gtc-out/r101):
+
+- real, and kept: two round slab discs in a square's sett pattern at (-24,-306), a kerbed plinth by a give-way line
+  at (-392,-191), an eight-sided island with a post at (563,-464);
+- slivers: a pale wedge 2.5 m long beyond a kerb's corner at (-507,-662), a hair line 13 m down a street at
+  (-305,-438), a sliver across a cycle crossing's white squares at (-155,-522).
+
+So the rule takes only the thin ones: surface-tiles.js `fillPavingSlivers`, under `SLIVER` = 0.3 m wide on average
+(twice the area over the length of the edge), carriageway beyond nine tenths of the edge, no pavement beside. A mapped
+island's class is left alone whatever its shape. 915 filled in the 593 tiles, 132 in the centre's 36.
+
+Both rules now leave alone what does not show: the map's polygons overlap, and a thousand pieces of paving lie
+under a carriageway. Raised into it they would have been two surfaces in one plane. With that test round 77's rule
+fills 4,539 (it was 4,575). Both rules together: 13.9 ms a tile on average, 74 ms the worst, in the worker.
+
+### Whoever stands drifts between three moments of standing (round 78)
+
+Seen in round 76's pictures of the squares' people: one frame of standing held for good, a group like shop dummies
+beside the walkers.
+
+- skinned-people.js: the walk set holds three moments of the Idle clip, a third of it apart (`IDLES`; frames 12, 13,
+  14), where it held one. Between two moments a pictured woman's head moves up to 17 cm, a man's 5.5 cm, an old
+  character's 3 cm; the feet stay.
+- `idleBlend(time, seed)`: which two frames and how much of each; 4.5 s from one moment to the next (`IDLE_HOLD`),
+  eased, each person in their own time. Used for the street's walkers who stand (createBakedCrowd) and for every
+  crowd's standing people (market-life.js: squares, shops, stalls).
+- The moment is stepped four times a second, a step of under a tenth of a pose: a batch of people who only stand is
+  sent to the graphics card four times a second, not every frame (it was never, while nothing changed).
+- Cost: two more frames a character, about 150 kB each in graphics memory for a pictured person, twice with its far
+  version: about 3 MB for the ten.
+- Seated guests and riders are as before.
+
+### The stand-ins' colours are fitted to the people (round 78)
+
+The 52nd helper: a new person knocked by the car became the blocky figure "in darker colours than its own". Pictured
+side by side (gtc-tools/peopleshot.mjs with plain:true; the batch must be made with `shared:false` or it draws
+nothing by itself): the clothes were a little dark, and **the skin was brown for the fair**: a fair grey-haired man
+fell down as a brown-skinned one with brown hair. The colours were the averages of the pictures, folds, brows and
+hair included.
+
+- gtc-tools/lookfit.py reads skin (the brightest third of the head), top and trousers off the person as rendered and
+  divides by what the renderer makes of a flat colour (0.68, 0.62, 0.58 of it, measured on all the stand-ins).
+- people-looks.js `MODEL_LOOKS` X_*: those values; the fair skins taken down 14 % by eye after a second render; hair
+  by eye (grey for X_M03); X_M12's top is his denim jacket, not the average with his white shirt.
+- The stand-in is still what runs: a walker who flees the car is drawn as the blocky figure (the baked sets have no
+  running frames). Not changed.
+
 ### Scraps of carriageway in the paving are drawn as the paving (round 77)
 
 Seen in a check picture by the Round Tower's corner, (-52.4,-152.8): a dark sliver of asphalt 2.5 m long on the walking
