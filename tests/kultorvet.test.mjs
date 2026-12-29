@@ -59,7 +59,7 @@ test('in the city: on the square\'s paving, in no house, on no carriageway; the 
  // the statue
  const h=JSON.parse(fs.readFileSync(root+'monuments.json','utf8')).items.find(i=>i.name==='Hyldemor');assert.equal(h.kind,'bench');free(h.x,h.z+.6,'the statue');
  // the cafés' tables: 18 on the square, each a 1.8 m square clear of the others, of the kiosk and its own two tables, of the fountain, the stall, the statue and the mast
- const tables=JSON.parse(fs.readFileSync(root+'cafes.json','utf8')).tables,mine=tables.filter(t=>t[0]>-150&&t[0]<-125&&t[1]>-292&&t[1]<-262);assert.equal(mine.length,18);assert.equal(tables.length,64);
+ const tables=JSON.parse(fs.readFileSync(root+'cafes.json','utf8')).tables,mine=tables.filter(t=>t[0]>-150&&t[0]<-125&&t[1]>-292&&t[1]<-262);assert.equal(mine.length,18);assert.equal(tables.length,110); /* 46 on Nyhavn's quay, Kultorvet's 18, 46 more on Nyhavn's quay towards the head (round 82: copenhagen/nyhavn.js nyhavnTables, appended) */
  for(const [i,t] of mine.entries()){free(t[0],t[1],'a table');for(const d of [[-.9,-.9],[.9,-.9],[.9,.9],[-.9,.9]])free(t[0]+d[0],t[1]+d[1],'a table\'s corner');
   for(let j=0;j<i;j++)assert.ok(Math.max(Math.abs(t[0]-mine[j][0]),Math.abs(t[1]-mine[j][1]))>=2.4||Math.hypot(t[0]-mine[j][0],t[1]-mine[j][1])>=2.9,'room to pass between two tables');
   assert.ok(Math.hypot(t[0]-bar.at[0],t[1]-bar.at[1])>bar.r+2.6,'clear of the kiosk and the people at its hatch');assert.ok(!k.rings.some(r=>inside(r,t[0],t[1])));assert.ok(Math.hypot(t[0]-K.fountain.at[0],t[1]-K.fountain.at[1])>K.fountain.line[1]+3);}

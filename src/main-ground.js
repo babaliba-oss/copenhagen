@@ -116,6 +116,7 @@ surfaceMaterial.onBeforeCompile=shader=>{
   #endif
   { // Pavement: 62.5 cm concrete slabs (Copenhagen fortovsfliser), each its own shade, scanned surface, sunk joints.
    bool settSquare=abs(diffuseColor.r-0.402)<0.012&&abs(diffuseColor.g-0.397)<0.012&&abs(diffuseColor.b-0.342)<0.012; // a square laid in setts (surface-tiles.js SETT_KEY: Kongens Nytorv)
+   bool cobbleQuay=abs(diffuseColor.r-0.35)<0.012&&abs(diffuseColor.g-0.33)<0.012&&abs(diffuseColor.b-0.3)<0.012; // a quay laid in cobbles (COBBLE_KEY: Nyhavn)
    vec2 sl=vGround.xz/0.625,slc=floor(sl),g2=abs(fract(sl)-0.5);float seam=smoothstep(0.478,0.5,max(g2.x,g2.y))*detail;
    vec3 plaster=textureGrad(tSlabC,vGround.xz/1.9,GDX/1.9,GDY/1.9).rgb;float pl=dot(plaster,vec3(.3333));
    float sh=groundHash(slc+3.1),stain=step(0.92,groundHash(slc+8.3))*(0.6+0.4*groundNoise(vGround.xz*1.7));
@@ -123,6 +124,7 @@ surfaceMaterial.onBeforeCompile=shader=>{
    diffuseColor.rgb=slab*0.58*(0.97+0.06*sh)*(0.82+0.25*pl/0.75)*(1.0-stain*0.06)*(1.0-seam*0.16)*(1.0+(groundNoise(vGround.xz/6.0)-0.5)*0.08); // even, quiet slabs: strong per-slab tones read as holes
    gN=textureGrad(tSlabN,vGround.xz/1.9,GDX/1.9,GDY/1.9).xyz*2.0-1.0;gNw=0.35*texFade;grain=0.0;
    if(settSquare){vec2 su=vGround.xz/vec2(2.2,1.1);vec3 st=textureGrad(tSettsC,su,GDX/vec2(2.2,1.1),GDY/vec2(2.2,1.1)).rgb;diffuseColor.rgb=mix(st,vec3(dot(st,vec3(.3,.59,.11))),.78)*vec3(1.0,0.99,0.97)*1.28*(1.0+(groundNoise(vGround.xz/9.0)-0.5)*0.12);gN=textureGrad(tSettsN,su,GDX/vec2(2.2,1.1),GDY/vec2(2.2,1.1)).xyz*2.0-1.0;gNw=texFade;gRough=textureGrad(tSettsR,su,GDX/vec2(2.2,1.1),GDY/vec2(2.2,1.1)).r;} // the stone carriageways' scanned granite setts on the paving's level, paler and greyer: the square's setts are light granite (the carriageways' mix read brown and a third darker in round 81's first pictures)
+   if(cobbleQuay){vec2 cu=vec2(vGround.x*0.91+vGround.z*0.417,vGround.z*0.91-vGround.x*0.417)/vec2(3.1,1.55);vec2 cdx=vec2(GDX.x*0.91+GDX.y*0.417,GDX.y*0.91-GDX.x*0.417)/vec2(3.1,1.55),cdy=vec2(GDY.x*0.91+GDY.y*0.417,GDY.y*0.91-GDY.x*0.417)/vec2(3.1,1.55);vec3 ct=textureGrad(tSettsC,cu,cdx,cdy).rgb;diffuseColor.rgb=mix(ct,vec3(dot(ct,vec3(.3,.59,.11))),.5)*vec3(1.03,0.98,0.9)*1.02*(1.0+(groundNoise(vGround.xz/6.0)-0.5)*0.22);gN=textureGrad(tSettsN,cu,cdx,cdy).xyz*2.0-1.0;gNw=texFade*1.3;gRough=textureGrad(tSettsR,cu,cdx,cdy).r;} // Nyhavn's quay: the same scan laid along the canal, stones 1.4 times as big, browner and patchier than Kongens Nytorv's pale granite (round 82)
    #ifdef DIRT_ROADS
    // 1760: no concrete pavements. Walkways are small field-stone cobbles, worn pale and dusty.
    {vec2 su=vGround.xz/vec2(1.5,.75);diffuseColor.rgb=textureGrad(tSettsC,su,GDX/vec2(1.5,.75),GDY/vec2(1.5,.75)).rgb*vec3(1.0,.96,.88)*.98*(1.0+(groundNoise(vGround.xz/7.0)-0.5)*0.16);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.24,.12),smoothstep(.62,.85,groundNoise(vGround.xz/37.0+5.0))*.22); /* weeds and grass on the open ground */gN=textureGrad(tSettsN,su,GDX/vec2(1.5,.75),GDY/vec2(1.5,.75)).xyz*2.0-1.0;gNw=texFade*.8;}

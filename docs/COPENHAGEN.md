@@ -3744,6 +3744,41 @@ exchanges the wall picture is the back wall's; the side walls are plaster over t
 and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
 black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
 
+### Nyhavn: cobbled quays, terraces from the head to the bridge, ships against the quays (round 82)
+
+Daniel, 29 Dec 2026: "continue with the areas to make them more nice, inspired by what we saw in the other games ...
+work from maps". docs/places/nyhavn.md has what the quays are (an online map's aerial and street views, looked at
+only) and what the game had: pale slabs from the fronts to the edge, tables on the last 95 m only, small boats between
+the wooden ships, all 3.4 m off the wall. Everything is in copenhagen/nyhavn.js; the places are the pack's own (the
+canal's polygon and the house fronts).
+
+- **Cobbles.** `NYHAVN_SQUARES`: the north quay (16.4 m behind the canal's north edge, head to bridge) and the south
+  quay's strip (to its kerb) are two more squares for surface-tiles.js `settPaving`, with a key of their own:
+  `COBBLE_KEY` (.35,.33,.3). A square's `key` is the colour its slab paving takes (none named: `SETT_KEY`); the tile
+  worker is told the key with the ring. main-ground.js `cobbleQuay`: the setts scan laid along the canal, stones 1.4
+  times as big, browner and patchier than Kongens Nytorv's pale granite. 3,800 m2. The city's tiles hold six paving
+  colours and neither key is within .08 of one (gtc-tools/pavingcolours.mjs).
+- **The quays' lines.** `quay(side)`, `quayPoint(q,t,out)`, `quayCoords(q,x,z)`: t metres from the head along the
+  edge, `out` metres behind it. The north edge is one straight piece; the south edge bows up to 1.1 m towards the houses,
+  so it is the polygon's own six corners (a straight chord put the first bands and the timber over the water).
+- **Tables.** cafes.json had 46 tables on the quay, in two rows from 124.6 m to 207 m from the head. `nyhavnTables()`
+  carries the same two rows, column by column (4.32 m), back to 8 m from the head: 46 more, none in the mouth of the
+  street that opens on the quay (64 to 81 m). They are appended to cafes.json as a text edit (the file's 64 keep their
+  places; Kultorvet's 18 are rows 46 to 63), so guests sit at them and the seasons know them. A test holds the file's
+  rows 64 to 109 equal to `nyhavnTables()`.
+- **Awnings and planters.** `createNyhavn(groundAt,{tables,houseAt})`: `terraceColumns` groups the tables as they
+  stand (after the lanes' check) into columns; behind each column an awning hangs on the house front (`frontBehind`
+  finds the front: the nearest across the awning's 4 m, 12 cm clear of the wall), 3.05 m high at the wall and 2.5 m at
+  its edge, in one of eight cloths by terrace (two columns), one striped; before each column a dark planter box with
+  three shrubs, solid, between the walking band and the tables. Built once the world's houses exist (main.js, after
+  `world.objects`).
+- **The bands and the timber.** One band of smooth pale granite slabs 6.2 m behind the north edge (not over the street's
+  asphalt), two narrow ones on the south strip; a dark timber along both edges and the head's wall.
+- **Ships.** `nyhavnShips(boats)`: the 43 moorings between the head and the bridge go; two rows of wooden ships come,
+  one every 19.5 m, scales 1.1 to 1.25, the hull's side 0.6 m off the wall, 11 on the north side and 8 on the south
+  (none in the last 60 m of the south side, where the canal tours pass 7.5 m off the wall and turn). They come first in
+  the list, so boats.js `thinMoorings` keeps them; `floatMoorings` leaves them where they are. Today's Copenhagen only.
+
 ### Kongens Nytorv: setts, Krinsen's railing and benches, no trees on the lawn (round 81)
 
 Daniel, 29 Dec 2026: "You are in kongens now, work from maps to make it better." The place file,
