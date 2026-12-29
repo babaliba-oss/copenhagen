@@ -52,7 +52,7 @@ test('the sliver by the Round Tower is slabs, and the tile is built from the fil
  assert.deepEqual(at(after,-52.4,-152.8),[.05,.738,.716,.638],'the slabs\' level and colour');
  for(let x=-53.8;x<=-50.6;x+=.05)for(let z=-153.6;z<=-152;z+=.05){const c=at(after,x,z);assert.ok(c&&!(c[0]>.065&&c[1]<.55),`no outline left round it at ${x.toFixed(2)},${z.toFixed(2)}`);} // the hair lines along its edges went in the second pass
  for(const [x,z] of [[-54.5,-153.2],[-57.9,-154.7]]){const c=at(after,x,z);assert.ok(c&&!(c[0]>.065&&c[1]<.55),`no hair line at ${x},${z} (${c})`);}
- assert.match(readFileSync(new URL('../src/surface-tiles.js',import.meta.url),'utf8'),/export function buildSurfaceTile\(floats,water,bridges=bridgeDecks,raised=raisedRings\(\)\)\{\n fillRoadScraps\(floats\);fillPavingSlivers\(floats\);floats=underRaisedDecks\(floats,raised\);/);
+ assert.match(readFileSync(new URL('../src/surface-tiles.js',import.meta.url),'utf8'),/export function buildSurfaceTile\(floats,water,bridges=bridgeDecks,raised=raisedRings\(\),setts=settSquares\)\{\n fillRoadScraps\(floats\);fillPavingSlivers\(floats\);settPaving\(floats,setts\);floats=underRaisedDecks\(floats,raised\);/);
 });
 
 // Round 78, the other way round: a pale wedge of paving beyond a kerb's corner at (-507,-662), a hair line down a street, a

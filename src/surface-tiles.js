@@ -106,8 +106,21 @@ function fillScraps(a,own,goal,max,thin){
  return filled;
 }
 const raisedRings=()=>raisedDecks().map(d=>({rings:d.rings,bbox:d.bbox,caps:d.caps,top:d.top,ramp:d.ramp}));
-export function buildSurfaceTile(floats,water,bridges=bridgeDecks,raised=raisedRings()){
- fillRoadScraps(floats);fillPavingSlivers(floats);floats=underRaisedDecks(floats,raised);
+// A square laid in setts (Kongens Nytorv: copenhagen/kongens-nytorv.js SETT_SQUARES; round 81). The tiles draw every
+// pavement as the city's 62 cm slabs. Inside a square's ring (through the middles of the roads round it) the slab paving
+// takes SETT_KEY as its colour, and the ground shader (main-ground.js) lays the scanned granite setts there. Only the
+// colour changes: the level stays the paving's, so gravel, islands and kerbs lie as before; cycle tracks (red-beige) and
+// the carriageway are not paving. squares: [{ring, bbox}]. -> how many triangles
+export const SETT_KEY=[.402,.397,.342]; // the stone carriageways' own colour (aaa99e), which no pavement has
+let settSquares=[];export function setSettSquares(list){settSquares=list?.length?list:[];}
+export function settPaving(a,squares=settSquares){
+ if(!squares?.length)return 0;let n=0;
+ for(let k=0;k+17<a.length;k+=18){const y=a[k+1];if(!(y>.04&&y<.06)||a[k+3]-a[k+5]>.15)continue;const x=(a[k]+a[k+6]+a[k+12])/3,z=(a[k+2]+a[k+8]+a[k+14])/3;
+  for(const s of squares){const b=s.bbox;if(x<b[0]||x>b[2]||z<b[1]||z>b[3]||!pointInPolygon(x,z,[s.ring]))continue;for(const o of [0,6,12]){a[k+o+3]=SETT_KEY[0];a[k+o+4]=SETT_KEY[1];a[k+o+5]=SETT_KEY[2];}n++;break;}}
+ return n;
+}
+export function buildSurfaceTile(floats,water,bridges=bridgeDecks,raised=raisedRings(),setts=settSquares){
+ fillRoadScraps(floats);fillPavingSlivers(floats);settPaving(floats,setts);floats=underRaisedDecks(floats,raised);
  const g=new THREE.BufferGeometry(),buffer=new THREE.InterleavedBuffer(floats,6);
  g.setAttribute('position',new THREE.InterleavedBufferAttribute(buffer,3,0));g.setAttribute('color',new THREE.InterleavedBufferAttribute(buffer,3,3));g.computeVertexNormals();
  const wet=(x,z)=>inWaterPolygons(water,x,z)&&!onBridge(bridges,x,z); // the mapped water, not the level spread onto the banks; a bridge deck is not water
@@ -129,7 +142,7 @@ export function deserialiseGeometry({attrs,index,groups}){
  g.computeBoundingSphere();g.computeBoundingBox();return g;
 }
 
-let worker=null,failed=false,next=0,sentTerrain=null,sentWater=null,sentWaterCount=-1,sentBridges=null,sentRaised=null;const jobs=new Map();
+let worker=null,failed=false,next=0,sentTerrain=null,sentWater=null,sentWaterCount=-1,sentBridges=null,sentRaised=null,sentSetts=null;const jobs=new Map();
 export function surfaceTile(floats,water){
  if(typeof Worker==='undefined'||failed)return Promise.resolve(buildSurfaceTile(floats,water));
  if(!worker){
@@ -141,6 +154,7 @@ export function surfaceTile(floats,water){
  if(water!==sentWater||water.length!==sentWaterCount){worker.postMessage({water:water.map(w=>({rings:w.rings,bbox:w.bbox}))});sentWater=water;sentWaterCount=water.length;}
  if(bridgeDecks!==sentBridges){worker.postMessage({bridges:bridgeDecks});sentBridges=bridgeDecks;}
  if(raisedDecks()!==sentRaised){sentRaised=raisedDecks();worker.postMessage({raised:raisedRings()});}
+ if(settSquares!==sentSetts){sentSetts=settSquares;worker.postMessage({setts:settSquares.map(s=>({ring:s.ring,bbox:s.bbox}))});}
  const id=next++,copy=floats.slice();
  return new Promise((resolve,reject)=>{jobs.set(id,{resolve,reject,fallback:()=>resolve(buildSurfaceTile(floats,water))});worker.postMessage({id,floats:copy},[copy.buffer]);});
 }

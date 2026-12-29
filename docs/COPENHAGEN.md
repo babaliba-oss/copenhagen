@@ -3744,6 +3744,28 @@ exchanges the wall picture is the back wall's; the side walls are plaster over t
 and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
 black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
 
+### Kongens Nytorv: setts, Krinsen's railing and benches, no trees on the lawn (round 81)
+
+Daniel, 29 Dec 2026: "You are in kongens now, work from maps to make it better." The place file,
+docs/places/kongens-nytorv.md, has what the square is (the aerial and street views of an online map, looked at only)
+and what the game had: the pale slabs of every pavement from the kerbs to the lawn, fifteen made-up trees on the lawn
+hiding the statue, no railing.
+
+- **A square laid in setts** (surface-tiles.js `settPaving`, `setSettSquares`): inside a square's ring, through the
+  middles of the roads round it, the tiles' slab paving (the paving's level, not a cycle track's red-beige) takes
+  `SETT_KEY` as its colour, the stone carriageways' own (aaa99e), which no pavement has. Only the colour changes, so the
+  geometry is the tiles' own and gravel, islands, kerbs and tracks lie as before. main-ground.js: in the pavement
+  branch that colour is drawn with the scanned granite setts, paler and greyer than the carriageways' mix (the square
+  is light granite). The ring for Kongens Nytorv is `SETT_SQUARES` in copenhagen/kongens-nytorv.js: 759 triangles,
+  12,100 m2 in four tiles. main.js sets it for today's Copenhagen before a tile is built and the tile worker is told;
+  another city clears it. To lay another square in setts: one more ring in that list.
+- `noKrinsenTrees`: a tree with no source inside the park named Krinsen is not planted (15). The register's 80 limes
+  round it stay.
+- `createKongensNytorv`: three bands of darker setts round the lawn (ellipses 2.5, 5 and 7.5 m outside the lawn's
+  own ellipse, a metre wide, in the setts scan, 5.8 cm over the ground); a low iron railing 35 cm outside the lawn's
+  own outline (`ringOutside`), a post every 2.1 m, each piece a solid; twelve benches along it, backs to the lawn,
+  each a solid.
+
 ### Thirty pictured people (round 80)
 
 Daniel, 29 Dec 2026: "Twenty more people from the same Microsoft library: yes". With ten, a helper met the same
