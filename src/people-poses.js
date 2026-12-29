@@ -52,7 +52,7 @@ const NAMES={
  thighR:['UpperLeg.R','RightUpLeg','Bip01 R Thigh'],shinR:['LowerLeg.R','RightLeg','Bip01 R Calf'],footR:['Foot.R','RightFoot','Bip01 R Foot'],
  armL:['UpperArm.L','LeftArm','Bip01 L UpperArm'],foreL:['LowerArm.L','LeftForeArm','Bip01 L Forearm'],handL:['Wrist.L','LeftHand','Bip01 L Hand'],
  armR:['UpperArm.R','RightArm','Bip01 R UpperArm'],foreR:['LowerArm.R','RightForeArm','Bip01 R Forearm'],handR:['Wrist.R','RightHand','Bip01 R Hand'],
- spine1:['Abdomen','Spine','Bip01 Spine1'],spine2:['Torso','Spine1','Bip01 Spine2'],spine3:['Chest','Spine2'],neck:['Neck','Bip01 Neck'],head:['Head','Bip01 Head'], // the Biped's legs hang from "Bip01 Spine": the lean starts one bone up, or it would swing the hips off the saddle
+ spine1:['Abdomen','Spine','Bip01 Spine1'],spine2:['Torso','Spine1','Bip01 Spine2'],spine3:['Chest','Spine2'],neck:['Neck','Bip01 Neck'],head:['Head','Bip01 Head'], // the Biped's legs hang off the bone named Bip01 Spine: the lean starts one bone up, or it would swing the hips off the saddle
 };
 const v1=new THREE.Vector3(),v2=new THREE.Vector3(),q1=new THREE.Quaternion(),q2=new THREE.Quaternion(),q3=new THREE.Quaternion();
 export function rigOf(root){
