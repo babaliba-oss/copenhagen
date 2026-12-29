@@ -973,6 +973,78 @@
    "what": "Østergade's north side east of the gateway: the glove shop's house (HANDSKEN). Its front stood blank from the shop floor to the eaves: the model has this part's walls turned inward and the windows were laid inside the wall. Its colour is the model's own grey; its upper floors were not seen well",
    "seen": "street view at 17 Østergade, Aug 2024"
   },
+  "kk-osm-way-45447668": {
+   "wall": "#dc9c4c",
+   "roof": "#9a4a34",
+   "ground": "windows",
+   "dormers": false,
+   "front": {"storeys": 2, "storeyHeight": 2.0, "groundStorey": 2.4, "material": "render", "surround": "#dc9c4c", "cornice": "#dc9c4c", "plinth": "#b98646", "door": "#6f8468", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.05, "height": 1.15, "frame": "#8c9d86", "shutters": "#7c3035", "surround": false}, "storeyWindows": {"0": {}, "1": {"shutters": false}}},
+   "what": "Nyboder, the sailors' row on Haregade's north-east side: two floors of orange ochre limewashed render under a red tile roof, grey-green window frames flush in the wall, dark red shutters on the ground floor's windows, grey-green doors; roof lights, no dormers. It was drawn in yellow brick with one floor of windows in stone surrounds under a tall blank wall, and a row of dormers",
+   "seen": "street view at 12 Haregade, May 2014"
+  },
+  "kk-osm-way-45447667": {
+   "wall": "#dd9a48",
+   "roof": "#9a4a34",
+   "ground": "windows",
+   "dormers": false,
+   "front": {"storeys": 2, "storeyHeight": 2.0, "groundStorey": 2.4, "material": "render", "surround": "#dd9a48", "cornice": "#dd9a48", "plinth": "#b98646", "door": "#6f8468", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.05, "height": 1.15, "frame": "#8c9d86", "shutters": "#7c3035", "surround": false}, "storeyWindows": {"0": {}, "1": {"shutters": false}}},
+   "what": "Nyboder, the sailors' row on Suensonsgade's south-west side: two floors of orange ochre limewashed render under a red tile roof, grey-green window frames flush in the wall, dark red shutters on the ground floor's windows, grey-green doors; roof lights, no dormers. It was drawn in yellow brick with one floor of windows in stone surrounds under a tall blank wall, and a row of dormers",
+   "seen": "street view at 24 Suensonsgade, Sep 2024"
+  },
+  "kk-osm-way-45447664": {
+   "wall": "#de9d4a",
+   "roof": "#9a4a34",
+   "ground": "windows",
+   "dormers": false,
+   "front": {"storeys": 2, "storeyHeight": 2.0, "groundStorey": 2.4, "material": "render", "surround": "#de9d4a", "cornice": "#de9d4a", "plinth": "#b98646", "door": "#6f8468", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.05, "height": 1.15, "frame": "#8c9d86", "shutters": "#7c3035", "surround": false}, "storeyWindows": {"0": {}, "1": {"shutters": false}}},
+   "what": "Nyboder, the sailors' row on Suensonsgade's north-east side: two floors of orange ochre limewashed render under a red tile roof, grey-green window frames flush in the wall, dark red shutters on the ground floor's windows, grey-green doors; roof lights, no dormers. It was drawn in yellow brick with one floor of windows in stone surrounds under a tall blank wall, and a row of dormers",
+   "seen": "street view at 24 Suensonsgade, Sep 2024"
+  },
+  "kk-osm-way-45447662": {
+   "wall": "#e0993f",
+   "roof": "#9a4a34",
+   "ground": "windows",
+   "dormers": false,
+   "front": {"storeys": 2, "storeyHeight": 2.0, "groundStorey": 2.4, "material": "render", "surround": "#e0993f", "cornice": "#e0993f", "plinth": "#b98646", "door": "#6f8468", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.05, "height": 1.15, "frame": "#8c9d86", "shutters": "#7c3035", "surround": false}, "storeyWindows": {"0": {}, "1": {"shutters": false}}},
+   "what": "Nyboder, the sailors' row on Elsdyrsgade's south-west side: two floors of orange ochre limewashed render under a red tile roof, grey-green window frames flush in the wall, dark red shutters on the ground floor's windows, grey-green doors; roof lights, no dormers. It was drawn in yellow brick with one floor of windows in stone surrounds under a tall blank wall, and a row of dormers",
+   "seen": "street view at 39 Elsdyrsgade, Jul 2022"
+  },
+  "kk-osm-way-45447661": {
+   "wall": "#e19b42",
+   "roof": "#9a4a34",
+   "ground": "windows",
+   "dormers": false,
+   "front": {"storeys": 2, "storeyHeight": 2.0, "groundStorey": 2.4, "material": "render", "surround": "#e19b42", "cornice": "#e19b42", "plinth": "#b98646", "door": "#6f8468", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.05, "height": 1.15, "frame": "#8c9d86", "shutters": "#7c3035", "surround": false}, "storeyWindows": {"0": {}, "1": {"shutters": false}}},
+   "what": "Nyboder, the sailors' row on Elsdyrsgade's north-east side: two floors of orange ochre limewashed render under a red tile roof, grey-green window frames flush in the wall, dark red shutters on the ground floor's windows, grey-green doors; roof lights, no dormers. It was drawn in yellow brick with one floor of windows in stone surrounds under a tall blank wall, and a row of dormers",
+   "seen": "street view at 39 Elsdyrsgade, Jul 2022"
+  },
+  "kk-osm-way-45447659": {
+   "wall": "#de9840",
+   "roof": "#9a4a34",
+   "ground": "windows",
+   "dormers": false,
+   "front": {"storeys": 2, "storeyHeight": 2.0, "groundStorey": 2.4, "material": "render", "surround": "#de9840", "cornice": "#de9840", "plinth": "#b98646", "door": "#6f8468", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.05, "height": 1.15, "frame": "#8c9d86", "shutters": "#7c3035", "surround": false}, "storeyWindows": {"0": {}, "1": {"shutters": false}}},
+   "what": "Nyboder, the sailors' row on Delfingade's south-west side: two floors of orange ochre limewashed render under a red tile roof, grey-green window frames flush in the wall, dark red shutters on the ground floor's windows, grey-green doors; roof lights, no dormers. It was drawn in yellow brick with one floor of windows in stone surrounds under a tall blank wall, and a row of dormers. It stood pale ochre under a brown roof",
+   "seen": "street view at 49 Delfingade, Sep 2024"
+  },
+  "kk-osm-way-45447657": {
+   "wall": "#e09a44",
+   "roof": "#9a4a34",
+   "ground": "windows",
+   "dormers": false,
+   "front": {"storeys": 2, "storeyHeight": 2.0, "groundStorey": 2.4, "material": "render", "surround": "#e09a44", "cornice": "#e09a44", "plinth": "#b98646", "door": "#6f8468", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.05, "height": 1.15, "frame": "#8c9d86", "shutters": "#7c3035", "surround": false}, "storeyWindows": {"0": {}, "1": {"shutters": false}}},
+   "what": "Nyboder, the sailors' row on Delfingade's north-east side: two floors of orange ochre limewashed render under a red tile roof, grey-green window frames flush in the wall, dark red shutters on the ground floor's windows, grey-green doors; roof lights, no dormers. It was drawn in yellow brick with one floor of windows in stone surrounds under a tall blank wall, and a row of dormers. It stood cream under a grey roof",
+   "seen": "street view at 49 Delfingade, Sep 2024"
+  },
+  "kk-osm-way-45447126": {
+   "wall": "#d9963f",
+   "roof": "#9a4a34",
+   "ground": "windows",
+   "dormers": false,
+   "front": {"storeys": 2, "storeyHeight": 2.0, "groundStorey": 2.4, "material": "render", "surround": "#d9963f", "cornice": "#d9963f", "plinth": "#b98646", "door": "#6f8468", "windows": {"shape": "rect", "pitch": 2.3, "width": 1.05, "height": 1.15, "frame": "#8c9d86", "shutters": "#7c3035", "surround": false}, "storeyWindows": {"0": {}, "1": {"shutters": false}}},
+   "what": "Nyboder, the sailors' row on Krokodillegade's south-west side: two floors of orange ochre limewashed render under a red tile roof, grey-green window frames flush in the wall, dark red shutters on the ground floor's windows, grey-green doors; roof lights, no dormers. It was drawn in yellow brick with one floor of windows in stone surrounds under a tall blank wall, and a row of dormers. It stood grey-white under a brown roof",
+   "seen": "street view at 6 Krokodillegade, Apr 2025"
+  },
   "kk-osm-way-1319644670": {
    "is": "none",
    "what": "Nothing stands at the north corner of the railway cutting by Vesterbrogade but the balustrade, an advertising pillar and the pavement. The city model's part there is a broken scrap of 13 triangles, which stood as a grey slab 4 m high leaning over the pavement",

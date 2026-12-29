@@ -130,7 +130,7 @@ test('a covered walk: the model\'s ground storey cut out along the front, the ou
  assert.deepEqual(clip([[0,0,0,0,0],[4,0,0,0,0],[0,4,0,0,0]],p=>p[0]-2).map(p=>p.slice(0,2)),[[2,0],[4,0],[2,2]]);
  assert.deepEqual(notchRing([[0,0],[20,0],[20,10],[0,10],[0,0]],walk),[[0,0],[2,0],[2,3],[18,3],[18,0],[20,0],[20,10],[0,10],[0,0]]);assert.equal(notchRing([[0,0],[20,0],[20,10],[0,10],[0,0]],{...walk,a:[2,5],b:[18,5]}),null);
  const house={id:'h',rings:[[[0,0],[20,0],[20,10],[0,10],[0,0]]],bbox:[0,0,20,10]};assert.equal(notchArcades([house],[walk]),1);assert.equal(house.rings[0].length,9);
- assert.match(fs.readFileSync('src/main.js','utf8'),/else b\.disabled=true;\}notchArcades\(data\.buildings,data\.arcades\);/,'collision-trim.json replaces outlines after the houses are prepared: the walk is notched out of the trimmed one too');
+ assert.match(fs.readFileSync('src/main.js','utf8'),/else b\.disabled=true;\}notchArcades\(data\.buildings,\[\.\.\.\(data\.arcades\|\|\[\]\),\.\.\.roomNotches\(data\.shops\)\]\);/,'collision-trim.json replaces outlines after the houses are prepared: the walk is notched out of the trimmed one too');
  {const twice=()=>({id:'h',rings:[[[0,0],[20,0],[20,10],[0,10],[0,0]]],bbox:[0,0,20,10]}),outline=twice(),piece=twice();assert.equal(notchArcades([outline,piece],[walk]),2,'a house is in the list as its outline and as the model\'s piece: both are notched');assert.equal(outline.rings[0].length,9);assert.equal(piece.rings[0].length,9);}
  // Frederiksborggade 15: the walk lies on the model's part, which loses its ground storey there; its three shops stand on the wall set back
  const [a]=file.arcades;assert.ok(a.depth>=3&&a.depth<=4&&a.h>=3.5&&a.h<=4.5);const len=Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]);assert.ok(len>40&&len<55,len.toFixed(1)+' m');
@@ -157,8 +157,8 @@ test('a covered walk: the model\'s ground storey cut out along the front, the ou
  const inWalk=file.shops.filter(s=>Math.abs(O([s.a[0],0,s.a[1]])+a.depth)<.08&&S([s.a[0],0,s.a[1]])>0&&S([s.a[0],0,s.a[1]])<len);assert.deepEqual(inWalk.map(s=>s.name),ARCADES[0].shops.map(s=>s.name));
  const sh=createShops({shops:inWalk,arcades:file.arcades},()=>2.4);assert.ok(sh.obstacles.filter(o=>o.part==='column').length>=8,'columns at the building line, solid');for(const k of ['Shop floor','Shop column','Shop lamp'])assert.ok(sh.group.children.some(m=>m.name===k),k);
  assert.ok(sh.people.some(p=>p.seated),'guests at the coffee shop\'s tables in the walk');
- const worker=fs.readFileSync('src/building-worker.js','utf8');assert.match(worker,/const cut=part\.arcades\?\.length\?cutArcades\(array,part,part\.arcades\):null;/);
- const parts=fs.readFileSync('src/main-parts.js','utf8');assert.match(parts,/shopParts\(roofIndex\.tiles,data\.shops,\{arcades:data\.arcades\}\)/);assert.match(parts,/notchArcades\(data\.buildings,data\.arcades\)/);
+ const worker=fs.readFileSync('src/building-worker.js','utf8');assert.match(worker,/const cut=cuts\?\.length\?cutArcades\(array,part,cuts\):null;/); /* cuts: the part's covered walks and its shops' doorways */
+ const parts=fs.readFileSync('src/main-parts.js','utf8');assert.match(parts,/shopParts\(roofIndex\.tiles,data\.shops,\{arcades:data\.arcades\}\)/);assert.match(parts,/notchArcades\(data\.buildings,\[\.\.\.\(data\.arcades\|\|\[\]\),\.\.\.roomNotches\(data\.shops\)\]\)/);
 });
 
 test('a front lies on the outermost wall plane, and stops where the wall steps forward',()=>{
@@ -311,4 +311,55 @@ test('a front given on the model\'s own wall: the street on its left, the wall f
  const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')),by=n=>file.shops.find(s=>s.name===n),k=by('KAPPEN'),g=by('Passagen'),m=by('SMÅ MINDER');assert.ok(k&&g&&m,'all three found their wall');
  assert.equal(k.kind,'clothes');assert.equal(g.kind,'gate');assert.equal(g.open,true,'a passage that stands open: glass doors in a dark opening, no bars');assert.match(fs.readFileSync('src/copenhagen/shops.js','utf8'),/if\(s\.open\)\{/);assert.ok(g.a[0]<k.b[0]&&g.b[0]<g.a[0],'the passage at the black house\'s west end, the shop east of it');assert.ok(k.out[1]>.9&&m.out[1]<-.9,'the black house looks south onto the square, the brick house north');
  assert.ok(Math.hypot(m.b[0]-m.a[0],m.b[1]-m.a[1])>=WALL.front&&m.b[0]<142.9,'the west arch, clear of the shoe shop in the other two');assert.equal(m.awning,'#1d1d1f');
+});
+
+// "I cannot enter this store" (Daniel, 25 Dec 2026). The helpers on ships 233 and 234 stopped at every threshold: a shop
+// front's door was a dark panel on the house's wall. A shop with a `room` (scripts/shops.mjs shopRoom) is walked into: the
+// model's wall is cut at the door, the room is notched out of the house's outline, and it is fitted out.
+test('a shop one can walk into: a room behind the door, the wall cut, the outline notched, the front shut either side',async()=>{
+ const {shopRoom,ROOM}=await import('../scripts/shops.mjs'),{shopRoomCut,roomNotches,SHOP_ROOM,notchArcades}=await import('../src/main-parts.js'),{cutArcades}=await import('../src/arcade-cut.js');
+ assert.equal(SHOP_ROOM.h,SHOP.walkIn.h,'the cut is as high as the room the shop draws');assert.ok(SHOP_ROOM.fore<SHOP.out,'and stops behind the shop front');
+ // a house 20 m by 12 m, its front along z = 0 looking north (out 0,-1), a shop on 3 to 13 m of it, the door in the middle
+ const ring=[[0,0],[20,0],[20,12],[0,12]],front={name:'A',kind:'clothes',a:[3,0],b:[13,0],out:[0,-1],door:.5,y:1,top:4.38},room=shopRoom(front,ring);
+ assert.deepEqual(room,{t0:2.4,t1:7.6,depth:4,door:5},'2.6 m either side of the door, 4 m deep');
+ assert.equal(shopRoom({...front,windows:true},ring),null,'a front with no doorway has none');assert.equal(shopRoom({...front,kind:'gate'},ring),null);
+ assert.equal(shopRoom(front,[[0,0],[20,0],[20,3.5],[0,3.5]]).depth,3,'a shallow house: a shallower room');assert.equal(shopRoom(front,[[0,0],[20,0],[20,2],[0,2]]),null,'too shallow: none');
+ const taken=[];shopRoom(front,ring,ROOM,taken);assert.equal(shopRoom({...front,a:[20,2],b:[20,10],out:[1,0]},ring,ROOM,taken)?.depth,4,'a room round the corner that keeps clear of the first');assert.equal(shopRoom({...front,a:[5,0],b:[15,0]},ring,ROOM,taken),null,'one that would stand in the first: none');
+ const s={...front,room},cut=shopRoomCut(s);assert.deepEqual([cut.a,cut.b,cut.depth,cut.box],[[5.35,0],[10.65,0],4.05,true],'5 cm past the room\'s walls: no wall of the model ends in a room wall\'s plane');assert.equal(cut.top,4.05,'the room\'s ceiling over the front\'s own level');
+ const [n]=roomNotches([s,{...front}]);assert.deepEqual([n.a,n.b,n.depth],[[5.4,0],[10.6,0],4]);assert.equal(roomNotches([{...front}]).length,0);
+ const house=[{id:'h',rings:[[...ring]],bbox:[0,0,20,12]}];assert.equal(notchArcades(house,roomNotches([s])),1);const cutRing=house[0].rings[0],inside=(r,x,z)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],q=r[j];if((a[1]>z)!==(q[1]>z)&&x<(q[0]-a[0])*(z-a[1])/(q[1]-a[1])+a[0])c=!c;}return c;};
+ assert.equal(inside(cutRing,8,2),false,'the room is no longer house to feet');assert.equal(inside(cutRing,8,5),true,'behind its back wall it is');assert.equal(inside(cutRing,4,2),true,'and beside it');
+ // the parts of the model: a part with the front in its box carries the door's cut, apart from its covered walks
+ const tiles=[{parts:[{id:'p',bbox:[0,0,20,12]},{id:'far',bbox:[100,100,120,112]}]}];tiles[0].parts.push({id:'next door',bbox:[9,0,30,12]});shopParts(tiles,[s]);assert.deepEqual(tiles[0].parts[0].rooms,[cut]);assert.equal(tiles[0].parts[0].arcades,undefined);assert.equal(tiles[0].parts[1].rooms,undefined);assert.deepEqual(tiles[0].parts[2].rooms,[cut],'a part the room reaches into, though the front is not in its box');assert.equal(tiles[0].parts[2].shops,undefined);
+ assert.match(fs.readFileSync('src/building-worker.js','utf8'),/const cuts=part\.rooms\?\.length\?\[\.\.\.\(part\.arcades\|\|\[\]\),\.\.\.part\.rooms\]:part\.arcades;/);
+ // the cut: the front wall behind the shop front, a second wall a hand behind it (Amagertorv's black house: it stood in the room, black, in front of the room's wall) and a party wall across the room all go inside the box; outside it they stay
+ {const V=(x,y,z)=>[x,y,z,0,0],wall=(x0,z0,x1,z1,y0,y1)=>[[V(x0,y0,z0),V(x1,y0,z1),V(x1,y1,z1)],[V(x0,y0,z0),V(x1,y1,z1),V(x0,y1,z0)]],T=[...wall(0,0,20,0,0,12),...wall(0,.2,20,.25,0,12),...wall(8,0,8,12,0,12)],arr=new Float32Array(T.flat(2)),res=cutArcades(arr,{start:0,count:T.length*3},[cut]);
+  assert.equal(res.cuts,1);let inBox=0,area=0;for(let i=0;i<res.count;i+=3){const t=[0,1,2].map(k=>Array.from(res.array.subarray((i+k)*5,(i+k)*5+3))),c=[0,1,2].map(k=>(t[0][k]+t[1][k]+t[2][k])/3),e=[0,1,2].map(k=>t[1][k]-t[0][k]),f=[0,1,2].map(k=>t[2][k]-t[0][k]);area+=Math.hypot(e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0])/2;if(c[0]>5.41&&c[0]<10.59&&c[2]>-.05&&c[2]<3.99&&c[1]<4.04)inBox++;}
+  assert.equal(inBox,0,'nothing of the model is left in the room');assert.ok(Math.abs(area-(240*2+144-5.3*4.05*2-4.05*4.05))<.2,'and only the room is gone: '+area.toFixed(2));
+  const far=cutArcades(arr,{start:0,count:T.length*3},[{...cut,a:[40,0],b:[45,0]}]);assert.equal(far.cuts,0,'a room elsewhere leaves the part as it was');assert.equal(far.array,arr);}
+ // the room as the game fits it out: the front shut either side of the door, a counter, someone behind it; no dark panel in the doorway
+ const sh=createShops({shops:[s],arcades:[]},()=>1),parts=sh.obstacles.map(o=>o.part);assert.equal(parts.filter(p=>p==='front').length,2,'the front wall either side of the door, to feet and cars');assert.ok(parts.includes('counter'));
+ assert.equal(sh.cameraSolids.length,5,'and to the camera, with the rest of the front either side of the room and the room itself (to a walker outside it)');{const room=sh.cameraSolids.at(-1).bbox;assert.ok(Math.abs(room[0]-5.4)<.01&&Math.abs(room[2]-10.6)<.01&&Math.abs(room[3]-4)<.01,'the room: '+room);}assert.ok(sh.people.some(p=>p.staff&&p.z>2&&p.z<4),'staff behind the counter, in the room');
+ const names=sh.group.children.map(m=>m.name);assert.ok(names.includes('Shop room'),'floor, walls and ceiling');assert.ok(!names.includes('Shop dark'),'the doorway stands open');
+ const shut=createShops({shops:[{...front}],arcades:[]},()=>1);assert.ok(shut.group.children.some(m=>m.name==='Shop dark'),'a shop with no room keeps its dark door');assert.equal(shut.cameraSolids.length,1,'its whole front is a wall to the camera');{const b=shut.cameraSolids[0].bbox;assert.ok(Math.abs(b[0]-3)<.01&&Math.abs(b[2]-13)<.01&&Math.abs(b[1]+SHOP.lensOut)<.01&&Math.abs(b[3]-SHOP.lens)<.01,'from '+SHOP.lensOut+' m before the wall to '+SHOP.lens+' m behind it: '+b);}
+ // the file: most shops have a room, and every room is clear of the others
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/shops.json','utf8')),rooms=file.shops.filter(q=>q.room);assert.ok(rooms.length>=60,rooms.length+' rooms');
+ const kappen=file.shops.find(q=>q.name==='KAPPEN');assert.ok(kappen.room&&kappen.room.depth>=3);for(const q of rooms)assert.ok(q.room.t1-q.room.t0>=ROOM.least&&q.room.door>=q.room.t0+SHOP.door.w/2+.05&&q.room.door<=q.room.t1-SHOP.door.w/2-.05,q.name+': the doorway opens into its room');
+ assert.ok(!file.shops.some(q=>q.room&&(q.windows||q.kind==='gate')));
+});
+
+// The helper on ship 235: SKRÆDDEREN's name does not show, "the fascia is two white bands". The mint green house is a part
+// whose walls mostly begin on its lower roofs; the house's middle foot is 8 m over the street, so nothing raised its
+// ground floor over the shop, and on the street wall (which counts its floors from its own foot) the string course at
+// 3.4 m lay across the sign band.
+test('a house\'s first floor begins over its shop on the shop\'s own wall, wherever the house\'s other walls begin',async()=>{
+ const {overShops,faceBands,buildingLevels,FaceFrame,SHOP_CLEAR}=await import('../src/facade-renderer.js');
+ const wall=(nx,nz,d,s0,s1,y0,y1)=>({normal:{x:nx,y:0,z:nz},d,s0,s1,y0,y1,triangles:[]}),street=wall(0,-1,0,-12,0,-2.1,13) /* along a wall s = nz*x - nx*z */,faces=[street,wall(1,0,12,0,10,6.1,16),wall(-1,0,0,0,10,6.1,16),wall(0,1,10,0,12,6.1,16),wall(0,1,14,0,6,11,16)];
+ const spec={estimated:true,storeys:5,groundStorey:3.38,windows:{height:1.5},storeyWindows:{}},shop={a:[12,0],b:[0,0],out:[0,-1],top:1.31};
+ const F=new FaceFrame(street);assert.ok(buildingLevels(faces,spec).foot>5,'the house\'s middle foot is on its roofs');assert.ok(faceBands(buildingLevels(faces,spec),spec,F)[0].y1<shop.top,'as it was: the ground floor ended inside the sign band');
+ const over=overShops(faces,spec,[shop]);assert.ok(over.groundStorey>spec.groundStorey);assert.ok(faceBands(buildingLevels(faces,over),over,F)[0].y1>=shop.top+SHOP_CLEAR-.011,'now over it: '+faceBands(buildingLevels(faces,over),over,F)[0].y1.toFixed(2));
+ // a house whose walls all stand on the street is raised as before, once
+ const plain=[street,wall(1,0,12,0,10,-2.1,13),wall(-1,0,0,0,10,-2.1,13),wall(0,1,10,0,12,-2.1,13)],p2=overShops(plain,spec,[shop]);assert.ok(Math.abs(p2.groundStorey-(shop.top+SHOP_CLEAR+2.1))<.011,String(p2.groundStorey));
+ // a wall no higher than its shop raises nothing
+ const low=[wall(0,-1,0,-12,0,-2.1,1.6),wall(1,0,12,0,10,-2.1,13),wall(-1,0,0,0,10,-2.1,13),wall(0,1,10,0,12,-2.1,13)];assert.ok(overShops(low,{...spec,groundStorey:5},[shop]).groundStorey===5);
 });

@@ -21,7 +21,8 @@ async function handle({id,array,parts,pixels,shellOver=0}){
   const buildings=[],transfer=new Set(),heroes=new Set();
   for(const part of parts){
    const texture=part.texture?new THREE.Texture():null;
-   const cut=part.arcades?.length?cutArcades(array,part,part.arcades):null; // a covered walk under the front: the ground storey cut out of this part's wall (arcade-cut.js)
+   const cuts=part.rooms?.length?[...(part.arcades||[]),...part.rooms]:part.arcades; /* rooms: the rooms of shops one can walk into, cut out of the model (main-parts.js shopRoomCut) */
+   const cut=cuts?.length?cutArcades(array,part,cuts):null; // a covered walk under the front: the ground storey cut out of this part's wall (arcade-cut.js)
    const detail=createModelledBuilding(cut?.cuts?cut.array:array,cut?.cuts?{...part,start:cut.start,count:cut.count}:part,images[part.texture],texture,!heroes.has(part.ratu));heroes.add(part.ratu);
    // Phones (main.js): a detailed building is shown whole or not at all, and a big one is hundreds of thousands of
    // triangles whenever any wall of it is near (Christiansborg 225k, Rigshospitalet 230k, Panum 280k: a third of a

@@ -3594,6 +3594,95 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Shops one can walk into (round 70, 29 Dec 2026)
+
+"I cannot enter this store" (Daniel, 25 Dec 2026). A shop front's door was a dark panel on the house's wall; only the
+station kiosks had a way in. A shop with a `room` in shops.json is walked into (73 of the 93 fronts):
+
+- **Data** (`scripts/shops.mjs` `shopRoom`, `ROOM`): a room behind the door, up to 2.6 m either side of it, 4 m deep or
+  as deep as the house's outline has room for (down to 2.5 m), clear of the rooms already given. None for a front with
+  no doorway, a gate, a shop's second front, or where the room would leave its house's outline. `room: {t0, t1, depth,
+  door}`, along the front from its `a`.
+- **The model** (`main-parts.js` `shopRoomCut`; a part's `rooms`; `arcade-cut.js` `box`; `building-worker.js`): the
+  room's box is cut out of every part it reaches, where the houses are built: the wall behind the shop front, and
+  whatever else of the model stood in the room. On Amagertorv's black house two parts' walls stand a hand apart, and
+  with only a door-sized hole the second one stood black inside the room, in front of the room's own wall. The cut runs
+  5 cm past the room's walls (`SHOP_ROOM.grow`): a wall of the model that ended in a room wall's plane showed as a thin
+  dark line down the corner.
+- **The outline** (`roomNotches`, with the covered walks in both `notchArcades` calls): the room is notched out of every
+  outline that has the front, so feet get in and the room's three walls hold them.
+- **The room** (`copenhagen/shops.js`, `SHOP.walkIn`): a floor, side walls, a ceiling, the front wall's inside, the
+  kind's picture of shelves on the back wall, a counter with someone behind it (talkable), garments on two rails in a
+  clothes shop, and in the others shelves with the kind's goods on them (`walkIn.goods`: books, boxes, pots). Unlit
+  colours (`room:` keys): the sun does not reach in. The doorway has sides and a head from the shop front to the room's
+  wall, and a step the floor's height. The front wall either side of the door is a solid to feet and cars.
+- **The floor** lies 12.5 cm (`walkIn.lift`) over the highest ground within 0.8 m (`walkIn.reach`), in cells. The
+  street's paving is laid 4 to 9.5 cm over the ground and runs a metre and more in under a house; an island's paving
+  (a kerb's pad) lies 11.1 cm over it; and the ground under a house is no level plane (KAPPEN's rises 7 cm in 4 m). At
+  3 cm over the front's level the square's flags lay on KAPPEN's floor; at 10 cm an island's pale paving lay on half of
+  LINJE's at Østergade's corner. The paving's meshes keep no positions after upload, so the page's ray helper does not
+  see them: the height is from the layers' own numbers (surface-tiles.js).
+- **The camera** (`travelCameraPose`): the footprints the walker stands in no longer stop the boom (the model's own
+  footprints are whole, and in a room every place on the boom was "in a building"); `world.travelCameraBuildings.at`
+  takes the skip set.
+
+Measured on foot in KAPPEN (keys sent to the game, 29 Dec): in through the door from 1.5 m outside to 2.16 m inside,
+held by the counter; to either side held 2.25 m from the door's line by the room's walls; out again through the door;
+walking at the shop window from outside, held 0.36 m before it. Walkers of the street come in and stand at the counter.
+
+Known: from far off (the far houses are not cut) a walk-in shop's doorway shows the wall's colour, not a dark door. The
+second camera (8 to 13 m up) looks at the room's ceiling from above.
+
+### Every shop front is a wall to the walking camera (round 70)
+
+The helper on ship 235: at Østergade's south corner block (378,63) the follow camera still showed the shop front's
+inside, and backed against SMYKKESKRINET the walker was not in the picture. The camera keeps out of the mapped
+outlines; the model's wall, with the shop front on it, stands up to a metre before the outline, and the lens went in
+between. `copenhagen/shops.js` `lens`: every shop front (not a gate or a house door) is a solid to the walking camera
+alone, from `SHOP.lensOut` (0.3 m) before the wall to `SHOP.lens` (1.5 m) behind it; a room's stretch is as thick as
+its front wall, and the room itself is a solid too: to a walker inside it it is his own place and is passed, to one
+outside it is shut (from 1 m beside LINJE's door the boom went in through the doorway, and the picture was the room
+with the walker outside in the door). 0.3 m before the wall: the boom stops 0.3 m short of what it hits, and with the solid's face on the
+glass a boom meeting a front at a shallow angle left the lens on the glass. A walker pressed on a front stands 0.36 m
+and more off the wall, outside the solid (inside it, it would count as his own place and be passed through).
+
+`travelCameraPose`: the boom may be as short as 0.1 m (`WALK_LENS.back`, it was 0.35): with his back on a shop window
+the least boom put the lens 5 cm from the wall, behind the glass that stands 7 cm before it. The lens is 0.7 m over his
+head, it need not stand behind him. While the boom is under 1.2 m the pose asks for a near plane of 8 cm
+(`WALK_LENS.near`, main.js sets it and puts 25 cm back): at 25 cm, as wide again, the near plane cut a wall a hand
+away open along the picture's edge.
+
+### A shop's sign band and the house's string course (round 70)
+
+The helper on ship 235: SKRÆDDEREN's name does not show. `overShops` raises a house's ground floor over its shops from
+the house's middle foot; the mint green house on Østergade is a part whose walls mostly begin on its lower roofs (the
+middle foot 8 m over the street), so nothing was raised, and on the street wall, which counts its floors from its own
+foot, the string course at 3.4 m lay across the sign band. `overShops` now also checks the ground floor's top on every
+wall that carries a shop and raises by what is short (not on a wall no higher than its shop). `gtc-tools/overshopall.mjs`:
+54 parts with shops, none short.
+
+### Nyboder's rows in render (round 70)
+
+docs/places/nyboder.md. The eight long rows were drawn in yellow brick (the wall shader lays bricks by colour, and the
+district's ochres are brick to it), with one floor of windows in stone surrounds under a tall blank wall and a row of
+dormers. house-colours.json gives each row what was seen from its street: orange ochre render, two floors, grey-green
+frames flush in the wall, dark red shutters on the ground floor only, grey-green doors, red tile roofs, no dormers. New
+for this:
+
+- `front.storeyHeight`: the floors are counted down from the eaves, each that high (`faceBands`, `EAVES`). The rows
+  stand on sloping streets and the model has their walls' feet 0.1 to 1.4 m in the ground, in pieces: counted from the
+  foot, the ground floor's windows lay in the ground and the upper floor's stood at 3 m on one piece and were missing on
+  the next. The walls' tops slope too (1.5 m in 126 m on Suensonsgade's north side, `gtc-tools/walltop.mjs`), so every
+  window and the door are set by the wall's own top and foot where they stand (`eavesAt`, `FaceFrame.topAt`/`footAt`):
+  the upper window 1.1 m under the eaves, the lower one 3.1 m under them or a sill's height over the foot where the
+  wall is lower than that. No string course on such a front (a level one ran through the windows at a row's low end).
+  A gable takes the house's eaves and level floors.
+- `windows.surround: false` now also takes shutters (flat frames had none); `storeyWindows[n].shutters: false` leaves
+  a floor without them.
+- `front.door`: the doors' colour. A house's `dormers: false` (`noDormers`, building-detail.js).
+
+Not done: one street door to a wall piece (the rows have one to a house), chimneys at the party walls, roof lights.
+
 ### Østergade east of the cross street; the walking cameras kept out of houses (round 69, 29 Dec 2026)
 
 **Østergade's east stretch** (docs/places/ostergade.md): houses and twelve shop fronts where street view of Google's

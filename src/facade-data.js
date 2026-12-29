@@ -148,9 +148,9 @@ export function estimatedFacade(p,{era=null}={}){
 // 'render', which also marks the house `plaster` (its walls are plaster whatever their colour: the wall shader lays bricks
 // by colour, and a salmon or terracotta render stood in pink brick; building-detail.js, facade-grain.js). Nothing else of
 // the guess is touched.
-export const SEEN_FRONT=['storeys','groundStorey','windows','storeyWindows','wallLower','lowerStoreys','surround','cornice','plinth','material','pilasters'];
-const SEEN_HEX=['wallLower','surround','cornice','plinth'],isHex=v=>/^#[0-9a-f]{6}$/i.test(v||'');
-export function seenOver(b,seen){if(!seen)return b;const out={...b};if(seen.storeys>0)out.storeys=Math.round(seen.storeys);if(seen.groundStorey>0)out.groundStorey=seen.groundStorey;if(seen.windows)out.windows={...b.windows,...seen.windows};if(seen.storeyWindows)out.storeyWindows={...seen.storeyWindows};for(const k of SEEN_HEX)if(isHex(seen[k]))out[k]=seen[k];if(seen.lowerStoreys>0)out.lowerStoreys=Math.round(seen.lowerStoreys);
+export const SEEN_FRONT=['storeys','storeyHeight','groundStorey','windows','storeyWindows','wallLower','lowerStoreys','surround','cornice','plinth','door','material','pilasters'];
+const SEEN_HEX=['wallLower','surround','cornice','plinth','door'],isHex=v=>/^#[0-9a-f]{6}$/i.test(v||'');
+export function seenOver(b,seen){if(!seen)return b;const out={...b};if(seen.storeys>0)out.storeys=Math.round(seen.storeys);if(seen.groundStorey>0)out.groundStorey=seen.groundStorey;if(seen.storeyHeight>0)out.fromEaves=+seen.storeyHeight; /* floors counted down from the eaves, each this high (facade-renderer.js faceBands) */if(seen.windows)out.windows={...b.windows,...seen.windows};if(seen.storeyWindows)out.storeyWindows={...seen.storeyWindows};for(const k of SEEN_HEX)if(isHex(seen[k]))out[k]=seen[k];if(seen.lowerStoreys>0)out.lowerStoreys=Math.round(seen.lowerStoreys);
  if(seen.material==='render'){out.material='render';out.plaster=true;}else if(seen.material==='brick')out.material='brick';
  if(seen.pilasters&&isHex(seen.pilasters.colour))out.pilasters={colour:seen.pilasters.colour,from:seen.pilasters.from>0?Math.round(seen.pilasters.from):1,width:seen.pilasters.width>0?+seen.pilasters.width:.5};
  if(out.storeys<4)out.balconies=false;return out;}

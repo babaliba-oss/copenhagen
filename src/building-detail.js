@@ -183,7 +183,7 @@ export function createModelledBuilding(array,part,pixels,texture=null,includeHer
  }
  // Dormers: a row of small windowed dormers on each pitched roof plane of older houses (the Copenhagen roofline).
  const dormerWalls=[],dormerRoofs=[],dormerGlass=[],dormerFrames=[];
- if(!texture&&part.roofColor&&part.height>8&&part.height<32&&!part.modern&&!(part.year>1935)&&!earthwork){
+ if(!texture&&part.roofColor&&part.height>8&&part.height<32&&!part.modern&&!(part.year>1935)&&!earthwork&&!part.noDormers){
   const planes=new Map();
   for(const t of analysis.roof){if(t.n.y<.4||t.n.y>.9)continue;const hx=t.n.x,hz=t.n.z,hl=Math.hypot(hx,hz);if(hl<.2)continue;const v0=t.v[0],d=t.n.x*v0[0]+t.n.y*v0[1]+t.n.z*v0[2];
    const key=`${Math.round(Math.atan2(hx,hz)*20)}:${Math.round(t.n.y*20)}:${Math.round(d)}`;if(!planes.has(key))planes.set(key,{n:t.n,h:[hx/hl,hz/hl],tris:[]});planes.get(key).tris.push(t);}

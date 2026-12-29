@@ -38,6 +38,9 @@ export class FaceFrame{
   return false;
  }
  rect(s0,s1,y0,y1){for(const u of [0,.5,1])for(const v of [0,.5,1])if(!this.covered(s0+u*(s1-s0),y0+v*(y1-y0)))return false;return true;}
+ // The wall's top and foot at a place along it, to 5 cm (a wall along a sloping street: its edges are no level lines)
+ topAt(s){for(let y=this.y1;y>this.y0;y-=.05)if(this.covered(s,y-.02))return y;return this.y1;}
+ footAt(s){for(let y=this.y0;y<this.y1;y+=.05)if(this.covered(s,y+.02))return y;return this.y0;}
  place(g,s,y,e){const d=this.d-this.lean*(y-this.yRef)+e;g.rotateY(this.rot);g.translate(this.nx*d+this.nz*s,y,this.nz*d-this.nx*s);return g;} // a leaning wall: at the wall's offset for this height (building-detail.js analyseBuilding)
 }
 
@@ -112,8 +115,9 @@ function upperStorey(F,G,B,band,st,c,avoid=null,only=null,skip=null){ // only: t
   return n;
  }
  const deep=st.surround!==false&&st.shape!=='square';
+ const level=y;
  const put=s=>{
-  const arch=st.shape==='arch',w=st.shape==='square'?Math.min(ww,wh):ww,hh=st.shape==='square'?w:wh,m=only?.04:.2;
+  const arch=st.shape==='arch',w=st.shape==='square'?Math.min(ww,wh):ww,hh=st.shape==='square'?w:wh,m=only?.04:.2,y=band.eaves?eavesAt(F,s,band.eaves,band.index,hh).y:level; // counted from the eaves: by the wall's top and foot at this bay
   if(!F.rect(s-w/2-m,s+w/2+m,y-hh/2-.25,y+hh/2+.2))return false;
   if(avoid&&Math.abs(s-avoid)<w/2+.21+1.0)return false; // the street door takes this bay (its sill would cross the door)
   if(skip&&skip.some(([p,q])=>s+w/2+.2>p&&s-w/2-.2<q))return false; // a shop front takes this bay: a house with windows on its ground floor kept them, stone frames and all, in front of the shop's glass (Frederiksborggade's north-east side, 25 Dec 2026)
@@ -129,7 +133,6 @@ function upperStorey(F,G,B,band,st,c,avoid=null,only=null,skip=null){ // only: t
    if(!arch){flat(F,B,s,y+hh/2-.04,.09,w,.08,c.frame);flat(F,B,s,y-hh/2+.04,.09,w,.08,c.frame);}
    if(st.shape!=='ribbon'&&w>.7){flat(F,B,s,y,.095,.07,hh-.1,c.frame);if(!arch&&hh>1.2)flat(F,B,s,y+hh*.2,.095,w-.08,.07,c.frame);}
    // Wooden shutters folded back beside the window (1760 houses).
-   if(c.shutter&&!arch)for(const dx of [-1,1])slab(F,B,s+dx*(w/2+.16+w*.25),y,0,w*.48,hh,.05,c.shutter);
    // Sill: projecting stone ledge; a hood moulding over the main-floor windows of older fronts.
    slab(F,B,s,y-hh/2-.1,0,w+.42,.1,.24,c.trim);
    if(st.hood&&!arch)head(F,B,s,y+hh/2+.26,0,w+.5,.12,.22,c.cornice);
@@ -139,6 +142,8 @@ function upperStorey(F,G,B,band,st,c,avoid=null,only=null,skip=null){ // only: t
    if(w>1.1&&!arch)flat(F,B,s,y,.1,.06,hh,c.frame);
    flat(F,B,s,y-hh/2-.05,.2,w+.3,.1,c.trim);B.add(F.place(new THREE.PlaneGeometry(w+.3,.18).rotateX(-Math.PI/2),s,y-hh/2,.11),c.trim);
   }
+  // Wooden shutters folded back beside the window (1760 houses; Nyboder's ground floors today). A floor's own `shutters: false` leaves them off.
+  if(c.shutter&&!arch&&st.shutters!==false)for(const dx of [-1,1])slab(F,B,s+dx*(w/2+.16+w*.25),y,0,w*.48,hh,.05,c.shutter);
   n++;return true;
  };
  const centres=only||bays(...span,st.pitch),set=centres.filter(put);
@@ -255,7 +260,18 @@ export function buildingLevels(faces,spec){
  const foot=middle(0),top=middle(1,walls.filter(w=>w[0]<foot+LEVELS.roof));if(!(top-foot>=2.4))return null;
  const bands=storeyBands(spec,top-foot);return bands.length<2?null:{foot,top,bands,step:bands[1].y1-bands[1].y0};
 }
+export const EAVES={gap:.1,tall:1,under:.6,sill:.4,between:.08}; // floors counted from the eaves: the top floor ends 10 cm under the wall's top; a wall more than 1 m taller than the house's (a gable) takes the house's top; a floor may begin 0.6 m under the wall's foot, not more
+// Where a floor counted from the eaves stands at a place along its wall: the floor's level (not under the wall's foot)
+// and a window's middle on floor i (not lower than the windows under it leave room for: a wall of 3.3 m still takes two).
+export function eavesAt(F,s,e,i=0,wh=0){const top=F.topAt(s),foot=F.footAt(s),base=Math.max(foot,top-EAVES.gap-e.n*e.h);return {base,y:Math.max(top-EAVES.gap-(e.n-i-.5)*e.h,base+EAVES.sill+i*(wh+EAVES.between)+wh/2)};}
 export function faceBands(levels,spec,F){
+ // A seen front with `storeyHeight`: its floors are counted down from the eaves, each that high. Nyboder's rows stand on
+ // sloping streets and the model has their walls' feet 0.1 to 1.4 m in the ground, in pieces: counted from the foot the
+ // ground floor's windows lay in the ground and the upper floor's stood at 3 m on one piece and were missing on the next.
+ // The bands are level, from the wall's highest point; each window and the door are then set by the wall's own top and
+ // foot where they stand (`eaves`, upperStorey, eavesAt): the rows' walls slope with their streets, 1.5 m in 126 m on
+ // Suensonsgade's north side, where level floors left the upper windows over the wall's top for most of its length.
+ if(spec.fromEaves>0){const h=spec.fromEaves,n=Math.max(1,spec.storeys),gable=!!levels&&F.y1>levels.top+EAVES.tall,top=(gable?levels.top:F.y1)-EAVES.gap,out=[];for(let i=0;i<n;i++){const y0=top-(n-i)*h;if(y0>=F.y0-EAVES.under)out.push({index:i,y0,y1:y0+h,...(gable?{}:{eaves:{n,h}})});}return out;}
  const own=()=>storeyBands(spec,F.y1-F.y0).map(b=>({...b,y0:b.y0+F.y0,y1:b.y1+F.y0}));if(!levels)return own();
  const {foot,bands,step}=levels,d=F.y0-foot,first=foot+bands[0].y1,n=bands.length,out=[];
  const level=i=>i<n?{index:i,y0:foot+bands[i].y0,y1:foot+bands[i].y1}:{index:i,y0:foot+bands[n-1].y1+(i-n)*step,y1:foot+bands[n-1].y1+(i-n+1)*step};
@@ -308,7 +324,14 @@ export function overShops(faces,spec,shops,walks=null){
  // only the fronts that lie on a wall of this house: a part takes every shop near its box, its neighbour's too
  let top=-Infinity,low;for(const f of faces){if(Math.abs(f.normal.y)>.12)continue;const F=new FaceFrame(f);if(F.s1-F.s0<2.5)continue;if(low===undefined||F.y0<low)low=F.y0;for(const s of fronts)if(s.top>top&&onFace(F,s))top=s.top;}
  if(top===-Infinity)return spec;const foot=buildingLevels(faces,spec)?.foot??low,need=top+SHOP_CLEAR-foot;
- return need>spec.groundStorey&&need<LEVELS.most+2?{...spec,groundStorey:need}:spec;
+ let out=need>spec.groundStorey&&need<LEVELS.most+2?{...spec,groundStorey:need}:spec;
+ // And on the shop's own wall: a wall whose foot lies far from the house's counts its floors from its own foot (faceBands).
+ // Østergade's mint green house is a part whose walls mostly begin on its lower roofs (the middle foot 8 m over the street):
+ // nothing was raised, and the string course at 3.4 m lay across SKRÆDDEREN's sign band, the name behind it (the helper on
+ // ship 235). Not on a wall no higher than its shop.
+ for(let k=0;k<3;k++){const lv=buildingLevels(faces,out);let short=0;for(const f of faces){if(Math.abs(f.normal.y)>.12)continue;const F=new FaceFrame(f);if(F.s1-F.s0<2.5)continue;const b=faceBands(lv,out,F)[0];if(!b||b.index!==0)continue;for(const s of fronts)if(onFace(F,s)&&F.y1>s.top+SHOP_CLEAR+1)short=Math.max(short,s.top+SHOP_CLEAR-b.y1);}
+  if(short<=.01||!(out.groundStorey+short<LEVELS.most+2))break;out={...out,groundStorey:out.groundStorey+short};}
+ return out;
 }
 // A covered walk in the house's own brick (shops.json arcades, look 'brick': Regensen opposite the Round Tower): its wall set back is plain
 // brick, with none of the house's guessed ground-floor windows or doors in it. It takes its stretch of that wall as a shop front would.
@@ -369,10 +392,11 @@ export function createFacade(faces,spec,shops=null,walks=null){setShopFronts([..
     const half=best?(best[1]-best[0])/2:0;let door=best&&half>1.5?(best[0]+best[1])/2+((F.s0*7.3)%1-.5)*2*Math.min(half*.4,Math.max(0,half-1.55)):null;
     // the whole doorway (surround, cornice, step) on this wall: one tested at a single height hung off a corner or a bend
     // in the front, and the door stood turned against the wall beside it
-    if(door!==null&&!F.rect(door-.95,door+.95,band.y0+.1,band.y0+2.95))door=null;
+    const floor=s=>band.eaves?eavesAt(F,s,band.eaves).base:band.y0; // a front counted from the eaves: the floor's level where the door stands
+    if(door!==null&&!F.rect(door-.95,door+.95,floor(door)+.1,floor(door)+2.95))door=null;
     if(spec.storeys===1)door=lone.s; // the one door of a one-storey front, found above
     windows+=upperStorey(F,G,B,band,storeyStyle(spec,spec.storeys>1&&!spec.storeyWindows?.[0]?1:0,spec.storeys),c,door,null,taken); // the ground floor's windows are the first floor's, unless its own were seen (storeyWindows[0]: a station's tall round-headed ones under a floor of small windows)
-    if(door!==null){const s=door,y0=band.y0;doorAt=s;
+    if(door!==null){const s=door,y0=floor(s);doorAt=s;
      // Street door: stone surround, two panelled leaves set back in it, a glazed fanlight and a step.
      for(const dx of [-.74,.74])slab(F,B,s+dx,y0+1.4,0,.18,2.8,.14,c.surround);slab(F,B,s,y0+2.86,0,1.66,.16,.18,c.cornice);
      flat(F,B,s,y0+1.12,.07,1.3,2.24,c.door);flat(F,B,s,y0+1.12,.08,.04,2.2,linear('#1c1410')); // 7 cm proud: the model's walls are not perfectly flat, and a leaf at 2 cm vanished into the brick
@@ -386,7 +410,7 @@ export function createFacade(faces,spec,shops=null,walks=null){setShopFronts([..
     slab(F,B,s,band.y0+.05,0,2.6,.16,1.35,c.trim);slab(F,B,s,band.y0+.62,1.3,2.6,.95,.05,spec.balconyGlass?c.glass:c.rail);});
    windows+=upperStorey(F,G,B,band,{...storeyStyle(spec,band.index,spec.storeys),hood:band.index===1&&spec.material!=='glass'&&spec.windows.shape!=='ribbon'&&!spec.modern},c);
    // String course between storeys of masonry fronts.
-   if(band.index===1&&spec.material!=='glass')for(const [a,b] of runs(F,band.y0+.1,[F.s0,F.s1]))slab(F,B,(a+b)/2,band.y0,.0,b-a,.22,.12,c.cornice);
+   if(band.index===1&&spec.material!=='glass'&&!band.eaves)for(const [a,b] of runs(F,band.y0+.1,[F.s0,F.s1]))slab(F,B,(a+b)/2,band.y0,.0,b-a,.22,.12,c.cornice); // not on a front counted from the eaves: its windows follow the wall's own top, and a level course ran through them at the low end of Nyboder's rows
   }
   if(spec.storeys===1&&spec.ground?.type==='glass')windows+=groundStorey(F,G,B,{y0:F.y0,y1:F.y1-.3},spec.ground,c);
   // Cornice along the top edge: frieze, a projecting crown and a shadow line under it.

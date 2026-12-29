@@ -201,3 +201,30 @@ test('a house seen to be inside out: its walls are turned and the front gets its
  assert.equal(parts[0].insideOut,true);assert.equal(parts[1].insideOut,undefined);
 });
 
+
+// Nyboder (the helper on ship 234, 29 Dec 2026): "the long yellow rows are drawn in yellow brick". Seen from five streets
+// (docs/places/nyboder.md): eight rows of two floors in orange ochre limewashed render, grey-green frames, dark red
+// shutters on the ground floor only, grey-green doors, roof lights and no dormers. They stood with one floor of windows
+// in stone surrounds under a tall blank brick wall and a row of dormers.
+test('Nyboder\'s rows: render, two floors, shutters on the ground floor only, their doors\' colour, no dormers',async()=>{
+ const {estimatedFacade,storeyStyle,SEEN_FRONT}=await import('../src/facade-data.js');assert.ok(SEEN_FRONT.includes('door'));
+ const file=JSON.parse(fs.readFileSync(`${root}/house-colours.json`,'utf8')),index=JSON.parse(fs.readFileSync(`${root}/buildings3d-index.json`,'utf8')),parts=index.tiles.flatMap(t=>t.parts).map(p=>({...p}));
+ const ids=['45447668','45447667','45447664','45447662','45447661','45447659','45447657','45447126'].map(k=>'kk-osm-way-'+k);seenColours(parts,file);
+ for(const id of ids){const h=file.houses[id],p=parts.find(q=>q.id===id);assert.ok(h&&p,id);assert.match(h.seen,/street view at \d+ [A-Z][a-z]+gade, \w+ 20\d\d/);assert.equal(h.dormers,false);assert.equal(p.noDormers,true);assert.equal(p.noShops,true);
+  const f=estimatedFacade(p);assert.equal(f.storeys,2);assert.equal(f.plaster,true,'render, whatever the wall shader makes of an ochre');assert.equal(f.door,h.front.door);assert.equal(f.surround,h.wall,'windows flush in the wall: no stone surround shows');
+  assert.equal(storeyStyle(f,0,2).shutters,h.front.windows.shutters,'shutters on the ground floor');assert.equal(storeyStyle(f,1,2).shutters,false,'none on the floor over it');assert.equal(f.fromEaves,2,'floors counted down from the eaves');assert.equal(f.windows.surround,false,'windows flush in the wall');}
+ // floors from the eaves: on a wall whose foot is 1.2 m in the ground and on one that stands on it, the windows are the same height under the eaves
+ {const {faceBands,FaceFrame,EAVES}=await import('../src/facade-renderer.js'),wall=(y0,y1)=>new FaceFrame({normal:{x:0,y:0,z:1},d:0,s0:0,s1:20,y0,y1,triangles:[]}),spec={storeys:2,fromEaves:2.2,groundStorey:2.4,storeyWindows:{}};
+  for(const [y0,y1] of [[-2.78,3.1],[-1.64,3.2],[-1.58,2.8]]){const b=faceBands(null,spec,wall(y0,y1));assert.deepEqual(b.map(q=>q.index),[0,1],'two floors on a wall from '+y0+' to '+y1);assert.ok(Math.abs(b[1].y1-(y1-EAVES.gap))<1e-6&&Math.abs(b[0].y0-(y1-EAVES.gap-4.4))<1e-6);}
+  assert.deepEqual(faceBands({foot:-2.3,top:2.5,bands:[]},spec,wall(-2.3,6.6)).map(q=>+q.y1.toFixed(2)),[0.2,2.4],'a gable takes the house\'s eaves, not its own peak');assert.deepEqual(faceBands({foot:-2.3,top:2.5,bands:[]},spec,wall(-1.3,6.6)).map(q=>q.index),[1],'and where the ground stands higher at it, no ground floor window half in the ground');assert.deepEqual(faceBands(null,spec,wall(0,3)).map(q=>q.index),[1],'a wall too low for the ground floor has the upper one');
+  assert.ok(faceBands(null,spec,wall(-2.78,3.1)).every(b=>b.eaves.n===2&&b.eaves.h===2.2)&&faceBands({foot:-2.3,top:2.5,bands:[]},spec,wall(-2.3,6.6)).every(b=>!b.eaves),'the bands of a wall under its own eaves say so; a gable\'s are level');
+  // a wall along a sloping street (Suensonsgade's north side: the top falls 1.5 m in 126 m, the foot 0.55 m): each window by the wall's own top and foot where it stands
+  const {eavesAt}=await import('../src/facade-renderer.js'),slope=new FaceFrame({normal:{x:0,y:0,z:1},d:0,s0:0,s1:126,y0:-2.28,y1:2.49,triangles:[{local:[[0,-1.73],[126,-2.28],[126,.99]]},{local:[[0,-1.73],[126,.99],[0,2.49]]}]}),e={n:2,h:2};
+  assert.ok(Math.abs(slope.topAt(1)-2.48)<.06&&Math.abs(slope.topAt(125)-1.0)<.06&&Math.abs(slope.footAt(1)+1.73)<.06&&Math.abs(slope.footAt(125)+2.28)<.06);
+  for(const s of [2,40,80,124]){const top=slope.topAt(s),foot=slope.footAt(s),up=eavesAt(slope,s,e,1,1.15).y,down=eavesAt(slope,s,e,0,1.15).y;assert.ok(up+1.15/2+.2<=top+.01,'the upper window under the wall\'s top at '+s);assert.ok(down-1.15/2-.25>=foot-.01,'the lower one over its foot');assert.ok(up-down>=1.15+.07,'and clear of each other');assert.ok(top-up<=1.1+.001&&top-up>1.03,'1.1 m under the eaves (a few cm less where the wall is under 3.3 m): '+(top-up).toFixed(3));}
+  assert.ok(Math.abs(eavesAt(slope,2,e,0,1.15).y-(slope.topAt(2)-3.1))<.01,'where the wall is 4.2 m high the lower window is 3.1 m under the eaves');assert.ok(Math.abs(eavesAt(slope,124,e,0,1.15).y-(slope.footAt(124)+.4+1.15/2))<.01,'where it is 3.3 m, a sill\'s height over the foot');
+  const sunk=new FaceFrame({normal:{x:0,y:0,z:1},d:0,s0:0,s1:20,y0:-3,y1:2.3,triangles:[{local:[[0,-3],[20,-3],[20,2.3]]},{local:[[0,-3],[20,2.3],[0,2.3]]}]});assert.ok(Math.abs(eavesAt(sunk,10,e).base-(2.3-.1-4))<.06,'a wall with its foot a metre in the ground: the floor is counted from the eaves, the door does not stand in the ground');}
+ assert.equal(parts.filter(p=>p.noDormers).length,ids.length,'no other house lost its dormers');
+ assert.match(fs.readFileSync('src/facade-renderer.js','utf8'),/if\(c\.shutter&&!arch&&st\.shutters!==false\)/,'a floor can leave the shutters off');
+ assert.match(fs.readFileSync('src/building-detail.js','utf8'),/&&!earthwork&&!part\.noDormers\)\{/);
+});

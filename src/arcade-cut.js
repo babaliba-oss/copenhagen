@@ -5,7 +5,9 @@
 //
 // arcade: {a:[x,z], b:[x,z], out:[x,z] (the way the front looks), depth, h, top (the ceiling, absolute), ends:[at a, at b]
 // (an open end: how far back from the front the house's side wall is cut out there, metres; none or 0: the end is a wall),
-// door (true: only the hole in the front, no ceiling, no wall set back, no ends)}.
+// door (true: only the hole in the front, no ceiling, no wall set back, no ends),
+// box (true: a shop's room, main-parts.js shopRoomCut: everything of the part inside the box from `fore` in front of the
+// line to `depth` behind it, under `top`, goes; nothing is put in)}.
 // -> {array, start, count} for the part alone.
 export const ARCADE={reach:.8,turn:.94};
 const sub=(p,q)=>[p[0]-q[0],p[1]-q[1],p[2]-q[2]],normal=t=>{const e=sub(t[1],t[0]),f=sub(t[2],t[0]);return [e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]];};
@@ -16,6 +18,14 @@ export function cutArcades(array,part,arcades){
  let cuts=0;
  for(const a of arcades||[]){const [ax,az]=a.a,[bx,bz]=a.b,len=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/len,uz=(bz-az)/len,[ox,oz]=a.out,d=a.depth;
   const S=v=>(v[0]-ax)*ux+(v[2]-az)*uz,O=v=>(v[0]-ax)*ox+(v[2]-az)*oz,front=[],rest=[];let base=Infinity,turn=0;
+  // A shop's room (Amagertorv's black house, 29 Dec 2026: two parts' walls stand a hand apart there and the second one
+  // stood inside the room, in front of its wall): every triangle is cut to what lies outside the room's box. The shop
+  // front outside and the room inside are drawn by copenhagen/shops.js.
+  if(a.box){const fore=a.fore??0,F=[v=>S(v),v=>len-S(v),v=>fore-O(v),v=>O(v)+d,v=>a.top-v[1]],out=[];let gone=0;
+   for(const t of tris){if(F.some(f=>t.every(v=>f(v)<=0))){out.push(t);continue;}
+    let inside=[t];for(const f of F){const next=[];for(const p of inside){const keep=clip(p,v=>-f(v));for(let k=1;k+1<keep.length;k++)out.push([keep[0],keep[k],keep[k+1]]);const r=clip(p,f);if(r.length)next.push(r);}inside=next;if(!inside.length)break;}
+    if(inside.length)gone++;}
+   if(gone){tris=out;cuts++;}continue;}
   for(const t of tris){const n=normal(t),l=Math.hypot(...n);const dot=l?(n[0]*ox+n[2]*oz)/l:0,s=t.map(S);
    if(l&&Math.abs(n[1])/l<.2&&Math.abs(dot)>ARCADE.turn&&t.every(v=>Math.abs(O(v))<ARCADE.reach)&&Math.max(...s)>0&&Math.min(...s)<len){front.push(t);turn+=dot*l;base=Math.min(base,...t.map(v=>v[1]));}else rest.push(t);}
   const y0=base,y1=a.top??base+a.h; // top: the ceiling's height as the data step has it from the ground (the model's wall can stand a metre into the ground: 2.4 m against 3.5 m at Frederiksborggade 15)

@@ -115,19 +115,26 @@ export function createPlayerTravelRenderer(scene){
 // filled the lower middle of the screen over the street ahead (Pixel 7 upright: a quarter of the width, from just under
 // the horizon to three quarters down). There the camera stands further back and higher and looks further ahead, up to
 // 40% further, 0.6 m higher and 4 m ahead at aspect 0.5 and below; landscape and desktop are unchanged.
-export const WALK_LENS={r:.55,least:1.2};const WALK_RING=[0,1,2,3,4,5,6,7].map(k=>[Math.cos(k*Math.PI/4),Math.sin(k*Math.PI/4)]);
+export const WALK_LENS={r:.55,least:1.2,near:.08,back:.1};const WALK_RING=[0,1,2,3,4,5,6,7].map(k=>[Math.cos(k*Math.PI/4),Math.sin(k*Math.PI/4)]);
 export function travelCameraPose(actor,heading,zoom=150,look=0,buildings=null,aspect=0){
  const tall=aspect>0&&aspect<1?Math.min(1,(1-aspect)/.5):0;
  const hull=actor.travelMode==='boat'?actor.halfLength||3.25:0; // behind a boat: back and up by its length, to see the whole hull and the water ahead
  let distance=(2.7+Math.max(36,Math.min(240,zoom))/90)*(1+.4*tall)+hull*2.4;
- for(let d=.4;buildings&&d<=distance;d+=.2){if(buildings.at(actor.x+Math.sin(heading)*d,actor.z+Math.cos(heading)*d)){distance=Math.max(.35,d-.3);break;}}
+ // A footprint the walker stands in does not stop the boom: in a shop's room, a covered walk or a passage he stands inside
+ // the model's own footprint of the house (they are whole), and every place on the boom was "in a building": the lens sat
+ // on his neck. The house's notched outline and the room's own walls (copenhagen/shops.js cameraSolids) still hold it.
+ const own=new Set();if(buildings)for(let p;(p=buildings.at(actor.x,actor.z,own))&&!own.has(p);)own.add(p);
+ const hit=(x,z)=>{const p=buildings.at(x,z,own);return p&&!own.has(p);};
+ for(let d=.4;buildings&&d<=distance;d+=.2){if(hit(actor.x+Math.sin(heading)*d,actor.z+Math.cos(heading)*d)){distance=Math.max(WALK_LENS.back,d-.3);break;}} // back: with his back on a shop window (0.4 m off the wall) a boom of .35 m at the least put the lens 5 cm from the wall, behind the glass that stands 7 cm before it (SMYKKESKRINET, 29 Dec 2026); the lens is .7 m over his head, it need not stand behind him
  // The boom was only tested along its own line: walking 1.5 m off a front that bends toward the line behind the walker
  // (Østergade's south corner block, the helpers on ships 230 and 233) left the lens a hand from the wall, the near half of
  // the picture the wall's inside. The lens keeps WALK_LENS.r off the footprints all round and comes in until it does. Not
  // when the walker's own place is that close to a wall (along a shop window): every place on the boom is, and it would only
  // put the lens on the walker's head.
- if(buildings){const near=(x,z)=>WALK_RING.some(([dx,dz])=>buildings.at(x+dx*WALK_LENS.r,z+dz*WALK_LENS.r));
+ if(buildings){const near=(x,z)=>WALK_RING.some(([dx,dz])=>hit(x+dx*WALK_LENS.r,z+dz*WALK_LENS.r));
   if(!near(actor.x,actor.z))while(distance>WALK_LENS.least&&near(actor.x+Math.sin(heading)*distance,actor.z+Math.cos(heading)*distance))distance=Math.max(WALK_LENS.least,distance-.2);}
  const y=actor.deckY??actor.afloat??groundAt(actor.x,actor.z),px=actor.x+Math.sin(heading)*distance,pz=actor.z+Math.cos(heading)*distance;
- const ahead=2+2*tall+hull;return {position:[px,Math.max(y,groundAt(px,pz))+2.5+.6*tall+hull*.75,pz],target:[actor.x-Math.sin(heading+look)*ahead,y+1.2,actor.z-Math.cos(heading+look)*ahead]};
+ // Pressed on a wall the lens is a hand from it (the boom is at most .35 m then), and the camera's near plane, .25 m out and
+ // as wide again, cut the wall open along the picture's edge: a nearer near plane for as long as the boom is that short.
+ const ahead=2+2*tall+hull;return {position:[px,Math.max(y,groundAt(px,pz))+2.5+.6*tall+hull*.75,pz],target:[actor.x-Math.sin(heading+look)*ahead,y+1.2,actor.z-Math.cos(heading+look)*ahead],...(buildings&&distance<WALK_LENS.least?{near:WALK_LENS.near}:{})};
 }
