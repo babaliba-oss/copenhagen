@@ -48,8 +48,40 @@ Round 67 had 365 to 372 as a cream stone house with a bay, read off a slanting v
 | 6357766, 383 to 391 | white render, tall windows; a white shop floor, a cosmetics shop: glass doors between two windows | stretch, white; SÆBE & DUFT |
 | 6357766, 391 to 400 | the tall house at the corner of the cross street: beige travertine panels; a clothes shop with a tall glass door near the corner and a glazed corner; a narrow house door at the west end | stretch, travertine beige; KJOLEN |
 
-East of the cross street (x 420 to 555) nothing has been looked at: the helper's list of what stands there now is
-in findings.md ("Østergade east of the cross street"): guessed fronts, no named shop.
+East of the cross street: see the section below (round 69).
+
+## East of the cross street (round 69): x 412 to 556
+
+Street view of Google's own: 21 Østergade (the crossing), 17 Østergade (440,17) and 13 Østergade (483,4 and 547,-30),
+Aug 2024; 22 Østergade (about 460,8), Jun 2016; 3 Strøget (about 520,-18), May 2016. Points at about (500,-11) and
+(540,-26) returned an office's and a dentist's indoor pictures: not used. Here most houses are parts of their own in
+the city model, so they are house entries, not stretches.
+
+### North side, west to east
+
+| part (x) | what is there | in the game |
+|---|---|---|
+| 133096635, 418 to 437 | corner block at the cross street: pale sandstone, great round-arched windows on two floors, blue awnings along the cross street; on Østergade a black-framed glass clothes shop | pale sandstone, glass below; KONTRAST |
+| 133096635, 437 to 439 | a lower piece: an arched stone gateway to a courtyard passage, open | an open gate |
+| 133096644, 440 to 451 | a glove shop under a dark fascia, one great window. Upper floors not seen well | the model's grey; HANDSKEN |
+| 133096638, 451 to 460 | white, richly ornamented: a lingerie shop under a dark awning, the house door under a carved head, two watch shops between ornate piers, a round corner to the side street | the model's white; NATTØJ, URMAGEREN |
+| side street, 461 to 472 | | |
+| 133045903, 473 to 501 | a modern block: pale beige stone cladding, bands of windows under yellow awnings; a hi-fi shop of glass at the west corner | pale beige, glass below; LYD & BILLEDE |
+| 175357031, 489 to 500 | the model's second wall 4 cm behind the modern block's | left plain in the block's colour |
+| 133045894, 349576535, 349576532, 349576534, 349576533 (503 to 548) | from about (520,-18) in 2016: a white house with a clothes shop, a narrow modern house with a glass shop front two floors high, an old house with iron balconies and a black watch shop. **Which part is which is not settled** (the picture's place is not known to a house) | the guess |
+| 133045890, 548 to 556 | the white corner house at Kongens Nytorv: striped awnings, a pink door at the corner, a pastry shop | the model's white; KONDITORIET |
+
+### South side, west to east
+
+| part (x) | what is there | in the game |
+|---|---|---|
+| 132682017, 428 to 433 | corner house: white render, four floors, grey mansard, cut corner, dark shop floor | white, glass below |
+| 132682015, 433 to 441 | white to pale grey, a plain white shop floor with a tall dark window | pale grey, glass below |
+| 132682018, 441 to 453 | pale mint green, white frames; white shop floor, a clothes shop | mint green; SKRÆDDEREN |
+| 132682014, 453 to 475 | wide white house, eight small-paned windows a floor; a clothes shop at the west end (2016), a clothes shop of three arched bays (door in the east one), a watch and jewellery shop at the east end (gold letters, a clock on a bracket, arched small-paned windows, a door up three steps at the east end) | white; HABIT, HERREN, UR & GULD |
+| 132682013, 475 to 492 | pale blue house, white bands and surrounds, round-arched first-floor windows; a white arcade of five arched shop windows, jewellers | stretch, pale blue; SMYKKESKRINET |
+| 132682013, 492 to 528 | from about (520,-18) in 2016: a beige stone-clad house with a saddler's three bays and a pedimented door, west of it a red granite shop front under a yellowish house. **Not settled to a house** | the model's brown-red |
+| 132682016, 528 to 552 | the last houses before the square: white with bays, a shoe shop, a café under a dark awning (seen at a slant only) | the guess |
 
 ## Shops (round 68)
 
@@ -60,7 +92,10 @@ The shop fronts are one floor high; the real two-floor glass fronts (BYENS TØJ,
 
 ## Not done
 
-- **Østergade east of the cross street, x 420 to 555, both sides.**
+- East of the cross street: x 492 to 548 on both sides is not settled house by house (the street view there is of
+  2016 and its place along the street is not known; step along it with the arrows and read the place off the address
+  bar). Doors not seen: KONTRAST, HANDSKEN, LYD & BILLEDE, SMYKKESKRINET. The second watch shop, the house door and
+  the ornaments of the white house; the gateway's stone arch and name.
 - The two side streets and the cross street's own fronts.
 - No shop can be walked into: a shop front's door is a dark panel on the house's wall (the helper on ship 233 stopped
   at KAPPEN's, KYSTEN's and SMÅ MINDER's thresholds).

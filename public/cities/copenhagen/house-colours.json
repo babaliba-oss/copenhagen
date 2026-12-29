@@ -901,10 +901,77 @@
     {"from": [374.65, 67.53], "to": [375.94, 65.02], "wall": "#e2d6bd", "ground": "glass", "what": "the corner house's cut corner"},
     {"from": [374.65, 67.53], "to": [378.22, 78.02], "wall": "#e2d6bd", "what": "the corner house's side wall on the side street, 11 m of it: how far back the house goes was not seen"},
     {"from": [382.9, 61.03], "to": [391.1, 56.33], "wall": "#ecebe6", "ground": "windows", "what": "the house east of it: white render, tall windows, a white shop floor with a cosmetics shop (SÆBE & DUFT)"},
-    {"from": [391.42, 56.93], "to": [400.54, 51.33], "wall": "#cdbb9d", "ground": "windows", "front": {"material": "render"}, "what": "the tall house at the corner of the cross street: beige travertine panels, a clothes shop with a glazed corner (KJOLEN), a narrow house door at its west end"}
+    {"from": [391.42, 56.93], "to": [400.54, 51.33], "wall": "#cdbb9d", "ground": "windows", "front": {"material": "render"}, "what": "the tall house at the corner of the cross street: beige travertine panels, a clothes shop with a glazed corner (KJOLEN), a narrow house door at its west end"},
+    {"from": [400.54, 51.33], "to": [402.76, 52.11], "wall": "#cdbb9d", "ground": "glass", "front": {"material": "render"}, "what": "the same house's corner piece"},
+    {"from": [402.76, 52.11], "to": [410.16, 72.86], "wall": "#cdbb9d", "ground": "glass", "front": {"material": "render"}, "what": "the same house's long side on the cross street, the same stone panels, shop windows below. It stood orange-yellow brick (the helper on ship 234)"}
    ],
    "what": "Østergade's south side east of the second side street, one part in the city model, which stood as one yellow brick house. Three houses seen, each a stretch. The part's other walls (the side streets, the back) keep the model's yellow",
    "seen": "street view at 40, 36, 34 and 32 Østergade, May 2016"
+  },
+  "kk-osm-way-133096635": {
+   "wall": "#e6d6b8",
+   "ground": "glass",
+   "what": "Østergade's north side east of the cross street (Kristen Bernikows Gade): a large corner block of pale sandstone, great round-arched windows on two floors, blue awnings along the cross street. On Østergade a black-framed glass shop front (KONTRAST) and, in a lower piece at its east end, an arched gateway to a courtyard passage (an open gate)",
+   "seen": "street view at 21, 17 and 13 Østergade, Aug 2024"
+  },
+  "kk-osm-way-133045903": {
+   "wall": "#d8cdb8",
+   "ground": "glass",
+   "what": "Østergade's north side east of the side street: a modern block, pale beige stone cladding with bands of windows under yellow awnings, 27 m along the street; a hi-fi shop of glass at its west corner (LYD & BILLEDE). The register has it as a house of 1677 in yellow",
+   "seen": "street view at 21, 17 and 13 Østergade, Aug 2024"
+  },
+  "kk-osm-way-175357031": {
+   "wall": "#d8cdb8",
+   "windows": false,
+   "what": "The model has this part's street wall 4 cm behind the modern block's own (part kk-osm-way-133045903, whose wall runs on along x 486 to 501): the same front. Left plain in the block's colour, so that two sets of window frames do not stand through one another, as at the black house on Amagertorv",
+   "seen": "street view at 21, 17 and 13 Østergade, Aug 2024"
+  },
+  "kk-osm-way-132682017": {
+   "wall": "#eceae4",
+   "ground": "glass",
+   "what": "The corner house south-east of the crossing: white render, four floors under a grey mansard, a cut corner, a dark shop floor. It stood yellow brick",
+   "seen": "street view at 21, 17 and 13 Østergade, Aug 2024"
+  },
+  "kk-osm-way-132682015": {
+   "wall": "#e6e5e1",
+   "ground": "glass",
+   "what": "Østergade's south side, the second house east of the cross street: white to pale grey, a plain white shop floor with a tall dark window",
+   "seen": "street view at 21, 17 and 13 Østergade, Aug 2024"
+  },
+  "kk-osm-way-132682018": {
+   "wall": "#d3e4de",
+   "ground": "windows",
+   "what": "The third house: pale mint green render, white window frames, four floors; a white shop floor with a clothes shop (SKRÆDDEREN). It stood cream",
+   "seen": "street view at 21, 17 and 13 Østergade, Aug 2024"
+  },
+  "kk-osm-way-132682014": {
+   "wall": "#f0eee8",
+   "ground": "windows",
+   "what": "The fourth house: wide and white, eight windows of small panes a floor; three shops in its white shop floor (HABIT, HERREN, UR & GULD). It stood pale green",
+   "seen": "street view at 22 Østergade, Jun 2016, and 13 Østergade, Aug 2024"
+  },
+  "kk-osm-way-132682013": {
+   "wall": "#9c4f3b",
+   "stretches": [{"from": [475.15, 6.38], "to": [491.8, -2.73], "wall": "#a9bedb", "ground": "windows", "what": "the pale blue house: blue render with white bands and window surrounds, round-arched windows on the first floor, a white arcade of five arched shop windows below (SMYKKESKRINET)"}],
+   "what": "Østergade's south side from x 475 to 528, one long part in the city model. Its west 19 m is the pale blue house (the stretch). The houses east of it (x 492 to 528) are not yet told apart: street view square-on there is of 2016 with its place not known to a house, so they keep the model's brown-red",
+   "seen": "street view at 21, 17 and 13 Østergade, Aug 2024"
+  },
+  "kk-430--29": {
+   "wall": "#9c4f3a",
+   "stretches": [
+    {"from": [446.6, 9.85], "to": [448.8, 8.48], "wall": "#bfb8a6", "what": "a strip of this block part 0.4 m wide between the two wall pieces of the glove shop's house: it stood as a red brick stripe up the front"},
+    {"from": [438.6, 14.9], "to": [440.7, 13.6], "wall": "#bfb8a6", "what": "the same between the gateway piece and the glove shop's house"},
+    {"from": [416.7, 27.3], "to": [418.8, 26.1], "wall": "#e6d6b8", "what": "the same at the corner block's west end, in the block's sandstone"}
+   ],
+   "what": "The block north of Østergade east of the cross street, one part in the city model whose walls are mostly in the yards. Three slivers of it stand in the street front between the houses' own walls; each takes its neighbours' colour. The rest keeps the model's brown-red",
+   "seen": "street view at 17 Østergade, Aug 2024"
+  },
+  "kk-osm-way-133096644": {
+   "wall": "#bfb8a6",
+   "insideOut": true,
+   "ground": "windows",
+   "what": "Østergade's north side east of the gateway: the glove shop's house (HANDSKEN). Its front stood blank from the shop floor to the eaves: the model has this part's walls turned inward and the windows were laid inside the wall. Its colour is the model's own grey; its upper floors were not seen well",
+   "seen": "street view at 17 Østergade, Aug 2024"
   },
   "kk-osm-way-1319644670": {
    "is": "none",

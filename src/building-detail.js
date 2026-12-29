@@ -54,7 +54,7 @@ export function analyseBuilding(array,part,pixels){
  // outward by the sign of the part's volume, or windows end up inside the wall and roofs read as walls.
  let cx=0,cy=0,cz=0;const nv=part.count||1;for(let i=part.start;i<part.start+part.count;i++){cx+=array[i*5];cy+=array[i*5+1];cz+=array[i*5+2];}cx/=nv;cy/=nv;cz/=nv;
  let vol=0;for(let i=part.start;i<part.start+part.count;i+=3){const o=i*5,ax=array[o]-cx,ay=array[o+1]-cy,az=array[o+2]-cz,bx=array[o+5]-cx,by=array[o+6]-cy,bz=array[o+7]-cz,qx=array[o+10]-cx,qy=array[o+11]-cy,qz=array[o+12]-cz;vol+=ax*(by*qz-bz*qy)-ay*(bx*qz-bz*qx)+az*(bx*qy-by*qx);}
- const flip=vol<0?-1:1,foot=part.leanWalls?partFoot(array,part):null; // leanWalls: a house seen to have walls that lean back (shell-colors.js leanWall)
+ const flip=(vol<0?-1:1)*(part.insideOut?-1:1),foot=part.leanWalls?partFoot(array,part):null; /* insideOut: a house seen to have its walls turned inward all the same (house-colours.json `insideOut`): the volume's sign is no guide for a mesh that is not closed, and its front stood blank, the windows inside the wall */ // leanWalls: a house seen to have walls that lean back (shell-colors.js leanWall)
  for(let i=part.start;i<part.start+part.count;i+=3){
   // a wall triangle on a stretch of a row seen in its own colour is cut at the stretch's ends (shell-colors.js stretchPieces): the colour ends at an upright line and each piece is a face of its own, with its own bays
   const whole=[0,1,2].map(j=>Array.from(array.slice((i+j)*5,(i+j)*5+5))),own=part.recolour?.get((i-part.start)/3);

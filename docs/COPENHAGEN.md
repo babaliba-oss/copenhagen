@@ -3594,6 +3594,28 @@ rails on it, open to walk and drive into, and the streets round it tilted down t
   (`trackLevel`): the floor's height inside a rim, which rails.js takes instead of the ground's. `cuttingFurniture` and main.js's
   tree filter keep the floor clear.
 
+### Østergade east of the cross street; the walking cameras kept out of houses (round 69, 29 Dec 2026)
+
+**Østergade's east stretch** (docs/places/ostergade.md): houses and twelve shop fronts where street view of Google's
+own shows them square-on. Here most houses are parts of their own (house entries); the pale blue house is a stretch of
+the long south part. Two places where the model has a second wall a few centimetres behind the front (parts
+175357031 and, on Amagertorv, 133104501): the hidden part is `windows: false` in the front's colour, or two sets of
+window frames stand through one another. Slivers of a block part between the houses' own walls (kk-430--29: a red
+brick stripe 0.4 m wide up a front) take their neighbours' colour as stretches.
+
+**`insideOut`** (house-colours.json; `building-detail.js` analyseBuilding): the near build turns every wall outward by
+the sign of the part's volume, which is no guide for a mesh that is not closed. The glove shop's house on Østergade
+(kk-osm-way-133096644) had its street wall taken to look into the house: blank from the shop floor to the eaves, the
+windows inside the wall. `gtc-tools/seenface.mjs <part> nx nz` shows which way a wall is taken to look.
+
+**The walking cameras** (`player-travel-renderer.js` travelCameraPose, `driving-camera.js` overviewCameraPose):
+- behind the walker: the boom was tested along its own line only. The lens now keeps `WALK_LENS.r` (0.55 m) off the
+  footprints all round and comes in until it does (not when the walker himself is that close to a wall);
+- the Follow camera (13 to 22 m behind, 8 to 13 m up) on foot: shortened to before the first footprint behind the
+  walker, `CAMERA_CLEARANCE` off it, `FOLLOW_CLEAR.least` (3 m) at the least. In the car it keeps its length and the
+  houses between are faded.
+Tested in code (tests/walk-camera.test.mjs); the picture programme has no walker.
+
 ### Østergade's shops; a rendered stretch in a brick-toned row (round 68, 29 Dec 2026)
 
 **Shops** (docs/places/ostergade.md): fifteen fronts under made-up names, each on its house's own wall piece

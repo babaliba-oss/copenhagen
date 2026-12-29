@@ -186,3 +186,18 @@ test('a part seen in stretches: a wall within reach of a stretch\'s line takes t
  for(const f of ['src/tile-lod.js','src/building-loader.js'])assert.match(fs.readFileSync(f,'utf8'),/if\(!texture\)shellStretches\(geometry,material,array,/,f);
 });
 
+// The glove shop's house on Østergade (kk-osm-way-133096644) stood blank above its shop: the part's mesh is not closed, the
+// sign of its volume said "wound outward", and its street wall was taken to look into the house, so the windows were laid
+// on the wall's inside.
+test('a house seen to be inside out: its walls are turned and the front gets its windows',async()=>{
+ const {analyseBuilding}=await import('../src/building-detail.js'),{seenColours}=await import('../src/main-parts.js');
+ // an open box (four walls, no roof or floor) wound inward: the volume's sign calls it outward
+ const q=(a,b)=>[[a[0],0,a[1]],[b[0],0,b[1]],[b[0],9,b[1]],[a[0],0,a[1]],[b[0],9,b[1]],[a[0],9,a[1]]],ring=[[0,0],[0,6],[10,6],[10,0]],v=[];for(let i=0;i<4;i++)v.push(...q(ring[i],ring[(i+1)%4]));
+ const lid=[[0,9,0],[10,9,0],[10,9,6],[0,9,0],[10,9,6],[0,9,6]]; // a roof wound the other way: the volume's sign is then the roof's, not the walls'
+ const array=new Float32Array([...v,...lid,...lid].flatMap(p=>[...p,0,0])),part={id:'x',start:0,count:array.length/5,color:[.7,.7,.7],roofColor:[.3,.3,.3],bbox:[0,0,10,6],height:9};
+ const south=a=>a.faces.find(f=>Math.abs(f.normal.z)>.9&&f.triangles.some(t=>t.v.every(c=>c[2]===6))),plain=south(analyseBuilding(array,part,null)),turned=south(analyseBuilding(array,{...part,insideOut:true},null));
+ assert.ok(plain&&turned);assert.equal(Math.sign(plain.normal.z),-Math.sign(turned.normal.z),'the same wall, looking the other way');
+ const file=JSON.parse(fs.readFileSync('public/cities/copenhagen/house-colours.json','utf8')),parts=[{id:'kk-osm-way-133096644',start:0,count:3},{id:'kk-osm-way-133096638',start:3,count:3}];seenColours(parts,file);
+ assert.equal(parts[0].insideOut,true);assert.equal(parts[1].insideOut,undefined);
+});
+

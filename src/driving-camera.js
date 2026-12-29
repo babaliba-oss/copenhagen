@@ -1,11 +1,19 @@
 import {groundAt} from './terrain.js';
 const hypot=(x,y,z=0)=>Math.sqrt(x*x+y*y+z*z); // not Math.hypot: in optimised code it allocated ~80 bytes a call (its arguments boxed), thousands of calls a frame
 // Pure pose function: used by both the renderer and camera regression tests.
-export function overviewCameraPose(car,heading,zoom=240,high=false){
+export const FOLLOW_CLEAR={least:3,step:.5};
+// buildings (on foot only, main.js): the Follow camera stands 13 to 22 m behind at 8 to 13 m, which in a street 12 m wide is
+// inside the house across it, the picture its inner walls and floors (the 9 m camera at (351.7,74.2) on Østergade and two
+// places on Amagertorv, the helpers on ships 232 and 233). The boom is shortened to before the first footprint it meets,
+// CAMERA_CLEARANCE off it, as the Drive camera's is; a footprint the walker stands in does not count. In the car the houses
+// between lens and car are faded instead (main-occlusion.js) and the boom keeps its length.
+export function overviewCameraPose(car,heading,zoom=240,high=false,buildings=null){
  const span=Math.max(36,Math.min(240,zoom)),t=(span-36)/204;
  // Follow is only one storey above Drive, not a city-map camera. High retains
  // the distant survey view as a separate deliberate choice.
- const height=high?span*.85:8+t*5,behind=high?span*.40:13+t*9,ahead=high?10:5;
+ let behind=high?span*.40:13+t*9;const height=high?span*.85:8+t*5,ahead=high?10:5;
+ if(buildings&&!high){const own=new Set();for(let p;(p=buildings.at(car.x,car.z,own))&&!own.has(p);)own.add(p);const hit=(x,z)=>{const p=buildings.at(x,z,own);return p&&!own.has(p);};
+  for(let d=1;d<=behind;d+=FOLLOW_CLEAR.step){const x=car.x+Math.sin(heading)*d,z=car.z+Math.cos(heading)*d;if(hit(x,z)||CLEAR_RING.some(([dx,dz])=>hit(x+dx*CAMERA_CLEARANCE.r,z+dz*CAMERA_CLEARANCE.r))){behind=Math.max(FOLLOW_CLEAR.least,d-FOLLOW_CLEAR.step);break;}}}
  const y=car.y??groundAt(car.x,car.z),px=car.x+Math.sin(heading)*behind,pz=car.z+Math.cos(heading)*behind;
  return {position:[px,Math.max(y+height,groundAt(px,pz)+1.5),pz],target:[car.x-Math.sin(heading)*ahead,y+1.15,car.z-Math.cos(heading)*ahead]};
 }
