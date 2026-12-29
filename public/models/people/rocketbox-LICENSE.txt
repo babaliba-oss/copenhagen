@@ -1,4 +1,4 @@
-The people X_F01 ... X_M17 in this folder (X_*.glb.gz, anims_xf.glb.gz, anims_xm.glb.gz) are avatars and motion-capture
+The people X_F01 ... X_M20 in this folder (X_*.glb.gz, anims_xf.glb.gz, anims_xm.glb.gz) are avatars and motion-capture
 clips of the Microsoft Rocketbox avatar library, https://github.com/microsoft/Microsoft-Rocketbox, rebuilt for this
 game by scripts/people/rocketbox_build.py (one mesh and one picture each, clips played in place). The library's licence:
 

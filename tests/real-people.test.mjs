@@ -14,8 +14,12 @@ const DIR='public/models/people/',read=f=>readFileSync(f,'utf8');
 const glb=f=>{const b=gunzipSync(readFileSync(DIR+f)),n=b.readUInt32LE(12),j=JSON.parse(b.subarray(20,20+n).toString()),bin=b.subarray(20+n+8);
  const acc=(i,T,k)=>{const a=j.accessors[i],v=j.bufferViews[a.bufferView];return new T(bin.buffer.slice(bin.byteOffset+v.byteOffset,bin.byteOffset+v.byteOffset+v.byteLength)).subarray(0,a.count*k);};return {j,acc,bytes:b};};
 
-test('ten pictured people, five women and five men, each one small file with one mesh and one picture', () => {
- assert.equal(REAL_PEOPLE.length,10);assert.equal(REAL_PEOPLE.filter(n=>n.startsWith('X_F')).length,5);assert.equal(REAL_PEOPLE.filter(n=>n.startsWith('X_M')).length,5);
+// Thirty since round 80 ("Twenty more people from the same Microsoft library: yes", Daniel, 29 Dec 2026): ten was few enough
+// to meet the same walker twice in one view.
+test('thirty pictured people, fifteen women and fifteen men, each one small file with one mesh and one picture', () => {
+ assert.equal(REAL_PEOPLE.length,30);assert.equal(new Set(REAL_PEOPLE).size,30);assert.equal(REAL_PEOPLE.filter(n=>n.startsWith('X_F')).length,15);assert.equal(REAL_PEOPLE.filter(n=>n.startsWith('X_M')).length,15);
+ assert.deepEqual(REAL_PEOPLE.slice(0,10),['X_F01','X_M03','X_F04','X_M04','X_F07','X_M07','X_F09','X_M12','X_F14','X_M17'],'the first ten as they were');assert.ok(REAL_PEOPLE.every((n,i)=>n[2]===(i%2?'M':'F')),'a woman, a man, by turns all the way');
+ for(const n of REAL_PEOPLE)assert.ok(MODEL_LOOKS[n]&&/^#[0-9a-f]{6}$/.test(MODEL_LOOKS[n].skin)&&MODEL_LOOKS[n].figure===(n[2]==='F'?1:0),`${n}: a stand-in's look of its own`);
  let total=0;
  for(const n of REAL_PEOPLE){
   assert.ok(existsSync(DIR+n+'.glb.gz'),n);const size=statSync(DIR+n+'.glb.gz').size;total+=size;assert.ok(size>150e3&&size<420e3,`${n}: ${size} bytes`);
@@ -24,13 +28,13 @@ test('ten pictured people, five women and five men, each one small file with one
   assert.equal(j.images.length,1);assert.equal(j.images[0].mimeType,'image/webp');assert.deepEqual(j.extensionsUsed,['EXT_texture_webp']);
   assert.equal(j.materials[0].alphaMode,'MASK',`${n}: hair cards and lashes are cut out, not blended`);
   assert.equal(j.skins.length,1);assert.ok(j.skins[0].joints.length>=80&&j.skins[0].joints.length<=81,`${n}: the library's own skeleton`);
-  const p=j.meshes[0].primitives[0],tris=j.accessors[p.indices].count/3;assert.ok(tris>6000&&tris<9500,`${n}: ${tris} triangles`);
+  const p=j.meshes[0].primitives[0],tris=j.accessors[p.indices].count/3;assert.ok(tris>6000&&tris<9900,`${n}: ${tris} triangles`);
   assert.ok(p.extras.inner>200&&p.extras.inner<500,`${n}: the hollows of the head are counted (${p.extras.inner})`);
   assert.deepEqual(p.extras.head,[704/1024,0,1,.5]);
   assert.match(j.asset.copyright,/Microsoft Rocketbox.*Copyright \(c\) 2020 Microsoft.*MIT License/);
  }
  for(const f of ['anims_xf.glb.gz','anims_xm.glb.gz'])total+=statSync(DIR+f).size;
- assert.ok(total<3.8e6,`all ten and their clips: ${(total/1e6).toFixed(2)} MB`);
+ assert.ok(total<9.6e6,`all thirty and their clips: ${(total/1e6).toFixed(2)} MB`);
  assert.ok(existsSync(DIR+'rocketbox-LICENSE.txt'));assert.match(read(DIR+'rocketbox-LICENSE.txt'),/MIT License[\s\S]*Copyright \(c\) 2020 Microsoft[\s\S]*Permission is hereby granted/);
 });
 

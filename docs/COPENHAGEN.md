@@ -3673,7 +3673,7 @@ first set of Rocketbox people ... and try them as walkers on Strøget?": "yes".
   pictures (40 MB an avatar: a 0.6 MB FBX and three 2048 px TGAs) and twelve motion-capture clips, 427 MB in all, into
   the workspace only. The avatars: Female_Adult_01, 04, 07, 09, 14 and Male_Adult_03, 04, 07, 12, 17 (everyday clothes,
   jackets, a mixed street).
-- **Built** by scripts/people/rocketbox_build.py from FBX2glTF's output (npm fbx2gltf): X_F01 ... X_M17, each ONE skinned
+- **Built** by scripts/people/rocketbox_build.py from FBX2glTF's output (npm fbx2gltf): X_F01 ... X_M20 (thirty since round 80), each ONE skinned
   mesh on the library's own skeleton (3ds Max Biped, 80 bones, "Bip01 ...") with ONE picture: body, head and the hair
   cards laid into a 1024 px sheet (WebP with alpha; the head gets 320 by 512 of it). 6,700 to 9,300 triangles,
   217 to 376 kB a person gzipped, 3.4 MB for the ten and their clips. Nothing of the mesh is moved and no bone renamed.
@@ -3743,6 +3743,22 @@ The 51st helper in SPYD & DEJ: three spits in one small room and the same red me
 exchanges the wall picture is the back wall's; the side walls are plaster over their low drawers. Rails of clothes
 and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
 black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
+
+### Thirty pictured people (round 80)
+
+Daniel, 29 Dec 2026: "Twenty more people from the same Microsoft library: yes". With ten, a helper met the same
+walker twice in one view.
+
+- Twenty more adults of the Rocketbox library (MIT), built by scripts/people/rocketbox_build.py exactly as the first
+  ten: X_F02, 03, 05, 06, 08, 11, 12, 13, 15, 17 and X_M02, 05, 06, 08, 10, 11, 13, 14, 18, 20. Everyday clothes; the
+  prints on two tops are the library's own ornaments, no lettering and no brand. All on the library's two skeletons,
+  so the clips (anims_xf, anims_xm) are unchanged, and the first ten files come out byte for byte as they were.
+- people-looks.js: `REAL_PEOPLE` lists thirty, a woman and a man by turns (the first ten in their old order: the last
+  quality step still draws the first six). Each has a stand-in look in `MODEL_LOOKS`, fitted as in round 78
+  (gtc-tools/peopleshot.mjs with plain:true, gtc-tools/lookfit.py); skin under a headscarf, a fringe or a hood, a top
+  with bare shoulders, a dress and all the hair by eye.
+- Cost: the thirty files are 8.7 MB to fetch on a computer (the ten were 3.3 MB); phones still get the old figures.
+  Frame times in the picture runs on Købmagergade are as before (16 to 24 ms a frame in the sandbox).
 
 ### Trees on the asphalt stand in beds (round 80)
 

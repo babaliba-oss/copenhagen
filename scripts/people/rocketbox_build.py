@@ -1,5 +1,5 @@
 # People from the Microsoft Rocketbox avatar library (MIT, Copyright (c) 2020 Microsoft,
-# github.com/microsoft/Microsoft-Rocketbox) as walkers: X_F01 ... X_M17 and their clips.
+# github.com/microsoft/Microsoft-Rocketbox) as walkers: X_F01 ... X_M20 (thirty of its forty adults) and their clips.
 #   1. FBX2glTF --binary (npm fbx2gltf) on Assets/Avatars/Adults/<A>/Export/<A>.fbx      -> <raw>/<A>.glb
 #      and on Assets/Animations/all_animations_max_motextr_{xy,static}/<clip>.max.fbx      -> <raw>/anim/<clip>.glb
 #   2. python3 -I scripts/people/rocketbox_build.py <raw> <Assets> <out>
@@ -23,6 +23,8 @@ RECT = {'body': (0, 0, 704, 1024), 'head': (704, 0, 320, 512), 'opacity': (704, 
 PEOPLE = [('X_F01', 'Female_Adult_01'), ('X_F04', 'Female_Adult_04'), ('X_F07', 'Female_Adult_07'), ('X_F09', 'Female_Adult_09'),
           ('X_F14', 'Female_Adult_14'), ('X_M03', 'Male_Adult_03'), ('X_M04', 'Male_Adult_04'), ('X_M07', 'Male_Adult_07'),
           ('X_M12', 'Male_Adult_12'), ('X_M17', 'Male_Adult_17')]
+# Twenty more (round 80; "Twenty more people from the same Microsoft library: yes", Daniel, 29 Dec 2026): thirty in all.
+PEOPLE += [('X_F%02d' % n, 'Female_Adult_%02d' % n) for n in (2, 3, 5, 6, 8, 11, 12, 13, 15, 17)] + [('X_M%02d' % n, 'Male_Adult_%02d' % n) for n in (2, 5, 6, 8, 10, 11, 13, 14, 18, 20)]
 CLIPS = [('Walk', 'walk_neutral', 30, 1.25), ('Run', 'run_neutral', 30, 3.4), ('Idle', 'idle_neutral_01', 10, None), ('Wave', 'wave_01', 15, None)]
 MOVES = ('Bip01', 'Bip01 Spine', 'Bip01 L Thigh', 'Bip01 R Thigh', 'Bip01 L Clavicle', 'Bip01 R Clavicle')  # bones whose place moves in a clip (the rest only turn)
 COPYRIGHT = 'Microsoft Rocketbox avatar library, Copyright (c) 2020 Microsoft, MIT License. Rebuilt for Grand Tour Copenhagen (scripts/people/rocketbox_build.py).'

@@ -50,9 +50,33 @@ export const MODEL_LOOKS={
  X_M07:man({hair:'#413129',shirt:'#443b30',trousers:'#2a393d',shoes:'#322f26',skin:'#dcae8a'}),
  X_M12:man({hair:'#1b1510',shirt:'#46546a',trousers:'#899391',shoes:'#b2b3b3',skin:'#6f4c3b'}),
  X_M17:man({hairStyle:'cap',hat:'#181714',hair:'#181714',outer:'hoodie',shirt:'#9ca19e',trousers:'#2b3635',shoes:'#8c8976',skin:'#7d5c48'}),
+ // Twenty more of the same library (round 80; Daniel: "Twenty more people from the same Microsoft library: yes"). Fitted the same way.
+ // By eye where the fit's boxes miss: the face under a headscarf or a fringe (X_F06, X_F08, X_M18 under his hood), a top with bare
+ // shoulders (X_F03), a dress (X_F11: the dress is the skirt's colour, the legs bare), and all the hair.
+ X_F02:woman({hairStyle:'bun',hair:'#23160e',skirt:true,coat:.55,shirt:'#adb1ab',trousers:'#363437',tights:'#d4ad98',shoes:'#14130f',skin:'#d4ad98'}),
+ X_F03:woman({hair:'#17120f',shirt:'#8a3a72',trousers:'#202325',shoes:'#211e16',skin:'#c79a80'}),
+ X_F05:woman({hair:'#1d1712',shirt:'#c4a19b',trousers:'#38505c',shoes:'#13120d',skin:'#b98e78'}),
+ X_F06:woman({hairStyle:'beanie',hat:'#d3d2d0',hair:'#d3d2d0',coat:.9,outer:'coat',shirt:'#74663c',trousers:'#6a572c',shoes:'#26221e',skin:'#cda88c'}),
+ X_F08:woman({hairStyle:'bun',hair:'#302117',shirt:'#847a70',trousers:'#303d48',shoes:'#1b120c',skin:'#cfa98f'}),
+ X_F11:woman({hairStyle:'bun',hair:'#211710',skirt:true,coat:.6,shirt:'#251d1c',trousers:'#251d1c',tights:'#c9a083',shoes:'#261b15',skin:'#cfa585'}),
+ X_F12:woman({hairStyle:'ponytail',hair:'#311c11',outer:'hoodie',shirt:'#211c1f',trousers:'#59504c',shoes:'#a498a0',skin:'#ac8470'}),
+ X_F13:woman({hair:'#c9ad7e',shirt:'#5a5852',trousers:'#2f3b47',shoes:'#402015',skin:'#caad90'}),
+ X_F15:woman({hairStyle:'long',hair:'#5a3a22',skirt:true,coat:.6,shirt:'#393e5b',trousers:'#0e0c0a',tights:'#1a1616',shoes:'#161414',skin:'#ba8c74'}),
+ X_F17:woman({hairStyle:'bun',hair:'#c8a878',shirt:'#738f70',trousers:'#7e9099',shoes:'#4b3e3c',skin:'#b89a87'}),
+ X_M02:man({hair:'#201610',shirt:'#a89884',trousers:'#202020',shoes:'#634631',skin:'#d6b49d'}),
+ X_M05:man({hair:'#3a2e26',shirt:'#b39d7a',trousers:'#382d29',shoes:'#5e4a30',skin:'#d8ac97'}),
+ X_M06:man({hair:'#342216',shirt:'#932129',trousers:'#242b2b',shoes:'#4e565c',skin:'#d6ad95'}),
+ X_M08:man({hair:'#302016',shirt:'#839ab0',trousers:'#21252a',shoes:'#1a1916',skin:'#c9a28c'}),
+ X_M10:man({hair:'#140d04',shirt:'#602122',trousers:'#1b1d1f',shoes:'#885f5a',skin:'#ba9270'}),
+ X_M11:man({hair:'#8a6a4c',shirt:'#3c352f',trousers:'#667984',shoes:'#261a0e',skin:'#dcb89f'}),
+ X_M13:man({hair:'#8a6a50',shirt:'#57595b',trousers:'#3a474a',shoes:'#4d382a',skin:'#d7a68c'}),
+ X_M14:man({hair:'#9c8f84',shirt:'#686a61',trousers:'#89795e',shoes:'#271a12',skin:'#d9ab96'}),
+ X_M18:man({hairStyle:'beanie',hat:'#7e786c',hair:'#20140e',outer:'hoodie',shirt:'#6e685f',trousers:'#191b1d',shoes:'#1e1f1b',skin:'#5a3a2e'}),
+ X_M20:man({hair:'#3b261d',outer:'hoodie',shirt:'#2e211d',trousers:'#24282c',shoes:'#4e4e4f',skin:'#ae8b82'}),
 };
 // a woman, a man, by turns: on the last quality step only the first six are drawn (PEOPLE_RANGE.kinds), and five of the first six were women
-export const REAL_PEOPLE=['X_F01','X_M03','X_F04','X_M04','X_F07','X_M07','X_F09','X_M12','X_F14','X_M17'];
+export const REAL_PEOPLE=['X_F01','X_M03','X_F04','X_M04','X_F07','X_M07','X_F09','X_M12','X_F14','X_M17',
+ 'X_F02','X_M02','X_F03','X_M05','X_F05','X_M06','X_F06','X_M08','X_F08','X_M10','X_F11','X_M11','X_F12','X_M13','X_F13','X_M14','X_F15','X_M18','X_F17','X_M20']; // thirty since round 80
 // The look of the walker with this seed, dressed as the character `name`. Someone pushing a pram is never drawn as a
 // character (skinned-people.js) and keeps the look of their own; so does anyone whose character has no entry here.
 // The body under the clothes is one of that sex from the same seed (its height and build: a man's 1.9 m is not hers),
