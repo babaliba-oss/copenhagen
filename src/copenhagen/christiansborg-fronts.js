@@ -44,6 +44,24 @@ export const SLOT_STATUE={name:'The equestrian statue on Christiansborg Slotspla
 export function statueSolid(S=SLOT_STATUE){const c=Math.cos(S.rot),s=Math.sin(S.rot),[hx,hz]=S.half,ring=[[-hx,-hz],[hx,-hz],[hx,hz],[-hx,hz]].map(([x,z])=>[S.at[0]+x*c+z*s,S.at[1]-x*s+z*c]); // as three.js turns a mesh by rotation.y
  return solid('slotsplads-statue','monument',S.name,ring,S.height);}
 
+// The lanterns on Slotspladsen (round 92): the city's lighting register has sixteen lamps inside the square's outline
+// (furniture.json, kind mast-lamp, src kk-belysning), twelve of them in a row before the palace's front. The furniture
+// layer draws each as its plain graphite mast and lights it at night; that stays. Here each gets what the photograph of
+// Aug 2016 shows of the real ones: a tall stone foot, and round the mast's own head a lantern's frame under a green copper
+// roof with a small top. The real lanterns are lower than the game's 5.6 m mast.
+export const SQUARE_LAMPS={name:'A lantern on Christiansborg Slotsplads',kind:'mast-lamp',src:'kk-belysning',
+ at:[[239.04,301.02],[247.66,314.75],[253.79,338.94],[254.18,324],[257,344.51],[264.98,340.95],[276,357.75],[287.01,374.64],[299.12,391.51],[311.98,412.46],[322.98,428.9],[334.18,446.67],[344.45,463.5],[351.32,473.95],[358.2,454.34],[365.18,465.59]], // the register's own points, as furniture.json has them
+ foot:{r:[.3,.26],h:1.25,base:[.37,.14],cap:[.32,.08],sunk:.12,band:[.3,.07,.82]},sleeve:{r:[.085,.065],h:1.1,ring:[.1,.05]},frame:{y:5.04,half:.27,h:.7,bar:.032},roof:{r:.47,h:.36,eave:.74},top:[.075,.17],
+ colour:{stone:'#a9a59b',iron:'#23272a',copper:'#6f8f7c'}};
+function buildSquareLamps(groundAt,L,parts,obstacles){const col=L.colour,F=L.foot,M=L.frame,R=L.roof,at=(g,x,y,z)=>g.translate(x,y,z);
+ L.at.forEach(([x,z],i)=>{const g=groundAt(x,z)||0,y0=g-F.sunk,top=g+F.h;
+  parts.push(paint(at(new THREE.CylinderGeometry(F.base[0],F.base[0],F.base[1]+F.sunk,8),x,g+(F.base[1]-F.sunk)/2,z),col.stone),paint(at(new THREE.CylinderGeometry(F.r[1],F.r[0],top-y0,8),x,(top+y0)/2,z),col.stone),paint(at(new THREE.CylinderGeometry(F.cap[0],F.cap[0],F.cap[1],8),x,top+F.cap[1]/2,z),col.stone),paint(at(new THREE.CylinderGeometry(F.band[0],F.band[0],F.band[1],8),x,g+F.h*F.band[2],z),col.stone));
+  {const S=L.sleeve,s0=top+F.cap[1];parts.push(paint(at(new THREE.CylinderGeometry(S.r[1],S.r[0],S.h,8),x,s0+S.h/2,z),col.iron),paint(at(new THREE.CylinderGeometry(S.ring[0],S.ring[0],S.ring[1],8),x,s0+S.ring[1]/2,z),col.iron),paint(at(new THREE.CylinderGeometry(S.ring[0]*.85,S.ring[0]*.85,S.ring[1],8),x,s0+S.h,z),col.iron));} // an iron sleeve over the mast's foot
+  const fy=g+M.y;parts.push(paint(at(new THREE.BoxGeometry(M.half*2+.1,.04,M.half*2+.1),x,fy,z),col.iron));for(const [sx,sz] of [[-1,-1],[1,-1],[1,1],[-1,1]])parts.push(paint(at(new THREE.BoxGeometry(M.bar,M.h,M.bar),x+sx*M.half,fy+M.h/2,z+sz*M.half),col.iron));
+  const ry=fy+M.h;parts.push(paint(at(new THREE.BoxGeometry(R.eave,.05,R.eave),x,ry,z),col.copper),paint(at(new THREE.CylinderGeometry(.05,R.r,R.h,4).rotateY(Math.PI/4),x,ry+R.h/2,z),col.copper),paint(at(new THREE.CylinderGeometry(L.top[0]*1.3,L.top[0]*.8,L.top[1],6),x,ry+R.h+L.top[1]/2,z),col.copper),paint(at(new THREE.SphereGeometry(L.top[0],8,6),x,ry+R.h+L.top[1]+L.top[0]*.7,z),col.copper));
+  const h=F.r[0];obstacles.push(solid('slotsplads-lantern-foot-'+i,'lamp-foot',L.name,[[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z+h]],F.h));});
+ return L.at.length;}
+
 const frameOf=(a,b)=>{const len=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/len,(b[1]-a[1])/len],o=[u[1],-u[0]];
  return {a,len,u,o,at:(s,d)=>[a[0]+u[0]*s+o[0]*d,a[1]+u[1]*s+o[1]*d],S:(x,z)=>(x-a[0])*u[0]+(z-a[1])*u[1],O:(x,z)=>(x-a[0])*o[0]+(z-a[1])*o[1]};};
 // The temple front's frame: s along its face from its west corner, d outward from the face (towards the square).
@@ -174,3 +192,8 @@ export function createPalaceFronts(groundAt,P=PORTICO,G=GATEWAY){
  const porch=buildPortico(groundAt,P,parts,obstacles),gate=buildGateway(groundAt,G,parts,obstacles);obstacles.push(statueSolid());
  const mesh=new THREE.Mesh(mergeGeometries(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86,side:THREE.DoubleSide}));mesh.name='Christiansborg: columns, pediment, steps, gateway and balcony';mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
  return {group,obstacles,decks:porchDecks(groundAt,P),count:{columns:porch.columns,steps:porch.steps,gateColumns:gate.columns,urns:gate.urns,pieces:parts.length},level:porch.level};}
+// The square's lanterns as a mesh of their own (the entrances' mesh stays what it was): -> {group, obstacles, count}
+export function createSquareLanterns(groundAt,L=SQUARE_LAMPS){
+ const group=new THREE.Group();group.name='Christiansborg Slotsplads: the lanterns';const parts=[],obstacles=[],lanterns=buildSquareLamps(groundAt,L,parts,obstacles);
+ const mesh=new THREE.Mesh(mergeGeometries(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}));mesh.name='Slotspladsen: stone feet and lantern heads';mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+ return {group,obstacles,count:{lanterns,pieces:parts.length}};}

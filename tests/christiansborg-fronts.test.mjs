@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import {PORTICO,GATEWAY,SLOT_STATUE,statueSolid,porticoFrame,gatewayFrame,porticoCut,openPortico,porticoColumns,porchRing,porchLevels,porchHeight,porchDecks,porchFurniture,createPalaceFronts} from '../src/copenhagen/christiansborg-fronts.js';
+import {SQUARE_LAMPS,createSquareLanterns,PORTICO,GATEWAY,SLOT_STATUE,statueSolid,porticoFrame,gatewayFrame,porticoCut,openPortico,porticoColumns,porchRing,porchLevels,porchHeight,porchDecks,porchFurniture,createPalaceFronts} from '../src/copenhagen/christiansborg-fronts.js';
 import {cutArcades} from '../src/arcade-cut.js';
 import {seenColours,notchArcades,roomNotches,setPlaceNotches} from '../src/main-parts.js';
 import {stretchFacade,estimateFacades} from '../src/facade-data.js';
@@ -118,4 +118,17 @@ test('a car\'s nose stops at the steps\' second tread; a walker steps onto the l
  const walker={halfWidth:TRAVEL_MODES.walk.halfWidth,halfLength:TRAVEL_MODES.walk.halfLength},P=(s,o)=>{const [x,z]=F.at(s,o);return {x,z,heading:0};};
  assert.equal(W.blocksStep(P(mid,run+.6),P(mid,run-PORTICO.steps.tread/2),walker),null,'from the pavement onto the lowest tread');assert.ok(W.blocksStep(P(mid,run+.6),P(mid,.5),walker),'not in one stride to the top (he is on the deck by then: the game skips the street\'s solids for one who is)');
  const car=o=>{const [x,z]=F.at(mid,o);return {x,z,heading:h};};assert.equal(W.blocksStep(car(8),car(PORTICO.steps.car+2.3+.3)),null,'the car comes up to the steps');assert.ok(W.blocksStep(car(8),car(PORTICO.steps.car+2.3-.3)),'and its nose stops two treads in, not at the top step');
+});
+
+test('the lanterns on Slotspladsen: the lighting register\'s sixteen masts on the square each get a stone foot that holds and a copper-roofed head',()=>{
+ const L=SQUARE_LAMPS,items=JSON.parse(fs.readFileSync('public/cities/copenhagen/furniture.json','utf8')).items;
+ assert.equal(L.at.length,16);
+ for(const [x,z] of L.at)assert.ok(items.some(it=>it.k===L.kind&&it.src===L.src&&it.x===x&&it.z===z),`the register's mast at ${x},${z}: the game's own lamp stands there and lights at night`);
+ const front=([x,z])=>.8406*x-.5417*z-31,row=L.at.filter(p=>front(p)>6&&front(p)<9);assert.equal(row.length,12,'twelve in a row 7 to 8.4 m before the line of the palace\'s front');
+ const r=createSquareLanterns(()=>0);assert.equal(r.count.lanterns,16);assert.equal(r.obstacles.length,16);
+ const feet=r.obstacles.filter(o=>o.kind==='lamp-foot');assert.equal(feet.length,16);
+ for(const f of feet){assert.ok(f.height>=1.2&&f.height<1.4);const w=f.bbox[2]-f.bbox[0];assert.ok(w>.5&&w<.7,'a foot 60 cm across');}
+ assert.ok(L.frame.y<5.42&&L.frame.y+L.frame.h>5.62,'the frame is round the mast\'s own lit head (5.42 m: mapped-furniture.js HEAD)');
+ let tri=0;r.group.traverse(o=>{if(o.isMesh)tri+=o.geometry.attributes.position.count/3;});assert.ok(tri>4000&&tri<8000,`${tri} triangles for sixteen lanterns`);
+ assert.match(fs.readFileSync('src/main.js','utf8'),/const sl=createSquareLanterns\(groundAt\);cityModel\.add\(sl\.group\);addSolids\(sl\.obstacles\);/);
 });

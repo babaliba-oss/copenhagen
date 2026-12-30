@@ -174,3 +174,21 @@ The helper also found: the statue solid for walker and car; the gateway's doors 
 camera, with the walker in the bay between the plinths and the doors, inside a plinth (small, open); the gap in the
 boulders at about (277, 322), a ramped band of setts 5 m wide.
 
+## Round 92 (30 Dec 2026): the lanterns on Slotspladsen
+
+Written before any change. No new looking (a helper has the browser): from the Aug 2016 photograph of round 90.
+
+| In reality | In the data and the game |
+|---|---|
+| Lanterns stand on the square before the palace: a green copper head with a small crown-like top, on a dark post, on a tall stone foot. Two or three are in the photograph, a few metres before the front, either side of the gateway | The city's lighting register (furniture.json, `src: kk-belysning`) has sixteen lamps of the kind `mast-lamp` inside the square's outline. Twelve of them stand in a row 7 to 8.4 m before the line of the palace's main front, about 19 m apart, from (239.0, 301.0) to (351.3, 474.0): the two either side of the gateway are (299.1, 391.5) and (312.0, 412.5). The game draws all sixteen as its plain graphite mast, 5.6 m, with a small dark lantern |
+| | Ten more lamps of the kind `lamp` (the tall street lamp with an arm) are on the outline: two from the register at the street's edge, eight from street-level photo detections (2015 to 2024) at places inside the square. What stands at those eight places was not seen on the photograph: left as they are |
+
+To do: the sixteen register lamps keep being the game's own lamps (they light at night and are drawn by the furniture
+layer); each gets a stone foot round its base, solid, and a lantern's frame with a green copper roof and a small top
+round the mast's own head. The post stays the game's 5.6 m mast: the real lanterns are lower (about 4.5 m).
+
+Built (ship 261): `SQUARE_LAMPS` and `createSquareLanterns` in src/copenhagen/christiansborg-fronts.js, a mesh of its
+own. Seen in pictures before the ship (r92-after-lantern-*): the head reads as a lantern with a green roof against the
+palace, the foot as a stone drum with a band. Not right: the real lanterns are lower than the game's 5.6 m mast and
+their heads and feet are richer; the eight tall street lamps from photo detections still stand on the square.
+

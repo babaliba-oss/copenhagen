@@ -7,7 +7,7 @@
 // of it) and as long as the parked cars beside it leave. No room: no bed (counted). Trees on a cycle track get none.
 // Writes tree-beds.json: x, z (cm), heading (rad/100), half width, half length (cm) per bed. Read-only without --write.
 import fs from 'node:fs';import zlib from 'node:zlib';import {pathToFileURL} from 'node:url';
-import {expandCity} from '../src/city-pack.js';import {expandMobility} from '../src/mobility-pack.js';import {prepareGraph,routePoint} from '../src/mobility.js';
+import {expandCity} from '../src/city-pack.js';import {expandMobility} from '../src/mobility-pack.js';import {prepareGraph,routePoint,attachTraffic} from '../src/mobility.js';
 import {SpatialIndex} from '../src/geo.js';import {createTreeTrunks} from '../src/tree-trunks.js';import {drawnGround} from './drawn-ground.mjs';
 export const BED={half:.8,long:1.2,min:.45,minLong:.6,car:.98,gap:.15,reach:30,parked:[2.45,1.05]}; // metres; parked: a parked car's half length and width with a hand of air
 const corners=(x,z,h,hl,hw)=>{const s=Math.sin(h),c=Math.cos(h);return [[1,1],[1,-1],[-1,-1],[-1,1]].map(([f,r])=>[x-s*hl*f+c*hw*r,z-c*hl*f-s*hw*r]);};
@@ -40,7 +40,8 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href){
  const world={buildings:new SpatialIndex(d.buildings),roads:new SpatialIndex(d.roads),pavement:new SpatialIndex(d.pavement)};
  let indoor=new Set();try{indoor=new Set(JSON.parse(fs.readFileSync(dir+'indoor-trees.json','utf8')).map(p=>p.join()));}catch{}
  const kept=d.trees.filter(t=>{const [x,z]=t.p;if(world.buildings.at(x,z)||indoor.has(t.p.map(v=>+v.toFixed(2)).join()))return false;if(world.pavement.at(x,z))return true;return ![[0,0],[1.5,0],[-1.5,0],[0,1.5],[0,-1.5]].every(([a,b])=>world.roads.at(x+a,z+b));});
- const drawn=createTreeTrunks({lanes:roads.edges}).build(kept,world).draw;
+ attachTraffic(roads.edges,expandMobility(JSON.parse(fs.readFileSync(dir+'mobility.json','utf8')))); // the cycle tracks' lines (bikeLine): a trunk is not moved onto one
+ const drawn=createTreeTrunks({lanes:roads.edges}).setRoom().build(kept,world).draw; // as the game draws them: with room for a passing car
  const lanes=[];for(const e of roads.edges){if(e.crossing)continue;for(let s=0;s<=e.length;s+=1){const p=routePoint(e,s,e.lane);lanes.push({x:p.x,z:p.z,heading:p.heading});}}
  let parked=[];try{parked=JSON.parse(fs.readFileSync(dir+'parked.json','utf8')).cars;}catch{}
  const {beds,count}=treeBeds(drawn,{ground:drawnGround(dir.replace(/\/$/,'')),lanes,parked});

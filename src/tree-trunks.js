@@ -7,6 +7,14 @@ import {segmentDistance,pointInPolygon} from './geo.js';
 export const TRUNK_RADIUS={min:.15,max:.6,fallback:.22};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const CAR_CLEARANCE=1.05,LANE_CELL=24;
+// Room for a passing car (setRoom): a trunk that stays beside a lane (on the kerb, in a parking strip, on a build-out's
+// tip) is moved away from the lane's line until a car on that line has ROOM between its side and the trunk's face, by
+// MOST at the most. CAR_CLEARANCE leaves 7 cm; 145 of Copenhagen's trunks left a car less than 30 cm, and the survey
+// robot, steering a lane to a few decimetres, drove its nose into the lime on the tip of a build-out in Peder Skrams
+// Gade (27 cm) and stood there two minutes (the 58th helper, 2026-12-30). Parked cars keep 30 cm (parked-lanes.mjs).
+// It is not moved nearer to a cycle track's line (an edge's bikeLine, in the track's middle) than BIKE from its face:
+// five went onto a track.
+export const TRUNK_ROOM={room:.5,most:.5,car:.98,bike:1.1};
 
 // Trunk radius in metres. Register girth (circumference, cm) wins; then the trunk-diameter class
 // ("30 - 50 cm", "70 cm -"); then the height the tree is drawn at; else a typical street tree.
@@ -40,6 +48,16 @@ export class LaneIndex{
    }
   }
   return this;
+ }
+ // The nearest point of a lane's line within `reach` metres: {d, x, z}, or null.
+ nearest(x,z,reach=4){
+  let best=null;
+  for(let cx=Math.floor((x-reach)/LANE_CELL);cx<=Math.floor((x+reach)/LANE_CELL);cx++)
+   for(let cz=Math.floor((z-reach)/LANE_CELL);cz<=Math.floor((z+reach)/LANE_CELL);cz++){
+    const s=this.cells.get(`${cx},${cz}`);if(!s)continue;
+    for(let i=0;i<s.length;i+=2){const a=s[i],b=s[i+1],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l)):0,px=a[0]+dx*t,pz=a[1]+dz*t,d=Math.hypot(x-px,z-pz);if(d<=reach&&(!best||d<best.d))best={d,x:px,z:pz};}
+   }
+  return best;
  }
  // Distance to the nearest lane centre line within `reach` metres (Infinity if none).
  distance(x,z,reach=4){
@@ -81,14 +99,15 @@ export function trunkObstacle(tree,radius=trunkRadius(tree)){
 // carriageway it gets no obstacle and is not drawn. `lanes` is the city's traffic edge list, indexed
 // at the first build (after extensions installed at startup have merged their edges into it).
 export function createTreeTrunks({lanes=[]}={}){
- const laneIndex=new LaneIndex(),seen=new Set();
- const stats={solid:0,insideBuildings:0,inLane:0,inLaneOnPavement:0,laneDropped:0,carriagewayMoved:0,carriagewayDropped:0};
+ const laneIndex=new LaneIndex(),seen=new Set(),bikeIndex=new LaneIndex(),bikeSeen=new WeakSet(),addBikes=edges=>{for(const e of edges||[]){if(e.bikeLine==null||bikeSeen.has(e))continue;bikeSeen.add(e);bikeIndex.add([{points:e.points,lane:e.bikeLine}]);}};
+ const stats={solid:0,insideBuildings:0,inLane:0,inLaneOnPavement:0,laneDropped:0,carriagewayMoved:0,carriagewayDropped:0,roomMoved:0,roomTight:0};let room=null;
  return {
   stats,laneIndex,
-  addLanes(edges){laneIndex.add(edges);},
+  addLanes(edges){laneIndex.add(edges);addBikes(edges);},
+  setRoom(r=TRUNK_ROOM){room=r||null;return this;}, // room for a passing car: see TRUNK_ROOM
   // Returns the trees to draw and the trunk obstacles to add to world.objects.
   build(trees,world){
-   const draw=[],obstacles=[];laneIndex.add(lanes);
+   const draw=[],obstacles=[];laneIndex.add(lanes);addBikes(lanes);
    for(let t of trees){
     let [x,z]=t.p;
     if(world?.buildings?.at(x,z)){stats.insideBuildings++;continue;}
@@ -99,6 +118,12 @@ export function createTreeTrunks({lanes=[]}={}){
      if(!world?.pavement?.at(x,z)){stats.laneDropped++;continue;}
      stats.inLaneOnPavement++;
     }
+    if(room){const need=radius+room.car+room.room,n=laneIndex.nearest(x,z);
+     if(n&&n.d<need&&n.d>.05){const full=Math.min(need-n.d,room.most),was=world?.pavement?.at(x,z);let to=null;
+      // not into a house, not off the pavement it stood on, not towards another lane (a tree between two lanes stays)
+      // and not up to a cycle track's line; where the whole way is not free, as far as is
+      for(const k of [1,.7,.4]){const push=full*k,r=[+(x+(x-n.x)/n.d*push).toFixed(2),+(z+(z-n.z)/n.d*push).toFixed(2)];if(!world?.buildings?.at(r[0],r[1])&&(!was||world.pavement.at(r[0],r[1]))&&laneIndex.distance(r[0],r[1])>=n.d+push*.6&&!(bikeIndex.distance(r[0],r[1])<radius+room.bike&&bikeIndex.distance(r[0],r[1])<bikeIndex.distance(x,z))){to=r;break;}}
+      if(to){[x,z]=to;t={...t,p:to};stats.roomMoved++;}else stats.roomTight++;}}
     draw.push(t);
     const key=`${x},${z}`;if(seen.has(key))continue;seen.add(key);
     stats.solid++;obstacles.push(trunkObstacle(t,radius));

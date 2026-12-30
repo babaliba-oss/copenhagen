@@ -4998,6 +4998,40 @@ are copied and a toast says so.
   armed once you have driven 30 m off its beam). 1760 links also carry `?city=copenhagen-1760`.
 - Saga: the link starts at the place nearest to whoever tells the saga (`?start=`). Promotion: the map only.
 
+### A trunk beside a lane leaves a passing car half a metre; lanterns on Slotspladsen (round 92)
+
+**The trunk rule (src/tree-trunks.js `TRUNK_ROOM`, `setRoom`).** The 58th helper's robot stood two minutes in Peder
+Skrams Gade: "could not pass at 815,239", no vehicle near. A lime stands there on the tip of a kerb build-out at
+(815.5, 241.59), trunk radius 0.2 m, 1.45 m from the lane's line: a car on the line had 27 cm between its side and the
+trunk, and the robot steers a lane to a few decimetres. The trunk rule kept a trunk 1.05 m (a car's half width and
+7 cm) from a lane's line and no more; 145 of the city's 45,088 solid trunks left a car less than 30 cm (7 under 7 cm,
+65 under 17 cm, 73 under 30 cm). Parked cars have kept 30 cm since parked-lanes.mjs.
+
+Now a trunk that stays beside a lane is moved away from the nearest point of a lane's line until a car on the line has
+`room` (0.5 m) beside it, by `most` (0.5 m) at the most; not into a house, not off the pavement it stood on, not
+towards another lane (a tree between two lanes stays), not up to a cycle track's line where the street's edge has one
+(`bikeLine`); where the whole way is not free, 70% or 40% of it. The tree is drawn where its trunk is solid. Counted
+on the pack (gtc-tools/trunklanes.mjs): 294 trunks moved (16 of them by 0.4 m or more), 8 could not; after it no trunk
+leaves a car under 30 cm (31 leave 30 to 42 cm). The lime: to (815.3, 241.67), 1.68 m from the line. Asked of the dev
+build: the solid is at the new place, and a car's box on the lane's line and one 0.45 m towards the tree pass it from
+z 232 to 250 with no overlap. `createTreeTrunks(...)` alone still builds without the rule (the older tests); main.js
+calls `treeTrunks.setRoom()` in a statement of its own, scripts/tree-beds.mjs the same, so the beds are made for the
+trees as drawn: tree-beds.json written again, 658 beds (642 before: trees that had no room for a bed beside a lane now
+have it; 29 of the moved trees have a bed).
+
+Not right: five trees at the map's edge that stood on the last decimetres of the carriageway beside a cycle track now
+stand 0.1 to 0.5 m onto the track (those tracks have no line in the data to keep off). The robot's other three jams
+of that run (the junction at (650,264), Holbergsgade, Nyhavn's head) were standing files of traffic with the 26 and 23
+buses; pictures from above of all three show nothing standing in a lane. Not found, nothing changed there.
+
+**The lanterns (src/copenhagen/christiansborg-fronts.js `SQUARE_LAMPS`, `createSquareLanterns`).** The lighting
+register's sixteen masts on Christiansborg Slotsplads, twelve of them in a row before the palace's front, were the
+game's plain graphite mast. Each keeps that mast and its light, and gets what the photograph of Aug 2016 shows of the
+real ones: a stone foot 1.25 m high with a band (solid, 60 cm), an iron sleeve over the mast's foot, and round the
+mast's lit head a lantern's frame under a green copper roof with a small top. A mesh of its own, about 6,600 triangles.
+Not right: the real lanterns are lower than the 5.6 m mast, their feet and heads are richer than these, and the eight
+tall street lamps that street-level photo detections put on the square still stand there.
+
 ### Three things a helper saw (round 91)
 
 The 57th helper's open points on ship 257, each checked before it was touched.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {trunkRadius,trunkObstacle,createTreeTrunks,LaneIndex,TRUNK_RADIUS,offCarriageway} from '../src/tree-trunks.js';
+import {trunkRadius,trunkObstacle,createTreeTrunks,LaneIndex,TRUNK_RADIUS,TRUNK_ROOM,offCarriageway} from '../src/tree-trunks.js';
 import {WorldObjects} from '../src/world-objects.js';
 import {SpatialIndex} from '../src/geo.js';
 import {makeCar,driveStep} from '../src/physics.js';
@@ -106,4 +106,32 @@ test('a tree point inside a drawn carriageway is moved out to the kerb, or dropp
  assert.deepEqual(draw.map(t=>t.p),[[0,3.8],[10,4.52],[30,6]],'at the kerb line it stays; 1.5 m in, it goes onto the footway; by a house it is dropped');
  assert.equal(trunks.stats.carriagewayMoved,1);assert.equal(trunks.stats.carriagewayDropped,1);
  assert.equal(offCarriageway({roads:new SpatialIndex([{kind:'traffic_island',rings:road.rings}])},0,0),false,'islands are not carriageway');
+});
+
+// Round 92 (30 Dec 2026): the survey robot drove its nose into a lime on the tip of a build-out in Peder Skrams Gade and
+// stood there two minutes (the 58th helper): the trunk's face was 1.25 m from the lane's line, a car's side 27 cm from it.
+test('with room set, a trunk beside a lane leaves a passing car half a metre; between two lanes and at a house it stays',()=>{
+ assert.deepEqual(TRUNK_ROOM,{room:.5,most:.5,car:.98,bike:1.1});
+ const lanes=[{points:[[-50,0],[50,0]],lane:1.75},{points:[[-50,40],[50,40]],lane:0,laneOffsets:[-1.3,1.3]},{points:[[-50,60],[50,60]],lane:0}];
+ const kerb=square(-50,2.4,100,5),world={buildings:new SpatialIndex([square(-2,61.3,4,4)]),pavement:new SpatialIndex([kerb,square(-50,58,100,8)])};
+ const trees=[{p:[5,2.9],size:'30 - 50 cm'},{p:[10,6]},{p:[0,40]},{p:[0,61.25]},{p:[20,61.25]}];
+ const plain=createTreeTrunks({lanes}).build(trees,world).draw.map(t=>t.p);
+ assert.deepEqual(plain,[[5,2.9],[10,6],[0,40],[0,61.25],[20,61.25]],'no room set: where the register has them');
+ const trunks=createTreeTrunks({lanes}).setRoom(),{draw,obstacles}=trunks.build(trees,world);
+ assert.deepEqual(draw.map(t=>t.p),[[5,3.4],[10,6],[0,40],[0,61.25],[20,61.7]],'1.15 m from the line: half a metre further, the most a trunk is moved (1.68 would give the car its half metre); 4 m away stays; between two lanes stays; a house behind it: stays; the same with no house: moved');
+ assert.equal(trunks.stats.roomMoved,2);assert.equal(trunks.stats.roomTight,2);
+ assert.deepEqual(obstacles.map(o=>[o.x,o.z]),draw.map(t=>t.p),'the solid trunk is where the tree is drawn');
+ const index=new LaneIndex(lanes),n=index.nearest(5,2.9);assert.ok(Math.abs(n.d-1.15)<1e-9&&Math.abs(n.z-1.75)<1e-9&&Math.abs(n.x-5)<1e-9);assert.equal(index.nearest(5,30),null);
+});
+
+test('Copenhagen: no trunk leaves a car on a lane less than 30 cm, and the lime in Peder Skrams Gade leaves half a metre',{skip:!existsSync('public/cities/copenhagen/city.pack')},()=>{
+ const root='public/cities/copenhagen',city=JSON.parse(gunzipSync(readFileSync(`${root}/city.pack`))),mobility=JSON.parse(readFileSync(`${root}/mobility.json`));
+ const world={buildings:new SpatialIndex(city.buildings),pavement:new SpatialIndex(city.pavement),roads:new SpatialIndex(city.roads)},trunks=createTreeTrunks({lanes:mobility.roads.edges}).setRoom(); // the game's world: with the carriageways, a point in one is moved to its kerb first
+ const {obstacles}=trunks.build(city.trees,world),lanes=new LaneIndex(mobility.roads.edges);
+ assert.ok(trunks.stats.roomMoved>200&&trunks.stats.roomMoved<400,JSON.stringify(trunks.stats));assert.ok(trunks.stats.roomTight<20);
+ for(const o of obstacles)assert.ok(lanes.distance(o.x,o.z)-o.radius>=.98+.3-1e-6,`${o.id}: ${(lanes.distance(o.x,o.z)-o.radius-.98).toFixed(2)} m beside a car`);
+ const lime=obstacles.filter(o=>Math.hypot(o.x-815.5,o.z-241.59)<.6);assert.equal(lime.length,1);assert.ok(lanes.distance(lime[0].x,lime[0].z)-lime[0].radius-.98>=.49,'the lime the robot struck');
+ assert.ok(Math.hypot(lime[0].x-815.5,lime[0].z-241.59)<.3,'moved a hand, not across the street');
+ const main=readFileSync('src/main.js','utf8');assert.match(main,/treeTrunks=createTreeTrunks\(\{lanes:mobilityData\.roads\.edges\}\);\n   treeTrunks\.setRoom\(\);/);
+ assert.match(readFileSync('scripts/tree-beds.mjs','utf8'),/createTreeTrunks\(\{lanes:roads\.edges\}\)\.setRoom\(\)\.build\(kept,world\)/,'the beds are made for the trees as the game draws them');
 });
