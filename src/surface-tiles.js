@@ -115,6 +115,10 @@ const raisedRings=()=>raisedDecks().map(d=>({rings:d.rings,bbox:d.bbox,caps:d.ca
 // in the shader. The city's tiles hold six paving colours; neither key is within .08 of one (gtc-tools/pavingcolours.mjs).
 export const SETT_KEY=[.402,.397,.342]; // the stone carriageways' own colour (aaa99e), which no pavement has
 export const COBBLE_KEY=[.35,.33,.3];
+// A walking street laid in granite slabs across its own way (copenhagen/stroget.js, round 84): the key carries the street's
+// direction in its red and green (6 thousandths round .44), so one shader branch lays every such street along itself.
+export const PAVE_KEY={at:.44,swing:.006,blue:.43};
+export const paveKey=(ux,uz)=>{const l=Math.hypot(ux,uz)||1;return [PAVE_KEY.at+PAVE_KEY.swing*ux/l,PAVE_KEY.at+PAVE_KEY.swing*uz/l,PAVE_KEY.blue];};
 let settSquares=[];export function setSettSquares(list){settSquares=list?.length?list:[];}
 export function settPaving(a,squares=settSquares){
  if(!squares?.length)return 0;let n=0;

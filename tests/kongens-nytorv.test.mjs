@@ -58,7 +58,7 @@ test('round Krinsen: three bands of darker setts, a railing one cannot walk thro
 });
 test('the game: the square is set before a tile is built, the worker is told, the shader knows the colour',()=>{
  const main=fs.readFileSync('src/main.js','utf8'),ground=fs.readFileSync('src/main-ground.js','utf8'),worker=fs.readFileSync('src/surface-worker.js','utf8'),tiles=fs.readFileSync('src/surface-tiles.js','utf8');
- assert.match(main,/setSettSquares\(city\.id==='copenhagen'\?\[\.\.\.SETT_SQUARES,\.\.\.NYHAVN_SQUARES\]:null\);if\(city\.id==='copenhagen'\)data\.trees=noKrinsenTrees\(data\.trees,data\.parks\);/,'today\'s Copenhagen only (1760 has its own ground), and another city clears it');
+ assert.match(main,/setSettSquares\(city\.id==='copenhagen'\?\[\.\.\.SETT_SQUARES,\.\.\.NYHAVN_SQUARES,\.\.\.strogetSquares\(data\.pavement\)\]:null\);if\(city\.id==='copenhagen'\)data\.trees=noKrinsenTrees\(data\.trees,data\.parks\);/,'today\'s Copenhagen only (1760 has its own ground), and another city clears it');
  assert.match(main,/if\(city\.id==='copenhagen'\)\{const kn=createKongensNytorv\(groundAt,\{parks:data\.parks\}\);cityModel\.add\(kn\.group\);addSolids\(kn\.obstacles\);\}/);
  assert.match(tiles,/fillRoadScraps\(floats\);fillPavingSlivers\(floats\);settPaving\(floats,setts\);floats=underRaisedDecks\(floats,raised\);/,'after the scraps and slivers have their class');
  assert.match(tiles,/if\(settSquares!==sentSetts\)\{sentSetts=settSquares;worker\.postMessage\(\{setts:settSquares\.map\(s=>\(\{ring:s\.ring,bbox:s\.bbox,key:s\.key\}\)\)\}\);\}/);

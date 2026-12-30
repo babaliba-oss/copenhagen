@@ -14,7 +14,7 @@ import {createSoundscape} from './copenhagen/soundscape.js';
 import {createPeriodLife,createSquareCrowds} from './copenhagen/period-life.js';
 import {createShops,ROOM_MARK} from './copenhagen/shops.js';
 import {createFences} from './copenhagen/fences.js';
-import {createCycleLanes} from './copenhagen/cycle-lanes.js';import {createTreeBeds} from './copenhagen/tree-beds.js';import {createKongensNytorv,noKrinsenTrees,SETT_SQUARES} from './copenhagen/kongens-nytorv.js';import {createNyhavn,nyhavnShips,NYHAVN_SQUARES} from './copenhagen/nyhavn.js';
+import {createCycleLanes} from './copenhagen/cycle-lanes.js';import {createTreeBeds} from './copenhagen/tree-beds.js';import {createKongensNytorv,noKrinsenTrees,SETT_SQUARES} from './copenhagen/kongens-nytorv.js';import {createNyhavn,nyhavnShips,NYHAVN_SQUARES} from './copenhagen/nyhavn.js';import {strogetSquares} from './copenhagen/stroget.js';
 import {createMarketHalls,MARKET_HALLS,hideMarketHuts,hallTrees} from './copenhagen/market-halls.js';
 import {createIsraelsPlads,hidePladsHouses,takePladsCreek,pladsFolds,pladsDecks,PLADS} from './copenhagen/israels-plads.js';
 import {parkLake,lakeLevel,sinkParkLake,parkBridge,createParkBridge,softShore,createLakeBushes} from './copenhagen/orstedsparken.js';
@@ -1705,7 +1705,7 @@ async function boot(){
    // The catalog lists every destination; only the requested region blocks startup.
    if(helsinki)data.landmarks.push({...HARBOUR_START});
    for(const e of extensions)data.landmarks.push(...(e.starts||[]));
-   setSettSquares(city.id==='copenhagen'?[...SETT_SQUARES,...NYHAVN_SQUARES]:null);if(city.id==='copenhagen')data.trees=noKrinsenTrees(data.trees,data.parks); /* Kongens Nytorv: the square in setts, no made-up trees on Krinsen's lawn (copenhagen/kongens-nytorv.js); Nyhavn's two quays in cobbles (copenhagen/nyhavn.js) */
+   setSettSquares(city.id==='copenhagen'?[...SETT_SQUARES,...NYHAVN_SQUARES,...strogetSquares(data.pavement)]:null);if(city.id==='copenhagen')data.trees=noKrinsenTrees(data.trees,data.parks); /* Kongens Nytorv: the square in setts, no made-up trees on Krinsen's lawn (copenhagen/kongens-nytorv.js); Nyhavn's two quays in cobbles (copenhagen/nyhavn.js); Strøget's floor in granite slabs across the street (copenhagen/stroget.js) */
    if(city.id==='copenhagen')data.landmarks.push(...STATION_STARTS.map(l=>({...l})));if(city.id==='copenhagen')data.landmarks.push(...STREET_STARTS.map(l=>({...l}))); // Nørreport and the Central Station: on the map and in the list of starts (copenhagen/landmarks.js)
    areaLabel=areaCaption(helsinki?[...HELSINKI_AREAS,...extensions.flatMap(e=>e.starts||[])]:data.landmarks,city.name);
    if(city.era===1760)renameStarts(data.landmarks,{'Little Mermaid':'Langelinie','Højbro Plads':'Højbro','Bispetorvet':'Bispegården','Frue Plads':'Vor Frue Kirkegård'}); // names of 1760 (?start= keys unchanged): the statue is from 1913, Højbro Plads from after the 1795 fire, Bispetorvet and Frue Plads from after 1807 (the bishop's house and Vor Frue's churchyard then)

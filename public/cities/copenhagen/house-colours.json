@@ -567,6 +567,52 @@
    "what": "The Palace Hotel on the City Hall Square's east side: red-brown brick with a tall brick tower, a dark roof. It stood pale with a green roof",
    "seen": "street view on the square, Aug 2024; a photo sphere from the boulevard side, July 2022"
   },
+  "kk-osm-relation-1795948": {
+   "wall": "#a45a44",
+   "what": "Strøget (Frederiksberggade), north-west side: red brick, red awnings over the first-floor windows; a money exchange, a gateway and an amber shop below",
+   "seen": "a visitor's photograph (a photo sphere) on Strøget, July 2018"
+  },
+  "kk-osm-way-133129788": {
+   "wall": "#ebe9e3",
+   "what": "Strøget (Frederiksberggade), north-west side: white render, three floors of large dark-framed panes",
+   "seen": "street view at 17 Strøget, Oct 2024"
+  },
+  "kk-osm-way-133150585": {
+   "wall": "#b87a66",
+   "what": "Strøget (Frederiksberggade), north-west side: light red-brown brick, round-headed windows on the second floor over a pale stone shop floor",
+   "seen": "a visitor's photograph (a photo sphere) on Strøget, Sep 2025"
+  },
+  "kk-osm-way-1013392339": {
+   "wall": "#9a5a44",
+   "what": "Strøget's corner house at the City Hall Square, south-east side: red-brown brick over two floors clad in dark grey granite",
+   "seen": "street view at 29 Strøget, Aug 2024"
+  },
+  "kk-osm-relation-1795946": {
+   "wall": "#efece6",
+   "what": "Strøget (Frederiksberggade), south-east side: white render, a shop front of large panes",
+   "seen": "a visitor's photograph (a photo sphere) on Strøget, July 2018"
+  },
+  "kk-osm-way-133141911": {
+   "wall": "#efebe2",
+   "roof": "#4d5156",
+   "what": "Strøget (Frederiksberggade), the corner house past the side street on the south-east side: cream-white render, a rounded corner, a dark mansard roof with dormers",
+   "seen": "a visitor's photograph (a photo sphere) on Strøget, July 2018"
+  },
+  "kk-osm-way-133141893": {
+   "wall": "#43464b",
+   "what": "Strøget (Frederiksberggade), south-east side: anthracite paint, white window frames, dormers",
+   "seen": "street view at 17 Strøget, Oct 2024"
+  },
+  "kk-osm-relation-1795943": {
+   "wall": "#8e969b",
+   "what": "Strøget (Frederiksberggade), south-east side: blue-grey render",
+   "seen": "street view at 17 Strøget, Oct 2024"
+  },
+  "kk-osm-way-133138378": {
+   "wall": "#a8523c",
+   "what": "Strøget (Frederiksberggade), south-east side: red brick with round-headed windows over a shop floor clad in pale stone",
+   "seen": "street view at 17 Strøget, Oct 2024; photo sphere, Sep 2025"
+  },
   "kk-osm-way-45902034": {
    "wall": "#e3ddcd",
    "ground": "windows",

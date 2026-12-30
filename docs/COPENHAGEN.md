@@ -3744,6 +3744,30 @@ exchanges the wall picture is the back wall's; the side walls are plaster over t
 and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
 black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
 
+### Strøget from the City Hall Square to Gammeltorv: granite floor, nine houses, eight shops (round 84)
+
+docs/places/frederiksberggade.md has the street house by house (two street views of 2024, photo spheres of 2018 and
+2025, looked at only). The street's line in the game runs from (-422,396) to (-200,218).
+
+- **The floor** (copenhagen/stroget.js, surface-tiles.js `paveKey`). A walking street's paving takes a key colour that
+  carries the way the street runs: red and green are .44 plus 6 thousandths of the way's x and z, blue .43
+  (`PAVE_KEY`). `strogetSquares(pavement)` turns the pack's own polygons named after a stretch in `STROGET` into
+  squares for `settPaving` with that key; main-ground.js `walkGranite` reads the way back from the colour and lays
+  rows of grey granite slabs across the street (45 cm deep, 90 cm wide, half a slab on from row to row, each its own
+  shade). One shader branch serves every stretch: the next one (Nygade, Vimmelskaftet's west end, Østergade) is one
+  more line in `STROGET` with its name and its way. 2,450 m2 here.
+- **Nine houses in the colours seen** (house-colours.json, each "Strøget (Frederiksberggade) ..."): red brick with a
+  money exchange and an amber shop, the white house with large dark panes, the light brick house, the corner house at
+  the square, a white house, the cream corner house with a dark mansard, the anthracite house, the blue-grey house,
+  the red-brick house with round-headed windows. Which house is which is good to one house.
+- **Eight shops** (scripts/shops.mjs, place 'Frederiksberggade'; shops.json written by the script: the 93 fronts of
+  before are unchanged): KVIKKØB (the convenience chain's made-up name, a branch), GLØD & BØF (a burger chain's red
+  front), KAKAOBØNNEN (a chocolate shop under a black awning), VEKSELKONTORET (a money exchange, blue), HAVETS GULD
+  (an amber shop, dark green), TRÅD & SØM (a clothes chain, black), MINDER FRA BYEN (souvenirs, black awning), PYNT &
+  PAPIR (a gift chain in pale stone). Their windows' shows are in `SHOW`. Names and colours are made up.
+- Not done: a grill bar in the white house (the model has no wall along its front there: the script leaves it out),
+  the setts strips along the street's sides, twelve houses not told apart or not seen, the dark glass front at 31 m.
+
 ### The City Hall Square: slabs that follow the zigzag, the Palace Hotel in brick (round 83)
 
 The third pass (docs/places/raadhuspladsen.md, "Round 83"). Looked at again on street views of Aug 2024, Apr 2026

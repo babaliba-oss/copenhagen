@@ -96,7 +96,7 @@ test('a column of tables has an awning on the house front behind it and a plante
 
 test('the game uses them: only today\'s Copenhagen, the worker is told the key, the shader knows the cobbles',()=>{
  const main=fs.readFileSync('src/main.js','utf8'),tiles=fs.readFileSync('src/surface-tiles.js','utf8'),ground=fs.readFileSync('src/main-ground.js','utf8');
- assert.match(main,/setSettSquares\(city\.id==='copenhagen'\?\[\.\.\.SETT_SQUARES,\.\.\.NYHAVN_SQUARES\]:null\);/);
+ assert.match(main,/setSettSquares\(city\.id==='copenhagen'\?\[\.\.\.SETT_SQUARES,\.\.\.NYHAVN_SQUARES,/);
  assert.match(main,/if\(city\.id==='copenhagen'&&Array\.isArray\(bd\.boats\)\)bd\.boats=nyhavnShips\(bd\.boats\.filter\(b=>!inBerth\(b\[0\],b\[1\]\)&&!onQuaySteps\(b\[0\],b\[1\],2\.5\)\)\);/,'1760\'s harbour keeps its own moorings');
  const made=main.indexOf('world.objects=new WorldObjects('),hook=main.indexOf("if(city.id==='copenhagen'){const cd=cafeData&&await cafeData;if(cd){const ny=createNyhavn(groundAt,{tables:cd.tables,houseAt:(x,z)=>!!world.buildings.at(x,z)});cityModel.add(ny.group);world.objects.add(ny.obstacles);}}");
  assert.ok(made>0&&hook>made,'built once the world\'s houses and solids exist, from the tables the lanes\' check left');
