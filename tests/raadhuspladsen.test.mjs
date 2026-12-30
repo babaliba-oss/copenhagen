@@ -71,3 +71,27 @@ test('the Lur Blowers\' column: where the register has it, a tall brick shaft on
  const o=k.obstacles.find(q=>q.id==='raadhuspladsen-column');assert.ok(o&&o.name===K.name&&o.rings[0].length===4);for(const [x,z] of o.rings[0])assert.ok(Math.hypot(x-K.at[0],z-K.at[1])<K.steps[0][0]*.71+.01);
  assert.equal(inTerrace(...K.at),false);assert.ok(Math.hypot(K.at[0]-cx,K.at[1]-cz)>60,'across the square from the fountain');
 });
+
+// Round 83 (30 Dec 2026): "continue with the areas to make them more nice ... work from maps" (Daniel). On the square the
+// grey granite slabs lie between the zigzag stripes and turn with them; the game drew the city's square concrete slabs
+// under the stripes, cut across by every stripe. The Palace Hotel is red-brown brick; it stood pale with a green roof.
+test('the square\'s slabs are drawn in the stripes\' own frame: every stripe runs along the edge between two rows of slabs',()=>{
+ const T=SQUARE.floor.stripes,src=fs.readFileSync('src/main-ground.js','utf8'),n=v=>String(v).replace(/^(-?)\./,'$10.'),esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ assert.match(src,/bool plazaStone=abs\(diffuseColor\.r-0\.5\)<0\.006&&abs\(diffuseColor\.g-0\.495\)<0\.006&&abs\(diffuseColor\.b-0\.48\)<0\.006;/,'the colour scripts/street-survey.mjs paints the square in');
+ const survey=fs.readFileSync('scripts/street-survey.mjs','utf8');assert.match(survey,/plaza:\{colour:\[\.5,\.495,\.48\],/);assert.equal(survey.match(/plaza:\{colour/g).length,1,'one square has a stone of its own: the shader\'s frame is this square\'s');
+ const [ax,az]=T.along;assert.ok(src.includes(`vec2 pu=vec2(vGround.x*${n(ax)}-vGround.z*${n(-az)},vGround.x*${n(-az)}+vGround.z*${n(ax)})`),'along the stripes and across them, as floorStripes has it');
+ assert.match(src,new RegExp(esc(`float pj=floor(pu.x/${n(T.half)}),pzig=mod(pj,2.0)<0.5?-${n(T.swing)}:${n(T.swing)},pv=(pu.y-mix(pzig,-pzig,fract(pu.x/${n(T.half)})))/${n(T.gap)},prow=floor(pv)`)),'the zigzag\'s half period, swing and the stripes\' gap');
+ assert.ok(src.indexOf('if(plazaStone){')>src.indexOf('if(cobbleQuay){'),'after the slabs\' own drawing, in the pavement\'s branch');
+ // the same sums in JS: a stripe's every corner and middle lies on a whole number of rows (the edge between two rows of slabs)
+ const l=Math.hypot(ax,az),rowAt=(x,z)=>{const u=x*ax/l+z*az/l,v=-x*az/l+z*ax/l,j=Math.floor(u/T.half),zig=((j%2)+2)%2<.5?-T.swing:T.swing,f=u/T.half-j;return (v-(zig+(-zig-zig)*f))/T.gap;};
+ const lines=floorStripes();assert.ok(lines.length>3000);let worst=0;for(const [a,b] of lines)for(const p of [a,b,[(a[0]+b[0])/2,(a[1]+b[1])/2],[a[0]*.8+b[0]*.2,a[1]*.8+b[1]*.2]]){const r=rowAt(p[0],p[1]);worst=Math.max(worst,Math.abs(r-Math.round(r)));}
+ assert.ok(worst<.03,`a stripe is ${T.width} m wide and covers the edge: the edge is never more than 3 cm of a row off its middle (${worst.toFixed(4)})`);
+ assert.ok(T.width/2/T.gap>.1,'the stripe hides the joint between the rows');
+});
+test('the Palace Hotel on the square\'s east side is seen in red-brown brick with a dark roof',()=>{
+ const idx=JSON.parse(fs.readFileSync(root+'/buildings3d-index.json','utf8')),hc=JSON.parse(fs.readFileSync(root+'/house-colours.json','utf8')).houses,id='kk-osm-way-638965060',part=idx.tiles.flatMap(t=>t.parts).find(p=>p.id===id);
+ assert.ok(part&&part.height>60,'the part with the tower');assert.ok(part.bbox[0]>-395&&part.bbox[2]<-330&&part.bbox[1]>380&&part.bbox[3]<440,'across the street from the square\'s east corner');
+ const h=hc[id];assert.ok(h&&/^#[0-9a-f]{6}$/.test(h.wall)&&/^#[0-9a-f]{6}$/.test(h.roof)&&h.seen&&h.what);const [r,g,b]=[1,3,5].map(i=>parseInt(h.wall.slice(i,i+2),16)),[rr,rg,rb]=[1,3,5].map(i=>parseInt(h.roof.slice(i,i+2),16));
+ assert.ok(r>g+40&&r>b+50,'brick, not the pale render it stood in');assert.ok(Math.max(rr,rg,rb)-Math.min(rr,rg,rb)<20&&rr<110,'a dark grey roof, not copper green');
+ assert.ok(!hc['kk-osm-relation-1795947'],'the block behind it was not looked at');
+});

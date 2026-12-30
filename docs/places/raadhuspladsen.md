@@ -95,3 +95,36 @@ Looked at again: street view on the square (June 2017, looking down at the pavin
 - The City Hall's side to Vester Voldgade has the same three floors as the front. Nothing changed there.
 
 Still not built: the metro's two open stairs, the tower's clock, the flagpole, the roof turrets' copper, sitters on the steps. The Palace Hotel is pale with a green roof in the game; in reality red-brown brick with a tower.
+
+## Round 83 (30 Dec 2026): the third pass
+
+Daniel, 29 Dec: "continue with the areas to make them more nice ... work from maps". Looked at again, looking only:
+the aerial view; street views on the square of Aug 2024 (to the City Hall, to the north-east side, to the fountain,
+across the north-west part), Apr 2026 (the Vester Voldgade side) and a photo sphere of July 2022 (the boulevard side).
+
+What is there that the game lacked or had wrong (pictures r106/rh-game-*.jpg):
+
+- **The floor's slabs follow the zigzag.** Between two stripes the grey granite slabs are laid as slanted pieces that
+  turn with every arm of the zigzag, each slab its own shade. The game drew the city's square 62 cm concrete slabs
+  under the stripes, in one flat tone, their joints cut across by every stripe.
+- **The Palace Hotel** on the east side is red-brown brick with a dark roof and a tall brick tower. The game had it
+  pale with a green roof. The whole north-east side of the square is red-brown brick.
+- **Three low granite steps run along the boulevard side** in the north-west part: the square lies higher than the
+  strip of setts with the bicycle racks beside the boulevard, and people sit on the steps. The game's ground rises
+  there 0.3 m over 10 m with no step (the height model's smooth slope).
+- Tall dark lamp posts with wide disc heads stand on the square. Rows of bicycle racks, full, on the Vester Voldgade
+  side and the north-west strip.
+- The stripes read pale against the slabs with the sun behind the camera and dark against them into the sun.
+
+What ship 251 changes:
+
+- The square's own stone (the tiles' colour .5,.495,.48, painted by scripts/street-survey.mjs `plaza`) is drawn by the
+  ground shader as granite slabs in the stripes' own frame: rows between the stripes, joints every 0.75 m that follow
+  the zigzag, each slab its own shade (main-ground.js `plazaStone`; the frame is SQUARE.floor.stripes').
+- The Palace Hotel (kk-osm-way-638965060, the part with the 66 m tower) in red-brown brick with a dark slate roof
+  (house-colours.json). The block behind it (kk-osm-relation-1795947) was not looked at.
+
+Still not built: the three steps along the boulevard side (the ground would have to be stepped: a raised deck like
+the terrace), the lamp posts' disc heads, the grove's gravel, the metro's two open stairs, sitters on the steps, the
+tower's clock, the flagpole. The other houses of the north-east side were not told apart house by house.
+

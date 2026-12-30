@@ -1,7 +1,8 @@
 # Nyhavn
 
-Looked at 29 and 30 Dec 2026 (round 82), before building: an online map's aerial view and three street views (one on
-the sunny quay, two on the south quay). Looking only: nothing copied, no names, no lettering, no textures.
+Looked at 29 and 30 Dec 2026 (round 82): an online map's aerial view and six street views (one on the sunny quay,
+five on the south quay; the last two south-quay views after this file was first written). Looking only: nothing
+copied, no names, no lettering, no textures.
 
 ## What is there
 

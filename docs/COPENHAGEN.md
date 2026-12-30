@@ -3744,6 +3744,24 @@ exchanges the wall picture is the back wall's; the side walls are plaster over t
 and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
 black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
 
+### The City Hall Square: slabs that follow the zigzag, the Palace Hotel in brick (round 83)
+
+The third pass (docs/places/raadhuspladsen.md, "Round 83"). Looked at again on street views of Aug 2024, Apr 2026
+and July 2022.
+
+- **The floor.** The square's own stone is one colour in the tiles (.5,.495,.48, painted by scripts/street-survey.mjs
+  `plaza`; it occurs nowhere else: gtc-tools/colourwhere.mjs). main-ground.js `plazaStone` draws it in the stripes'
+  own frame (copenhagen/raadhuspladsen.js SQUARE.floor.stripes: along .208,-.978, a stripe every 1.1 m swinging 0.3 m
+  every 1.5 m): rows of grey granite slabs between two stripes, a joint every 0.75 m that turns with the zigzag, each
+  slab its own shade, the slab scan for grain. Before, the city's square 62 cm concrete slabs lay under the stripes
+  in one tone, cut across by every stripe. If the stripes' frame changes, the shader's numbers change with it (a test
+  holds them together).
+- **The Palace Hotel** is the part kk-osm-way-638965060 (the 66 m tower is its own): red-brown brick, a dark slate
+  roof (house-colours.json). It stood pale with a green roof. The block behind it (kk-osm-relation-1795947) was not
+  looked at and keeps its colours.
+- Not built: the three low steps along the boulevard side (the height model has a smooth 0.3 m rise over 10 m there;
+  steps need the ground stepped, a raised deck like the terrace), the lamps' disc heads, the grove's gravel.
+
 ### Nyhavn: cobbled quays, terraces from the head to the bridge, ships against the quays (round 82)
 
 Daniel, 29 Dec 2026: "continue with the areas to make them more nice, inspired by what we saw in the other games ...
