@@ -5030,6 +5030,14 @@ chapel's temple front and the palace's gateway as solid blocks; the game drew th
   scroll capitals, an entablature and pediment standing 15 cm off the block (the model's gable is lopsided: eaves at
   12.1 and 10.2), the door, a half-round window and two niches on the wall behind, the moulded band and top cornice
   across the front, two lanterns.
+- **A place's notch must go through `setPlaceNotches`** (main-parts.js). The mapped outlines are replaced some seconds
+  after the boot by the trimmed ones (`collision-trim.json`, main.js), and that step cuts out again only what
+  `data.arcades` and `roomNotches(data.shops)` give. Ship 258 notched the porch at the boot only: in the game it was
+  solid again and the walker stood held on the top step (the 58th helper). `roomNotches` now returns the places'
+  notches with the rooms'. Test a notch on the outline `collision-trim.json` has for the house, not on city.pack's.
+- **A deck stops a car by its middle**, 2.3 m after its nose: the car drove up onto the steps. The porch and its
+  upper steps are one solid for what is on the street (`steps.car`: all but the two lowest treads); one who is up
+  on the deck is over the street's solids.
 - **The porch is a raised deck** (`porchDecks`, terrain.js `addRaisedDecks`): `heightAt` is the floor or the step under
   a point; the lowest step is under 45 cm, so a walker steps on there and nowhere else; a car meets it as a kerb. One
   who is up on a deck is over the street's solids, so the columns hold him out through the deck's own `bars`.

@@ -14,7 +14,7 @@ export const PORTICO={name:'Christiansborg Slotskirke',house:'osm-way-25521086',
  front:[[237.77,303.52],[244.94,314.80]], // the temple front's two front corners in the city's model (a solid block there)
  deep:4.1,                                 // from that face back to the chapel's front wall
  cut:{depth:4.0,top:9.5},                  // the block is cut open under this height (absolute) and as far back as this: arcade-cut.js
- floor:1.0,steps:{n:6,tread:.36},cheek:.6, // the porch floor over the pavement at the front's foot; the steps down from it; the stone block at each end
+ floor:1.0,steps:{n:6,tread:.36,car:1.4},cheek:.6, // the porch floor over the pavement at the front's foot; the steps down from it; the stone block at each end
  columns:{n:4,inset:.78,end:1.0,r:[.56,.48],foot:.5,head:.7}, // their middles this far behind the front face and from the block's ends; radius at the foot and the head
  eaves:12.1,ridge:14.7,over:.15,cornice:[.65,.42],rake:.34, // the casing over the model's lopsided gable (its eaves are at 12.1 and 10.2, its ridge at 13.7): eaves and ridge (absolute), how far it stands off the block, the cornice's height and reach, the sloping cornice's thickness
  door:{w:2.1,h:4.5,frame:.38,hood:[3.5,.3,.4]},lunette:{r:1.2,at:7.1},niche:{w:1.3,h:3.0,at:1.3},joint:.62, // on the wall set back, heights over the porch floor
@@ -89,6 +89,10 @@ function buildPortico(groundAt,P,parts,obstacles){
  // the porch floor, the steps, a stone block at each end; a pale ceiling under the cut's own
  box(0,len,-D,0,under,fl,col.step);box(0,len,-D,0,T-.08,T-.02,col.wall);for(let k=1;k<=P.steps.n;k++)box(0,len,(k-1)*P.steps.tread,k*P.steps.tread,under,fl-k*L.rise,col.step);
  for(const [s0,s1,i] of [[-P.cheek,0,0],[len,len+P.cheek,1]]){box(s0,s1,-D,run,under,fl+.02,col.step);obstacles.push(solid('slotskirken-cheek-'+i,'wall','The chapel\'s steps',[F.at(s0,-D),F.at(s1,-D),F.at(s1,run),F.at(s0,run)],P.floor));}
+ // Solid for what is on the street: the porch and its upper steps, all but the two lowest treads. A car's nose stops there (its middle
+ // alone was tried against the deck, so it drove up to the top step: the 58th helper); a walker steps onto the lowest tread clear of
+ // it, and once up on the deck the street's solids are below him.
+ obstacles.push(solid('slotskirken-steps','steps','The chapel\'s steps',[F.at(0,P.steps.car),F.at(len,P.steps.car),F.at(len,-D),F.at(0,-D)],P.floor));
  // four columns: a square foot, a round base, the shaft, a capital with a scroll either side under a flat slab
  const C=P.columns,cols=[];for(let i=0;i<C.n;i++)cols.push(C.end+(len-2*C.end)*i/(C.n-1));
  for(const s of cols){const d=-C.inset,y0=fl,y1=T,r=C.r;

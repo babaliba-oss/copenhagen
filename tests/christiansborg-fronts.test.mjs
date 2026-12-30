@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import {PORTICO,GATEWAY,SLOT_STATUE,statueSolid,porticoFrame,gatewayFrame,porticoCut,openPortico,porticoColumns,porchRing,porchLevels,porchHeight,porchDecks,porchFurniture,createPalaceFronts} from '../src/copenhagen/christiansborg-fronts.js';
 import {cutArcades} from '../src/arcade-cut.js';
-import {seenColours,notchArcades} from '../src/main-parts.js';
+import {seenColours,notchArcades,roomNotches,setPlaceNotches} from '../src/main-parts.js';
 import {stretchFacade,estimateFacades} from '../src/facade-data.js';
 import {stretchOf} from '../src/shell-colors.js';
 
@@ -65,7 +65,8 @@ test('what is built: four Ionic columns, six steps, the gateway\'s four columns,
  const r=createPalaceFronts(flat);assert.deepEqual({columns:r.count.columns,steps:r.count.steps,gateColumns:r.count.gateColumns,urns:r.count.urns},{columns:4,steps:6,gateColumns:4,urns:6});
  let tri=0,box=null;r.group.traverse(o=>{if(o.isMesh){tri+=o.geometry.attributes.position.count/3;o.geometry.computeBoundingBox();box=o.geometry.boundingBox;assert.ok(o.geometry.attributes.color,'painted by corner');}});assert.ok(tri>6000&&tri<14000,tri+' triangles');
  assert.ok(box.min.x>222&&box.max.x<312&&box.min.z>292&&box.max.z<420,'between the chapel\'s front and the palace\'s middle');assert.ok(box.max.y>18.9&&box.max.y<19.2,'the chapel\'s top cornice is the highest of it');
- assert.equal(r.obstacles.length,9);assert.equal(r.obstacles.filter(o=>o.kind==='column').length,4);assert.equal(r.obstacles.filter(o=>o.kind==='monument').length,1);assert.equal(r.obstacles.filter(o=>o.kind==='lamp').length,2);for(const o of r.obstacles){assert.ok(o.rings[0].length===4&&o.height>.5,o.id);assert.equal(o.bbox.length,4);}
+ assert.equal(r.obstacles.length,10);assert.equal(r.obstacles.filter(o=>o.kind==='steps').length,1);assert.equal(r.obstacles.filter(o=>o.kind==='column').length,4);assert.equal(r.obstacles.filter(o=>o.kind==='monument').length,1);assert.equal(r.obstacles.filter(o=>o.kind==='lamp').length,2);for(const o of r.obstacles){assert.ok(o.rings[0].length===4&&o.height>.5,o.id);assert.equal(o.bbox.length,4);}
+ assert.match(fs.readFileSync('src/main-parts.js','utf8'),/setPlaceNotches\(open\?\[pc\.cut\]:\[\]\)/);
  assert.equal(r.decks.length,1);assert.ok(PORTICO.ridge>13.7&&PORTICO.eaves>=12.1,'the casing clears the model\'s gable (ridge 13.7, eaves 12.1 and 10.2)');assert.ok(PORTICO.cut.top+2<PORTICO.eaves,'an entablature of 2.6 m over the columns');
  const src=fs.readFileSync('src/copenhagen/christiansborg-fronts.js','utf8');assert.ok(!/TextGeometry|CanvasTexture|fillText/.test(src),'no lettering, no pictures: plain shapes');
 });
@@ -84,7 +85,7 @@ test('the gateway stands on the model\'s own middle block, and the palace\'s gro
 
 test('the game cuts the temple front, builds both entrances and takes the porch as a deck',()=>{
  const parts=fs.readFileSync('src/main-parts.js','utf8'),main=fs.readFileSync('src/main.js','utf8'),furn=fs.readFileSync('src/main-furniture.js','utf8');
- const cut=parts.indexOf('const pc=porticoCut();if(openPortico(roofIndex.tiles,pc))'),shops=parts.indexOf('shopParts(roofIndex.tiles,data.shops');assert.ok(shops>0&&cut>shops,'after the shops\' step, which sets every part\'s covered walks anew');assert.match(parts,/notchArcades\(data\.buildings,\[pc\.cut\]\)/);
+ const cut=parts.indexOf("const pc=city.id==='copenhagen'?porticoCut():null,open=!!pc&&openPortico(roofIndex.tiles,pc)>0;"),shops=parts.indexOf('shopParts(roofIndex.tiles,data.shops');assert.ok(shops>0&&cut>shops,'after the shops\' step, which sets every part\'s covered walks anew');assert.match(parts,/notchArcades\(data\.buildings,\[pc\.cut\]\)/);
  assert.match(parts,/\.\.\.\(t\.windows===false\?\{blank:true\}:\{\}\)/,'a stretch\'s `windows: false`');
  assert.match(main,/const pf=createPalaceFronts\(groundAt\);cityModel\.add\(pf\.group\);addSolids\(pf\.obstacles\);addRaisedDecks\(pf\.decks\);/);assert.match(furn,/const n=porchFurniture\(mapped\.items\);/);
 });
@@ -96,4 +97,25 @@ test('the statue on Slotspladsen is solid: fence and plinth held nobody (the 57t
  assert.equal(s.rings[0].length,4);assert.ok(inside(...SLOT_STATUE.at,s.rings[0])&&inside(331.98,383.54,s.rings[0]),'where the helper\'s walker stood, half a metre from its middle');
  const side=(i)=>Math.hypot(s.rings[0][i][0]-s.rings[0][(i+1)%4][0],s.rings[0][i][1]-s.rings[0][(i+1)%4][1]);assert.ok(Math.abs(side(0)-7.28)<.01&&Math.abs(side(1)-8.32)<.01);
  assert.ok(!inside(330.45,369.54,s.rings[0])&&!inside(329.45,362.01,s.rings[0]),'the square round it stays free');
+});
+
+// The 58th helper on ship 258: "The chapel's porch cannot be walked on": the walker climbed the six steps and was held on
+// the top one; and the car drove up onto the steps.
+test('the porch stays open when the trimmed outlines replace the mapped ones after the boot',async()=>{
+ const trim=JSON.parse(fs.readFileSync(ROOT+'collision-trim.json','utf8'))[PORTICO.house],F=porticoFrame(),mid=F.len/2;assert.ok(Array.isArray(trim)&&trim.length>=1,'collision-trim.json has an outline for the chapel: main.js puts it in the mapped one\'s place');
+ const ring=Array.isArray(trim[0][0])?trim:[trim],xs=ring[0].map(p=>p[0]),zs=ring[0].map(p=>p[1]),house=()=>({id:PORTICO.house,rings:ring.map(r=>r.map(p=>[...p])),bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]});
+ const before=house();assert.ok(inside(...F.at(mid,-2),before.rings[0])&&inside(...F.at(mid,-.5),before.rings[0]),'trimmed, the temple front is still part of the house: where the walker was held');
+ assert.equal(roomNotches([]).length,0);assert.equal(setPlaceNotches([porticoCut().cut]),1);try{
+  const N=roomNotches([]);assert.equal(N.length,1,'the porch goes with the rooms\' notches');assert.deepEqual(N[0].a,PORTICO.front[0]);
+  const b=house();assert.equal(notchArcades([b],[...N]),1);for(const [s,o] of [[mid,-.2],[mid,-2],[2.9,-3.5],[10.5,-1],[.6,-.6],[F.len-.6,-3.6]])assert.ok(!inside(...F.at(s,o),b.rings[0]),'free on the porch at '+s+', '+o);
+  assert.ok(inside(...F.at(mid,-PORTICO.cut.depth-1.5),b.rings[0]),'the chapel behind the porch is solid');
+ }finally{setPlaceNotches([]);}assert.equal(roomNotches([]).length,0);
+ const main=fs.readFileSync('src/main.js','utf8');assert.match(main,/else b\.disabled=true;\}notchArcades\(data\.buildings,\[\.\.\.\(data\.arcades\|\|\[\]\),\.\.\.roomNotches\(data\.shops\)\]\);/,'the step that notches again after the trim takes the rooms\' notches, the porch with them');
+});
+test('a car\'s nose stops at the steps\' second tread; a walker steps onto the lowest tread clear of the solid',async()=>{
+ const {WorldObjects}=await import('../src/world-objects.js'),{TRAVEL_MODES}=await import('../src/player-travel.js'),r=createPalaceFronts(flat),W=new WorldObjects(r.obstacles),F=porticoFrame(),mid=F.len/2,run=PORTICO.steps.n*PORTICO.steps.tread,h=Math.atan2(F.o[0],F.o[1]);
+ const steps=r.obstacles.find(o=>o.kind==='steps');assert.ok(steps);assert.ok(PORTICO.steps.car<run-PORTICO.steps.tread-TRAVEL_MODES.walk.halfLength+1e-9,'clear of a walker who stands on the lowest tread');
+ const walker={halfWidth:TRAVEL_MODES.walk.halfWidth,halfLength:TRAVEL_MODES.walk.halfLength},P=(s,o)=>{const [x,z]=F.at(s,o);return {x,z,heading:0};};
+ assert.equal(W.blocksStep(P(mid,run+.6),P(mid,run-PORTICO.steps.tread/2),walker),null,'from the pavement onto the lowest tread');assert.ok(W.blocksStep(P(mid,run+.6),P(mid,.5),walker),'not in one stride to the top (he is on the deck by then: the game skips the street\'s solids for one who is)');
+ const car=o=>{const [x,z]=F.at(mid,o);return {x,z,heading:h};};assert.equal(W.blocksStep(car(8),car(PORTICO.steps.car+2.3+.3)),null,'the car comes up to the steps');assert.ok(W.blocksStep(car(8),car(PORTICO.steps.car+2.3-.3)),'and its nose stops two treads in, not at the top step');
 });

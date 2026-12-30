@@ -150,3 +150,27 @@ windows, the carved hoods over the first floor's windows, the balcony's own midd
 its sides, the half-round window in the chapel's side, the far shells (they still paint rows of windows on the
 chapel's front and show the two blocks plain), the low wings' green roofs, the tower's shaft, Marmorbroen.
 
+### Round 91: the 58th helper walked ship 258, and the porch was shut
+
+The helper's walker climbed the six steps, a step at a time with his feet on the treads, and was then **held on the
+top step in all three gaps between the columns** (pics/h58-03, h58-09). And **the car drove up onto the steps**: it
+stopped with its nose at the top step (h58-23). Ship 258's report said the porch was tested in code and not walked.
+The code test was not the game's case:
+
+- The test notched the chapel's outline as city.pack has it. In the game `collision-trim.json` puts a trimmed
+  outline in its place some seconds after the boot (main.js), and that step cuts only the covered walks and the
+  shops' rooms out again. The porch was solid again. Asked of the dev build itself: the trimmed outline covered the
+  whole porch (`gtc-out/r114/porch-solids3.json`).
+- A raised deck stops a car when the car's middle comes onto it, 2.3 m after its nose.
+
+Ship 260: the porch's notch goes with the rooms' notches (main-parts.js `setPlaceNotches`, `roomNotches`), so every
+step that notches again takes it; the test now notches the trimmed outline. The porch and its upper steps are one
+solid for what is on the street (all but the two lowest treads): the car's nose stops two treads in, a walker steps
+onto the lowest tread clear of it and is over the street's solids once up. Asked of the dev build after the boot:
+no outline on the porch, the solid from the third tread up, the lowest tread free (`porch-solids4.json`).
+**Still not walked in the game.**
+
+The helper also found: the statue solid for walker and car; the gateway's doors and plinths solid; the walking
+camera, with the walker in the bay between the plinths and the doors, inside a plinth (small, open); the gap in the
+boulders at about (277, 322), a ramped band of setts 5 m wide.
+
