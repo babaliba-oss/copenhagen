@@ -65,7 +65,7 @@ test('a house seen to be rendered is plaster whatever its colour: its walls say 
  assert.ok(PLASTER_FLAG>.1&&PLASTER_FLAG<.4,'under the half from which a vertex is glass');assert.ok(Math.abs(PLASTER_FLAG*255-Math.round(PLASTER_FLAG*255))<1e-4,'whole in the byte the attribute is packed into');
  const detail=read('../src/building-detail.js');assert.match(detail,/const wallFlag=described\.plaster\?PLASTER_FLAG:0;/);assert.match(detail,/flag\(relief,wallFlag\)/);assert.match(detail,/flag\(sg,wallFlag\)/,'the shell too: one mesh');
  const grain=read('../src/facade-grain.js');assert.match(grain,/#if GRAIN_PLASTER\n\s*brick\*=1\.-step\(\.1,vGlassW\);/,'plaster (0.2) and glass (1): no bricks; the goods behind a shop\'s pane are in the glass\'s batch and stood in brick by their colour');assert.match(grain,/\+\(plaster\?'-p':''\)/,'its own program');
- for(const f of ['../src/building-batches.js','../src/building-loader.js'])assert.match(read(f),/facadeGrain\(material,\{stone:!![a-z]+\.noFacade,plaster:!!combined\}\)/,f);
+ for(const f of ['../src/building-batches.js','../src/building-loader.js'])assert.match(read(f),/facadeGrain\(material,\{stone:!!\(([a-z]+)\.noFacade\|\|\1\.stone\),plaster:!!combined\}\)/,f); // round 87: a house seen to be dressed stone takes the courses too (house-colours.json `stone`)
  // the salmon and terracotta these houses were seen in are brick to the shader's eye: that is what the flag is for
  const lin=v=>{const c=parseInt(v,16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;},bricky=h=>{const [r,g,b]=[1,3,5].map(i=>lin(h.slice(i,i+2)));return r-Math.max(g,b)*1.1;};
  assert.ok(bricky('#dfc5b5')>.04&&bricky('#b98b74')>.16);

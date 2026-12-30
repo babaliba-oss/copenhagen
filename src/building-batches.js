@@ -15,13 +15,13 @@ export function batched(source){return !!source.role&&source.role!=='detail';}
 // Mesh look: everything materialiseBuilding (building-loader.js) derives a material from, plus the attribute set.
 export function batchKey(part,source){
  const m=source.material,attrs=Object.keys(source.attributes).sort().map(n=>n+':'+source.attributes[n].array.constructor.name+(source.attributes[n].normalized?'n':'')).join(','); // the array types too: a batch is allocated from its first mesh's, and a colour left as floats (over 1) copied into 16-bit integers would come out black
- return JSON.stringify([m.signs?'signs':m.color,m.roughness,m.metalness,m.side,!!m.vertexColors,m.textured?part.texture:null,m.combined,source.shell&&!m.textured?(part.noFacade?'stone':'grain'):'',attrs]);
+ return JSON.stringify([m.signs?'signs':m.color,m.roughness,m.metalness,m.side,!!m.vertexColors,m.textured?part.texture:null,m.combined,source.shell&&!m.textured?(part.noFacade||part.stone?'stone':'grain'):'',attrs]);
 }
 function batchMaterial(part,source,textures,uniforms){
  const {textured,signs,combined,...values}=source.material;let material;
  if(signs){material=typeof document!=='undefined'?signMaterial():new THREE.MeshStandardMaterial({roughness:.6});material.transparent=true;material.forceSinglePass=true;} // shop signs: the shared sign atlas (drawn on a canvas), lit after dark
  else{material=new THREE.MeshStandardMaterial({...values,map:textured?textures.get(part.texture)||null:null});
-  if(source.shell&&!textured)facadeGrain(material,{stone:!!part.noFacade,plaster:!!combined});
+  if(source.shell&&!textured)facadeGrain(material,{stone:!!(part.noFacade||part.stone),plaster:!!combined}); // part.stone: a house seen to be dressed stone (house-colours.json `stone`: Christiansborg) keeps its windows and takes the courses
   if(combined)litWindows(material,{attribute:'aGlass'});
   else if((values.roughness===.19&&values.metalness===.55)||(values.roughness===.3&&values.metalness===.1&&values.vertexColors))litWindows(material);}
  const prev=material.onBeforeCompile,prevKey=material.customProgramCacheKey?.bind(material);

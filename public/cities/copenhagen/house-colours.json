@@ -541,6 +541,7 @@
    "wall": "#94493a",
    "roof": "#4b4f55",
    "ground": "windows",
+   "farStorey": 7.2,
    "front": {"storeys": 2, "groundStorey": 7.2, "windows": {"shape": "arch", "pitch": 4.6, "width": 2.6, "height": 5.0, "frame": "#ece8de"}, "storeyWindows": {"0": {"shape": "arch"}, "1": {"shape": "rect", "pitch": 2.3, "width": 1.0, "height": 1.5}}},
    "what": "The Central Station (1911): red brick, two floors. A tall ground floor of large round-headed windows in white frames, a low floor of small windows over it, steep slate roofs; no shops in its fronts. From its height to the spire's top it was guessed at thirteen floors of small square windows over shop fronts with signs",
    "seen": "street view from the forecourt's east end, Apr 2025; a visitor's photo sphere from the forecourt, Oct 2018"
@@ -549,6 +550,7 @@
    "wall": "#9c4f3a",
    "roof": "#4b4f55",
    "ground": "windows",
+   "farStorey": 7.2,
    "front": {"storeys": 2, "groundStorey": 7.2, "windows": {"shape": "arch", "pitch": 4.6, "width": 2.6, "height": 5.0, "frame": "#ece8de"}, "storeyWindows": {"0": {"shape": "arch"}, "1": {"shape": "rect", "pitch": 2.3, "width": 1.0, "height": 1.5}}},
    "what": "The Central Station's wings, the same house as kk-osm-way-91260821 in the city's model: red brick, a tall ground floor of large round-headed windows, small windows over it, no shops",
    "seen": "street view from the forecourt's east end, Apr 2025"
@@ -1161,6 +1163,26 @@
    "windows": false,
    "what": "The city model's block over Trinitatis Kirke and the Round Tower: it takes the church's colours, and its guessed front put rows of flat windows and shop bays on the church's walls. A church wall: no house windows, no shop",
    "seen": "the dev build from the square north-west of the tower, 27 Dec 2026; street view at Krystalgade 2, Sep 2024"
+  },
+  "kk-osm-way-25992657": {
+   "wall": "#a59b8b",
+   "roof": "#4a504b",
+   "ground": "windows",
+   "stone": true,
+   "farStorey": 6,
+   "front": {"storeys": 4, "groundStorey": 5.4, "wallLower": "#877f72", "lowerStoreys": 1, "surround": "#c9c1b0", "cornice": "#b5ad9c", "plinth": "#6a655d", "material": "render", "windows": {"shape": "rect", "pitch": 3.6, "width": 1.5, "height": 2.9, "frame": "#d2cab9"}, "storeyWindows": {"0": {"shape": "arch", "width": 1.5, "height": 2.6}, "1": {"shape": "arch", "width": 1.7, "height": 4.2}, "3": {"shape": "rect", "width": 1.3, "height": 1.6}}},
+   "stretches": [{"from": [65.5, 471.6], "to": [177.2, 400.3], "depth": 15.5, "wall": "#e3dbc6", "front": {"storeys": 2, "groundStorey": 4.6, "material": "render", "windows": {"shape": "rect", "pitch": 3.2, "width": 1.3, "height": 2.2, "frame": "#f1eee6"}}, "what": "the long low wing on the riding ground's north side: pale yellow-white render, two floors"}, {"from": [56.0, 468.0], "to": [49.0, 520.0], "depth": 13, "wall": "#d9d0ba", "front": {"storeys": 2, "groundStorey": 5.2, "material": "render", "windows": {"shape": "rect", "pitch": 3.4, "width": 1.4, "height": 2.8, "frame": "#f1eee6"}, "storeyWindows": {"1": {"shape": "rect", "width": 1.2, "height": 1.5}}}, "what": "the curved wing north of Marmorbroen: pale stone, tall windows"}, {"from": [46.0, 514.0], "to": [66.0, 556.0], "depth": 11.5, "wall": "#d9d0ba", "front": {"storeys": 2, "groundStorey": 5.2, "material": "render", "windows": {"shape": "rect", "pitch": 3.4, "width": 1.4, "height": 2.8, "frame": "#f1eee6"}, "storeyWindows": {"1": {"shape": "rect", "width": 1.2, "height": 1.5}}}, "what": "the pavilion north of Marmorbroen: pale sandstone, a gateway and tall windows"}, {"from": [67.0, 557.0], "to": [93.0, 597.0], "depth": 13, "wall": "#d9d0ba", "front": {"storeys": 2, "groundStorey": 5.2, "material": "render", "windows": {"shape": "rect", "pitch": 3.4, "width": 1.4, "height": 2.8, "frame": "#f1eee6"}, "storeyWindows": {"1": {"shape": "rect", "width": 1.2, "height": 1.5}}}, "what": "the pavilion south of Marmorbroen: pale sandstone, a gateway and tall windows"}, {"from": [97.0, 588.0], "to": [118.0, 600.0], "depth": 12, "wall": "#d9d0ba", "front": {"storeys": 2, "groundStorey": 5.2, "material": "render", "windows": {"shape": "rect", "pitch": 3.4, "width": 1.4, "height": 2.8, "frame": "#f1eee6"}, "storeyWindows": {"1": {"shape": "rect", "width": 1.2, "height": 1.5}}}, "what": "the curved wing south of Marmorbroen, its west half: pale stone, tall windows"}, {"from": [118.0, 600.0], "to": [145.0, 596.0], "depth": 12, "wall": "#d9d0ba", "front": {"storeys": 2, "groundStorey": 5.2, "material": "render", "windows": {"shape": "rect", "pitch": 3.4, "width": 1.4, "height": 2.8, "frame": "#f1eee6"}, "storeyWindows": {"1": {"shape": "rect", "width": 1.2, "height": 1.5}}}, "what": "the curved wing south of Marmorbroen, its east half: pale stone, tall windows"}, {"from": [142.3, 592.1], "to": [251.0, 521.5], "depth": 15.5, "wall": "#e3dbc6", "front": {"storeys": 2, "groundStorey": 4.6, "material": "render", "windows": {"shape": "rect", "pitch": 3.2, "width": 1.3, "height": 2.2, "frame": "#f1eee6"}}, "what": "the long low wing on the riding ground's south side (the stables and the riding hall): pale yellow-white render, two floors"}],
+   "what": "Christiansborg Palace, one part in the city's model (308 m across, 98 m to its tower's top): walls of grey-brown granite in courses, a darker rough ground floor of round-headed windows, over it a tall floor of round-headed windows, a floor of upright windows and a low top floor, pale stone frames, a dark copper roof. From its height it was guessed at ten floors of small windows in pale grey render under bright green roofs. The low wings round the riding ground and the pavilions at Marmorbroen are pale: their stretches",
+   "seen": "street view at Christiansborg Slotsplads 1, Oct 2024 (the main front); street view at Christiansborg Ridebane 16, Aug 2024 (the south-west corner block and the low wings); street view on Marmorbroen, Oct 2024 (the pavilions and the tower)"
+  },
+  "kk-osm-way-25521086": {
+   "wall": "#d5d0c3",
+   "roof": "#8a9990",
+   "ground": "windows",
+   "farStorey": 7,
+   "front": {"storeys": 3, "groundStorey": 6.6, "cornice": "#e4dfd2", "material": "render", "windows": {"shape": "rect", "pitch": 4.4, "width": 1.5, "height": 3.0, "frame": "#ebe8df"}, "storeyWindows": {"0": {"shape": "rect", "width": 1.5, "height": 2.6}, "2": {"shape": "rect", "width": 1.1, "height": 1.1}}},
+   "what": "The palace chapel north of Christiansborg, the house seen across the canal from Gammel Strand: smooth pale grey-white render, two rows of upright windows along its side to the canal under a strong cornice, a low grey-green dome. As a church it had no floors at all: a blank wall 21 m high with thin dark slits. Its wall is taller in the model than the two rows fill, so a row of small windows stands over them",
+   "seen": "street view across the canal from Gammel Strand, Aug 2024; street view at Christiansborg Slotsplads 9, Oct 2024 (its front with the four columns)"
   }
  },
  "footprints": {

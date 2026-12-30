@@ -129,6 +129,7 @@ export function shellStretches(geometry,material,array,parts,start,end){const s=
 // walls run on below the ground, 4 to 5 m at Christiansborg, so storeys counted from the lowest point put a row of
 // windows half in the pavement and every row above it at a height of its own. The ground is the mean under the part
 // (every fourth point), so the rows stay level on a slope; a part that starts above it (a bridge wing) keeps its own base.
+export const FAR_STOREY=3.1; // the floor height the far shell's window grid paints (facade-grain.js GRAIN_WINDOWS)
 export function shellHeightAttribute(array,parts,start,end,ground=groundAt){
  const out=new Float32Array((end-start)*2);
  for(const p of parts){
@@ -136,6 +137,7 @@ export function shellHeightAttribute(array,parts,start,end,ground=groundAt){
   let lo=Infinity,hi=-Infinity,g=0,n=0;for(let v=p.start;v<p.start+p.count;v++){const y=array[v*5+1];if(y<lo)lo=y;if(y>hi)hi=y;if((v-p.start)%4===0){g+=ground(array[v*5],array[v*5+2]);n++;}}
   const base=Math.max(lo,Math.min(n?g/n:lo,hi-3)),total=p.blank?0 /* a wall seen with nothing in it: no storey, no window */:p.noFacade?-(hi-base):hi-base; // churches, towers, domes: negative = tall church windows instead of the storey grid
   for(let v=a;v<b;v++){out[(v-start)*2]=array[v*5+1]-base;out[(v-start)*2+1]=total;}
+  if(p.farStorey>FAR_STOREY&&total>0){const k=FAR_STOREY/p.farStorey;for(let v=a;v<b;v++){out[(v-start)*2]*=k;out[(v-start)*2+1]*=k;}} // a house seen to have tall floors (house-colours.json `farStorey`, metres): both heights shrunk, so the far shell's painted rows (one every 3.1 m of what it is told) stand one to a floor. Christiansborg stood as nine rows of small windows from afar
  }
  return new THREE.BufferAttribute(out,2);
 }

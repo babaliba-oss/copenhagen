@@ -3797,6 +3797,44 @@ docs/places/hovedbanegaarden.md "Round 86". Module: `src/copenhagen/banegaardspl
   each post and bench is a small solid, the space under the roof is open. It also builds the forecourt's flagpole.
 - Not built: see the place file's open list (lamp masts with clusters of heads, the round island's bicycles, taxis).
 
+### Christiansborg as a palace; the chapel seen from Gammel Strand; three new settings for seen houses (round 87)
+
+docs/places/christiansborg.md. Module: `src/copenhagen/christiansborg.js`. Tests: tests/christiansborg.test.mjs.
+
+- **The palace is data.** house-colours.json `kk-osm-way-25992657` (one part, 308 m across): stone colour, dark copper
+  roof, `front` with four floors (0 and 1 round-headed, 3 low), `ground: windows`, and seven `stretches` with their own
+  `depth` that make the low wings round the riding ground and Marmorbroen's pavilions pale with two floors. A stretch
+  takes a wall only if the wall reaches in between its two ends (shell-colors.js `stretchOf`): a pavilion's nose beyond
+  the line's end stayed in the palace's stone until the line was drawn past it.
+- **`stone: true`** (new): the part's shell takes the wall shader's dressed stone courses (facade-grain.js GRAIN_STONE)
+  and keeps its fronts. Until now only churches and towers without fronts had them (`noFacade`). main-parts.js
+  `seenColours` -> `part.stone`; building-batches.js (its own batch) and building-loader.js. Give it with
+  `front.material: render`, or the shader lays bricks by the wall's colour.
+- **A church with floors** (new): a `front` seen on a part the index has as `noFacade` clears that flag
+  (`seenColours`). The palace chapel `kk-osm-way-25521086`, the house across the canal from Gammel Strand, was a blank
+  wall 21 m high with thin slits; it has three rows of upright windows and a cornice in pale render.
+- **`farStorey: metres`** (new): beyond 140 m a house is its tile's merged shell with a window grid painted by the
+  shader, one row every 3.1 m of the height it is told (shell-colors.js `shellHeightAttribute`, `FAR_STOREY`). A
+  house seen to have tall floors has both heights shrunk by 3.1/farStorey, so the rows stand one to a floor.
+  Christiansborg was nine rows of small windows from afar, the Central Station thirteen. Set on the palace (6), the
+  chapel (7) and the station's two parts (7.2).
+- **The spire.** `TOWER`: the model's own levels round the tower's axis at (276.84, 420.69), read with
+  gtc-tools/towerprofile.mjs (height, half width). `spireShell()` builds a square frustum between each two levels,
+  0.4 m outside the model, in dark copper, with two gilt bands, three gilt crowns on the needle and a ball. The model's
+  spire stays inside it (it takes the wall's colour and the fronts' windows; a part has one roof colour and no rule
+  for "roof from this height up").
+- **Slotspladsen.** `slotspladsSquares(pavement)`: the square's own polygon by its name, added with `addSettSquares`.
+  `boulderPlaces(pavement, S, roads)`: along the outline's north-east edge between two named corners, one boulder every
+  3.2 m, 1.6 m inside, none where a roadway crosses the edge (the way in for cars) or within 1.8 m of it. Each is solid.
+- **The riding ground.** The map has it as three fields (`RIDEBANE.parks`) and the surface tiles draw them as lawn.
+  `ridingGround(parks)` gives their rings; a flat sheet per ring 7.5 cm up, settled on the ground with
+  terrain-mesh.js `settleObject` (4 m edges, 3 cm), in pale sand. A sheet sunk with the mapped lawns (22 cm down) lay
+  under the tiles' grass and showed only from afar.
+- **The picture daemon, a lesson.** A views job with `"keep": true` leaves the player where the eval job put them and
+  moves only the camera. Houses are detailed by their distance to the player: a view 150 m from the player shows far
+  shells. Two sets of pictures of the palace as an "office block" came from that, on the shipped build too. Leave
+  `keep` out when the views are in different places (the daemon then moves the player for each: about a minute a view).
+
 ### Strøget from the City Hall Square to Gammeltorv: granite floor, nine houses, eight shops (round 84)
 
 docs/places/frederiksberggade.md has the street house by house (two street views of 2024, photo spheres of 2018 and
