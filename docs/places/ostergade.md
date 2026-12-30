@@ -190,3 +190,24 @@ Three things the first set of pictures showed wrong, and what was done:
 The three north-side fronts were first written west to east and faced into their houses: a front's outward side is on
 the left of `from`→`to`, so a north-side shop runs east to west. tests/ostergade-east.test.mjs holds which way each
 looks.
+
+## Round 91 (30 Dec 2026): two things the 57th helper saw on ship 257
+
+Written before any change.
+
+1. **A pale ragged strip along the foot of the dark modern house** (pics/h57-42, h57-44: left and right of
+   SILKEVEJEN). Read from the data: the house's mapped outline runs straight from (511.6, -22.5) to (520.4, -25.8);
+   the model's front is facets that stand back from that line by up to 0.76 m (at (514.56, -24.37)). The paving ends
+   at the mapped line, so the ground between line and wall shows bare, in wedges. Against a pale wall nobody sees
+   it; against this dark one it is a pale ragged line. To do: a low plinth in the wall's own colour on the mapped
+   line, from the line back to behind the facets.
+2. **Over every shop's door a flat cream panel** (h57-42 from the street, h57-43 with the walker inside: "hides
+   the heads in the room"). Read from the code: the door is 2.3 m high, the shop front's glass 2.6 m, the room
+   3.05 m; over the door the room's own front wall (cream plaster) stands from 2.33 m up, and 25 cm of it shows in
+   the opening over the door's head. It is so at every shop with a room (92 of them), not only here. To do: leave
+   that piece of wall out: over the door's head one looks into the room, up to its ceiling.
+   **Read wrongly at first:** with that wall piece cut back the panel was still there in the picture
+   (r114/r91-after-door-chase.jpg). It is the shop front's own lit pane over the door (`quad('light', …)`, from the
+   door's head to the glass head), drawn for every shop, also over a room's open doorway. Left out there; the wall
+   piece stays cut back, or it would stand in the pane's place.
+

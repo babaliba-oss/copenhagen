@@ -47,3 +47,14 @@ has loaded). The ground lies at -3 m in the game's heights; the palaces' walls e
 - The lamps are ordinary street lamps.
 - The houses further along the four streets still have guessed fronts, some with shops.
 - The floor's two stones are the other way round in tone: the real bands are darker than the setts between them.
+
+## Round 91 (30 Dec 2026): the chains hold nobody
+
+The 57th helper walked on ship 257 from outside the ring of posts straight to the statue's fence and out again:
+"the walker goes through the chains" (pics/h57-06, h57-07). The car is stopped (by a post). Checked in the code
+before any change: `createAmalienborg` makes each of the sixteen posts solid and draws the chains; nothing makes a
+chain solid. A chain hangs 0.6 to 0.8 m over the ground between two posts 3.4 m apart: nobody steps through it.
+
+To do: each chain a thin solid between its two posts (the statue's ring is then shut to walkers as it is to cars;
+the statue's own fence stays as it is).
+

@@ -50,3 +50,23 @@ test('two slivers of the block\'s other model part stand in the sandstone house\
  seenColours([p],H);const on=(a,b)=>stretchOf(p,[a,b,[(a[0]+b[0])/2,(a[1]+b[1])/2]]);assert.equal(on([507.47,-10.17],[508.14,-10.48]),p.stretches[0]);assert.equal(on([512.27,-12.03],[513.83,-12.62]),p.stretches[0]);assert.equal(on([531.6,.21],[541.79,-2.45]),null,'its wall in the yard is its own');
  assert.equal(e.stretches[0].wall,H.houses['kk-osm-way-132682013'].stretches[1].wall,'the house\'s own sandstone');
 });
+
+// Round 91: two things the 57th helper saw on ship 257 (pics/h57-42, h57-43).
+test('a plinth stands under the dark modern house, where bare ground showed between its mapped outline and the model\'s facets',async()=>{
+ const {MODERN_PLINTH,plinthPieces,plinthRing,createOstergade}=await import('../src/copenhagen/ostergade.js'),zlib=await import('node:zlib');
+ const city=JSON.parse(zlib.gunzipSync(fs.readFileSync(ROOT+'city.pack'))),b=city.buildings.find(q=>q.id===MODERN_PLINTH.house),ring=b.rings[0],near=p=>Math.min(...ring.map(q=>Math.hypot(q[0]-p[0],q[1]-p[1])));
+ for(const p of MODERN_PLINTH.line)assert.ok(near(p)<.15,'the line is the mapped outline\'s front edge: '+p);
+ const shop=shops.find(s=>s.name==='SILKEVEJEN');for(const [i,p] of [shop.b,shop.a].entries())assert.ok(Math.hypot(p[0]-MODERN_PLINTH.shop[i][0],p[1]-MODERN_PLINTH.shop[i][1])<.02,'the shop\'s front as shops.json has it');
+ const P=plinthPieces();assert.equal(P.length,2,'west and east of the shop');assert.ok(P[0][0]===0&&P[0][1]>3.9&&P[1][0]<7.7&&Math.abs(P[1][1]-8.65)<1e-9,'to where the house\'s own wall ends');const tiden=shops.find(s=>s.name==='TIDEN');
+ const [a,e]=MODERN_PLINTH.line,len=Math.hypot(e[0]-a[0],e[1]-a[1]),u=[(e[0]-a[0])/len,(e[1]-a[1])/len],S=p=>(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1],D=p=>(p[0]-a[0])*u[1]-(p[1]-a[1])*u[0];
+ assert.ok(D([514.56,-24.37])>.7&&D([514.56,-24.37])<MODERN_PLINTH.back,'the model\'s deepest facet (0.76 m behind the line) is under it');assert.ok(D([515,-18])<0,'the street is before the line');
+ for(const [s0,s1] of P){const r=plinthRing(s0,s1);assert.equal(r.length,4);for(const q of r){assert.ok(D(q)>=-MODERN_PLINTH.fore-1e-9&&D(q)<=MODERN_PLINTH.back+1e-9);assert.ok(S(q)<S(shop.b)-.1||S(q)>S(shop.a)+.1,'clear of the shop\'s door and windows');assert.ok(S(q)<Math.min(S(tiden.a),S(tiden.b))-.5,'and of the watchmaker\'s next door');}}
+ const built=createOstergade(()=>-2.2);assert.equal(built.count.pieces,2);const m=built.group.children[0];m.geometry.computeBoundingBox();assert.ok(Math.abs(m.geometry.boundingBox.max.y-(-2.2+MODERN_PLINTH.high))<1e-6,'24 cm over the paving');
+ const wall=H.houses['kk-osm-way-349576535'].wall,lum=h=>[1,3,5].reduce((n,i)=>n+parseInt(h.slice(i,i+2),16),0);assert.ok(lum(MODERN_PLINTH.colour)<=lum(wall),'as dark as the wall or darker');
+ assert.match(fs.readFileSync('src/main.js','utf8'),/const og=createOstergade\(groundAt\);cityModel\.add\(og\.group\);/);
+});
+test('over a shop\'s open door one looks into the room: no lit pane there, and the room\'s wall begins at the glass head',async()=>{
+ const {SHOP}=await import('../src/copenhagen/shops.js'),src=fs.readFileSync('src/copenhagen/shops.js','utf8');assert.ok(SHOP.head>SHOP.door.h+.2&&SHOP.walkIn.h>SHOP.head,'door 2.3, glass head 2.6, room 3.05');
+ assert.ok(src.includes("if(!s.room)quad('light',at(dt-L.door.w/2,L.out,L.door.h),"),'the lit pane over the door is for a shut door only: over a room\'s open doorway it was the cream panel');
+ assert.ok(src.includes('[dt-w-W.jamb/2,dt+w+W.jamb/2,Math.max(L.door.h+W.jamb/2,L.head)'),'and the room\'s own front wall over the door begins at the glass head');assert.ok(!src.includes('[dt-w-W.jamb/2,dt+w+W.jamb/2,L.door.h+W.jamb/2]'));
+});

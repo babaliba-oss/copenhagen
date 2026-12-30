@@ -4998,6 +4998,25 @@ are copied and a toast says so.
   armed once you have driven 30 m off its beam). 1760 links also carry `?city=copenhagen-1760`.
 - Saga: the link starts at the place nearest to whoever tells the saga (`?start=`). Promotion: the map only.
 
+### Three things a helper saw (round 91)
+
+The 57th helper's open points on ship 257, each checked before it was touched.
+
+- **Amalienborg's chains hold a walker** (src/copenhagen/amalienborg.js): only the sixteen posts were solid, 3.4 m
+  apart, and a walker went through the chains to the statue's fence. Each chain is a solid 12 cm thick between its
+  two posts (`CHAIN_SOLID`, kind `chain`). tests/amalienborg.test.mjs steps a walker across the ring at 32 places.
+- **No lit pane over a room's open doorway** (src/copenhagen/shops.js): every shop front draws a lit pane from the
+  door's head (2.3 m) to the glass head (2.6 m). Over a shut door that is a fanlight; over the open doorway of a
+  shop with a room it hung in the opening as a flat cream panel, and from the walking camera it hid the heads in
+  the room. It is left out where the shop has a room, and the room's own front wall over the door begins at the
+  glass head. The first guess (that wall alone) was wrong: the picture after it still had the panel.
+- **A plinth under the dark modern house on Østergade** (src/copenhagen/ostergade.js, a new small module): the
+  mapped outline of a house and the model's wall do not agree everywhere; the paving ends at the mapped line, so
+  where the wall stands back, bare pale ground shows. Against a pale wall nobody sees it. Under this dark, faceted
+  front it was a pale ragged line: a plinth 24 cm high in the wall's colour stands on the line, either side of the
+  shop, to where the house ends. The same bare ground lies before the brown house next door (0.9 m) and elsewhere
+  in the city: a rule for all houses would be to draw the ground under a house in its neighbours' paving.
+
 ### Christiansborg's two entrances (round 90)
 
 `src/copenhagen/christiansborg-fronts.js`, docs/places/christiansborg.md "Round 90". The city's model has the palace

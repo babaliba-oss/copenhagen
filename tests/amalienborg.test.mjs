@@ -49,11 +49,21 @@ test('the square\'s floor: the slabs become cobbles, the register\'s sett bands 
 });
 test('the posts round the statue stand clear of its railing and of each other; what is built is solid piece by piece',()=>{
  const posts=statuePosts(),S=AMALIENBORG.statue;assert.equal(posts.length,16);for(const [x,z] of posts)assert.ok(Math.abs(Math.hypot(x-S.at[0],z-S.at[1])-S.ring)<1e-6);
- const gap=Math.hypot(posts[1][0]-posts[0][0],posts[1][1]-posts[0][1]);assert.ok(gap>2.6&&gap<4,`${gap.toFixed(2)} m between posts: a walker passes, a car does not`);
+ const gap=Math.hypot(posts[1][0]-posts[0][0],posts[1][1]-posts[0][1]);assert.ok(gap>2.6&&gap<4,`${gap.toFixed(2)} m between posts: a car does not pass; a chain hangs between each two (round 91: it holds a walker too)`);
  assert.match(fs.readFileSync('src/copenhagen/landmarks.js','utf8'),/add\(s\.frederikV,1076\.2,-438\.8,/,'the statue landmarks.js stands there');assert.deepEqual(S.at,[1076.2,-438.8]);
  const d=pack(),hs=new SpatialIndex(d.buildings.filter(b=>b.id!==COLONNADE.house));for(const [x,z] of posts)assert.ok(!hs.at(x,z));
- const c=createAmalienborg((x,z)=>-3+x*.0005),m=c.group.children[0];assert.equal(c.obstacles.length,8+16);assert.equal(new Set(c.obstacles.map(o=>o.id)).size,24);assert.ok(m.geometry.attributes.color);
- for(const o of c.obstacles)assert.ok(o.bbox[2]-o.bbox[0]<1.6,'small: the colonnade and the ring are open between their pieces');
+ const c=createAmalienborg((x,z)=>-3+x*.0005),m=c.group.children[0];assert.equal(c.obstacles.length,8+16+16,'eight columns, sixteen posts, sixteen chains');assert.equal(new Set(c.obstacles.map(o=>o.id)).size,40);assert.ok(m.geometry.attributes.color);
+ for(const o of c.obstacles.filter(o=>o.kind!=='chain'))assert.ok(o.bbox[2]-o.bbox[0]<1.6,'small: the colonnade is open between its columns');
  m.geometry.computeBoundingBox();const top=m.geometry.boundingBox.max.y,low=Math.min(...colonnadeColumns().map(([x])=>-3+x*.0005));assert.ok(Math.abs(top-(low+COLONNADE.top+COLONNADE.beam+.3))<.02,'the beam\'s lip is the highest thing');
  const main=fs.readFileSync('src/main.js','utf8');assert.match(main,/\n\s*if\(city\.id==='copenhagen'\)\{const am=createAmalienborg\(groundAt\);cityModel\.add\(am\.group\);addSolids\(am\.obstacles\);\}/);
+});
+
+test('the chains round the statue hold a walker and a car: nobody goes through them (the 57th helper did, on ship 257)',async()=>{
+ const {WorldObjects}=await import('../src/world-objects.js'),{CHAIN_SOLID}=await import('../src/copenhagen/amalienborg.js'),c=createAmalienborg(()=>-3),chains=c.obstacles.filter(o=>o.kind==='chain'),posts=statuePosts(),S=AMALIENBORG.statue,[sx,sz]=S.at;
+ assert.equal(chains.length,16);chains.forEach((o,i)=>{const [a,b]=[posts[i],posts[(i+1)%16]],r=o.rings[0];assert.equal(r.length,4);assert.ok(Math.hypot(r[0][0]-a[0],r[0][1]-a[1])<CHAIN_SOLID&&Math.hypot(r[1][0]-b[0],r[1][1]-b[1])<CHAIN_SOLID,'from one post to the next');assert.ok(Math.abs(Math.hypot(r[0][0]-r[3][0],r[0][1]-r[3][1])-CHAIN_SOLID)<1e-9,'a hand thick');assert.ok(o.height>.5&&o.height<.9);});
+ const W=new WorldObjects(c.obstacles),walker={halfWidth:.3,halfLength:.3},at=(a,r)=>({x:sx+Math.cos(a)*r,z:sz+Math.sin(a)*r,heading:0});
+ for(let k=0;k<32;k++){const a=k/32*Math.PI*2+.07;assert.ok(W.blocksStep(at(a,S.ring+1.2),at(a,S.ring-1.2),walker),'a step in across the ring is refused, between two posts as at one: '+k);assert.ok(W.blocksStep(at(a,S.ring-1.2),at(a,S.ring+1.2),walker),'and a step out');}
+ assert.equal(W.blocksStep(at(1,S.ring+3),at(1.3,S.ring+3),walker),null,'the square round the ring stays free');assert.equal(W.blocksStep(at(2,S.ring-2),at(2.4,S.ring-2),walker),null,'and the ground inside it');
+ assert.ok(W.blocksStep({x:1068.8,z:-445.6,heading:0},{x:1081.45,z:-441.23,heading:0},walker),'the helper\'s own walk, from outside the ring to a metre from the fence');
+ assert.ok(W.blocksStep(at(.4,S.ring+3.5),at(.4,S.ring-1),{}),'the car as before');
 });

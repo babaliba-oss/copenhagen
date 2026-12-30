@@ -31,6 +31,7 @@ export function statuePosts(A=AMALIENBORG){const S=A.statue,out=[];for(let i=0;i
 const paint=(g,hex)=>{const n=g.index?g.toNonIndexed():g;for(const k of Object.keys(n.attributes))if(k!=='position'&&k!=='normal')n.deleteAttribute(k);const c=new THREE.Color(hex),a=new Float32Array(n.attributes.position.count*3);for(let i=0;i<a.length;i+=3){a[i]=c.r;a[i+1]=c.g;a[i+2]=c.b;}n.setAttribute('color',new THREE.BufferAttribute(a,3));return n;};
 const square=(id,kind,name,x,z,h,height)=>({id,kind,name,rings:[[[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z+h]]],bbox:[x-h,z-h,x+h,z+h],height});
 const Y=new THREE.Vector3(0,1,0);
+export const CHAIN_SOLID=.12; // how thick a chain is to feet and wheels
 const bar=(a,b,r,hex)=>{const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),g=new THREE.CylinderGeometry(r,r,d.length(),5);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y,d.clone().normalize()));g.translate((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);return paint(g,hex);};
 
 // groundAt(x,z) -> {group, obstacles, count}
@@ -48,6 +49,7 @@ export function createAmalienborg(groundAt,A=AMALIENBORG,C=COLONNADE){
  {const S=A.statue,posts=statuePosts(A),col=S.colour,[r,h]=S.post,tops=posts.map(([x,z])=>[x,(groundAt(x,z)||0)+h-.12,z]);
   posts.forEach(([x,z],i)=>{const y=groundAt(x,z)||0;parts.push(paint(new THREE.CylinderGeometry(r*.8,r,h,10).translate(x,y+h/2-.05,z),col.stone),paint(new THREE.SphereGeometry(r*.82,10,6).scale(1,.7,1).translate(x,y+h-.05,z),col.stone));obstacles.push(square('amalienborg-post-'+i,'bollard','A post round the statue',x,z,r,h));
    const a=tops[i],b=tops[(i+1)%tops.length],m=[(a[0]+b[0])/2,(a[1]+b[1])/2-S.sag,(a[2]+b[2])/2];parts.push(bar(a,m,.025,col.chain),bar(m,b,.025,col.chain));}); // a chain to the next post, hanging in two straight halves
+  posts.forEach(([x,z],i)=>{const [bx,bz]=posts[(i+1)%posts.length],l=Math.hypot(bx-x,bz-z),nx=-(bz-z)/l*CHAIN_SOLID/2,nz=(bx-x)/l*CHAIN_SOLID/2,ring=[[x+nx,z+nz],[bx+nx,bz+nz],[bx-nx,bz-nz],[x-nx,z-nz]],xs=ring.map(q=>q[0]),zs=ring.map(q=>q[1]);obstacles.push({id:'amalienborg-chain-'+i,kind:'chain',name:'A chain round the statue',rings:[ring],bbox:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],height:h-.12});}); // and solid: a walker went through the chains to the statue's fence and out again (the 57th helper, ship 257); the posts alone are 3.4 m apart
  }
  const mesh=new THREE.Mesh(mergeGeometries(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}));mesh.name='Amalienborg: the colonnade and the posts round the statue';mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
  return {group,obstacles,count:{columns:C.columns.across.length*2,posts:A.statue.posts}};}
