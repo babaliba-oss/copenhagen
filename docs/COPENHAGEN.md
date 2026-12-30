@@ -3773,6 +3773,30 @@ docs/places/gammeltorv-nytorv.md has what was looked at (the aerial view, visito
   the squares, café tables on Gammeltorv, the planters down Nygade, the houses round the squares, most houses of
   Vimmelskaftet's west end.
 
+### The Central Station's forecourt in setts, its cars and bicycles; the bus roof on Bernstorffsgade (round 86)
+
+docs/places/hovedbanegaarden.md "Round 86". Module: `src/copenhagen/banegaardspladsen.js`. Tests: tests/banegaardspladsen.test.mjs.
+
+- **The frame.** `FORECOURT`: t along the station's north front from the pavilion's middle (east is plus), s out of the
+  station (minus toward the cutting); `forecourtPoint(t, s)`. gtc-tools/forecourtmap.mjs draws the place as a letter map in
+  that frame (roadway, mapped pavement, house, cutting), forecourtisland.mjs measures the island inside the loop.
+- **The floor in setts.** `FORECOURT_SQUARES`: one ring from the wings' wall (s 8, inside the houses) to the balustrade
+  (s -37), t -58 to 57. It is added beside the squares already set: surface-tiles.js `addSettSquares(list)` (main.js, a
+  statement of its own after `setSettSquares(...)`, which three tests pin whole). No key: Kongens Nytorv's pale setts.
+- **The car park.** `forecourtCars()` gives 14 cars in parked.json's shape, a row across the island inside the loop (5 to
+  6 m deep), three bays empty, noses in from either leg. main.js pushes them into the loaded parked.json once
+  (`pd.forecourt`), before `createParkedCars`: they are ordinary parked cars (pushed, taken, tidied). No register has
+  them: the forecourt is the railway's ground, not the city's.
+- **The bicycles.** `forecourtFurniture(items)` (main-furniture.js) adds the game's own `bike-rack` items in four rows:
+  along the balustrade either side of the mapped racks, and along both wings 1.4 m from the wall. A rack lies along the
+  front, so its bicycles stand across it. None within 3.2 m of a mapped rack: 25 of 30 places on today's data.
+- **The bus roof.** The mapped outline `osm-way-679148877` (72 m by 3.3 m in the middle of Bernstorffsgade, the bus
+  stops' roof) was drawn by the city model as a block of brick 3.2 m high and was solid. `hideBusRoof(buildings)` marks
+  the footprint gone and returns the model part for `placeHidden`. `createForecourt(groundAt)` builds a thin roof on 13
+  posts along the outline's middle line (`BUS_ROOF`), bay by bay at the ground under its posts, four benches under it;
+  each post and bench is a small solid, the space under the roof is open. It also builds the forecourt's flagpole.
+- Not built: see the place file's open list (lamp masts with clusters of heads, the round island's bicycles, taxis).
+
 ### Strøget from the City Hall Square to Gammeltorv: granite floor, nine houses, eight shops (round 84)
 
 docs/places/frederiksberggade.md has the street house by house (two street views of 2024, photo spheres of 2018 and

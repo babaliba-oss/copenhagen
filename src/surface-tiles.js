@@ -120,6 +120,7 @@ export const COBBLE_KEY=[.35,.33,.3];
 export const PAVE_KEY={at:.44,swing:.006,blue:.43};
 export const paveKey=(ux,uz)=>{const l=Math.hypot(ux,uz)||1;return [PAVE_KEY.at+PAVE_KEY.swing*ux/l,PAVE_KEY.at+PAVE_KEY.swing*uz/l,PAVE_KEY.blue];};
 let settSquares=[];export function setSettSquares(list){settSquares=list?.length?list:[];}
+export function addSettSquares(list){if(list?.length)settSquares=[...settSquares,...list];} // one more place's squares beside those set (the Central Station's forecourt, round 86)
 export function settPaving(a,squares=settSquares){
  if(!squares?.length)return 0;let n=0;
  for(let k=0;k+17<a.length;k+=18){const y=a[k+1];if(!(y>.04&&y<.06)||a[k+3]-a[k+5]>.15)continue;const x=(a[k]+a[k+6]+a[k+12])/3,z=(a[k+2]+a[k+8]+a[k+14])/3;

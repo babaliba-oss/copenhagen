@@ -137,3 +137,31 @@ the lowest guessed windows of the small signal building sit half in the floor.
 - Held on a real GPU, car near and far: the round-headed windows, the small windows over them, no shop fronts, the pavilion's half-round window and band, the kiosk solid from two sides.
 - The porch roof under the pavilion was dark slate with the car within 70 m and paler grey with the car 180 m off. The model gives the station's two parts two roof colours (#5b6064 and #4b4f55). Both now carry one, `roof` #4b4f55 in house-colours.json, so the roofs are alike whichever part draws them. Not confirmed on a real GPU yet.
 - Not looked at from near: two pale boards on the station's east wall, seen from (-681, 678).
+
+## Round 86 (30 Dec 2026): the forecourt's floor, cars and bicycles, and the bus roof on Bernstorffsgade
+
+Daniel, 27 Dec: "Central Station front"; 29 Dec: "continue with the areas to make them more nice ... work from maps".
+
+Looked at (looking only, nothing copied or traced): the aerial view over the station; a street view from the forecourt's east
+end looking south-west (Sep 2024); a street view on Bernstorffsgade beside the station's east side looking north-west (Sep 2024);
+one that landed in the east porch's arcade (Jul 2017, the arcade only). The game before: seven pictures of the forecourt and
+three of Bernstorffsgade from the dev build (/home/claude/gtc-out/r109). The game's own data: the forecourt drawn as a letter
+map in the front's frame (gtc-tools/forecourtmap.mjs), the island inside the loop (forecourtisland.mjs), the mapped racks,
+lamps and parked cars, the footprints on Bernstorffsgade (housesat.mjs).
+
+The frame used here: t along the station's north front from the pavilion's middle, east is plus (along 0.853, -0.521);
+s out of the station, minus toward the cutting. The wings' wall stands at s 6.5, the porch reaches s -8, the loop's two legs lie at
+s -10 to -16 and s -24 to -28, the island between them is 5 to 6 m deep from t -22 to 24, the balustrade is at s -36.4 from t -28 to 30.
+
+| In reality | In the game before | Ship 254 |
+|---|---|---|
+| The pavements and islands of the forecourt are small granite setts | Pale concrete slabs, the same as any pavement | Setts: the forecourt between the wings' wall and the balustrade is a sett square (`FORECOURT_SQUARES`, the key Kongens Nytorv has) |
+| The middle of the loop is a car park, full | A bare island, two parked cars in the whole forecourt | 14 parked cars in a row across the island (`forecourtCars`, added to the parked cars: they can be pushed and taken like any other) |
+| Bicycles stand in long rows along the balustrade and under the wings' windows | Two short groups of mapped racks | 25 racks in rows along the balustrade and along both wings (`forecourtFurniture`: the game's own racks, so bicycles stand in them; five places are left free where a mapped row crosses the east wing's) |
+| A tall bare flagpole near the balustrade's east end | Nothing | A flagpole (plain shapes) |
+| On Bernstorffsgade, in the middle of the street beside the station: the bus stops' long roof on posts, open underneath | A solid block of red brick 72 m long and 3.2 m high across the middle of the street (the mapped roof drawn as a house) | The block is left out (`hideBusRoof`); a thin roof on 13 posts stands in its place, open underneath, four benches under it (`createForecourt`) |
+| The station's east side: the same round-headed windows, a porch on Bernstorffsgade, bicycles along the wall | The windows are there since round 55; mapped racks along the wall | Looked at, left as it is |
+
+Open after this round: the lamp masts with clusters of round heads (the mapped lamps are ordinary street lamps); the round island with
+bicycles at the loop's east end; taxis waiting on Bernstorffsgade; the east porch's arcade; marked bays for the cars; the platforms
+under the hall and the cutting north of Vesterbrogade (as before).
