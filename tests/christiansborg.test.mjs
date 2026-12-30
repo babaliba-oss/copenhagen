@@ -20,7 +20,7 @@ test('the palace: stone in courses, a dark roof, four floors with the windows se
  const h=houses().houses[PALACE];assert.ok(h,'seen');assert.equal(h.stone,true);assert.equal(h.ground,'windows');assert.equal(h.front.storeys,4);assert.equal(h.front.material,'render','so the wall shader lays no bricks by its colour');
  assert.equal(h.front.storeyWindows[0].shape,'arch');assert.equal(h.front.storeyWindows[1].shape,'arch');assert.ok(h.front.storeyWindows[1].height>h.front.windows.height,'the tall floor');assert.ok(h.front.storeyWindows[3].height<2,'the low top floor');
  const lum=x=>[1,3,5].reduce((s,i)=>s+parseInt(x.slice(i,i+2),16),0)/3;assert.ok(lum(h.front.wallLower)<lum(h.wall),'a darker ground floor');assert.ok(lum(h.roof)<95,'dark copper, not bright green');
- const p=parts().find(q=>q.id===PALACE),copy={...p};assert.equal(seenColours([copy],houses()),1);assert.equal(copy.stone,true);assert.equal(copy.noShops,true);assert.equal(copy.stretches.length,7);
+ const p=parts().find(q=>q.id===PALACE),copy={...p};assert.equal(seenColours([copy],houses()),1);assert.equal(copy.stone,true);assert.equal(copy.noShops,true);assert.equal(copy.stretches.length,8,'seven low wings and pavilions, and since round 90 the block under the balcony (no window of the game\'s own)');assert.equal(copy.stretches.filter(s=>s.blank).length,1);
  const f=estimatedFacade(copy);assert.equal(f.storeys,4);assert.equal(f.plaster,true);
 });
 test('a house seen to be dressed stone keeps its fronts and takes the wall shader\'s courses',()=>{

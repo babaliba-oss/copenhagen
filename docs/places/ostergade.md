@@ -167,7 +167,7 @@ Built from the tables above, then pictured with the player standing at each fron
 | SALONEN, the white house | a white rendered house, rows of upright windows, the shop under a dark fascia with dressed figures in two windows and an open door |
 | SILKEVEJEN, the modern house | a shaft of dark blue-black, faceted as the model has it, the shop at its foot. **No glazing bars and no curve**: the model's front is narrow facets (the widest 2.4 m) and the picture shows no window on them |
 | TIDEN, the narrow house | dark brown, one window to a floor, the black-green shop with gold letters. No balconies, no clock on a bracket |
-| TASKEN, the sandstone house | sandstone (it reads olive in the shade of the south side), one window column over the shop, the piece west of the pier a bare wall. The real granite front runs the width of the house; the game's shop is 3.7 m of it |
+| TASKEN, the sandstone house | sandstone (it reads olive in the shade of the south side), one window column over the shop, the piece west of the pier a bare wall. The real granite front runs the width of the house; the game's shop is 4 m of it |
 | SADELMAGEREN, the stone-clad house | pale beige-grey, large windows in three columns over the east piece and two over the west; the door at the west end, three show windows east of the bend |
 | the hotel's side and the south corner house | white and pale grey-white, seen from the square and along the street. Their shops are the game's guesses |
 

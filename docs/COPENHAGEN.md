@@ -4998,6 +4998,39 @@ are copied and a toast says so.
   armed once you have driven 30 m off its beam). 1760 links also carry `?city=copenhagen-1760`.
 - Saga: the link starts at the place nearest to whoever tells the saga (`?start=`). Promotion: the map only.
 
+### Christiansborg's two entrances (round 90)
+
+`src/copenhagen/christiansborg-fronts.js`, docs/places/christiansborg.md "Round 90". The city's model has the palace
+chapel's temple front and the palace's gateway as solid blocks; the game drew them as boxes with windows.
+
+- **The chapel's temple front** (`PORTICO`). The model's block (13.4 m wide, 4.1 m deep) is cut open under 9.5 m the
+  way a covered walk is: `porticoCut()` gives an entry for the part's `arcades` (arcade-cut.js: the front and, with
+  `ends`, both sides go; a ceiling and the wall set back are put in), `openPortico` adds it to the part **after** the
+  shops' step in main-parts.js (that step sets every part's covered walks anew), and `notchArcades` takes the same
+  shape out of the chapel's mapped outline. Built on it: a porch floor 1 m up with six steps, four columns with
+  scroll capitals, an entablature and pediment standing 15 cm off the block (the model's gable is lopsided: eaves at
+  12.1 and 10.2), the door, a half-round window and two niches on the wall behind, the moulded band and top cornice
+  across the front, two lanterns.
+- **The porch is a raised deck** (`porchDecks`, terrain.js `addRaisedDecks`): `heightAt` is the floor or the step under
+  a point; the lowest step is under 45 cm, so a walker steps on there and nowhere else; a car meets it as a kerb. One
+  who is up on a deck is over the street's solids, so the columns hold him out through the deck's own `bars`.
+- **A stretch without windows.** house-colours.json: a stretch with `"windows": false` builds no front on its walls
+  (main-parts.js `seenColours` -> `blank` on the stretch; facade-data.js `stretchFacade`; building-detail.js skips
+  it). The chapel's whole front is one (line along the wall, `depth` 4.6 to take the temple front in); the palace's
+  block under the balcony is another (line 1.6 m before the wall, `depth` 0.75: the wall behind keeps its windows).
+  Beyond 140 m the far shell still paints its rows of windows there.
+- **The gateway** (`GATEWAY`, a frame along the palace's wall: `s` along it, `out` before it, read off the model's
+  walls with gtc-tools/wallfeet.mjs): the middle bay faced plain with a round arch, red-brown doors and a grille; two
+  columns on plinths before each pier under a beam; the balcony's slab, balustrade and six urns; the middle window
+  between two dark columns under a curved hood; a small door and a window in the bay either side; five first-floor
+  windows over the balcony (the game builds none on a wall that begins at the block's top).
+- The palace's `front.groundStorey` is 7.6, the block's height: the rough dark floor reaches the balcony.
+- gtc-tools: `cutpart.mjs <part>` builds a part in node with its covered walks cut; `roofpts.mjs` lists a part's roof
+  triangles in a box (how the gable was read).
+- Not built: the lamps on the square, the statue's plinth and which way it looks, the palace's cellar windows and
+  the carved hoods over its first floor, anything carved on the pediment or the hood (a plain boss stands for the
+  shield).
+
 ### Østergade's east end (round 89)
 
 Østergade's last 60 m before Kongens Nytorv, house by house (docs/places/ostergade.md, round 89). Data only, but for

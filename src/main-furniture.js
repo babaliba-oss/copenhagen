@@ -5,6 +5,7 @@ import {pladsFurniture,PLADS} from './copenhagen/israels-plads.js';
 import {monumentFurniture} from './copenhagen/monuments.js';
 import {kultorvetFurniture} from './copenhagen/kultorvet.js';import {cuttingFurniture} from './copenhagen/rail-cutting.js';import {hallFurniture} from './copenhagen/city-hall.js';import {raadhusFurniture} from './copenhagen/raadhuspladsen.js';import {hojbroFurniture} from './copenhagen/hojbro-plads.js';import {strandFurniture} from './copenhagen/gammel-strand.js';import {gammeltorvFurniture} from './copenhagen/gammeltorv.js';
 import {forecourtFurniture} from './copenhagen/banegaardspladsen.js';
+import {porchFurniture} from './copenhagen/christiansborg-fronts.js';
 import {clearOfFences} from './copenhagen/fences.js';
 import {SpatialIndex,inWaterPolygons,trunksNear} from './geo.js';
 import {datedNow,placeBenches,placeBoxes,dropDoubledRacks,outOfTrunks,bringAshore,dropClashing,LOOSE,GROUND_LIFT} from './mapped-furniture.js';
@@ -65,6 +66,7 @@ export function tidyFurniture(mapped,city,data,sea){
     if(city.id==='copenhagen'&&data?.cuttings?.length){const n=cuttingFurniture(mapped.items,data.cuttings);if(n)console.info('Street furniture:',n,'pieces down in a railway cutting left out');} // docs/places/hovedbanegaarden.md
     if(city.id==='copenhagen'){const n=kultorvetFurniture(mapped.items);if(n)console.info('Street furniture:',n,'pieces in Kultorvet\'s fountain or stall, or the pole where its mast stands, left out');} // docs/places/kultorvet.md
     if(city.id==='copenhagen'){const a=hallFurniture(mapped.items),b=raadhusFurniture(mapped.items);if(a||b)console.info('Street furniture:',a,'pieces on the City Hall\'s terrace (its two masts are the lamp columns built there) and',b,'in the Dragon Fountain\'s pool left out');const c=hojbroFurniture(mapped.items)+strandFurniture(mapped.items),e=gammeltorvFurniture(mapped.items);if(e)console.info('Street furniture:',e,'pieces under Gammeltorv\'s fountain left out');if(c)console.info('Street furniture:',c,'pieces at Absalon\'s foot, in the Stork Fountain\'s basin, and the cabin of Amagertorv\'s toilets (they lie under the ground), in Gammel Strand\'s metro stair, lift and steps left out');} // docs/places/raadhuspladsen.md, docs/places/hojbro-plads.md
+    if(city.id==='copenhagen'){const n=porchFurniture(mapped.items);if(n)console.info('Street furniture:',n,'pieces on the palace chapel\'s steps left out');} // docs/places/christiansborg.md round 90
     if(city.id==='copenhagen'){const n=forecourtFurniture(mapped.items);if(n)console.info('Street furniture:',n,'bicycle racks in rows on the Central Station\'s forecourt (along the balustrade and the wings)');} // docs/places/hovedbanegaarden.md round 86
     // A park's railing and its gateways (fences.json): a mapped bench, bin or rack standing in the bars is set clear of them on the street's
     // side, one in a gateway's way is left out (copenhagen/fences.js clearOfFences)

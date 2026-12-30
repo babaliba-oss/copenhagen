@@ -66,3 +66,87 @@ pavilions closes it at (50, 568).
 - This file was written while the palace's data was already being tried in the dev build, not before the first change.
 - The riding ground's hedges, its statue's surroundings and the track's line.
 - The boulders are plain rounded stones; the real ones are joined by nothing but vary more in size.
+
+## Round 90 (30 Dec 2026): the chapel's portico and the palace's gateway
+
+Written before any change to the game. Daniel, 28 Dec: "you need to make the castle in gammel strand look like a
+castle". Ship 255 gave the two houses their walls, floors and roofs; their two entrances were left as the model has
+them: boxes with windows.
+
+### Looked at (looking only; nothing copied or traced; the tab is closed)
+
+- A visitor's photo sphere before the chapel's front, Jul 2022 (at 55.67737, 12.58014), three zooms.
+- A visitor's photo sphere on Slotspladsen beside the statue, Aug 2016 (at 55.67659, 12.58135), three zooms on the
+  palace's middle.
+- The game before, with the player at each view: `gtc-out/r113/cb2-before-*.jpg` (six pictures).
+- The model's own walls: `gtc-tools/wallfeet.mjs` and `roofpts.mjs` on both parts; the chapel's mapped outline
+  (`footprint.mjs`); the ground at both fronts (read in the dev build).
+
+### The chapel's front to the square
+
+| In reality | In the model and the game before |
+|---|---|
+| A tall plain front of smooth pale render with **no window in it**: a moulded band across it at two thirds of its height, a strong cornice at the top | The front wall is 27.6 m wide and 21 m high ((230.78, 300.13) to (245.45, 323.45), top at 19.0). The game puts five columns of windows in three rows on it and a red door at one end |
+| In its middle a temple front standing out from the wall: **four tall Ionic columns** (smooth shafts of brownish sandstone, scroll capitals), an entablature, a low **pediment** with a toothed cornice. The pediment's top is at about four fifths of the front's height | The model has the temple front as a solid block 13.4 m wide and 4.1 m deep (front corners (237.77, 303.52) and (244.94, 314.80)) under a low gable roof: ridge 13.7, eaves 12.1 on one side and 10.2 on the other. Drawn as a box with windows; the gable does not read |
+| Behind the columns the wall is set back, pale with level joints. In the middle a tall dark door in a brown stone frame under a flat hood; high over it a **half-round window** with bars like a fan; a **round-headed niche** either side | Nothing |
+| A flight of about six steps the width of the temple front, people sitting on it; a low stone block at each end | The block stands on the pavement. The mapped outline has it as part of the house: nobody can step in |
+| An old lantern on a dark stand either side of the steps | Two ordinary street lamps on the pavement |
+
+### The palace's middle bay to the square
+
+| In reality | In the model and the game before |
+|---|---|
+| The ground floor is rough granite of many colours as high as the balcony, with a row of low cellar windows under the round-headed windows | The model's middle block is 7.6 m high (top at y 6.0, the ground at -1.56). Ship 255 gave the palace a ground floor of 5.4 m, so the dark stone stops 2 m under the block's top |
+| The **gateway**: a round arch about 3 m wide and 6 m high, dark red-brown doors of wood, a dark grille in the arch's head | The model has the bay: 4.2 m wide, set back between two piers (s 7.11 to 11.30 along the front from (293.20, 398.72), 1.06 m before the wall). The game puts a small door and a window in it |
+| Either side of it **a pair of round columns** of buff-pink polished stone on tall plinths, dark capitals; a pilaster at each end of the bay | The model has the two piers the pairs stand before: 2.55 m wide, 2.2 m before the wall (s 4.53 to 7.07 and 11.28 to 13.82). Drawn with an arched window each |
+| They carry **a balcony** over the whole middle (three window bays): a stone balustrade, its middle part standing out over the gateway, **six dark urns** on its posts | The block's flat top, nothing on it |
+| Over the balcony the middle window between two dark columns under a curved pediment with a carved shield | An ordinary window of the row |
+| A small arched door of the same red-brown wood in the bay either side of the columns | An arched window |
+| On the square: lanterns with green copper heads on dark posts on stone feet | Two ordinary street lamps |
+| The statue: a green bronze rider on a red-brown granite plinth with green bronze panels, on a pale stone foot of two steps; the horse looks about north | Ship 256's stand-in looks north-east, on its own plinth |
+
+### What ship 258 is to build
+
+- The chapel: the front without windows (a stretch of the part with `windows: false`, a new setting); the block cut
+  open under 9.5 m the way a covered walk is cut (`arcade-cut.js`: a ceiling, the wall set back, both ends open), its
+  mapped outline notched so one can step in; a porch floor 1 m over the pavement with six steps, walked as a raised
+  deck; four columns with scroll capitals; the entablature and a pediment of its own over the model's lopsided gable;
+  the door, the half-round window and the two niches on the wall behind; the moulded band and the top cornice across
+  the front; two lanterns.
+- The palace: the ground floor as high as the block (`groundStorey` 7.6); the gateway's arch with its doors in the
+  middle bay; two columns before each pier; the balcony's slab, balustrade and urns; the frame of the window over it;
+  the two small doors.
+- Not this round: the lamps on the square, the statue's plinth and which way it looks, the cellar windows, the carved
+  hoods over the first floor's windows.
+
+### What ship 258 built, and what the pictures showed
+
+Built as listed, in `src/copenhagen/christiansborg-fronts.js` and two entries of house-colours.json. Pictures with the
+player at each view: `gtc-out/r113/cb2-after2-*.jpg`, `cb2-after3-*.jpg`; sheet ship-258-christiansborg-entrances.jpg.
+
+| | In the picture |
+|---|---|
+| The chapel from the square | A plain pale front without a window; in its middle four columns with capitals under an entablature with teeth and a pediment; behind them the jointed wall, the dark door in its brown frame, the half-round window with its bars, a niche either side; six steps the width of it; a lantern on a stand either side; the band across the front and the cornice at the top |
+| The chapel from the side | The temple front stands out from the wall; its roof and sloping cornice read from the side; the porch is open at its end |
+| The palace from the square | The rough dark ground floor reaches the balcony; the gateway in the middle with its arch and red-brown doors, two pinkish columns on plinths either side, the balustrade with six dark urns, five windows over it, the middle one between two dark columns under a curved hood; a small door with a window over it either side |
+| Along the palace's front | The ground floor's windows are taller (3.6 m) and fill the dark floor better than at first |
+
+Put right on the way: the first pictures showed the game's own windows standing through the gateway's facings (the
+block's walls now take none: a stretch with `windows: false`), no windows at all over the balcony (five built), two
+street lamps beside the two lanterns (left out), a dark ceiling under the entablature (a pale one put in), a door
+that read as a hole (panels).
+
+**Tested in code, not walked:** the porch as a deck (the floor, six steps of 14 cm, the lowest one stepped onto), the
+columns holding a walker out, the chapel's outline notched, the cut itself (tests/christiansborg-fronts.test.mjs).
+Nobody has walked up the steps in the game yet.
+
+**The statue on Slotspladsen is solid** since this ship (`statueSolid`): the 57th helper walked through its fence and
+plinth on ship 257. Checked in code first: nothing made it solid (landmarks.js only draws it; the monument has no
+kind). Tested in code, not walked.
+
+Still open here: the lamps on the square (green lanterns on stone feet), the statue (a stand-in of another king, on
+the scan's own plinth and railing, looking north-east where the photograph has it looking about north), the cellar
+windows, the carved hoods over the first floor's windows, the balcony's own middle part standing further out than
+its sides, the half-round window in the chapel's side, the far shells (they still paint rows of windows on the
+chapel's front and show the two blocks plain), the low wings' green roofs, the tower's shaft, Marmorbroen.
+

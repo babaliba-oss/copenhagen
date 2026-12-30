@@ -178,7 +178,7 @@ export function blankFacade(p){const brick=p.color[0]>.5&&p.color[1]<.42&&p.colo
  return normaliseFacade({wall:hexOf(p.color),roof:hexOf(p.roofColor||[.3,.32,.34]),material:brick?'brick':'render',storeys:1,estimated:true,blank:true,balconies:false,ground:null},p.height);}
 // A row seen in stretches (house-colours.json `stretches`, main-parts.js): each stretch is a house of its own, with the front of one. Its
 // colour decides brick or render, its surrounds and cornice; `front` and `ground` in the stretch are what was seen of it, as on a house.
-export function stretchFacade(p,s,i,{era=null}={}){return estimatedFacade({...p,id:p.id+'#'+i,frontOf:null,color:s.rgb,seenFront:s.front||null,noShops:s.ground==='windows'||(!s.ground&&!!p.noShops),groundGlass:s.ground==='glass'||(!s.ground&&!!p.groundGlass)},{era});}
+export function stretchFacade(p,s,i,{era=null}={}){const f=estimatedFacade({...p,id:p.id+'#'+i,frontOf:null,color:s.rgb,seenFront:s.front||null,noShops:s.ground==='windows'||(!s.ground&&!!p.noShops),groundGlass:s.ground==='glass'||(!s.ground&&!!p.groundGlass)},{era});return s.blank?{...f,blank:true}:f;} // blank: a stretch seen without a window (house-colours.json `windows: false`): building-detail.js builds no front on its walls
 export function estimateFacades(index,{era=null}={}){
  // Over 60 m a part used to get no front at all: meant for masts and chimneys, it left Christiansborg (98 m to the top of
  // its tower), the Town Hall, Rigshospitalet and the tall hotels as blank grey walls. Now only what is slender (a mast, a
