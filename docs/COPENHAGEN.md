@@ -4998,6 +4998,49 @@ are copied and a toast says so.
   armed once you have driven 30 m off its beam). 1760 links also carry `?city=copenhagen-1760`.
 - Saga: the link starts at the place nearest to whoever tells the saga (`?start=`). Promotion: the map only.
 
+### Tivoli's main entrance (round 93)
+
+Place file: docs/places/tivoli.md (written first). Code: src/copenhagen/tivoli.js, tests/tivoli.test.mjs.
+
+The front on Vesterbrogade is wing, low link, gatehouse, low link, wing. The mapped outline `osm-way-28463477` has it
+so (the gate's piece 7.8 m, a 4.6 m middle between two piers); the city model's part `kk-osm-way-28463477` had the
+gatehouse as a shut block with a gable, pale sand brick, red roofs, and nobody could walk in.
+
+- **The model's block is cut away** with a box cut (`gateCut`, `openGate`; arcade-cut.js `box:true`: everything of the
+  part inside the box goes, nothing is put in), appended after the shops' step in main-parts.js like the chapel's
+  porch. The model's two brick shoulders beside the block stay: they read as the gate's brick flanks.
+- **The gatehouse** (`createTivoliGate`): two piers with a brick field, four columns on plinths before them, the arch
+  as one extruded block whose cut-out half round is the vault, an archivolt and keystone, entablature and cornice
+  with ball lamps, an attic, a curved front with a plain boss, a ribbed dome, a flagpole with the Danish flag, 54
+  bulbs as plain dots. About 5,500 triangles with the links' dressings and the poster columns. No lettering, no
+  statues, no posters: looked at on photographs only.
+- **The way in is walked.** `splitGateOutline` (main-parts.js, the same step) clips the mapped ring at the arch: the
+  house keeps the half south-west of the opening, the half north-east becomes a house of its own (`<id>-ne`). The
+  house has no entry in collision-trim.json, so nothing puts the whole outline back after the boot. Three ticket posts
+  stand across the way (solids): gaps of 0.9 to 1.0 m, feet pass, a car (1.96 m) does not. Asked of the dev build
+  (r116/gate-solids.json): no outline at seven points along the way from 3 m before the arch to 7.5 m behind it; a
+  walker's box free between the posts and held on one; a car's box held by a post everywhere inside; piers and links
+  held by the two halves; column plinths and poster columns solid.
+- **The links** get a way in between two columns (a dark recess with three ticket gates and two dark screens, shut), a
+  lintel and a stone band on the parapet. **Two poster columns** with canopy, bulbs and a bowl of flowers stand before
+  the forecourt (solid).
+- **Colours** (house-colours.json): the entrance in brick red with ochre surrounds, round-arched windows on both
+  floors, slate-grey roofs; Industriens Hus (`osm-way-25658852`) as a glass house, bands of glass in pale frames.
+- **The job's point** "Tivoli main gate" (copenhagen/data.js) is on the forecourt now; it was 95 m east, inside the
+  garden behind Industriens Hus.
+- **The pause card**: `start()` sets `paused=false` and left `#pause-overlay` shown when called while paused (the
+  59th helper saw the card over the running game). A click listener of its own on `#start-btn`, after start's, hides
+  it.
+
+Not right: the real gate carries a name in letters, figures in niches and a patterned dome (none built); the wings'
+shop windows are the game's arched windows, not the real large arches with bulbs; the forecourt's red tiles with
+their dark pattern are plain paving; the model's row of barrel roofs north-east of the entrance is red where the real
+conservatories are white-framed glass; Industriens Hus reads as a blue-grey house with rows of windows, not as a glass
+house, and has no diamond grid; the north-east wing's street front is in several planes in the model and its windows
+show only as pieces of their surrounds; three piers of another part (`kk--650-608`) before that front were pale grey
+and are stone now; the garden behind the gate is as it was. Seen on the way and not looked into: one face of the
+tall hotel across Bernstorffsgade is black with white dots by day.
+
 ### A trunk beside a lane leaves a passing car half a metre; lanterns on Slotspladsen (round 92)
 
 **The trunk rule (src/tree-trunks.js `TRUNK_ROOM`, `setRoom`).** The 58th helper's robot stood two minutes in Peder

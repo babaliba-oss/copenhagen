@@ -8,6 +8,7 @@ import {seenFootprints} from './copenhagen/stand-ins.js';
 import {notchRing} from './arcade-cut.js';
 import {towerDoorCut} from './copenhagen/round-tower.js';
 import {porticoCut,openPortico} from './copenhagen/christiansborg-fronts.js';
+import {openGate,splitGateOutline} from './copenhagen/tivoli.js';
 import {quayMetro} from './copenhagen/gammel-strand.js';
 import polygonClipping from 'polygon-clipping';
 
@@ -141,6 +142,7 @@ export async function prepareParts(city,roofIndex,data,eraData,placeHidden,SKYWA
   data.treeBeds=city.id==='copenhagen'?await json(dataUrl('tree-beds.json')).catch(()=>null):null; // beds for the trees that stand on drawn carriageway (scripts/tree-beds.mjs; copenhagen/tree-beds.js draws them where the game has drawn the tree, main.js)
   const shopFile=city.id==='copenhagen'?await json(dataUrl('shops.json')).catch(()=>null):null;data.shops=shopFile?.shops||null;data.arcades=city.id==='copenhagen'?shopFile?.arcades||null:null;if(data.shops){const n=shopParts(roofIndex.tiles,data.shops,{arcades:data.arcades});console.info('Shops in house fronts',data.shops.length,'on',n,'parts of the 3D model; covered walks and shop rooms',notchArcades(data.buildings,[...(data.arcades||[]),...roomNotches(data.shops)]));}if(city.id==='copenhagen')doorCuts(roofIndex.tiles,[towerDoorCut()]); /* the Round Tower's wall behind its open doorway (copenhagen/round-tower.js) */ // copenhagen/shops.js draws them; the house's guessed shop bays give way (facade-renderer.js)
   {const pc=city.id==='copenhagen'?porticoCut():null,open=!!pc&&openPortico(roofIndex.tiles,pc)>0;setPlaceNotches(open?[pc.cut]:[]);if(open)console.info('The palace chapel\'s temple front cut open under its entablature; outlines notched',notchArcades(data.buildings,[pc.cut]));} // after the shops' step above, which sets every part's covered walks anew (copenhagen/christiansborg-fronts.js, docs/places/christiansborg.md round 90)
+  if(city.id==='copenhagen'){const cut=openGate(roofIndex.tiles),split=cut?splitGateOutline(data.buildings):0;if(cut)console.info('Tivoli\'s gatehouse: the model\'s block cut away; the mapped outline split at the arch',split);} // copenhagen/tivoli.js, docs/places/tivoli.md round 93
   if(city.id==='copenhagen'){const n=paintPieces(roofIndex.tiles,await json(dataUrl('pieces.json')).catch(()=>null));if(n)console.info('Pieces of a named building the model holds apart, in its colours',n);}
   // A small piece built onto a house (a shed, a stair tower, a lean-to) is drawn in the house's colours, not as a box of
   // another brick glued to it (annexes.json, scripts/building-annexes.py; the low boxes nothing can bump into are in duplicates.json).
