@@ -4998,6 +4998,40 @@ are copied and a toast says so.
   armed once you have driven 30 m off its beam). 1760 links also carry `?city=copenhagen-1760`.
 - Saga: the link starts at the place nearest to whoever tells the saga (`?start=`). Promotion: the map only.
 
+### The Marble Church (round 94)
+
+Place file: docs/places/marmorkirken.md (written first). Code: src/copenhagen/marmorkirken.js,
+tests/marmorkirken.test.mjs. Tool: gtc-tools/domeprofile.mjs (a round building's rings from the model).
+
+The city model's part `kk-osm-way-25524833` has the church measured (8,536 triangles, 70 m): rotunda, drum, dome,
+lantern, spire. Three things were wrong in what the game made of it:
+
+- **The dome read as a stone drum with a green cap**: a part's steep faces are painted as walls, and the dome's lower
+  third is steep. A copper-green skin is laid 22 cm outside the model's own rings (a lathe over the eleven rings from
+  31.4 to 50.6 m, taken from the model and held by a test), with twelve ribs between the bays, twelve round windows in
+  gilded rims on the bays, a gilded band at the dome's foot and at the lantern's, the lantern's little dome in gold,
+  a ball and a plain cross on the spire. The first bay is on the church's axis (25.5 degrees), which is the way the
+  temple front looks.
+- **The drum had no glass.** The model's drum has twelve recessed bays 18.38 m from the middle and piers of 18.9 m
+  between them (measured by rays, not by corners: the first panes stood at 17.82 m, inside the wall, and showed only
+  their bars). Each bay gets an upright pane with a half round over it and pale bars, 7 cm before the bay's wall.
+- **The front towards Amalienborg was a flat wall** with three of the game's narrow windows. The temple front is
+  built before it: three steps, two corner piers, four columns with bases and capitals, entablature, cornice, a
+  pediment under a copper roof as high as the model's gable, three doors on the wall behind. The steps are a raised
+  deck (`churchDecks`): each 14 cm, so the floor is stepped onto from the street; columns, piers and the wall are the
+  deck's bars. For what is on the street the steps from the second tread in are one solid: a car's nose stops there.
+  house-colours.json gives the church `windows:false`.
+
+About 7,200 triangles. Asked of the dev build (r117/church-solids.json): a car's box 5.6 m before the wall meets
+the solid; the place beside the steps is free. **Not walked in the game**: whether a walker climbs the steps and
+passes between the columns is for a helper.
+
+Not right: the real front has a gilded inscription and figures on the roof's edge, the dome has gilded garlands and
+smaller ornaments, the lantern has columns, the rotunda's lower wall has niches and pilasters, balustrades with
+figures stand on the rotunda and the drum, bronze figures stand round the church: none built. The columns are plain
+shafts with a flared capital, not Corinthian. The front stands before the model's wall, so the church is 3.4 m longer
+towards Frederiksgade than it is. The doors are flat dark panels.
+
 ### Tivoli's main entrance (round 93)
 
 Place file: docs/places/tivoli.md (written first). Code: src/copenhagen/tivoli.js, tests/tivoli.test.mjs.
