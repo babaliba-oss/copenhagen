@@ -3835,6 +3835,28 @@ docs/places/christiansborg.md. Module: `src/copenhagen/christiansborg.js`. Tests
   shells. Two sets of pictures of the palace as an "office block" came from that, on the shipped build too. Leave
   `keep` out when the views are in different places (the daemon then moves the player for each: about a minute a view).
 
+### Amalienborg: four palaces, the colonnade, the square's floor; a statue on Slotspladsen (round 88)
+
+docs/places/amalienborg.md. Module: `src/copenhagen/amalienborg.js`. Tests: tests/amalienborg.test.mjs.
+
+- **The four palaces are data**, one entry each and all alike (house-colours.json `kk-osm-way-106105298`,
+  `-25524645`, `-106228713`, `-106105466`): pale stone with `stone: true`, a darker banded ground floor, three floors
+  with a tall main floor, a dark roof, `ground: windows`, `farStorey` 5.3. They stood as blocks of flats with shops.
+  Four low wings on Frederiksgade and Amaliegade lose their shop fronts the same way (`ground: windows`).
+- **The colonnade.** The mapped outline `osm-way-382352037` lies across Amaliegade; the city's model drew it as a house
+  and it was solid: the street was shut. `hideColonnade(buildings)` marks the footprint gone and gives the model part to
+  `placeHidden` (as `hideBusRoof` does). `createAmalienborg(groundAt)` stands eight columns in two rows of four on the
+  outline (`COLONNADE.corners` are the outline's own corners; `colonnadeFrame` its axes) under a closed beam, with a
+  4.3 m opening in the middle on the street's line. Only the columns are solid.
+- **The floor.** The surface tile already has the register's sett bands across the square (7 cm up, the setts' key);
+  the rest was pale slabs. `AMALIENBORG_SQUARES`: a ring 66 m round the middle with `COBBLE_KEY`, added with
+  `addSettSquares`: `settPaving` takes slab paving only, so the bands stay and the floor is two stones.
+- **Round the statue**: 16 low stone posts on a ring 8.6 m out, a chain from each to the next (`statuePosts`).
+  The statue itself and its railing are landmarks.js's (a scanned model once loaded).
+- **Christiansborg Slotsplads has its equestrian statue** (landmarks.js, a statement after the `scans` line): the
+  monument register's "Frederik VII" has no kind and nothing was drawn there. The same scan as Amalienborg's stands in
+  (the hand-built rider until the scan arrives). A monument in monuments.json is drawn only if it has a `kind`.
+
 ### Strøget from the City Hall Square to Gammeltorv: granite floor, nine houses, eight shops (round 84)
 
 docs/places/frederiksberggade.md has the street house by house (two street views of 2024, photo spheres of 2018 and

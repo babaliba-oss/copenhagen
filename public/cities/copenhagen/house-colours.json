@@ -1183,6 +1183,74 @@
    "front": {"storeys": 3, "groundStorey": 6.6, "cornice": "#e4dfd2", "material": "render", "windows": {"shape": "rect", "pitch": 4.4, "width": 1.5, "height": 3.0, "frame": "#ebe8df"}, "storeyWindows": {"0": {"shape": "rect", "width": 1.5, "height": 2.6}, "2": {"shape": "rect", "width": 1.1, "height": 1.1}}},
    "what": "The palace chapel north of Christiansborg, the house seen across the canal from Gammel Strand: smooth pale grey-white render, two rows of upright windows along its side to the canal under a strong cornice, a low grey-green dome. As a church it had no floors at all: a blank wall 21 m high with thin dark slits. Its wall is taller in the model than the two rows fill, so a row of small windows stands over them",
    "seen": "street view across the canal from Gammel Strand, Aug 2024; street view at Christiansborg Slotsplads 9, Oct 2024 (its front with the four columns)"
+  },
+  "kk-osm-way-106105298": {
+   "wall": "#d6ccb6",
+   "roof": "#3d4046",
+   "ground": "windows",
+   "stone": true,
+   "farStorey": 5.3,
+   "front": {"storeys": 3, "groundStorey": 5.0, "wallLower": "#c8bea8", "lowerStoreys": 1, "surround": "#e9e3d5", "cornice": "#e2dac7", "plinth": "#a8a092", "material": "render", "windows": {"shape": "rect", "pitch": 3.4, "width": 1.4, "height": 3.3, "frame": "#f1eee6"}, "storeyWindows": {"0": {"shape": "rect", "width": 1.3, "height": 2.3}, "2": {"shape": "rect", "width": 1.3, "height": 1.9}}},
+   "what": "Christian VII's Palace, on the square's west side, one of Amalienborg's four alike palaces: pale grey-beige sandstone in courses, a banded ground floor, a tall main floor of tall windows, a lower floor over it, a dark tiled roof; no shops. It stood with five or six floors of small windows guessed from its height and shop fronts along its ground floor",
+   "seen": "a visitor's photograph on the square looking north-east, Aug 2016; a visitor's photograph by the statue looking west, Aug 2019"
+  },
+  "kk-osm-way-25524645": {
+   "wall": "#d6ccb6",
+   "roof": "#3d4046",
+   "ground": "windows",
+   "stone": true,
+   "farStorey": 5.3,
+   "front": {"storeys": 3, "groundStorey": 5.0, "wallLower": "#c8bea8", "lowerStoreys": 1, "surround": "#e9e3d5", "cornice": "#e2dac7", "plinth": "#a8a092", "material": "render", "windows": {"shape": "rect", "pitch": 3.4, "width": 1.4, "height": 3.3, "frame": "#f1eee6"}, "storeyWindows": {"0": {"shape": "rect", "width": 1.3, "height": 2.3}, "2": {"shape": "rect", "width": 1.3, "height": 1.9}}},
+   "what": "Christian VIII's Palace, on the square's north side, one of Amalienborg's four alike palaces: pale grey-beige sandstone in courses, a banded ground floor, a tall main floor of tall windows, a lower floor over it, a dark tiled roof; no shops. It stood with five or six floors of small windows guessed from its height and shop fronts along its ground floor",
+   "seen": "a visitor's photograph on the square looking north-east, Aug 2016; a visitor's photograph by the statue looking west, Aug 2019"
+  },
+  "kk-osm-way-106228713": {
+   "wall": "#d6ccb6",
+   "roof": "#3d4046",
+   "ground": "windows",
+   "stone": true,
+   "farStorey": 5.3,
+   "front": {"storeys": 3, "groundStorey": 5.0, "wallLower": "#c8bea8", "lowerStoreys": 1, "surround": "#e9e3d5", "cornice": "#e2dac7", "plinth": "#a8a092", "material": "render", "windows": {"shape": "rect", "pitch": 3.4, "width": 1.4, "height": 3.3, "frame": "#f1eee6"}, "storeyWindows": {"0": {"shape": "rect", "width": 1.3, "height": 2.3}, "2": {"shape": "rect", "width": 1.3, "height": 1.9}}},
+   "what": "Frederik VIII's Palace, on the square's east side, one of Amalienborg's four alike palaces: pale grey-beige sandstone in courses, a banded ground floor, a tall main floor of tall windows, a lower floor over it, a dark tiled roof; no shops. It stood with five or six floors of small windows guessed from its height and shop fronts along its ground floor",
+   "seen": "a visitor's photograph on the square looking north-east, Aug 2016; a visitor's photograph by the statue looking west, Aug 2019"
+  },
+  "kk-osm-way-106105466": {
+   "wall": "#d6ccb6",
+   "roof": "#3d4046",
+   "ground": "windows",
+   "stone": true,
+   "farStorey": 5.3,
+   "front": {"storeys": 3, "groundStorey": 5.0, "wallLower": "#c8bea8", "lowerStoreys": 1, "surround": "#e9e3d5", "cornice": "#e2dac7", "plinth": "#a8a092", "material": "render", "windows": {"shape": "rect", "pitch": 3.4, "width": 1.4, "height": 3.3, "frame": "#f1eee6"}, "storeyWindows": {"0": {"shape": "rect", "width": 1.3, "height": 2.3}, "2": {"shape": "rect", "width": 1.3, "height": 1.9}}},
+   "what": "Christian IX's Palace, on the square's south side, one of Amalienborg's four alike palaces: pale grey-beige sandstone in courses, a banded ground floor, a tall main floor of tall windows, a lower floor over it, a dark tiled roof; no shops. It stood with five or six floors of small windows guessed from its height and shop fronts along its ground floor",
+   "seen": "a visitor's photograph on the square looking north-east, Aug 2016; a visitor's photograph by the statue looking west, Aug 2019"
+  },
+  "kk-osm-way-133109610": {
+   "wall": "#e4dfd2",
+   "roof": "#3d4046",
+   "ground": "windows",
+   "what": "The low wing on Frederiksgade's north side next to Amalienborg's square: a plain pale wall with a few small windows under a dark roof; no shops (it stood with shop fronts)",
+   "seen": "a visitor's photograph on Frederiksgade looking east into the square, May 2021"
+  },
+  "kk-osm-way-114370080": {
+   "wall": "#e4dfd2",
+   "roof": "#3d4046",
+   "ground": "windows",
+   "what": "The low wing on Frederiksgade's south side next to Amalienborg's square: a plain pale wall with a few small windows under a dark roof; no shops (it stood with shop fronts)",
+   "seen": "a visitor's photograph on Frederiksgade looking east into the square, May 2021"
+  },
+  "kk-osm-way-134172425": {
+   "wall": "#e4dfd2",
+   "roof": "#3d4046",
+   "ground": "windows",
+   "what": "The wing on Amaliegade's west side by the colonnade: pale render, no shops (it stood with shop fronts and awnings)",
+   "seen": "a visitor's photograph under the colonnade on Amaliegade looking north, Sep 2019"
+  },
+  "kk-osm-way-379330633": {
+   "wall": "#e4dfd2",
+   "roof": "#3d4046",
+   "ground": "windows",
+   "what": "The low wing on Amaliegade's east side by the colonnade: a pale plain wall with a half-round window, a dark tiled roof; no shops (it stood with shop fronts and awnings)",
+   "seen": "a visitor's photograph under the colonnade on Amaliegade looking north, Sep 2019"
   }
  },
  "footprints": {

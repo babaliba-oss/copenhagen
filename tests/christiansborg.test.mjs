@@ -58,7 +58,9 @@ test('Slotspladsen: its own polygon in setts, and a row of boulders along its ed
  for(const [x,z] of b){assert.ok(pointInPolygon(x,z,[sq[0].ring]),'on the square');assert.ok(!roads.at(x,z),'not on the roadway');assert.ok(!hs.at(x,z),'not in a house');}
  let gaps=0;for(let i=1;i<b.length;i++){const g=Math.hypot(b[i][0]-b[i-1][0],b[i][1]-b[i-1][1]);assert.ok(g>2.2,`${g.toFixed(2)} m between two boulders`);if(g>4.2)gaps++;}assert.equal(gaps,1,'one gap in the row: the way in');
  assert.ok(b.every(([x,z])=>x-z>-70),'along the north-east edge, not before the palace\'s front');assert.deepEqual(boulderPlaces([]),[]);
- const statue=JSON.parse(fs.readFileSync(ROOT+'monuments.json','utf8'));assert.ok((statue.items||statue).some(m=>m.name==='Frederik VII'&&pointInPolygon(m.x,m.z,[sq[0].ring])),'the register\'s equestrian statue stands on the square');
+ const statue=JSON.parse(fs.readFileSync(ROOT+'monuments.json','utf8')),king=(statue.items||statue).find(m=>m.name==='Frederik VII');assert.ok(king&&pointInPolygon(king.x,king.z,[sq[0].ring]),'the register\'s point for the equestrian statue is on the square');assert.equal(king.kind,undefined,'the register\'s monument has no kind: monuments.js draws nothing there');
+ assert.match(fs.readFileSync('src/copenhagen/landmarks.js','utf8'),new RegExp(`add\\(s\\.frederikV,${king.x},${king.z},\\{rot:2\\.142\\}\\);else add\\(rider\\(4\\.2\\),${king.x},${king.z},`),'landmarks.js stands a statue at that point (round 88): the scan when it has loaded, else the hand-built rider');
+ for(const [x,z] of b)assert.ok(Math.hypot(x-king.x,z-king.z)>4,'no boulder at the statue');
 });
 test('the riding ground: the three fields the map has, each under a sheet of gravel',()=>{
  const d=pack(),g=ridingGround(d.parks);assert.equal(g.length,3);assert.ok(d.parks.filter(p=>RIDEBANE.parks.includes(p.id)).every(p=>p.kind==='Kenttä'),'mapped as fields: drawn as lawn');
