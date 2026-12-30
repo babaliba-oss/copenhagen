@@ -613,6 +613,46 @@
    "what": "Strøget (Frederiksberggade), south-east side: red brick with round-headed windows over a shop floor clad in pale stone",
    "seen": "street view at 17 Strøget, Oct 2024; photo sphere, Sep 2025"
   },
+  "kk-osm-way-661704351": {
+   "wall": "#a35a44",
+   "what": "Strøget (Nygade), north-west side at Gammeltorv: red brick, a wrought-iron balcony on the first floor",
+   "seen": "a visitor's photograph (a photo sphere) on Strøget, Sep 2025"
+  },
+  "kk-osm-relation-1795952": {
+   "wall": "#9c5544",
+   "what": "Strøget (Nygade), south-east side at Nytorv: a big red-brown brick house with pilasters over a pale stone shop floor",
+   "seen": "a visitor's photograph (a photo sphere) on Strøget, Sep 2025"
+  },
+  "kk-osm-relation-2169552": {
+   "wall": "#cfc9bd",
+   "what": "Strøget (Nygade), north-west side: a pale grey stone-clad house of large windows",
+   "seen": "street view at 3 Strøget, Apr 2025"
+  },
+  "kk-osm-way-133257619": {
+   "wall": "#d9d3c6",
+   "what": "Strøget (Nygade), south-east side: a pale plain house, a souvenir shop below",
+   "seen": "street view at 3 Strøget, Apr 2025"
+  },
+  "kk-osm-way-133130323": {
+   "wall": "#eeece6",
+   "what": "Strøget (Vimmelskaftet's west end), north side: white render, a shop front two floors high",
+   "seen": "street view at 45 Strøget, Apr 2025"
+  },
+  "kk-osm-way-133130309": {
+   "wall": "#eeece6",
+   "what": "Strøget (Vimmelskaftet's west end), north side: white render, the same two-floor shop front",
+   "seen": "street view at 45 Strøget, Apr 2025"
+  },
+  "kk-osm-way-133130325": {
+   "wall": "#e2b08f",
+   "what": "Strøget (Vimmelskaftet's west end), north side: a salmon-coloured house",
+   "seen": "street view at 45 Strøget, Apr 2025"
+  },
+  "kk-osm-way-133256538": {
+   "wall": "#6f6a66",
+   "what": "Strøget (Vimmelskaftet's west end), south side: clad in dark polished stone, a toy shop below",
+   "seen": "street view at 45 Strøget, Apr 2025"
+  },
   "kk-osm-way-45902034": {
    "wall": "#e3ddcd",
    "ground": "windows",

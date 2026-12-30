@@ -3744,6 +3744,35 @@ exchanges the wall picture is the back wall's; the side walls are plaster over t
 and shelves of books, bread or goods still run round the room. And the homeware shelves' ninth colour was a near
 black that read as a hole at room distance ('#2a2f3a'): a blue grey now.
 
+### Gammeltorv, Nytorv, Nygade, Vimmelskaftet's west end: setts, the Caritas fountain, granite, six shops (round 85)
+
+docs/places/gammeltorv-nytorv.md has what was looked at (the aerial view, visitors' photographs of 2016, 2020 and
+2025, street views of Apr 2025) and what the game had: two bare squares of pale slabs, no fountain.
+
+- **The squares in setts.** copenhagen/stroget.js `SETT_PLACES` = Gammeltorv, Nytorv: `strogetSquares` gives the
+  pack's own paving of those names to `settPaving` with no key of its own (the setts'). About 8,000 m2. "Kongens
+  Nytorv" is another name and has its own ring.
+- **Nygade and Vimmelskaftet in granite slabs** (`STROGET`, two more lines with each street's way). Vimmelskaftet
+  bends: its way is its long middle part's, and the rows lie up to 18 degrees off square at its west end. The middle
+  lines come from the polygons (gtc-tools/streetmid.mjs), not from a chord: a chord through Nygade ran through
+  houses. Vimmelskaftet's polygon runs on east of Badstuestræde to Amagertorv's west end, so that stretch has the
+  granite too.
+- **The Caritas fountain** (copenhagen/gammeltorv.js `createGammeltorv`): at the monument register's point
+  (-229.8, 214.4), on the lowest ground under it: three octagonal steps (5.6 m out), a stone basin, a pedestal with a
+  wide dark bowl, a column with three plain figures, water in the bowl and the basin and six thin falls between.
+  One solid (the base's octagon); the city's walkers go round it (`caritasRing` in main.js); mapped furniture under
+  the base is left out (`gammeltorvFurniture`). Plain shapes: no likeness of the figures.
+- **Eight houses in the colours seen** (house-colours.json, "Strøget (Nygade ..." and "Strøget (Vimmelskaftet's
+  west end ..."): the red-brick house by Gammeltorv, the big brick house by Nytorv, the pale grey stone-clad house,
+  a pale plain house, two white rendered parts of one shop front, a salmon house, the house in dark polished stone.
+- **Six shops** (scripts/shops.mjs places 'Nygade' and 'Vimmelskaftet'): NUDELHUSET (a noodle restaurant, red),
+  HUD & HELSE (the chemist chain's made-up name, a branch), SKJORTEN (menswear, dark awnings), DANSKE MINDER (the
+  souvenir chain's made-up name, a branch), GARDEROBEN (a clothes chain's two-floor front), LEGEKASSEN (a toy shop:
+  its window shows the souvenir shops' small bright goods, the nearest picture there is).
+- Not done: the court house's columns and pediment, the old town halls' outline in the paving, the kiosk between
+  the squares, café tables on Gammeltorv, the planters down Nygade, the houses round the squares, most houses of
+  Vimmelskaftet's west end.
+
 ### Strøget from the City Hall Square to Gammeltorv: granite floor, nine houses, eight shops (round 84)
 
 docs/places/frederiksberggade.md has the street house by house (two street views of 2024, photo spheres of 2018 and
