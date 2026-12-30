@@ -4998,6 +4998,32 @@ are copied and a toast says so.
   armed once you have driven 30 m off its beam). 1760 links also carry `?city=copenhagen-1760`.
 - Saga: the link starts at the place nearest to whoever tells the saga (`?start=`). Promotion: the map only.
 
+### Østergade's east end (round 89)
+
+Østergade's last 60 m before Kongens Nytorv, house by house (docs/places/ostergade.md, round 89). Data only, but for
+one rule in `src/main-parts.js`:
+
+- **house-colours.json**: six parts get the colours seen (the white house with the fashion shop, the narrow modern
+  house in dark blue glass with `ground: glass`, the narrow dark house, the two white houses to the square, the south
+  corner house); the south row's part `kk-osm-way-132682013` gets two more `stretches` (the sandstone house and the
+  stone-clad house, each with its own windows through `front`); `kk-486-22` gets one stretch for the two slivers of
+  it that stand in the sandstone house's front.
+- **Shops** (scripts/shops.mjs): SALONEN, SILKEVEJEN, TIDEN on the north side, TASKEN and SADELMAGEREN (two fronts)
+  on the south. A north-side front is written east to west: the outward side is on the left of `from`→`to`.
+- **A piece that was looked at keeps what was seen.** `annexes.json` paints a small piece in the colours of the house
+  it stands against. It did so after the seen colours were read, so a narrow house listed as a piece of its big
+  neighbour lost its own entry (four entries in all). The annex step now skips the wall, or the roof, that
+  house-colours.json holds for the piece itself.
+- **Whose wall is that strip?** A row can hold walls of a second model part a hand's width before the first: they keep
+  their own colour and show as strips down a front. `gtc-tools/whoswall.mjs x0 z0 x1 z1` lists every part with a wall
+  in a box; `wallruns.mjs <part> x0 z0 x1 z1` joins one part's walls into runs; `stretchcheck.mjs` says which stretch
+  each wall triangle falls to. Give the second part a stretch along the same line.
+- A stretch must reach the end pier of its house: a pier that is higher than the wall beside it is a wall run of its
+  own, and one past the line's end keeps the part's colour.
+- Not built: the modern house's curve and glazing (its model front is narrow facets), the narrow house's balconies and
+  the watchmaker's clock, the sandstone house's granite front over its full width, the houses from x 492 to 505 on the
+  south side.
+
 ### Analytics (src/track.js)
 
 Off by default. `track(event, props)` reads one setting, `<meta name="analytics" content="…">` in `index.html`:

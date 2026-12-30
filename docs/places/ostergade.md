@@ -118,3 +118,75 @@ the panorama link, which are not used; (465,12) returns the street.
 
 To do: the houses and shops from x 492 on, with the square's side taken as Kongens Nytorv, each view's heading checked
 against the map inset before a house is placed.
+
+## Round 89 (30 Dec 2026): x 492 to 556, house by house
+
+Looked at (looking only): the street view at "3 Strøget", May 2016, six ways. Its place is read off the address bar:
+55.6801639, 12.5841994 = local (514.6, -18.2), the street's middle. From Kongens Nytorv's west side (574.5, -36.6), Jul
+2026, three ways into the street's mouth. Two tries at (492, 5) landed indoors and were not used. The game before: seven
+pictures with the player at each view (/home/claude/gtc-out/r112/oe-before-*.jpg).
+
+How each house was placed: by the model's own street walls (gtc-tools/wallfeet.mjs), not by the footprints' boxes. The
+2016 picture's place fits the south side to within a metre (the join between the two houses seen is 2.6 m west of
+square-on: x 514.7; the model has a wall corner at 513.8) and the north side to within two (the black front begins at
+about x 512 in the picture; the model's narrow wall begins at 514.0). The widths settle it: the black front is 4.6 to
+5.5 m wide in the picture, and only one north wall is that narrow.
+
+### North side, west to east
+
+| part, its street wall (x) | what is there | in the game before | ship 257 |
+|---|---|---|---|
+| 133045894, 501.1 to 511.8 | a white rendered house, five floors of upright windows with small cornices; a fashion house's shop floor in pale stone, one wide glass opening under a dark fascia | the model's pale grey, guessed front | white; the shop SALONEN |
+| 349576535, 514.0 to 519.5 | a modern front: black polished stone two floors high with large sheets of glass (womenswear), a curved tower of dark blue glass over it | **blank cream walls, no window, no shop** | dark blue-grey with wide windows on every floor, a tall glazed shop floor; the shop SILKEVEJEN. The tower's curve is not built |
+| 349576532, 519.5 to 524.8 | a narrow dark house, an iron balcony on every floor; a watchmaker's black-green shop with gold letters and a round clock on a bracket | the model's pale grey | dark brown-grey; the shop TIDEN. No clock on a bracket |
+| 349576534, 527.2 to 534.3 | a white ornate house (seen slanting, 2016) | pale grey-green | white |
+| 349576533, 534.8 to 549.1 | the side of the great white hotel at the corner of the square: white, five floors, grey striped awnings over a dark shop floor (seen from the square, Jul 2026) | **red-brown brick** | white |
+| 133045890, 549.6 to 555.8 | the hotel's corner (KONDITORIET, round 69) | white | as it is |
+
+### South side, west to east
+
+| part 132682013, wall piece (x) | what is there | in the game before | ship 257 |
+|---|---|---|---|
+| 492 to 504.8 (two pieces) | shop fronts under dark fascias (seen slanting, 2016). **Not settled** | red-brown brick, a guessed shop | as it is |
+| 504.8 to 513.8 | a yellowish sandstone house, four floors of large windows; a handbag shop's front of dark brown-black granite with a wide fascia and a poster window | red-brown brick, a guessed shop | stretch, sandstone yellow; the shop TASKEN |
+| 513.8 to 527.4 (two pieces, a slight bend at 519.4) | a beige stone-clad house, large plate windows above; a saddler's shop: a pedimented stone door at its **west** end, then show windows with a grille between | red-brown brick, a guessed shop | stretch, pale beige; the shop SADELMAGEREN, its door on the west piece and windows on the east one |
+| part 132682016, 526.7 to 551.5 | the pale grey-white corner house at the square, four floors, a rounded corner (seen from the square, Jul 2026; a brand's letters on its roof, not shown) | **red brick** | pale grey-white |
+
+Unsettled after this round: the south side from x 492 to 504.8; the shops of the two white houses and of the hotel's
+side on the north side (x 527 to 549) and of the south corner house; every door's exact place (taken from one slanting
+or square-on view each). This morning's notes had the saddler's door at the house's east end: read the wrong way round (looking south, west
+is on the right).
+
+### What ship 257 built, and what the pictures showed
+
+Built from the tables above, then pictured with the player standing at each front
+(`gtc-out/r112/oe-after2-*.jpg`):
+
+| front | in the picture |
+|---|---|
+| SALONEN, the white house | a white rendered house, rows of upright windows, the shop under a dark fascia with dressed figures in two windows and an open door |
+| SILKEVEJEN, the modern house | a shaft of dark blue-black, faceted as the model has it, the shop at its foot. **No glazing bars and no curve**: the model's front is narrow facets (the widest 2.4 m) and the picture shows no window on them |
+| TIDEN, the narrow house | dark brown, one window to a floor, the black-green shop with gold letters. No balconies, no clock on a bracket |
+| TASKEN, the sandstone house | sandstone (it reads olive in the shade of the south side), one window column over the shop, the piece west of the pier a bare wall. The real granite front runs the width of the house; the game's shop is 3.7 m of it |
+| SADELMAGEREN, the stone-clad house | pale beige-grey, large windows in three columns over the east piece and two over the west; the door at the west end, three show windows east of the bend |
+| the hotel's side and the south corner house | white and pale grey-white, seen from the square and along the street. Their shops are the game's guesses |
+
+Three things the first set of pictures showed wrong, and what was done:
+
+1. **The narrow dark house stood white whatever its entry said.** `annexes.json` lists it as a small piece built onto
+   the white hotel beside it, and the boot painted every listed piece in its house's colours after the seen colours had
+   been read. `src/main-parts.js` now leaves a piece its own wall or roof when house-colours.json holds one for it. The
+   same rule had painted over three older entries: Nygade's pale house (`kk-osm-way-133257619`, in its neighbour's
+   red-brown), the garage wall on Nørre Voldgade (`kk--471--39`) and the low white house east of the narrow one
+   (`kk-osm-way-349576534`, which happened to match). Pictures of the first two: `r112/annex-nygade.jpg`,
+   `annex-voldgade.jpg`.
+2. **Strips of another brick down the sandstone house's front.** The block has a second model part (`kk-486-22`,
+   the yards behind) of which two slivers, 0.7 and 1.7 m wide, stand 15 cm before the house's own wall. They take the
+   house's sandstone through a stretch of their own; the part's other walls keep their colour (not looked at).
+   `gtc-tools/whoswall.mjs` finds whose wall a strip is; `wallruns.mjs` joins a part's wall triangles into runs.
+3. **A strip of red brick between the stone-clad house and the corner house.** The part's end pier (x 527.4 to 528.8,
+   higher than the wall beside it) lay past the stretch's end: the stretch now runs to 528.9.
+
+The three north-side fronts were first written west to east and faced into their houses: a front's outward side is on
+the left of `from`→`to`, so a north-side shop runs east to west. tests/ostergade-east.test.mjs holds which way each
+looks.

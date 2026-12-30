@@ -1046,9 +1046,9 @@
   },
   "kk-osm-way-132682013": {
    "wall": "#9c4f3b",
-   "stretches": [{"from": [475.15, 6.38], "to": [491.8, -2.73], "wall": "#a9bedb", "ground": "windows", "what": "the pale blue house: blue render with white bands and window surrounds, round-arched windows on the first floor, a white arcade of five arched shop windows below (SMYKKESKRINET)"}],
-   "what": "Østergade's south side from x 475 to 528, one long part in the city model. Its west 19 m is the pale blue house (the stretch). The houses east of it (x 492 to 528) are not yet told apart: street view square-on there is of 2016 with its place not known to a house, so they keep the model's brown-red",
-   "seen": "street view at 21, 17 and 13 Østergade, Aug 2024"
+   "stretches": [{"from": [475.15, 6.38], "to": [491.8, -2.73], "wall": "#a9bedb", "ground": "windows", "what": "the pale blue house: blue render with white bands and window surrounds, round-arched windows on the first floor, a white arcade of five arched shop windows below (SMYKKESKRINET)"}, {"from": [504.79, -8.74], "to": [513.83, -12.62], "wall": "#e6d5a6", "front": {"storeys": 5, "groundStorey": 4.0, "material": "render", "windows": {"shape": "rect", "pitch": 2.0, "width": 1.5, "height": 1.75}}, "what": "the yellowish sandstone house east of x 505: four floors of large windows over a handbag shop's dark granite front (TASKEN)"}, {"from": [513.83, -12.62], "to": [528.9, -17.75], "wall": "#e2d9c5", "front": {"material": "render", "windows": {"shape": "rect", "pitch": 2.6, "width": 1.7, "height": 1.9}}, "what": "the beige stone-clad house to the part's east end (its end pier at x 527.4 to 528.8 with it): large plate windows over a saddler's shop with a pedimented door at its west end (SADELMAGEREN)"}],
+   "what": "Østergade's south side from x 475 to 528, one long part in the city model. Its west 19 m is the pale blue house (the stretch). East of x 505 two houses are told apart by the model's own wall corners (round 89: the sandstone house to 513.8, the beige stone-clad house to 527.4); x 492 to 505 is not settled and keeps the model's brown-red",
+   "seen": "street view at 21, 17 and 13 Østergade, Aug 2024; street view at 3 Strøget, May 2016 (the two east houses)"
   },
   "kk-430--29": {
    "wall": "#9c4f3a",
@@ -1251,6 +1251,49 @@
    "ground": "windows",
    "what": "The low wing on Amaliegade's east side by the colonnade: a pale plain wall with a half-round window, a dark tiled roof; no shops (it stood with shop fronts and awnings)",
    "seen": "a visitor's photograph under the colonnade on Amaliegade looking north, Sep 2019"
+  },
+  "kk-osm-way-133045894": {
+   "wall": "#f0eee9",
+   "roof": "#4b4f55",
+   "what": "Østergade's north side, x 501 to 512: a white rendered house, five floors of upright windows with small cornices; a fashion house's pale stone shop floor (SALONEN). It stood pale grey",
+   "seen": "street view at 3 Strøget, May 2016"
+  },
+  "kk-osm-way-349576535": {
+   "wall": "#3a4656",
+   "roof": "#2b2f35",
+   "ground": "glass",
+   "front": {"storeys": 6, "groundStorey": 6.4, "windows": {"shape": "rect", "pitch": 1.9, "width": 1.6, "height": 2.5, "frame": "#5b6673"}},
+   "what": "Østergade's north side, x 514 to 519.5: a narrow modern house, black polished stone and glass two floors high over a womenswear shop (SILKEVEJEN), a tower of dark blue glass above. It stood as blank cream walls without a window; the tower's curve is not built",
+   "seen": "street view at 3 Strøget, May 2016"
+  },
+  "kk-osm-way-349576532": {
+   "wall": "#6b5e54",
+   "roof": "#3f4348",
+   "what": "Østergade's north side, x 519.5 to 525: a narrow dark house with an iron balcony on every floor over a watchmaker's black-green shop (TIDEN). It stood pale grey",
+   "seen": "street view at 3 Strøget, May 2016"
+  },
+  "kk-osm-way-349576534": {
+   "wall": "#efece4",
+   "what": "Østergade's north side, x 527 to 534: a white ornate house of four floors, seen slanting only. It stood pale grey-green",
+   "seen": "street view at 3 Strøget, May 2016, looking along the street"
+  },
+  "kk-osm-way-349576533": {
+   "wall": "#f1efe9",
+   "roof": "#4b4f55",
+   "what": "Østergade's north side, x 535 to 549: the side of the great white hotel at the corner of Kongens Nytorv, five floors over a dark shop floor with grey striped awnings. It stood in red-brown brick",
+   "seen": "street view from Kongens Nytorv's west side, Jul 2026"
+  },
+  "kk-osm-way-132682016": {
+   "wall": "#e6e4de",
+   "roof": "#4b4f55",
+   "what": "Østergade's south side, x 527 to 552: the pale grey-white corner house at Kongens Nytorv, four floors, a rounded corner (a brand's letters on its roof are not shown). It stood in red brick",
+   "seen": "street view from Kongens Nytorv's west side, Jul 2026"
+  },
+  "kk-486-22": {
+   "wall": "#e2b8a4",
+   "stretches": [{"from": [504.79, -8.74], "to": [513.83, -12.62], "wall": "#e6d5a6", "front": {"material": "render"}, "what": "two slivers of this part's wall stand in the sandstone house's front on Østergade (x 507.5 to 508.2 and x 512.3 to 513.8, 15 cm before the house's own wall): they stood as strips of another brick down the front"}],
+   "what": "The model's part for the rest of the block behind Østergade's south side (its own colour is kept: its other walls were not looked at). Two slivers of it reach the street in the handbag shop's house and take that house's sandstone",
+   "seen": "street view at 3 Strøget, May 2016"
   }
  },
  "footprints": {
