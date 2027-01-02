@@ -5523,3 +5523,11 @@ nearer walkers do, so they do not change for want of a free one. Someone you tal
 Shared changes: `facade-grain.js` (brick, plaster, roof courses, window grid on far shells),
 `night-windows.js` and the Night look in `weather.js`, lamp light in `mapped-furniture.js`,
 the relaxed police mode in `police.js`, 1760 clothes in `person-model.js`.
+
+## Android app (Google Play)
+
+The app is this site opened full screen by a Trusted Web Activity, packaged from `public/manifest.webmanifest` (pwabuilder.com). A push to main updates the app too; a new package is only needed when the name, icons or start address change.
+
+- Icons: `public/icons`. The maskable ones keep the compass inside the circle Android may cut to.
+- Privacy policy: `public/privacy/index.html`, linked from the map data dialog. Change it in the same commit as anything that stores data, turns analytics on or connects to a new host.
+- Still to add, once the app exists in Play Console: `public/.well-known/assetlinks.json` with the package name and the SHA-256 fingerprints of the app signing key and the upload key. Without it the app shows a browser address bar. Check that the file is served after the deploy.

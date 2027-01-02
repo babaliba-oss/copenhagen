@@ -107,7 +107,7 @@ export default {
  'BUILT ON THE REAL CITY':'BYGGET PÅ DEN RIGTIGE BY','{}, from open data.':'{1}, af åbne data.',
  'Everything this city is made from is listed below with its licence. Built with the worldhood city builder; maintained by {}.':'Alt, hvad byen er lavet af, står herunder med licens. Bygget med worldhoods bybygger; vedligeholdes af {1}.',
  'An evolving reconstruction of the city. Building heights, facades and street details may be estimated. Terrain follows the bundled elevation data. Traffic and public transport are simulated rather than live services.':'En rekonstruktion af byen, som stadig bliver bygget ud. Bygningshøjder, facader og gadedetaljer kan være anslåede. Terrænet følger de medfølgende højdedata. Trafik og kollektiv trafik er simuleret og viser ikke rigtige afgange.',
- 'Data and asset credits ↗':'Kilder til data og materialer ↗','Open-source software notices ↗':'Open source-licenser ↗',
+ 'Data and asset credits ↗':'Kilder til data og materialer ↗','Privacy policy':'Privatlivspolitik','Open-source software notices ↗':'Open source-licenser ↗',
  'loaded footprints':'indlæste grundrids','modeled buildings':'modellerede bygninger','loaded registered trees':'registrerede træer',
  // the big map (M)
  'THE CITY':'BYEN','You':'Dig','Pick-up':'Afhentning','Drop-off':'Levering','Race':'Løb','Route':'Rute','Whole city':'Hele byen',
